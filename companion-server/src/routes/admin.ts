@@ -1,9 +1,5 @@
 import { Hono } from "hono";
-import {
-  installPlugin,
-  MAX_ARCHIVE_BYTES,
-  removePlugin,
-} from "../admin/plugins";
+import { MAX_ARCHIVE_BYTES } from "../admin/plugins";
 import { describeSettings, updateSettings } from "../admin/settings";
 import type { AppContext } from "../app";
 import { ApiError, conflict, errorMessage, invalidInput } from "../http/errors";
@@ -12,9 +8,14 @@ import type { PluginRecord } from "../providers/registry";
 
 const log = logger("admin");
 
-async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+async function jsonBody(
+  request: Request,
+  options: { optional?: boolean } = {},
+): Promise<Record<string, unknown>> {
+  const text = await request.text();
+  if (options.optional && !text.trim()) return {};
   try {
-    const parsed: unknown = await request.json();
+    const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       return parsed as Record<string, unknown>;
     }
@@ -24,20 +25,24 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
   throw invalidInput("Body must be a JSON object");
 }
 
+const flag = (value: unknown) => value === true || value === "true";
+
 /**
  * `/v1/admin/*`: server settings and plugin management for the app. Same
  * authentication as the rest of the API; what could widen access (tokens,
- * shell steps, plugin install itself, CORS) stays in config.toml / env.
+ * shell steps, plugin install itself, CORS, the GitHub token) stays in
+ * config.toml / env.
  */
 export function adminRoutes(ctx: AppContext) {
   const app = new Hono();
-  const { config, providers } = ctx;
+  const { config, providers, plugins } = ctx;
 
   const settingsBody = () => ({
     settings: describeSettings(config),
     fixed: {
       allowShellSteps: config.workflows.allowShellSteps,
       allowPluginInstall: config.providers.allowPluginInstall,
+      githubToken: Boolean(config.providers.githubToken),
       corsOrigins: config.corsOrigins,
       identityOrigins: config.auth.allowedIdentityOrigins,
       host: config.host,
@@ -63,8 +68,8 @@ export function adminRoutes(ctx: AppContext) {
   // Applies saved settings by rebuilding the server in this process. Runs
   // in progress would be interrupted, so that needs `force`.
   app.post("/reload", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    const force = (body as { force?: unknown }).force === true;
+    const body = await jsonBody(c.req.raw, { optional: true });
+    const force = body.force === true;
     if (!ctx.reload) {
       throw conflict("Restart the server to apply the settings");
     }
@@ -87,32 +92,56 @@ export function adminRoutes(ctx: AppContext) {
   const view = async (record: PluginRecord) => {
     const info = record.provider?.info() ?? null;
     const { manifest } = record;
+    const id = manifest.id;
+    const saved = await plugins.savedVersions(id);
     return {
-      id: manifest.id,
+      id,
       name: manifest.name,
       version: manifest.version,
       description: manifest.description,
       homepage: manifest.homepage,
       source: record.source,
+      location: record.location,
+      repository: record.repository,
+      installedTag: record.provenance?.tag ?? null,
+      sha256: record.provenance?.sha256 ?? null,
+      installedAt: record.provenance?.installedAt ?? null,
+      pinned: record.pinned,
       overridesBundled: record.overridesBundled,
-      removable: record.source === "installed",
+      removable: record.location === "installed",
       enabled: record.enabled,
       status: info?.status ?? null,
       message: info?.message ?? null,
       capabilities: manifest.capabilities,
       requiresServices: manifest.requiresServices,
+      engines: manifest.engines,
       settings: manifest.settings,
-      values: await providers.settings.view(manifest.id, manifest.settings),
+      values: await providers.settings.view(id, manifest.settings),
       actions: manifest.actions,
+      update: plugins.updateFor(id),
+      updateError: plugins.updateError(id),
+      previousVersions: saved.map((version) => ({
+        version: version.version,
+        savedAt: version.savedAt,
+      })),
+      busy: plugins.busy(id),
     };
   };
+
+  const result = async (outcome: {
+    record: PluginRecord;
+    warnings: string[];
+  }) => ({ ...(await view(outcome.record)), warnings: outcome.warnings });
 
   app.get("/plugins", async (c) =>
     c.json({
       plugins: await Promise.all(providers.plugins().map(view)),
       errors: providers.pluginErrors,
-      installAllowed: config.providers.allowPluginInstall,
+      installAllowed: plugins.installAllowed,
       maxArchiveBytes: MAX_ARCHIVE_BYTES,
+      updatesCheckedAt: plugins.lastCheck,
+      autoUpdate: config.providers.autoUpdate,
+      githubToken: Boolean(config.providers.githubToken),
     }),
   );
 
@@ -120,7 +149,11 @@ export function adminRoutes(ctx: AppContext) {
   app.post("/plugins", async (c) => {
     const length = Number(c.req.header("content-length") ?? 0);
     if (length > MAX_ARCHIVE_BYTES + 64 * 1024) {
-      throw invalidInput("The archive is larger than 100 MB");
+      throw new ApiError(
+        413,
+        "PAYLOAD_TOO_LARGE",
+        "The archive is larger than 100 MB",
+      );
     }
     let bytes: Uint8Array;
     const type = c.req.header("content-type") ?? "";
@@ -134,19 +167,93 @@ export function adminRoutes(ctx: AppContext) {
     } else {
       bytes = new Uint8Array(await c.req.arrayBuffer());
     }
-    const record = await installPlugin(config, providers, bytes, {
-      replace: c.req.query("replace") === "true",
+    const outcome = await plugins.installArchive(bytes, {
+      replace: flag(c.req.query("replace")),
+      force: flag(c.req.query("force")),
     });
-    return c.json(await view(record), 201);
+    return c.json(await result(outcome), 201);
   });
 
-  app.patch("/plugins/:id", async (c) => {
+  // { repo, version?, prerelease?, subdir?, replace?, force? }
+  app.post("/plugins/github", async (c) => {
     const body = await jsonBody(c.req.raw);
-    if (typeof body.enabled !== "boolean") {
-      throw invalidInput("Body needs { enabled: boolean }");
+    if (typeof body.repo !== "string") {
+      throw invalidInput("Body needs { repo }");
     }
-    await providers.setEnabled(c.req.param("id"), body.enabled);
-    return c.json(await view(providers.plugin(c.req.param("id"))));
+    const outcome = await plugins.installFromGitHub({
+      repo: body.repo,
+      version: typeof body.version === "string" ? body.version : null,
+      prerelease: body.prerelease === true,
+      subdir: body.subdir as string | null | undefined,
+      replace: body.replace === true,
+      force: body.force === true,
+    });
+    return c.json(await result(outcome), 201);
+  });
+
+  app.post("/plugins/rescan", async (c) => {
+    const changed = await providers.rescan();
+    return c.json({
+      changed,
+      plugins: await Promise.all(providers.plugins().map(view)),
+      errors: providers.pluginErrors,
+    });
+  });
+
+  app.get("/plugins/updates", async (c) => {
+    if (flag(c.req.query("refresh")) || !plugins.lastCheck) {
+      await plugins.checkUpdates(flag(c.req.query("refresh")));
+    }
+    return c.json(plugins.updatesView());
+  });
+
+  // "Update all": every update that is not pinned. { force? }
+  app.post("/plugins/updates", async (c) => {
+    const body = await jsonBody(c.req.raw, { optional: true });
+    const results = await plugins.updateAll({ force: body.force === true });
+    return c.json({ results, ...plugins.updatesView() });
+  });
+
+  app.get("/plugins/:id/versions", async (c) =>
+    c.json(
+      await plugins.versions(c.req.param("id"), flag(c.req.query("refresh"))),
+    ),
+  );
+
+  // { version?, force? }: the latest release, or a chosen one.
+  app.post("/plugins/:id/update", async (c) => {
+    const body = await jsonBody(c.req.raw, { optional: true });
+    const outcome = await plugins.update(c.req.param("id"), {
+      version: typeof body.version === "string" ? body.version : null,
+      force: body.force === true,
+    });
+    return c.json(await result(outcome));
+  });
+
+  // { version, force? }
+  app.post("/plugins/:id/rollback", async (c) => {
+    const body = await jsonBody(c.req.raw);
+    if (typeof body.version !== "string" || !body.version) {
+      throw invalidInput("Body needs { version }");
+    }
+    const outcome = await plugins.rollback(c.req.param("id"), body.version, {
+      force: body.force === true,
+    });
+    return c.json(await result(outcome));
+  });
+
+  // { enabled?, pinned? }
+  app.patch("/plugins/:id", async (c) => {
+    const id = c.req.param("id");
+    const body = await jsonBody(c.req.raw);
+    const hasEnabled = typeof body.enabled === "boolean";
+    const hasPinned = typeof body.pinned === "boolean";
+    if (!hasEnabled && !hasPinned) {
+      throw invalidInput("Body needs { enabled } or { pinned } (booleans)");
+    }
+    if (hasPinned) await providers.setPinned(id, body.pinned as boolean);
+    if (hasEnabled) await providers.setEnabled(id, body.enabled as boolean);
+    return c.json(await view(providers.plugin(id)));
   });
 
   app.put("/plugins/:id/settings", async (c) => {
@@ -184,7 +291,7 @@ export function adminRoutes(ctx: AppContext) {
   });
 
   app.delete("/plugins/:id", async (c) => {
-    await removePlugin(config, providers, c.req.param("id"));
+    await plugins.remove(c.req.param("id"));
     return c.json({ removed: true });
   });
 

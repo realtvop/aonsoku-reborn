@@ -31,6 +31,10 @@ interface ActiveRun {
   id: string;
   workflow: WorkflowDefinition;
   controller: AbortController;
+  /** The plugin whose download the run is waiting on, if any. */
+  provider: string | null;
+  /** Settles when the run has finished, including its final status. */
+  done: Promise<void>;
 }
 
 /** Schedules and executes workflow runs. */
@@ -40,6 +44,7 @@ export class RunManager {
   readonly #active = new Map<string, ActiveRun>();
   #sweeper: ReturnType<typeof setInterval> | null = null;
   #scheduling = false;
+  #closing = false;
 
   constructor(
     private readonly config: Config,
@@ -165,6 +170,13 @@ export class RunManager {
     workflowId: string,
     given: Record<string, unknown>,
   ): Promise<WorkflowRun> {
+    if (this.#closing) {
+      throw new ApiError(
+        503,
+        "SHUTTING_DOWN",
+        "The server is shutting down; try again in a moment",
+      );
+    }
     const workflow = this.workflow(workflowId);
     const reason = this.#unavailableReason(workflow);
     if (reason) {
@@ -313,7 +325,7 @@ export class RunManager {
 
   /** Starts queued runs while global and per-group capacity allows. */
   #schedule() {
-    if (this.#scheduling) return;
+    if (this.#scheduling || this.#closing) return;
     this.#scheduling = true;
     try {
       const queued = this.store
@@ -342,11 +354,13 @@ export class RunManager {
           id: row.id,
           workflow,
           controller: new AbortController(),
+          provider: null,
+          done: Promise.resolve(),
         };
         this.#active.set(row.id, active);
-        this.#execute(active).finally(() => {
+        active.done = this.#execute(active).finally(() => {
           this.#active.delete(row.id);
-          this.#schedule();
+          if (!this.#closing) this.#schedule();
         });
       }
     } finally {
@@ -534,14 +548,19 @@ export class RunManager {
     const provider = this.providers.get(name);
     const workDir = path.join(runDir(this.config, runId), "work", step.id);
     await mkdir(workDir, { recursive: true });
-    const files = await provider.download({
-      params: withValues,
-      workDir,
-      services: this.services.urls(),
-      signal,
-      log: logLine,
-      progress,
-    });
+    active.provider = provider.id;
+    const files = await provider
+      .download({
+        params: withValues,
+        workDir,
+        services: this.services.urls(),
+        signal,
+        log: logLine,
+        progress,
+      })
+      .finally(() => {
+        active.provider = null;
+      });
     const rows: ArtifactRow[] = [];
     for (const file of files) {
       rows.push(
@@ -637,7 +656,38 @@ export class RunManager {
     return this.#active.size;
   }
 
+  /** Runs whose current step is a download by this plugin. */
+  usingProvider(providerId: string): { id: string; workflowName: string }[] {
+    return [...this.#active.values()]
+      .filter((active) => active.provider === providerId)
+      .map((active) => ({ id: active.id, workflowName: active.workflow.name }));
+  }
+
+  /**
+   * Stops taking runs, cancels the active ones and waits (up to
+   * `timeoutMs`) until they have recorded their cancellation, so a
+   * shutdown leaves no run marked as running.
+   */
+  async close(timeoutMs = 5000) {
+    this.#closing = true;
+    if (this.#sweeper) clearInterval(this.#sweeper);
+    const settled = [...this.#active.values()].map((active) => {
+      active.controller.abort();
+      return active.done;
+    });
+    if (settled.length === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.allSettled(settled),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+    clearTimeout(timer);
+  }
+
   dispose() {
+    this.#closing = true;
     if (this.#sweeper) clearInterval(this.#sweeper);
     for (const active of this.#active.values()) active.controller.abort();
   }

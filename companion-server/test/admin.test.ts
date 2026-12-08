@@ -151,7 +151,11 @@ describe("plugin management", () => {
       body: bytes,
     });
     expect(installed.status).toBe(201);
-    expect(((await installed.json()) as Json).source).toBe("installed");
+    expect((await installed.json()) as Json).toMatchObject({
+      source: "upload",
+      location: "installed",
+      removable: true,
+    });
     expect(
       existsSync(path.join(dataDir, "plugins", "echo", "plugin.json")),
     ).toBe(true);

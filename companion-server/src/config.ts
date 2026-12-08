@@ -33,6 +33,8 @@ export interface Config {
   pluginDataDir: string;
   /** Per-plugin settings and setting files, owned by the server. */
   pluginSettingsDir: string;
+  /** Replaced plugin versions kept for rollback (`<id>/<version>/`). */
+  pluginVersionsDir: string;
   /** Settings changed from the app; they override `config.toml`. */
   settingsFile: string;
   workflowsDir: string;
@@ -63,6 +65,10 @@ export interface Config {
     allowPluginInstall: boolean;
     pluginCallTimeoutMs: number;
     pluginDownloadTimeoutMs: number;
+    /** For GitHub's API (`GITHUB_TOKEN`); never settable from the app. */
+    githubToken: string | null;
+    /** Which plugin updates install on their own. */
+    autoUpdate: AutoUpdateMode;
   };
   tools: { python: string; ffmpeg: string; ffprobe: string };
   services: ServiceConfig[];
@@ -71,6 +77,9 @@ export interface Config {
 }
 
 export type Table = Record<string, unknown>;
+
+export type AutoUpdateMode = "off" | "patch" | "minor";
+export const AUTO_UPDATE_MODES: AutoUpdateMode[] = ["off", "patch", "minor"];
 
 /** `DATA_DIR`, or `~/.aonsoku-companion` outside Docker. */
 export function resolveDataDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -89,6 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     "plugins",
     "plugin-data",
     "plugin-settings",
+    "plugin-versions",
     "workflows",
   ]) {
     mkdirSync(path.join(configuredDataDir, dir), { recursive: true });
@@ -137,6 +147,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     bundledPluginsDir: path.join(PACKAGE_ROOT, "plugins"),
     pluginDataDir: path.join(dataDir, "plugin-data"),
     pluginSettingsDir: path.join(dataDir, "plugin-settings"),
+    pluginVersionsDir: path.join(dataDir, "plugin-versions"),
     settingsFile: path.join(dataDir, SETTINGS_FILE),
     workflowsDir: path.join(dataDir, "workflows"),
     presetsDir: path.join(PACKAGE_ROOT, "presets"),
@@ -196,6 +207,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ),
       pluginCallTimeoutMs: int(plugins.call_timeout_ms, 20_000),
       pluginDownloadTimeoutMs: int(plugins.download_timeout_ms, 30 * 60_000),
+      githubToken: env.GITHUB_TOKEN?.trim() || str(plugins.github_token),
+      autoUpdate: AUTO_UPDATE_MODES.includes(
+        plugins.auto_update as AutoUpdateMode,
+      )
+        ? (plugins.auto_update as AutoUpdateMode)
+        : "off",
     },
     tools: {
       python: env.PYTHON_BIN?.trim() || str(tools.python) || "python3",

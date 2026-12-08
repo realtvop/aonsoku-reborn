@@ -1,11 +1,23 @@
 import { existsSync, statSync } from "node:fs";
 import { chmod, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type Config, readOverlay, readToml, type Table } from "../config";
+import {
+  AUTO_UPDATE_MODES,
+  type Config,
+  readOverlay,
+  readToml,
+  type Table,
+} from "../config";
 import { invalidInput } from "../http/errors";
 import { randomToken } from "../util/ids";
 
-export type SettingType = "boolean" | "number" | "string" | "secret" | "path";
+export type SettingType =
+  | "boolean"
+  | "number"
+  | "string"
+  | "secret"
+  | "path"
+  | "select";
 
 export interface SettingField {
   /** Dotted key in `config.toml` / `settings.json`, e.g. `navidrome.url`. */
@@ -23,6 +35,8 @@ export interface SettingField {
   default?: boolean | number | string | null;
   min?: number;
   max?: number;
+  /** The values a `select` accepts. */
+  options?: string[];
 }
 
 /**
@@ -149,6 +163,15 @@ export const SETTING_FIELDS: SettingField[] = [
     min: 60_000,
     max: 6 * 60 * 60_000,
   },
+  {
+    // Which GitHub plugin updates install on their own: none, patch
+    // releases, or patch and minor releases. Pinned plugins never do.
+    key: "providers.plugins.auto_update",
+    type: "select",
+    group: "plugins",
+    default: "off",
+    options: AUTO_UPDATE_MODES,
+  },
 ];
 
 export type SettingSource = "env" | "app" | "file" | "default";
@@ -167,6 +190,7 @@ export interface SettingState {
   default: boolean | number | string | null;
   min: number | null;
   max: number | null;
+  options: string[] | null;
 }
 
 function getPath(source: Table, key: string): unknown {
@@ -243,6 +267,7 @@ export function describeSettings(
       default: field.type === "secret" ? null : (field.default ?? null),
       min: field.min ?? null,
       max: field.max ?? null,
+      options: field.options ?? null,
     };
   });
 }
@@ -278,6 +303,12 @@ function validate(field: SettingField, value: unknown): unknown {
         throw invalidInput(`${field.key} must be at most ${field.max}`);
       return rounded;
     }
+    case "select":
+      if (typeof value !== "string" || !field.options?.includes(value))
+        throw invalidInput(
+          `${field.key} must be one of ${field.options?.join(", ")}`,
+        );
+      return value;
     case "path": {
       if (typeof value !== "string")
         throw invalidInput(`${field.key} must be a path`);

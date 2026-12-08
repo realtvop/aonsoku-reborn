@@ -1,5 +1,7 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { GitHubClient } from "./admin/github";
+import { PluginManager } from "./admin/plugins";
 import type { AppContext } from "./app";
 import type { Config } from "./config";
 import { openDatabase } from "./db";
@@ -37,10 +39,26 @@ export function ensureToken(config: Config): string | null {
   return file;
 }
 
+export interface ContextOptions {
+  /** Timers, health loops, the folder watcher and update checks. */
+  background?: boolean;
+  reload?: () => Promise<void>;
+  /** Replaces `fetch` for GitHub (tests serve fixtures through it). */
+  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+  /** How long an update waits for a busy plugin (tests shorten it). */
+  busyWaitMs?: number;
+}
+
+export type Context = AppContext & {
+  dispose: () => void;
+  /** Cancels runs, waits for them to record it, then disposes. */
+  shutdown: (timeoutMs?: number) => Promise<void>;
+};
+
 export async function createContext(
   config: Config,
-  options: { background?: boolean; reload?: () => Promise<void> } = {},
-): Promise<AppContext & { dispose: () => void }> {
+  options: ContextOptions = {},
+): Promise<Context> {
   ensureToken(config);
   const db = openDatabase(config.dataDir);
   const store = new RunStore(db);
@@ -63,15 +81,34 @@ export async function createContext(
   );
   await runs.load();
   runs.recoverInterrupted();
+  const github = new GitHubClient(config.providers.githubToken, options.fetch);
+  const plugins = new PluginManager(
+    config,
+    providers,
+    github,
+    (id) => runs.usingProvider(id),
+    { busyWaitMs: options.busyWaitMs },
+  );
 
   if (options.background !== false) {
     services.startEager();
     providers.refreshHealth();
     providers.startHealthLoop();
+    providers.watch();
+    plugins.startBackground();
     runs.startSweeper();
     runs.sweepExpired();
     tags.available();
   }
+
+  const dispose = () => {
+    plugins.dispose();
+    runs.dispose();
+    providers.dispose();
+    services.dispose();
+    scanner.dispose();
+    db.close();
+  };
 
   return {
     config,
@@ -83,13 +120,13 @@ export async function createContext(
     tags,
     scanner,
     identity,
+    plugins,
     reload: options.reload,
-    dispose: () => {
-      runs.dispose();
-      providers.dispose();
-      services.dispose();
-      scanner.dispose();
-      db.close();
+    dispose,
+    shutdown: async (timeoutMs = 5000) => {
+      plugins.dispose();
+      await runs.close(timeoutMs);
+      dispose();
     },
   };
 }

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import type { PluginManager } from "./admin/plugins";
 import type { Config } from "./config";
 import { requireAuth } from "./http/auth";
 import { ApiError } from "./http/errors";
@@ -31,6 +32,7 @@ export interface AppContext {
   tags: TagService;
   scanner: NavidromeScanner;
   identity: NavidromeIdentityVerifier;
+  plugins: PluginManager;
   /** Rebuilds the server from the saved settings (absent in tests). */
   reload?: () => Promise<void>;
 }

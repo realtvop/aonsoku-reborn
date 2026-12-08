@@ -34,6 +34,10 @@ export function capabilityRoutes(ctx: AppContext) {
         coordination: { enabled: false, protocolVersion: 1 },
       },
       navidrome: { scanConfigured: ctx.scanner.configured },
+      // Plugins with an update from GitHub, so clients can show a badge.
+      admin: authenticated
+        ? { pluginUpdates: ctx.plugins.updateCount }
+        : undefined,
       providers: authenticated
         ? ctx.providers.list().map((provider) => ({
             ...provider,

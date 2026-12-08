@@ -15,6 +15,13 @@ export type ErrorCode =
   | "UPSTREAM_ERROR"
   | "RANGE_NOT_SATISFIABLE"
   | "TIMEOUT"
+  | "RATE_LIMITED"
+  | "PAYLOAD_TOO_LARGE"
+  | "INCOMPATIBLE_PLUGIN"
+  | "INTEGRITY_MISMATCH"
+  | "PLUGIN_BUSY"
+  | "INSTALL_DISABLED"
+  | "SHUTTING_DOWN"
   | "INTERNAL";
 
 export class ApiError extends Error {

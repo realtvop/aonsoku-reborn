@@ -1,16 +1,19 @@
 import { mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Subprocess } from "bun";
+import { parseRepo, repoSlug } from "../admin/github";
 import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
 import { assertInside, isInside } from "../util/paths";
 import { baseChildEnv, killProcessGroup } from "../util/process";
+import { PLUGIN_PROTOCOL_VERSION, SERVER_VERSION } from "../version";
 import {
   type PluginActionSpec,
   type PluginSettingSpec,
   parseActionSpecs,
   parseSettingSpecs,
 } from "./plugin-settings";
+import { isValidRange, satisfies } from "./semver";
 import type {
   DownloadContext,
   DownloadedFile,
@@ -43,6 +46,12 @@ export interface PluginManifest {
   actions: PluginActionSpec[];
   /** Host environment variables the plugin asks for (e.g. `YTDLP_BIN`). */
   env: string[];
+  /** `owner/name` on GitHub, where releases of this plugin are published. */
+  repository: string | null;
+  /** Server versions the plugin runs on, e.g. `>=0.2.0`. */
+  engines: { companion: string | null };
+  /** The stdio protocol the plugin speaks (default 1). */
+  protocolVersion: number;
 }
 
 /** Variables a plugin can never receive, whatever its manifest says. */
@@ -81,6 +90,34 @@ export function parseManifest(raw: unknown): PluginManifest {
   const services = Array.isArray(value.requiresServices)
     ? value.requiresServices.filter((s): s is string => typeof s === "string")
     : [];
+  let repository: string | null = null;
+  if (value.repository !== undefined && value.repository !== null) {
+    const repo =
+      typeof value.repository === "string" ? parseRepo(value.repository) : null;
+    if (!repo || repo.tag)
+      throw new Error('manifest.repository must be "owner/name" on GitHub');
+    repository = repoSlug(repo);
+  }
+  const engines = (value.engines ?? {}) as Record<string, unknown>;
+  if (typeof engines !== "object" || Array.isArray(engines))
+    throw new Error("manifest.engines must be an object");
+  const companion = engines.companion;
+  if (
+    companion !== undefined &&
+    (typeof companion !== "string" || !isValidRange(companion.trim()))
+  ) {
+    throw new Error(
+      'manifest.engines.companion must be a version range such as ">=0.2.0"',
+    );
+  }
+  const protocolVersion = value.protocolVersion ?? 1;
+  if (
+    typeof protocolVersion !== "number" ||
+    !Number.isInteger(protocolVersion) ||
+    protocolVersion < 1
+  ) {
+    throw new Error("manifest.protocolVersion must be a positive integer");
+  }
   return {
     id,
     name: typeof value.name === "string" ? value.name : id,
@@ -103,7 +140,27 @@ export function parseManifest(raw: unknown): PluginManifest {
     settings: parseSettingSpecs(value.settings),
     actions: parseActionSpecs(value.actions),
     env,
+    repository,
+    engines: {
+      companion: typeof companion === "string" ? companion.trim() : null,
+    },
+    protocolVersion,
   };
+}
+
+/**
+ * Why this server cannot run the plugin, or null when it can: the plugin
+ * needs another server version or speaks another protocol.
+ */
+export function incompatibility(manifest: PluginManifest): string | null {
+  if (manifest.protocolVersion !== PLUGIN_PROTOCOL_VERSION) {
+    return `${manifest.name} speaks plugin protocol ${manifest.protocolVersion}; this server speaks ${PLUGIN_PROTOCOL_VERSION}`;
+  }
+  const range = manifest.engines.companion;
+  if (range && !satisfies(SERVER_VERSION, range)) {
+    return `${manifest.name} needs Companion Server ${range}; this server is ${SERVER_VERSION}`;
+  }
+  return null;
 }
 
 interface Pending {
@@ -125,7 +182,7 @@ export interface PluginHostOptions {
   /** Where the manifest's `env` names are read; defaults to process.env. */
   env?: NodeJS.ProcessEnv;
   /** `bundled` plugins ship with the server; `installed` ones do not. */
-  source?: "bundled" | "installed";
+  location?: "bundled" | "installed";
   /** Consecutive failures before the circuit opens. */
   failureThreshold?: number;
   cooldownMs?: number;
@@ -163,6 +220,11 @@ export class PluginProvider implements Provider {
     return this.options.dataDir ?? path.join(this.dir, "data");
   }
 
+  /** Calls waiting for a reply; an update waits until this is zero. */
+  get pendingCalls() {
+    return this.#pending.size;
+  }
+
   info(): ProviderInfo {
     return {
       id: this.id,
@@ -172,7 +234,7 @@ export class PluginProvider implements Provider {
       supportsDownload: this.manifest.capabilities.download,
       requiresServices: this.manifest.requiresServices,
       status: Date.now() < this.#openUntil ? "unavailable" : this.#status,
-      kind: this.options.source === "bundled" ? "bundled" : "plugin",
+      kind: this.options.location === "bundled" ? "bundled" : "plugin",
       message: this.#message,
     };
   }
@@ -268,6 +330,22 @@ export class PluginProvider implements Provider {
       this.#pending.delete(id);
     }
     if (child) killProcessGroup(child.pid);
+  }
+
+  /**
+   * Starts the plugin and asks for its health. Returns why the process
+   * failed (crash, timeout), or null when it answered, even with an error.
+   */
+  async probe(): Promise<string | null> {
+    try {
+      await this.call("health", {}, { timeoutMs: 10_000 });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "UPSTREAM_ERROR")
+        return null;
+      return errorMessage(error);
+    }
+    await this.refreshHealth();
+    return null;
   }
 
   /** Runs one of the manifest's actions, e.g. "check sign-in". */
@@ -669,18 +747,34 @@ export interface PluginEntry {
   /** Canonical plugin directory. */
   dir: string;
   manifest: PluginManifest;
+  /** The parsed manifest as JSON, to notice changes on a rescan. */
+  fingerprint: string;
 }
 
 /** Reads `<dir>/plugin.json`. */
 export async function readPluginDir(dir: string): Promise<PluginManifest> {
-  return parseManifest(
-    JSON.parse(await readFile(path.join(dir, "plugin.json"), "utf8")),
-  );
+  let text: string;
+  try {
+    text = await readFile(path.join(dir, "plugin.json"), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT")
+      throw new Error("the folder has no plugin.json");
+    throw error;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`plugin.json is not valid JSON (${errorMessage(error)})`);
+  }
+  return parseManifest(raw);
 }
 
 /**
- * Reads every `${pluginsDir}/<dir>/plugin.json`. A broken manifest skips
- * that folder only; a repeated id keeps the first folder (sorted by name).
+ * Reads every `${pluginsDir}/<dir>/plugin.json`. A broken or incompatible
+ * manifest skips that folder only; a repeated id keeps the first folder
+ * (sorted by name). Hidden folders (staging) and folders starting with `_`
+ * (such as `_template`) are not plugins.
  */
 export async function scanPlugins(pluginsDir: string): Promise<{
   entries: PluginEntry[];
@@ -691,7 +785,12 @@ export async function scanPlugins(pluginsDir: string): Promise<{
   let names: string[] = [];
   try {
     names = (await readdir(pluginsDir, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .filter(
+        (entry) =>
+          entry.isDirectory() &&
+          !entry.name.startsWith(".") &&
+          !entry.name.startsWith("_"),
+      )
       .map((entry) => entry.name)
       .sort();
   } catch {
@@ -704,8 +803,15 @@ export async function scanPlugins(pluginsDir: string): Promise<{
       const manifest = await readPluginDir(dir);
       if (seen.has(manifest.id))
         throw new Error(`duplicate provider id ${manifest.id}`);
+      const reason = incompatibility(manifest);
+      if (reason) throw new Error(reason);
       seen.add(manifest.id);
-      entries.push({ name, dir: await realpath(dir), manifest });
+      entries.push({
+        name,
+        dir: await realpath(dir),
+        manifest,
+        fingerprint: JSON.stringify(manifest),
+      });
     } catch (error) {
       errors.push({ dir: name, error: errorMessage(error) });
       log.warn(`skipping plugin ${name}/: ${errorMessage(error)}`);
