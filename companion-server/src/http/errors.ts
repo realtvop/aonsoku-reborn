@@ -1,0 +1,53 @@
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+
+export type ErrorCode =
+  | "INVALID_INPUT"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "MODULE_DISABLED"
+  | "READ_ONLY"
+  | "PROVIDER_UNAVAILABLE"
+  | "SERVICE_UNAVAILABLE"
+  | "SHELL_STEPS_DISABLED"
+  | "TAGS_UNAVAILABLE"
+  | "UPSTREAM_ERROR"
+  | "RANGE_NOT_SATISFIABLE"
+  | "TIMEOUT"
+  | "INTERNAL";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: ContentfulStatusCode,
+    readonly code: ErrorCode,
+    message: string,
+    readonly details: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+
+  toBody() {
+    return {
+      error: { code: this.code, message: this.message, details: this.details },
+    };
+  }
+}
+
+export const invalidInput = (
+  message: string,
+  details: Record<string, unknown> = {},
+) => new ApiError(400, "INVALID_INPUT", message, details);
+
+export const notFound = (message: string) =>
+  new ApiError(404, "NOT_FOUND", message);
+
+export const conflict = (
+  message: string,
+  details: Record<string, unknown> = {},
+) => new ApiError(409, "CONFLICT", message, details);
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
