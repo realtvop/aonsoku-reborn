@@ -1,252 +1,597 @@
-# Handoff: Companion Server admin, plugins and the yt-dlp example plugin
+# Handoff: finish the Companion Server and its clients (production-ready)
 
-For the Claude session that finishes this work. Read `AGENTS.md` and
-`docs/architecture/companion-server.md` first; this file says what is done,
-what is left, and the rules for finishing it.
+This is for the Claude session that takes over this work. Read `AGENTS.md`
+and `docs/architecture/companion-server.md` first. Then read the
+`docs/architecture/*.md` file for each area you touch, as `AGENTS.md`
+requires.
 
-## Rules for this handoff
+## The goal
 
-- **Co-author:** every commit you make ends with this trailer, on its own
-  line after a blank line:
+The owner (realtvop) wants the Companion Server **production-ready, highly
+complete and comfortable to use**, not just working. Concretely:
+
+1. **Plugin system:** a new plugin can be plugged in right away. Plugins can
+   be installed and updated from **GitHub repositories, with real version
+   management** (install a chosen version, see and apply updates, roll
+   back). A plugin can also simply be **dropped into the plugins folder by
+   hand**.
+2. **Web and Electron:** a polished app, in `src/` (shared by both).
+3. **iOS, iPadOS and macOS:** the same features in the native app (`ios/`).
+   The macOS target shares the iOS screens.
+4. **Do not touch Android** (`android/`, `native/sdk-kotlin`, the Kotlin
+   codegen output). Android comes later.
+
+Work until every "Definition of done" item below is true. When a choice is
+not settled here, choose what a careful product engineer would choose,
+write the choice down in the architecture docs, and keep going. Ask the
+owner only when you are blocked on something only they can decide.
+
+## Rules
+
+- **Co-author:** every commit ends with this trailer, after a blank line:
 
   ```
   Co-authored-by: realtvop <realtvop@realtvop.top>
   ```
 
-- **Commit messages:** `<type>(<scope>): <subject>`, lowercase imperative, no
-  trailing period. The types are feat, fix, refactor, test, chore, i18n and
-  docs (docs is used in this repo's history). Use the scope `companion`.
+- **Commit messages:** `<type>(<scope>): <subject>`, lowercase imperative,
+  no trailing period. The types are feat, fix, refactor, test, chore, i18n
+  and docs. Scopes: `companion`, `ios`, `docker`, `ci`.
 - **Small commits:** commit each solved problem right away. Stage files by
   name; never `git add -A` or `git add .`.
-- **Every commit builds on its own.** Run `bunx tsc --noEmit` in
-  `companion-server/`, and check the web app with the command below.
-- **Do not push.** The owner (realtvop) pushes and opens the PR. PR titles
-  and descriptions are in English.
-- Work on the branch `feat/companion-server` in the main checkout, not in a
-  worktree. The owner also commits on this branch: never rewrite or reset
-  commits you did not make.
-- **Never run `tsc -b`.** It writes about 160 `.js`/`.d.ts` files into `src/`.
-  Type-check the web app with:
-  `pnpm exec tsc -p tsconfig.web.json --noEmit --composite false`.
-  On this branch that already reports 79 errors in unrelated files, so
-  filter the output with `grep -i companion`.
+- **Every commit builds on its own.**
+- **Do not push**, and do not open PRs. The owner does that. PR text is in
+  English.
+- Branch `feat/companion-server`, in the main checkout (no worktrees). The
+  owner commits on this branch too, so never reset, rebase or amend commits
+  you did not make.
+- **Never run `tsc -b`.** It writes about 160 `.js`/`.d.ts` files into
+  `src/`. Type-check the web app with
+  `pnpm exec tsc -p tsconfig.web.json --noEmit --composite false`. On this
+  branch that already reports 79 errors in unrelated files, so filter the
+  output with `grep -i companion`, and make sure the count does not grow.
 - Run Biome only on the files you touch
   (`npx biome check --write <files>`). On whole folders it reformats
   unrelated files.
-- Tests never reach the internet. The bundled yt-dlp plugin reads
-  `YTDLP_BIN` from the config's environment, and the tests point it at a
-  missing binary.
-- The disk is nearly full. Run `df -h /` before builds and delete only
-  build output you created. `dist/` and `out/` are gitignored.
+- **Tests never reach the internet.** Mock `fetch` for GitHub. The bundled
+  yt-dlp plugin reads `YTDLP_BIN` from the config's environment, and the
+  tests point it at a missing binary.
+- **Test policy** (from `AGENTS.md`): test stable contracts and invariants
+  only: the API contract, path and archive safety, credential secrecy,
+  version selection, migrations, parsers. Do not add UI or store tests.
+- The disk is nearly full. Run `df -h /` before builds and delete only build
+  output you created.
+- **Simulator audio** plays through the Mac's speakers, and the in-app volume
+  cannot mute it. Do silent checks first. Before any playback test, ask the
+  owner to silence the Mac.
 
-## What this work is
+## Where things stand
 
-The owner asked for three things:
+Everything below is committed on `feat/companion-server`; `git log` shows
+it all.
 
-- A Companion Server settings page in the app: change server settings,
-  manage plugins, and install plugins from the app.
-- yt-dlp as an **example project** for plugins.
-- A settings menu for yt-dlp, for example signing in to YouTube.
+**Server (`companion-server/`)**
+- Discovery, workflows/runs and the library file manager.
+- The admin API (`/v1/admin/*`) for server settings and plugins.
+- Plugin install from `.tar.gz`, with settings, actions and env pass-through.
+- yt-dlp as a bundled plugin.
+- 55 passing tests.
 
-## Done (commits on `feat/companion-server`)
+**Web and Electron (`src/`)**
+- Pages: Discovery, Runs, run detail, Files.
+- The isolated preview player.
+- Settings → Companion Server: connection, server settings and plugins.
 
-| Commit | What |
-|---|---|
-| `ed23f8d3` | Plugin manifests gain `version`, `description`, `homepage`, `settings`, `actions` and `env`. `PluginSettingsStore` (`src/providers/plugin-settings.ts`) keeps the values. |
-| `2b3cf3c0` | yt-dlp is no longer built in. It is a bundled plugin, `companion-server/plugins/yt-dlp/`. The registry loads both bundled and installed plugins. |
-| `fcada4b9` | `/v1/admin/*` API (`src/routes/admin.ts`, `src/admin/settings.ts`, `src/admin/plugins.ts`), plus the in-process reload in `src/index.ts`. |
-| `1b5d84f9` | `test/admin.test.ts`: archive path safety, install/replace/remove, secrets never returned, env locks. |
-| `496f9c1c` | English and Chinese strings (`companion.admin.*`, `companion.plugins.*`). |
-| `b7f8a42f` | App types and queries (`useCompanionAdminSettings`, `useCompanionPlugins`, `useCompanionAdminMutations`). |
-| `52c3435c` | Settings → Companion Server now has two new sections, "Server settings" and "Plugins" (`server-settings.tsx`, `plugins.tsx`, `plugin-settings-form.tsx`). |
+**iOS and macOS:** nothing yet.
 
-Results at `52c3435c`:
+**Never checked:**
+- the Docker build;
+- `pnpm run build` and `pnpm run electron:build` after the admin work;
+- any UI by hand.
 
-- Server (`companion-server/`): `bun test` passes 55 of 55; `bunx tsc --noEmit` is clean; Biome is clean.
-- Web app: the type check reports no Companion errors.
-- yt-dlp plugin: answered `initialize`, `health` and `action` correctly over stdio.
+### How the current plugin system works
 
-Not run yet: `pnpm run build`, `pnpm run electron:build`, the Docker build, and any check of the UI by hand.
+**Layout**
+- Bundled plugins live in `companion-server/plugins/<id>/`; installed and
+  hand-placed plugins in `${DATA_DIR}/plugins/<dir>/`.
+- An installed plugin with the same id as a bundled one replaces it
+  (`overridesBundled`). Removing it brings the bundled one back.
+- Data: `${DATA_DIR}/plugin-data/<id>/` (`AONSOKU_PLUGIN_DATA_DIR`).
+- Settings: values in `${DATA_DIR}/plugin-settings/<id>.json` (0600);
+  `file` settings in `${DATA_DIR}/plugin-settings/<id>/<key>`.
+- Turned-off plugins: `${DATA_DIR}/plugin-state.json`.
 
-### How it works
+**The manifest (`plugin.json`)**
+- Fields: `id`, `name`, `version`, `description`, `homepage`, `command`,
+  `capabilities`, `requiresServices`, `recommendedWorkflowId`,
+  `callTimeoutMs`, `env`, `settings` (types `string`, `secret`, `text`,
+  `boolean`, `number`, `select`, `file`) and `actions`.
+- Parsers: `parseManifest` in `src/providers/plugin.ts`;
+  `parseSettingSpecs` / `parseActionSpecs` in
+  `src/providers/plugin-settings.ts`.
 
-**Plugin layout**
+**The protocol**
+- One JSON object per line over stdio. `initialize` carries `settings` and
+  gets no reply.
+- Methods: `health`, `search`, `preview`, `artwork`, `download`, `action`.
+  `cancel` is a notification.
+- During a call the plugin may send `log` and `progress`.
+- Saving settings restarts the plugin.
 
-- Bundled plugins live in `companion-server/plugins/<id>/`. Installed plugins live in `${DATA_DIR}/plugins/<id>/`.
-- An installed plugin with the same id as a bundled one replaces it (`overridesBundled`). Removing it brings the bundled one back, with the same settings.
-- Plugin data moved to `${DATA_DIR}/plugin-data/<id>/` (`AONSOKU_PLUGIN_DATA_DIR`). Bundled code may be read-only in Docker.
-- Settings are owned by the server:
-  - values in `${DATA_DIR}/plugin-settings/<id>.json` (mode 0600);
-  - `file` settings in `${DATA_DIR}/plugin-settings/<id>/<key>`.
-- Turned-off plugins are listed in `${DATA_DIR}/plugin-state.json`.
+**Fault isolation**
+- Calls time out; a crash restarts the plugin on the next call.
+- Three failures in a row open a circuit breaker for 60 s.
+- Paths a plugin returns must stay inside its own folders.
 
-**Plugin settings and actions**
+**Install**
+- `Bun.Archive` unpacks the upload; it does not extract links.
+- Limits: 100 MB for the archive, 256 MB unpacked, 5000 files.
+- `safeEntryName` rejects `..`, absolute paths, backslashes and NUL.
+- The archive goes into a staging folder, then is renamed into place.
+- `?replace=true` updates an installed plugin; without it the server
+  answers 409.
+- `ALLOW_PLUGIN_INSTALL` turns install off. The app can never change it.
 
-- Settings reach the plugin in the `initialize` params (`settings`). A `file` setting arrives as an absolute path.
-- Saving settings restarts that plugin, which rejects its calls in flight.
-- Actions are buttons in the app. Each one calls the plugin's `action` method with `{ action }`, and the plugin answers `{ ok, message }`.
-- Manifest `env` lists host environment variables the plugin may receive. `COMPANION_TOKEN`, `NAVIDROME_*`, `ALLOWED_IDENTITY_ORIGINS`, `DATA_DIR` and `MUSIC_DIR` are never passed.
-
-**Installing a plugin**
-
-- The upload is a `.tar.gz` or `.tar` (no zip). It is read with `Bun.Archive`, which does not extract links.
-- Size limits: 100 MB for the archive, 256 MB unpacked, 5000 files.
-- Entry names are checked by `safeEntryName`: no `..`, no absolute paths, no backslashes or NUL.
-- `plugin.json` must be at the archive root or inside its single top-level folder.
-- The archive is unpacked into `plugins/.install-*`, then renamed into place.
-- `?replace=true` updates an installed plugin. Without it, a second install answers 409 with `details.id`.
-- `ALLOW_PLUGIN_INSTALL` / `[providers.plugins] allow_install` turns install off (default on). The app can never change this switch.
+**Security choices to keep**
+- The app can change only the settings allowlisted in `SETTING_FIELDS`
+  (`src/admin/settings.ts`).
+- Tokens, shell steps, the plugin-install switch, CORS, identity origins,
+  host and port stay in `config.toml` / the environment.
+- Plugins never receive `COMPANION_TOKEN`, `NAVIDROME_*`,
+  `ALLOWED_IDENTITY_ORIGINS`, `DATA_DIR` or `MUSIC_DIR`.
+- yt-dlp's command and arguments come **only** from `YTDLP_BIN` /
+  `YTDLP_ARGS`. yt-dlp's `--exec` runs commands, so never add a free-form
+  arguments setting.
+- Secrets and files are never sent back to clients.
 
 **Server settings**
+- `${DATA_DIR}/settings.json` overrides `config.toml`; the environment
+  overrides both.
+- `POST /v1/admin/reload` rebuilds the server in the same process. It
+  refuses while runs are active, unless the body has `force: true`.
 
-- `${DATA_DIR}/settings.json` (mode 0600) sits between `config.toml` and the environment. Order of precedence: env > settings.json > config.toml > default.
-- Only the allowlist in `SETTING_FIELDS` can be changed:
-  - modules;
-  - music folder, read-only, naming template;
-  - parallel runs and retention;
-  - Navidrome address, user, password and scan delay;
-  - search timeout and preview cache;
-  - plugin timeouts.
-- These stay in `config.toml` / env, because changing them could widen someone's access: tokens, shell steps, plugin install, CORS, identity origins, host and port.
-- A field set by an environment variable shows as locked.
-- Saving does not apply the change. `POST /v1/admin/reload` rebuilds the server context in the same process:
-  - It answers 409 `RUNS_ACTIVE` while runs are in progress, unless the body has `force: true`.
-  - If the rebuild fails, the process exits so Docker's restart policy restarts it.
+## Workstream A: plugin system and GitHub version management (server)
 
-**The yt-dlp plugin** (`plugins/yt-dlp/`)
+Design that fits what exists. Change details if you find a better fit, and
+write the result in the docs.
 
-- `src/protocol.ts` is a dependency-free runtime that plugin authors can copy. `src/main.ts` holds the handlers.
-- Settings:
-  - `cookies` (file): YouTube sign-in through an exported cookies.txt. yt-dlp's YouTube OAuth login no longer works.
-  - `proxy` (secret, validated as a proxy URL).
-  - `sponsorblock` (boolean): cuts non-music sections.
-- Action `check_sign_in`: fetches one entry of the YouTube watch history.
-- `YTDLP_BIN` and `YTDLP_ARGS` come **only from the environment**. yt-dlp's `--exec` and similar options run commands, so a free-form arguments or command setting would let the app run commands on the server. Do not add one.
+### Sources
 
-## Left to do, in order
+Every plugin has a `source`:
+- `bundled` (ships with the server);
+- `github` (installed from a GitHub repository);
+- `upload` (installed from an archive);
+- `manual` (a folder the operator placed by hand).
 
-### 1. The example plugin's README
+Keep the provenance in a server-owned file, `${DATA_DIR}/plugin-sources.json`,
+not inside the plugin folder, which an update replaces. A folder in
+`plugins/` with no entry there is `manual`.
 
-Write `companion-server/plugins/yt-dlp/README.md`, a guide for plugin authors that uses yt-dlp as the example. Cover:
+### Hand-placed plugins
 
-- **Folder layout** and the manifest fields:
-  - `id`, `name`, `version`, `description`, `homepage`, `command`, `capabilities`, `requiresServices`, `recommendedWorkflowId`, `callTimeoutMs`, `env`;
-  - `settings` with every field type: `string`, `secret`, `text`, `boolean`, `number`, `select` (needs `options`), `file` (with `maxBytes`, default 1 MiB, at most 8 MiB);
-  - `actions`.
-  - The parser is `parseManifest` in `src/providers/plugin.ts` and `parseSettingSpecs` in `src/providers/plugin-settings.ts`. Describe what they accept, not more.
-- **The protocol:**
-  - one JSON object per line on stdin and stdout;
-  - `initialize`, which gets no reply and carries `settings`;
-  - `health`, `search`, `preview`, `artwork`, `download`, `action`;
-  - the `cancel` notification;
-  - `log` and `progress` notifications during a call;
-  - error replies `{ id, error: { code, message } }`;
-  - stdout is for protocol messages only; log to stderr.
-  - The section "Providers & Plugins" in `companion-server.md` has the method shapes.
-- **How settings arrive:** a `file` setting arrives as a path. Saving settings restarts the plugin.
-- **Packaging:** `tar -czf my-plugin.tar.gz my-plugin`, then upload in the app. A relative `./run`-style `command[0]` is made executable on install.
-- **Trying a plugin by hand:** pipe requests into the process, as in this example (it needs no network):
+- **Rescan:** `POST /v1/admin/plugins/rescan`. Also watch `plugins/` with
+  `fs.watch`, debounced (about 2 s), and ignore the `.install-*` / `.old-*`
+  staging folders. A new folder then appears without a restart, and a
+  changed manifest reloads.
+- **Errors:** a broken manifest must show in the app with the folder name
+  and a readable reason. This already exists as `pluginErrors`; keep it
+  useful.
+
+### Manifest additions
+
+- `repository: "owner/name"`, so a manual or uploaded plugin can be linked
+  to GitHub for updates.
+- `engines: { "companion": ">=0.2.0" }` and `protocolVersion: 1`.
+  - Refuse to install or load an incompatible plugin, with a clear message.
+  - Use `Bun.semver.satisfies` / `Bun.semver.order`.
+  - Make `SERVER_VERSION` come from `package.json` and bump it to `0.2.0`.
+- `version` must be valid semver (`Bun.semver`) for `github` installs.
+- Publish a **JSON Schema** for `plugin.json`
+  (`companion-server/plugin.schema.json`), and reference it from the
+  yt-dlp manifest with `$schema`.
+
+### Installing from GitHub
+
+`POST /v1/admin/plugins/github`, body
+`{ repo: "owner/name" | URL, version?: "latest" | "<tag>", prerelease?: boolean }`.
+
+**Finding the release**
+- Use the GitHub REST API: `GET /repos/{owner}/{repo}/releases`, with
+  pagination as needed.
+- "latest" means the newest non-draft release, skipping prereleases unless
+  `prerelease` is true.
+- Accept `owner/name`, `https://github.com/owner/name`, and URLs with
+  `/releases/tag/<tag>`.
+
+**Choosing the archive**
+- Prefer a release asset named `*.tar.gz` / `*.tgz`.
+  - If there are several, prefer one whose name contains the plugin id or
+    `plugin`.
+  - Use the asset's `browser_download_url`, following redirects.
+- Otherwise use the release's `tarball_url`, GitHub's source tarball, which
+  has a single top-level folder. `pluginRoot` already handles that. Allow
+  an optional `subdir` in the request for monorepos.
+
+**Integrity**
+- If the asset has a `digest` (`sha256:…`, which GitHub provides for
+  release assets), verify it.
+- Otherwise, if the release has a `SHA256SUMS` or `<asset>.sha256` asset,
+  verify against that.
+- Record the sha256 either way. On a mismatch, refuse the install.
+
+**Checks**
+- The manifest `id` must match the existing plugin when updating.
+- `version` must equal the release tag, with or without a leading `v`.
+  Warn rather than refuse if they differ.
+
+**Authentication and limits**
+- An optional `GITHUB_TOKEN` (env or `[providers.plugins] github_token` in
+  `config.toml`; never settable from the app) raises rate limits and allows
+  private repos.
+- Send `User-Agent: aonsoku-companion/<version>`. Use `If-None-Match` ETags
+  and cache release lists (about 1 h).
+- Map GitHub errors to readable messages: 404 (repo or release not found)
+  and 403 / 429 (rate limited, with when it resets).
+
+**Download safety**
+- Only `https:` to github.com, api.github.com, codeload.github.com and
+  objects.githubusercontent.com (the release asset CDN).
+- Keep the 100 MB limit. Stream to a temporary file, not into memory.
+
+### Versions and updates
+
+- `GET /v1/admin/plugins/:id/versions`: the releases for a GitHub-linked
+  plugin (tag, name, published date, prerelease, notes in markdown,
+  whether it is installed).
+- `GET /v1/admin/plugins/updates?refresh=true`: checks every GitHub-linked
+  plugin.
+  - Also run a background check every 6 h.
+  - Expose `update: { latest, publishedAt, notes }` in each plugin's view,
+    and a count in `/v1/capabilities` (e.g. `admin.pluginUpdates`), so
+    clients can show a badge.
+- `POST /v1/admin/plugins/:id/update`, body `{ version? }`: installs that
+  release, or the latest one.
+- **Keep the previous version** for rollback:
+  - Move the replaced folder to `${DATA_DIR}/plugin-versions/<id>/<version>/`
+    and keep the last 2.
+  - `POST /v1/admin/plugins/:id/rollback`, body `{ version }`, swaps it back.
+  - Settings and data are kept across update and rollback. A setting that
+    disappears from the new manifest is ignored, not deleted.
+- **Pinning:** `PATCH /v1/admin/plugins/:id`, body `{ pinned: true }`. A
+  pinned plugin is never auto-updated and is skipped by "update all".
+- **Auto-update:** an optional server setting,
+  `providers.plugins.auto_update`: off / patch / minor. The default is
+  **off**. Add it to `SETTING_FIELDS`; it is safe to change from the app.
+- An update that fails (download, checks, compatibility) leaves the old
+  version running and untouched.
+- Downloads of running runs use the plugin process. An update or restart
+  restarts the plugin, which kills those calls. So by default:
+  - an update waits until the plugin has no calls in flight, up to a
+    timeout;
+  - an update with `force` restarts the plugin right away;
+  - the app says which runs would be affected.
+
+### Developer experience ("plug in a new plugin right away")
+
+- **A template:** `companion-server/plugins/_template/`, or a
+  `bun run plugin:new <id>` script in `companion-server/package.json`. It
+  contains:
+  - `plugin.json` (with `$schema`);
+  - a copied `src/protocol.ts`;
+  - a minimal `src/main.ts`;
+  - a `README.md`;
+  - a GitHub Actions workflow that, on a tag, packs `<id>-<version>.tar.gz`
+    with `SHA256SUMS` and creates a release.
+  - The scanner must skip folders starting with `_`, which it does not do
+    yet.
+- **Packing:** `bun run plugin:pack <dir>` makes the `.tar.gz` and its
+  sha256.
+- **Running a plugin by hand:** `bun run plugin:run <dir> <method> [json]`
+  starts a plugin, sends `initialize`, then one call, and prints the
+  replies.
+- **`companion-server/plugins/yt-dlp/README.md`:** the guide for plugin
+  authors, using yt-dlp as the example. Cover:
+  - the layout and the manifest reference (point to the schema);
+  - the protocol: every method, the notifications, error replies, and that
+    stdout is for protocol messages only;
+  - how settings arrive (a `file` setting arrives as a path; saving
+    restarts the plugin) and how actions work;
+  - packaging and publishing on GitHub releases, and how versions are
+    matched;
+  - how to try a plugin by hand;
+  - the security model.
+  - Also link it from `docs/architecture/companion-server.md`.
+
+### Tests (no network)
+
+- GitHub repo and URL parsing.
+- Release and asset selection, including prerelease, `subdir` and
+  `tarball_url`.
+- Digest and SHA256SUMS verification, including a mismatch.
+- Compatibility (`engines`).
+- Update and rollback keeping settings.
+- Rescan of a hand-placed folder.
+- The `_template` folder is skipped.
+
+Use a fake `fetch` that serves fixture JSON and archives.
+
+## Workstream B: production hardening (server)
+
+- **Versioning:** `SERVER_VERSION` from `package.json`; `/health` returns it.
+- **Shutdown:** on SIGTERM, stop accepting runs, cancel running runs
+  cleanly (they become `cancelled`/interrupted, as today), stop plugins and
+  services, then exit within about 10 s.
+- **Auth:** throttle repeated failed tokens per IP (e.g. exponential delay
+  after 10 failures a minute). Never log tokens; logs already redact
+  `?token=`, so keep it that way for the new routes.
+- **Database:** confirm migrations are idempotent and versioned
+  (`PRAGMA user_version` in `src/db.ts`). Add the new provenance data as a
+  file or a migration, not ad hoc.
+- **Docker:**
+  - Add a `HEALTHCHECK` using `/health`.
+  - Check that `/data` permissions work with PUID/PGID for the new folders
+    (`plugin-data`, `plugin-settings`, `plugin-versions`).
+  - Document a restart policy (`unless-stopped`) in the compose file, since
+    a failed reload exits on purpose.
+  - Update the comment that still mentions `cookies/`.
+- **CI:** add `.github/workflows/companion-server.yml`. On changes under
+  `companion-server/`:
+  - `bun install --frozen-lockfile`, `bun test`, `bunx tsc --noEmit`;
+  - Biome on that folder;
+  - `docker build` of both targets, without pushing.
+  - `publish-docker.yml` builds only the main app. Propose, but do not
+    enable without the owner, a job that publishes the Companion image.
+- **Limits and timeouts:** check every route that reads a body for a size
+  limit, and every outbound call for a timeout.
+- **Errors:** every error response has `{ error: { code, message, details } }`
+  and a readable `message`. Error codes the clients act on are documented.
+
+## Workstream C: Web and Electron polish (`src/`)
+
+**Plugins UI** in Settings → Companion Server:
+- An "Add plugin" menu with three entries:
+  - **From GitHub:** a dialog with a repo field, a release list with notes
+    (rendered markdown, which the app already has a renderer for, or plain
+    text), a prerelease toggle and Install.
+  - **Upload archive.**
+  - **Rescan folder.**
+- Per plugin:
+  - source badge (Bundled / GitHub `owner/name` / Uploaded / Folder);
+  - installed version;
+  - an "Update to x.y.z" button with the release notes;
+  - a version menu (install a chosen version, roll back);
+  - pin and unpin.
+- "Check for updates" and "Update all". An update badge on the Companion
+  settings entry when updates exist.
+
+**Make the whole Companion flow smooth.** Go through it as a user:
+connect → search → preview → download → review → import → find it in
+Navidrome. Fix every rough edge:
+- loading skeletons rather than spinners where lists load;
+- empty states that say what to do next;
+- error messages a person can act on (map server error codes);
+- no layout jumps;
+- keyboard (Enter submits, Esc closes);
+- focus management in dialogs;
+- phone layouts (`/mobile/settings?page=companion` and the Companion pages);
+- long names and paths truncate with tooltips;
+- every string translated in `en.json` and `zh-Hans.json`.
+- The run page should notify (toast) when a run you started finishes or
+  needs review, even if you navigated away. Consider a small Companion
+  observer in `src/app/observers/`.
+
+**Rules from `docs/architecture/web-electron.md`:**
+- `ROUTES` constants only.
+- No live-location reads inside `KeepAliveOutlet` pages.
+- Electron persistence through `src/store/native-storage.ts`.
+- The preview player stays isolated from main playback: no queue,
+  scrobbling, media session or coordination.
+
+## Workstream D: iOS, iPadOS and macOS (`ios/`)
+
+Read `docs/architecture/apple-ui.md`, `apple-services.md` and
+`apple-mac.md` first. They hold rules that are easy to break.
+
+### Architecture decision
+
+Write a **native Swift Companion client in AonsokuKit**. Do not add a
+unified-core domain. Reasons:
+- the Companion API is a separate, versioned HTTP contract;
+- it needs streaming (SSE) and multipart upload;
+- Android is out of scope, so a core domain would gain nothing yet.
+
+Record this decision in `apple-services.md`. If you find a strong reason to
+do it in the core instead, stop and ask the owner.
+
+### AonsokuKit
+
+Add a `Companion/` folder:
+- `CompanionClient`:
+  - URLSession, `Authorization: Bearer`;
+  - Codable types mirroring `src/companion/types.ts`;
+  - typed errors mapped from `{ error: { code } }`;
+  - an SSE reader for `/v1/runs/:id/events`, with reconnect;
+  - multipart upload for plugin archives.
+- `CompanionStore` (`@Perceptible`), created by `AppModel`. It holds the
+  connection, capabilities, discovery, runs, files and admin state.
+- **The token lives in the Keychain** (`KeychainManager`), the URL in
+  preferences.
+- On macOS, follow `StorageLayout`; never write the Electron app's data
+  folder.
+
+Respect `PlatformBoundaryTests`: no UIKit, AppKit or MediaPlayer outside
+`Platform/`. Views never construct clients; they read stores through
+`WithPerceptionTracking`.
+
+### Preview player
+
+- Its own `AVPlayer` in AonsokuKit.
+- Starting a preview pauses main playback through `PlayerStore` /
+  `AudioService`.
+- Never touch `MPNowPlayingInfoCenter`, the remote command center,
+  scrobbling, history or coordination.
+- Stops on error, on end, and when leaving the screen.
+- Media and artwork URLs carry `?token=`. Never log them, and never put
+  them in anything that is persisted.
+
+### Screens (`ios/Aonsoku/Features/Companion/`)
+
+The same set as the web:
+- **Discovery:** search, type/provider chips, preview, download with the
+  workflow form.
+- **Runs** and **run detail:**
+  - live steps and logs;
+  - review staged tracks (select, edit tags, duplicate policy, import).
+- **Files:** browse, filter, preview, edit tags and `.lrc`, move/rename,
+  move to trash, scan Navidrome.
+- **Settings → Companion Server:**
+  - connection and status;
+  - server settings with locks;
+  - save, then apply, with the runs-in-progress confirmation;
+  - plugins: list, on/off, settings form for every setting type (`file`
+    uses `fileImporter`, e.g. for cookies.txt), actions, restart, remove;
+  - install from GitHub with versions and release notes;
+  - updates, rollback, pin;
+  - archive upload with `fileImporter`.
+
+### Navigation
+
+- iPad and Mac sidebar: a "Discovery" item after Home, shown only when a
+  Companion Server is configured.
+- iPhone: a row on the Library page, as on the web's phone layout.
+- Keep the iPad/Mac sidebar order rules in `apple-ui.md`.
+
+### Apple rules (from `AGENTS.md`)
+
+- Screens never branch on platform; close API gaps with the `app`-prefixed
+  modifiers in `Compatibility/`.
+- Use `ThemeColor`, `displayFont` and `ThemedForm` tokens.
+- iOS-only files in shared folders need a Mac `membershipExceptions` entry
+  in `project.pbxproj`.
+- Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs.
+
+### Strings
+
+Native Apple strings are in `ios/native-locales/*.json`. Add at least `en`
+and the Chinese locale the app uses. `node scripts/check-ios-strings.mjs`
+must pass.
+
+### Tests
+
+Only a decoding test of the Companion API contract: Codable against fixture
+JSON taken from real server responses. Put the fixtures where the server
+tests can also check that they still match.
+
+### Verify
+
+```bash
+pnpm --filter @aonsoku/core run build:core
+cd ios/AonsokuKit && swift test
+xcodebuild -project ios/Aonsoku.xcodeproj -scheme Aonsoku \
+  -destination 'generic/platform=iOS Simulator' build
+xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
+  -destination 'platform=macOS' -skipMacroValidation \
+  CODE_SIGNING_ALLOWED=NO build
+node scripts/check-ios-strings.mjs
+```
+
+Run `build:core` first; `bash scripts/build-ios-tailscale.sh` once if SPM
+resolution needs it. Check the screens in the simulator against a locally
+running Companion Server (`bun src/index.ts` in `companion-server/`; the
+simulator reaches it at `localhost`). Do silent checks only, unless the
+owner has silenced the Mac.
+
+## Workstream E: documentation
+
+Keep the docs current in the same commits as the changes, or right after:
+- `docs/architecture/companion-server.md`:
+  - decision 4: no built-in provider; yt-dlp is a bundled plugin and the
+    reference example;
+  - the admin API, every route with request and response shapes;
+  - configuration (`settings.json` overlay and precedence,
+    `ALLOW_PLUGIN_INSTALL`, `GITHUB_TOKEN`, auto-update; `[providers.yt-dlp]`
+    and `cookies/` are gone);
+  - providers and plugins (sources, manifest with schema, GitHub versions,
+    rollback, pinning, rescan and watch, the template and scripts);
+  - Docker (`COPY plugins`, the `/data` layout, the health check, the
+    restart policy);
+  - Web & Electron client;
+  - a new **iOS & macOS client** section.
+- `docs/architecture/apple-services.md` and `apple-ui.md`: the Companion
+  client, store, preview player and screens.
+- `docs/architecture/commands.md`: the new `plugin:*` scripts and the
+  Companion CI workflow.
+- `AGENTS.md`: only the map lines (`companion-server/plugins/`, the iOS
+  Companion feature) and the routing table if needed. Keep it short.
+- Delete this handoff file in the last commit, once everything in it is done
+  or recorded in the architecture docs.
+
+## Definition of done
+
+**Server**
+- `bun test` passes and covers the new invariants; `bunx tsc --noEmit` and
+  Biome are clean.
+- A plugin can be:
+  - installed from a public GitHub repo (latest and a chosen version);
+  - updated, rolled back and pinned;
+  - installed by upload;
+  - dropped into `plugins/`, where it appears within seconds.
+  - A broken plugin shows a clear error and never affects others.
+- Every update leaves the old version running when anything fails.
+- The Docker image (both targets) builds, passes its health check, and runs
+  the bundled yt-dlp plugin with `YTDLP_ARGS` from the image.
+- A real yt-dlp search, preview and download works through the server. Run
+  it once by hand; it reaches the network.
+
+**Web and Electron**
+- `pnpm run lint`, `pnpm run build` and `pnpm run electron:build` pass.
+- The flow from connecting to importing a track is smooth on desktop and
+  phone widths.
+- The plugin UI covers every server feature above.
+
+**iOS and macOS**
+- Both schemes build; `swift test` passes; the strings check passes.
+- Every Companion screen works in the simulator against a local server.
+- The preview player is isolated.
+
+**Docs**
+- Current; this handoff file is removed.
+
+**Your final report** must list:
+- what was verified, with the commands;
+- what was not, and why;
+- what the owner should check by hand: real devices, the Mac app with an
+  Electron install, a real GitHub plugin repo, and Docker on their server.
+
+## Useful facts
+
+**Server**
+- Entry: `companion-server/src/index.ts`. The context is built in
+  `src/bootstrap.ts`; routes are mounted in `src/app.ts`.
+- `ProviderRegistry` (`src/providers/registry.ts`): `plugins()`,
+  `plugin(id)`, `setEnabled`, `restart`, `reloadPlugins`, and `settings`
+  (the settings store). `register()` adds code providers, for tests only.
+- Install and remove: `src/admin/plugins.ts`. They run one at a time
+  through `exclusive()`.
+- Settings allowlist: `src/admin/settings.ts`.
+
+**Web**
+- Client: `src/companion/client.ts`. It sends the bearer token, and a
+  `FormData` body is passed through without a JSON content type.
+- Queries: `src/queries/companion.ts`. Types: `src/companion/types.ts`.
+- The settings UI is in `src/app/components/settings/pages/companion/`;
+  `companionErrorMessage` is exported from its `index.tsx`.
+- Pages are in `src/app/pages/companion/`.
+
+**yt-dlp plugin** (`companion-server/plugins/yt-dlp/`)
+- `src/protocol.ts` is a dependency-free runtime that authors can copy.
+- Settings: `cookies` (file, YouTube sign-in; YouTube OAuth no longer
+  works), `proxy` (secret), `sponsorblock` (boolean).
+- Action: `check_sign_in`.
+- To try it by hand, with no network:
 
   ```
   printf '%s\n' \
     '{"id":0,"method":"initialize","params":{"protocolVersion":1,"dataDir":"/tmp","settings":{}}}' \
     '{"id":1,"method":"health","params":{}}' | bun src/main.ts
   ```
-
-- **Security:** a plugin runs code as the server user. Explain why yt-dlp keeps its command and arguments in the environment.
-
-Commit it as `docs(companion): ...`.
-
-### 2. Architecture docs
-
-Update `docs/architecture/companion-server.md` (also read the "Keeping documentation current" section of `AGENTS.md`):
-
-- **Decision 4 and the overview:** there is no built-in provider any more. yt-dlp is a bundled plugin and the reference example.
-- **New "Admin API" subsection** under the REST contract, for every `/v1/admin/*` route:
-  - `GET` and `PATCH /settings`, `POST /reload`;
-  - `GET` and `POST /plugins`;
-  - `PATCH /plugins/:id`, `PUT /plugins/:id/settings`;
-  - `POST /plugins/:id/restart`, `POST /plugins/:id/actions/:actionId`;
-  - `DELETE /plugins/:id`.
-  - Give the request and response shapes from `src/routes/admin.ts`, and list what the app can never change.
-- **Configuration:**
-  - the `settings.json` overlay and its order of precedence;
-  - `ALLOW_PLUGIN_INSTALL`;
-  - `[providers.yt-dlp]` and the `cookies/` folder are gone;
-  - `YTDLP_BIN` / `YTDLP_ARGS` now go to the plugin through its manifest `env`.
-- **Providers & Plugins:**
-  - bundled vs installed plugins and overrides;
-  - the new manifest fields;
-  - where data and settings live;
-  - the install rules;
-  - restart on settings change;
-  - the `action` method.
-- **Docker:**
-  - The image now has `COPY plugins ./plugins`.
-  - The `/data` layout gains `settings.json`, `plugin-data/`, `plugin-settings/` and `plugin-state.json`, and loses `cookies/`.
-- **Web & Electron Client:** Settings → Companion Server now has two more sections, "Server settings" (save, then "Apply now", with a confirmation when runs are in progress) and "Plugins".
-- Update `docs/architecture/commands.md` if a Companion command changed. It shouldn't have.
-- Update `AGENTS.md` only if its map changes. `companion-server/plugins/` is new, so add half a line to the repo map entry.
-
-### 3. Small leftovers
-
-- `docker-compose.companion.yml` still mentions `cookies/` in a comment (around line 20). Replace it, and show an `ALLOW_PLUGIN_INSTALL` example in the same comment block.
-- These strings are no longer used; remove them from `en.json` and `zh-Hans.json`:
-  - `companion.settings.modules` and `companion.settings.providers`;
-  - `companion.module.*` and `companion.status.enabled` / `disabled`, unless a search shows they are still used.
-  - `server-settings.tsx` uses `companion.status.enabled` / `disabled`, so check with `grep -rn` before removing anything.
-- In the plugin settings form, saving restarts the plugin, which fails its calls in flight, including downloads of running runs. Add a short note under the Save button, or a confirmation when runs are active. Optional.
-
-### 4. Verification
-
-Run these, and report any failure with its output:
-
-```bash
-(cd companion-server && bun test && bunx tsc --noEmit)
-pnpm run lint
-pnpm run build
-pnpm run electron:build
-```
-
-If the Docker daemon is running:
-
-```bash
-docker build --target full -t aonsoku-companion companion-server
-```
-
-Then start the image with a data folder and check:
-
-- `GET /v1/admin/plugins` lists yt-dlp as `bundled` and `healthy`.
-- The plugin received `YTDLP_ARGS` (its health message shows the version).
-
-If Docker is not running, say so. Do not report the image as checked.
-
-Then try one real yt-dlp search and preview through the server. This is not a test; it reaches the network:
-
-1. Start the server with `bun src/index.ts`. Run it in the background and stop it afterwards.
-2. Read the token from `~/.aonsoku-companion/token`.
-3. Call `GET /v1/discovery/search?q=...`.
-
-### 5. What the owner checks by hand
-
-List these in your final message as unchecked:
-
-- **Settings → Companion Server, Server settings:**
-  - edit and save a value, then "Apply now";
-  - the confirmation when a run is in progress;
-  - a value set by an environment variable shows locked.
-- **Plugins:**
-  - install a `.tar.gz` and replace it (the 409 confirmation);
-  - turn a plugin off and on, restart it, remove it.
-- **yt-dlp settings:**
-  - upload a cookies.txt, then "Check YouTube sign-in";
-  - the proxy as a secret (shows "Saved");
-  - SponsorBlock on for a download.
-- The phone settings page (`/mobile/settings?page=companion`) shows the same sections.
-
-## Useful facts
-
-- Server entry: `companion-server/src/index.ts`. The context is built in `src/bootstrap.ts`, and the routes are mounted in `src/app.ts`.
-- `ProviderRegistry` (`src/providers/registry.ts`): `plugins()`, `plugin(id)`, `setEnabled`, `restart`, `reloadPlugins`, and `settings` (the settings store). `register()` adds code providers, for tests only.
-- The app client in `src/companion/client.ts` sends the bearer token. A `FormData` body is passed through without a JSON content type.
-- The settings UI is in `src/app/components/settings/pages/companion/`. `companionErrorMessage` is exported from its `index.tsx`.
