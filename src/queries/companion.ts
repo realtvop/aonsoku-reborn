@@ -4,6 +4,10 @@ import {
   type CompanionGitHubInstall,
   type CompanionScalar,
   type CompanionTrackMetadata,
+  type CompanionWorkflowContent,
+  type CompanionWorkflowDocument,
+  type CompanionWorkflowFileList,
+  type CompanionWorkflowSource,
   companionApi,
   isActiveRun,
 } from "@aonsoku/core/companion-shared";
@@ -460,4 +464,164 @@ export function useCompanionAdminMutations() {
     runPluginAction,
     removePlugin,
   };
+}
+
+// --- Workflow files (`/v1/admin/workflows`) ---------------------------------
+
+/** Every preset and custom workflow file, with the step types editors offer. */
+export function useCompanionWorkflowFiles(enabled = true) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "admin-workflows"],
+    queryFn: ({ signal }) =>
+      companionFetch(companionApi.adminWorkflows(), { signal }),
+    enabled: Boolean(url) && enabled,
+  });
+}
+
+/** One file's text and parsed document; null while none is wanted. */
+export function useCompanionWorkflowFile(
+  target: { source: CompanionWorkflowSource; file: string } | null,
+) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "admin-workflow", target?.source, target?.file],
+    queryFn: ({ signal }) =>
+      companionFetch(
+        companionApi.adminWorkflow(
+          target?.source ?? "custom",
+          target?.file ?? "",
+        ),
+        { signal },
+      ),
+    enabled: Boolean(url && target),
+  });
+}
+
+/**
+ * The key of a check. The content goes in as JSON text: the query cache
+ * sorts object keys, and a reordered document must convert anew.
+ */
+function workflowCheckKey(
+  base: readonly unknown[],
+  content: CompanionWorkflowContent | null,
+  file: string | null,
+) {
+  return [
+    ...base,
+    "admin-workflow-check",
+    file,
+    content ? JSON.stringify(content) : null,
+  ];
+}
+
+/**
+ * Checks a workflow without saving it (null checks nothing). `file` is the
+ * custom file being edited, so its own id does not count as taken.
+ */
+export function useCompanionWorkflowCheck(
+  content: CompanionWorkflowContent | null,
+  file: string | null,
+) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: workflowCheckKey(base, content, file),
+    queryFn: ({ signal }) =>
+      companionFetch(
+        companionApi.validateWorkflow(content ?? { yaml: "" }, file),
+        { signal },
+      ),
+    enabled: Boolean(url && content),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+/**
+ * Converts a workflow between its YAML and its document (through the
+ * check, which answers with both), sharing the check's cache.
+ */
+export function useCompanionWorkflowConvert() {
+  const queryClient = useQueryClient();
+  const { base } = useCompanionKey();
+  return (content: CompanionWorkflowContent, file: string | null) =>
+    queryClient.fetchQuery({
+      queryKey: workflowCheckKey(base, content, file),
+      queryFn: ({ signal }) =>
+        companionFetch(companionApi.validateWorkflow(content, file), {
+          signal,
+        }),
+      staleTime: 30_000,
+      retry: false,
+    });
+}
+
+/** Saving and deleting custom workflow files. */
+export function useCompanionWorkflowMutations() {
+  const queryClient = useQueryClient();
+  const { base } = useCompanionKey();
+  const listKey = [...base, "admin-workflows"];
+  const changed = async () => {
+    // The Discover tab's list of workflows to run changes too.
+    queryClient.invalidateQueries({ queryKey: [...base, "workflows"] });
+    await queryClient.invalidateQueries({ queryKey: listKey });
+  };
+
+  const saveWorkflow = useMutation({
+    mutationFn: (input: {
+      file: string;
+      content: CompanionWorkflowContent;
+      force?: boolean;
+    }) =>
+      companionFetch(
+        companionApi.saveWorkflow(input.file, input.content, input.force),
+      ),
+    onSuccess: async (saved) => {
+      queryClient.setQueryData(
+        [...base, "admin-workflow", saved.source, saved.file],
+        saved,
+      );
+      // The list has the file at once, also if reading it again fails.
+      queryClient.setQueryData<CompanionWorkflowFileList>(listKey, (list) =>
+        list ? withFile(list, saved) : list,
+      );
+      await changed();
+    },
+  });
+
+  const deleteWorkflow = useMutation({
+    mutationFn: (input: { file: string; force?: boolean }) =>
+      companionFetch(companionApi.deleteWorkflow(input.file, input.force)),
+    onSuccess: async (_data, { file }) => {
+      queryClient.removeQueries({
+        queryKey: [...base, "admin-workflow", "custom", file],
+      });
+      await changed();
+    },
+  });
+
+  return { saveWorkflow, deleteWorkflow };
+}
+
+/** The list with a saved file in it (replaced, or added to the custom ones). */
+function withFile(
+  list: CompanionWorkflowFileList,
+  saved: CompanionWorkflowDocument,
+): CompanionWorkflowFileList {
+  const { yaml: _yaml, document: _document, ...view } = saved;
+  const same = (file: { source: string; file: string }) =>
+    file.source === view.source && file.file === view.file;
+  if (list.files.some(same)) {
+    return {
+      ...list,
+      files: list.files.map((file) => (same(file) ? view : file)),
+    };
+  }
+  const presets = list.files.filter((file) => file.source === "preset");
+  const custom = [
+    ...list.files.filter((file) => file.source !== "preset"),
+    view,
+  ].sort((a, b) => a.file.localeCompare(b.file));
+  return { ...list, files: [...presets, ...custom] };
 }

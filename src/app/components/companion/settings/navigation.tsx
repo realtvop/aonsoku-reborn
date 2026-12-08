@@ -1,12 +1,14 @@
 import {
   Activity,
   ChevronRight,
+  FilePlus2,
   type LucideIcon,
   Plug,
   Puzzle,
   SlidersHorizontal,
+  Workflow,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type CompanionSettingsAvailability,
@@ -16,15 +18,22 @@ import {
   PluginStatusDot,
   PluginUpdateMark,
 } from "@/app/components/companion/settings/plugin-status";
+import { NewWorkflowDialog } from "@/app/components/companion/settings/workflow-dialogs";
+import {
+  WorkflowFileMark,
+  WorkflowSourceIcon,
+  workflowFileLabel,
+} from "@/app/components/companion/settings/workflow-status";
 import { CompanionUpdatesBadge } from "@/app/components/companion/updates-badge";
-import type { CompanionPlugin } from "@/companion/types";
+import type { CompanionPlugin, CompanionWorkflowFile } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import {
   type CompanionSettingsSection,
+  type CompanionWorkflowTarget,
   useCompanionSettingsStore,
 } from "@/store/companion-settings.store";
 
-type TopSection = Exclude<CompanionSettingsSection, "plugin">;
+type TopSection = Exclude<CompanionSettingsSection, "plugin" | "workflow">;
 
 const ENTRIES: { section: TopSection; icon: LucideIcon; labelKey: string }[] = [
   {
@@ -42,6 +51,11 @@ const ENTRIES: { section: TopSection; icon: LucideIcon; labelKey: string }[] = [
     icon: SlidersHorizontal,
     labelKey: "companion.admin.title",
   },
+  {
+    section: "workflows",
+    icon: Workflow,
+    labelKey: "companion.workflows.title",
+  },
   { section: "plugins", icon: Puzzle, labelKey: "companion.plugins.title" },
 ];
 
@@ -56,12 +70,16 @@ interface NavigationProps {
   current: CompanionSettingsSection | null;
   pluginId: string | null;
   plugins: readonly CompanionPlugin[];
+  /** The file the workflow page shows. */
+  workflow: CompanionWorkflowTarget | null;
+  workflows: readonly CompanionWorkflowFile[];
 }
 
 /** Opens a page from the navigation, at its top. */
 function useSelect() {
   const open = useCompanionSettingsStore((state) => state.open);
   const openPlugin = useCompanionSettingsStore((state) => state.openPlugin);
+  const openWorkflow = useCompanionSettingsStore((state) => state.openWorkflow);
   return {
     section: (section: CompanionSettingsSection) => {
       open(section);
@@ -69,6 +87,10 @@ function useSelect() {
     },
     plugin: (id: string) => {
       openPlugin(id);
+      window.scrollTo(0, 0);
+    },
+    workflow: (file: CompanionWorkflowFile) => {
+      openWorkflow({ source: file.source, file: file.file });
       window.scrollTo(0, 0);
     },
   };
@@ -85,20 +107,35 @@ const entryClass = cn(
   "[&>svg]:size-4 [&>svg]:shrink-0",
 );
 
+/** Whether the workflow page shows this file. */
+const showsWorkflow = (
+  target: CompanionWorkflowTarget | null,
+  file: CompanionWorkflowFile,
+) =>
+  target !== null &&
+  target.newId === undefined &&
+  target.source === file.source &&
+  target.file === file.file;
+
 /**
  * The Settings tab's pages from `md` up: General, Connection, Server
- * settings and Plugins, with each installed plugin under Plugins. Pages
- * that need a working connection are disabled without one.
+ * settings, Workflows and Plugins, with each workflow file under Workflows
+ * and each installed plugin under Plugins. Pages that need a working
+ * connection are disabled without one.
  */
 export function CompanionSettingsNavigation({
   availability,
   current,
   pluginId,
   plugins,
+  workflow,
+  workflows,
 }: NavigationProps) {
   const { t } = useTranslation();
   const select = useSelect();
+  const [creating, setCreating] = useState(false);
   const pluginsAvailable = sectionAvailable("plugins", availability);
+  const workflowsAvailable = sectionAvailable("workflows", availability);
   const unavailableHint = t("companion.settings.needsConnection");
 
   return (
@@ -106,7 +143,12 @@ export function CompanionSettingsNavigation({
       <ul className="flex flex-col gap-1">
         {ENTRIES.map((entry) => {
           const available = sectionAvailable(entry.section, availability);
-          const active = current === entry.section;
+          // A new workflow, not saved yet, has no entry of its own.
+          const active =
+            current === entry.section ||
+            (entry.section === "workflows" &&
+              current === "workflow" &&
+              workflow?.newId !== undefined);
           return (
             <li key={entry.section}>
               <button
@@ -124,6 +166,60 @@ export function CompanionSettingsNavigation({
                 </span>
                 {entry.section === "plugins" && <CompanionUpdatesBadge />}
               </button>
+              {entry.section === "workflows" && (
+                <ul className="ml-3.5 mt-1 flex min-w-0 flex-col gap-1 border-l px-2.5 py-0.5">
+                  {workflows.map((file) => {
+                    const selected =
+                      current === "workflow" && showsWorkflow(workflow, file);
+                    const label = workflowFileLabel(file);
+                    return (
+                      <li key={`${file.source}/${file.file}`}>
+                        <button
+                          type="button"
+                          className={cn(entryClass, "h-7 px-2")}
+                          data-active={selected}
+                          aria-current={selected ? "page" : undefined}
+                          aria-disabled={!workflowsAvailable || undefined}
+                          title={
+                            workflowsAvailable ? file.file : unavailableHint
+                          }
+                          onClick={() =>
+                            workflowsAvailable && select.workflow(file)
+                          }
+                        >
+                          <WorkflowSourceIcon source={file.source} />
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1 truncate",
+                              !file.active && "text-muted-foreground",
+                            )}
+                          >
+                            {label}
+                          </span>
+                          <WorkflowFileMark file={file} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                  <li>
+                    <button
+                      type="button"
+                      className={cn(
+                        entryClass,
+                        "h-7 px-2 text-muted-foreground",
+                      )}
+                      aria-disabled={!workflowsAvailable || undefined}
+                      title={workflowsAvailable ? undefined : unavailableHint}
+                      onClick={() => workflowsAvailable && setCreating(true)}
+                    >
+                      <FilePlus2 />
+                      <span className="min-w-0 flex-1 truncate">
+                        {t("companion.workflows.new")}
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              )}
               {entry.section === "plugins" && plugins.length > 0 && (
                 <ul className="ml-3.5 mt-1 flex min-w-0 flex-col gap-1 border-l px-2.5 py-0.5">
                   {plugins.map((plugin) => {
@@ -159,21 +255,36 @@ export function CompanionSettingsNavigation({
           );
         })}
       </ul>
+      <NewWorkflowDialog
+        open={creating}
+        onOpenChange={setCreating}
+        files={workflows}
+      />
     </nav>
   );
 }
 
+/** Manage labels for the phones' first row of a group. */
+const LIST_LABELS: Partial<Record<TopSection, string>> = {
+  plugins: "companion.plugins.manage",
+  workflows: "companion.workflows.manage",
+};
+
 /**
- * The phones' list of the same pages, plugins grouped under Plugins; a
- * page opens over it with a way back.
+ * The phones' list of the same pages, workflow files grouped under
+ * Workflows and plugins under Plugins; a page opens over it with a way
+ * back.
  */
 export function CompanionSettingsList({
   availability,
   plugins,
-}: Omit<NavigationProps, "current" | "pluginId">) {
+  workflows,
+}: Omit<NavigationProps, "current" | "pluginId" | "workflow">) {
   const { t } = useTranslation();
   const select = useSelect();
+  const [creating, setCreating] = useState(false);
   const pluginsAvailable = sectionAvailable("plugins", availability);
+  const workflowsAvailable = sectionAvailable("workflows", availability);
   const unavailableHint = t("companion.settings.needsConnection");
   const row = (section: TopSection) => {
     const entry = ENTRIES.find((item) => item.section === section);
@@ -182,9 +293,7 @@ export function CompanionSettingsList({
     return (
       <ListRow
         icon={<entry.icon className="size-5 text-muted-foreground" />}
-        label={t(
-          section === "plugins" ? "companion.plugins.manage" : entry.labelKey,
-        )}
+        label={t(LIST_LABELS[section] ?? entry.labelKey)}
         hint={available ? undefined : unavailableHint}
         disabled={!available}
         trailing={section === "plugins" && <CompanionUpdatesBadge />}
@@ -200,6 +309,35 @@ export function CompanionSettingsList({
         {row("connection")}
         {row("server")}
       </ul>
+      <h2 className="mb-1.5 mt-6 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {t("companion.workflows.title")}
+      </h2>
+      <ul className="overflow-hidden rounded-lg border">
+        {row("workflows")}
+        {workflows.map((file) => (
+          <ListRow
+            key={`${file.source}/${file.file}`}
+            inset
+            icon={<WorkflowSourceIcon source={file.source} />}
+            label={workflowFileLabel(file)}
+            disabled={!workflowsAvailable}
+            trailing={<WorkflowFileMark file={file} />}
+            onClick={() => select.workflow(file)}
+          />
+        ))}
+        <ListRow
+          inset
+          icon={<FilePlus2 className="size-4 text-muted-foreground" />}
+          label={t("companion.workflows.new")}
+          disabled={!workflowsAvailable}
+          onClick={() => setCreating(true)}
+        />
+      </ul>
+      <NewWorkflowDialog
+        open={creating}
+        onOpenChange={setCreating}
+        files={workflows}
+      />
       <h2 className="mb-1.5 mt-6 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {t("companion.plugins.title")}
       </h2>
@@ -235,7 +373,7 @@ function ListRow({
   hint?: string;
   trailing?: ReactNode;
   disabled: boolean;
-  /** A plugin, indented under Plugins. */
+  /** A plugin or workflow file, indented under its group. */
   inset?: boolean;
   onClick: () => void;
 }) {

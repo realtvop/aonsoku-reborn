@@ -17,6 +17,7 @@ const MESSAGES: Record<string, string> = {
   INTEGRITY_MISMATCH: "companion.error.integrity",
   SHELL_STEPS_DISABLED: "companion.error.shellSteps",
   TAGS_UNAVAILABLE: "companion.error.tagsUnavailable",
+  WORKFLOW_ID_TAKEN: "companion.error.workflowIdTaken",
 };
 
 function formatTime(iso: unknown) {
@@ -52,6 +53,23 @@ export function companionErrorMessage(error: unknown, t: Translate): string {
         ? t("companion.error.pluginBusyRuns", { count: runs.length })
         : t("companion.error.pluginBusy");
     }
+    case "INVALID_WORKFLOW": {
+      const message = t("companion.error.invalidWorkflow", {
+        message: error.message,
+      });
+      const line = workflowLineLabel(
+        error.details.line,
+        error.details.column,
+        t,
+      );
+      return line ? `${message} (${line})` : message;
+    }
+    case "WORKFLOW_BUSY": {
+      const runs = workflowBusyRuns(error) ?? [];
+      return runs.length > 0
+        ? t("companion.workflows.inUse", { count: runs.length })
+        : t("companion.error.workflowBusy");
+    }
     case "INCOMPATIBLE_PLUGIN":
       return t("companion.error.incompatible", { reason: error.message });
     case "CONFLICT":
@@ -77,6 +95,51 @@ export function busyRuns(
   return Array.isArray(runs)
     ? runs.filter(
         (run): run is { id: string; workflowName: string } =>
+          typeof run?.id === "string" && typeof run?.workflowName === "string",
+      )
+    : [];
+}
+
+/**
+ * The message for a failed workflow request. `READ_ONLY` there means a
+ * built-in preset, not the music folder.
+ */
+export function workflowErrorMessage(error: unknown, t: Translate): string {
+  if (error instanceof CompanionError && error.code === "READ_ONLY") {
+    return t("companion.error.presetReadOnly");
+  }
+  return companionErrorMessage(error, t);
+}
+
+/** "Line 4" or "Line 4, column 2"; null without a line. */
+export function workflowLineLabel(
+  line: unknown,
+  column: unknown,
+  t: Translate,
+): string | null {
+  if (typeof line !== "number") return null;
+  return typeof column === "number"
+    ? t("companion.workflows.lineColumn", { line, column })
+    : t("companion.workflows.line", { line });
+}
+
+export interface WorkflowBusyRun {
+  id: string;
+  workflowName: string;
+}
+
+/**
+ * The queued or running runs a workflow change would affect, from a
+ * `WORKFLOW_BUSY` error; null for any other error.
+ */
+export function workflowBusyRuns(error: unknown): WorkflowBusyRun[] | null {
+  if (!(error instanceof CompanionError) || error.code !== "WORKFLOW_BUSY") {
+    return null;
+  }
+  const runs = error.details.runs;
+  return Array.isArray(runs)
+    ? runs.filter(
+        (run): run is WorkflowBusyRun =>
           typeof run?.id === "string" && typeof run?.workflowName === "string",
       )
     : [];

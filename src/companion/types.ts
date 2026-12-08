@@ -43,6 +43,14 @@ export {
   type CompanionSettingType,
   type CompanionStepStatus as StepStatus,
   type CompanionUpdateAll,
+  type CompanionWorkflowContent,
+  type CompanionWorkflowDocument,
+  type CompanionWorkflowFile,
+  type CompanionWorkflowFileList,
+  type CompanionWorkflowProblem,
+  type CompanionWorkflowSource,
+  type CompanionWorkflowStepType,
+  type CompanionWorkflowValidation,
 } from "@aonsoku/core/companion-shared";
 
 export type DiscoveryType = CompanionDiscoveryType;

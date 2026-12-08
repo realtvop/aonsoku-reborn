@@ -18,30 +18,39 @@ import { CompanionPluginPage } from "@/app/components/companion/settings/plugin-
 import { CompanionPlugins } from "@/app/components/companion/settings/plugins";
 import { SectionHeader } from "@/app/components/companion/settings/section-header";
 import { CompanionServerSettings } from "@/app/components/companion/settings/server-settings";
+import { WorkflowConfirmDialog } from "@/app/components/companion/settings/workflow-dialogs";
+import { CompanionWorkflowPage } from "@/app/components/companion/settings/workflow-page";
+import { CompanionWorkflows } from "@/app/components/companion/settings/workflows";
 import { Button } from "@/app/components/ui/button";
 import { useIsMobile } from "@/app/hooks/use-mobile";
 import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionPlugin } from "@/companion/types";
-import { useCompanionPlugins } from "@/queries/companion";
+import {
+  useCompanionPlugins,
+  useCompanionWorkflowFiles,
+} from "@/queries/companion";
 import {
   type CompanionSettingsSection,
+  type CompanionWorkflowTarget,
   useCompanionSettingsStore,
 } from "@/store/companion-settings.store";
 
 /**
  * Discovery's Settings tab. Without a server it is only the connection
  * form. With one, it has pages: General (status, modules, providers,
- * services), Connection, Server settings, Plugins and a page per plugin.
- * From `md` up a navigation sits on the left; phones list the pages and
- * open one over the list. The page is kept in
- * `useCompanionSettingsStore`, not in the route, because `KeepAliveOutlet`
- * caches the tab by its route.
+ * services), Connection, Server settings, Workflows and an editor per
+ * workflow file, Plugins and a page per plugin. From `md` up a navigation
+ * sits on the left; phones list the pages and open one over the list. The
+ * page is kept in `useCompanionSettingsStore`, not in the route, because
+ * `KeepAliveOutlet` caches the tab by its route.
  */
 export function CompanionSettings() {
   const availability = useCompanionSettingsAvailability();
   const isMobile = useIsMobile();
   const section = useCompanionSettingsStore((state) => state.section);
   const pluginId = useCompanionSettingsStore((state) => state.pluginId);
+  const workflow = useCompanionSettingsStore((state) => state.workflow);
+  const dirty = useCompanionSettingsStore((state) => state.dirty);
   const open = useCompanionSettingsStore((state) => state.open);
   // The navigation's plugin entries. Without a working connection the
   // last list stays, disabled.
@@ -60,12 +69,33 @@ export function CompanionSettings() {
     if (pluginGone) open("plugins");
   }, [pluginGone, open]);
 
+  // The same for workflow files: the navigation's entries, and a saved file
+  // that is gone falls back to Workflows unless it has unsaved changes
+  // (saving writes it again).
+  const workflowList = useCompanionWorkflowFiles(availability === "ready");
+  const workflows = workflowList.data?.files ?? [];
+  const workflowGone =
+    section === "workflow" &&
+    workflow !== null &&
+    workflow.newId === undefined &&
+    workflowList.data !== undefined &&
+    !workflows.some(
+      (file) => file.source === workflow.source && file.file === workflow.file,
+    );
+  useEffect(() => {
+    if (workflowGone && !dirty) open("workflows");
+  }, [workflowGone, dirty, open]);
+
   if (availability === "none") return <CompanionConnection first />;
 
   if (isMobile) {
     if (!section) {
       return (
-        <CompanionSettingsList availability={availability} plugins={plugins} />
+        <CompanionSettingsList
+          availability={availability}
+          plugins={plugins}
+          workflows={workflows}
+        />
       );
     }
     return (
@@ -76,7 +106,9 @@ export function CompanionSettings() {
           availability={availability}
           plugin={plugin}
           pluginError={pluginList.error}
+          workflow={workflow}
         />
+        <LeaveDialog />
       </div>
     );
   }
@@ -90,6 +122,8 @@ export function CompanionSettings() {
           current={current}
           pluginId={pluginId}
           plugins={plugins}
+          workflow={workflow}
+          workflows={workflows}
         />
       </aside>
       <div className="min-w-0 flex-1">
@@ -98,9 +132,32 @@ export function CompanionSettings() {
           availability={availability}
           plugin={plugin}
           pluginError={pluginList.error}
+          workflow={workflow}
         />
       </div>
+      <LeaveDialog />
     </div>
+  );
+}
+
+/** Asks before another page replaces a workflow with unsaved changes. */
+function LeaveDialog() {
+  const { t } = useTranslation();
+  const leaving = useCompanionSettingsStore((state) => state.leaving !== null);
+  const confirmLeave = useCompanionSettingsStore((state) => state.confirmLeave);
+  const cancelLeave = useCompanionSettingsStore((state) => state.cancelLeave);
+  return (
+    <WorkflowConfirmDialog
+      open={leaving}
+      onOpenChange={(value) => !value && cancelLeave()}
+      title={t("companion.workflows.unsaved")}
+      confirmLabel={t("companion.workflows.discard")}
+      destructive
+      onConfirm={() => {
+        confirmLeave();
+        window.scrollTo(0, 0);
+      }}
+    />
   );
 }
 
@@ -129,17 +186,21 @@ function SectionContent({
   availability,
   plugin,
   pluginError,
+  workflow,
 }: {
   section: CompanionSettingsSection;
   availability: CompanionSettingsAvailability;
   plugin: CompanionPlugin | undefined;
   pluginError: unknown;
+  workflow: CompanionWorkflowTarget | null;
 }) {
   const { t } = useTranslation();
   const title =
     section === "plugin"
       ? (plugin?.name ?? t("companion.plugins.title"))
-      : t(sectionLabelKey(section));
+      : section === "workflow"
+        ? (workflow?.file ?? t("companion.workflows.title"))
+        : t(sectionLabelKey(section));
 
   if (!sectionAvailable(section, availability)) {
     return availability === "checking" ? (
@@ -163,6 +224,16 @@ function SectionContent({
           />
           <CompanionServerSettings />
         </div>
+      );
+    case "workflows":
+      return <CompanionWorkflows title={title} />;
+    case "workflow":
+      if (!workflow) return <CompanionWorkflows title={title} />;
+      return (
+        <CompanionWorkflowPage
+          key={`${workflow.source}/${workflow.file}/${workflow.newId ?? ""}`}
+          target={workflow}
+        />
       );
     case "plugins":
       return (
