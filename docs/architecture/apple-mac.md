@@ -316,9 +316,10 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `Mac/Debug/MacSnapshotScript`, writes each window as the window server draws it
   (Liquid Glass included) to a PNG with an accessibility dump plus `menus.txt`
   and `report.txt`, signs out and quits. A relative `<dir>` lands in the sandbox
-  container's `tmp`; the run keeps its credentials in a keychain item of its own
+  container's `tmp`; the run keeps its credentials, the core's session and the
+  coordination tokens in keychain items of its own
   (`KeychainManager.debugServiceSuffix`), since an ad-hoc signature changes
-  with every build. Run it sandboxed (`CODE_SIGN_IDENTITY=-`) and with
+  with every build and must never read or replace the user's items. Run it sandboxed (`CODE_SIGN_IDENTITY=-`) and with
   `AONSOKU_DATA_ROOT` and `AONSOKU_DESKTOP_DATA` pointing at scratch folders: an
   unsigned build is unsandboxed and keeps its data in
   `~/Library/Application Support/github.realtvop.aonsoku`, and either build reads
