@@ -23,6 +23,7 @@ import {
   type CompanionScalar,
   CompanionScanResult,
   CompanionServiceInfo,
+  CompanionStationRequest,
   CompanionTrashResult,
   CompanionUpdateAll,
   CompanionWorkflowFileList,
@@ -44,6 +45,8 @@ import {
   CompanionNativeRun,
   CompanionNativeRunList,
   CompanionNativeSearch,
+  CompanionNativeStationNext,
+  CompanionNativeStations,
   CompanionNativeWorkflowCheck,
   CompanionNativeWorkflowList,
   CompanionNativeWorkflowText,
@@ -57,6 +60,8 @@ import {
   toNativePlugin,
   toNativeRun,
   toNativeSearch,
+  toNativeStationNext,
+  toNativeStations,
   toNativeWorkflow,
   toNativeWorkflowCheck,
   toNativeWorkflowText,
@@ -127,6 +132,18 @@ export const CompanionRpcs = RpcGroup.make(
   Rpc.make("Companion.item", {
     payload: { provider: Str, kind: CompanionLookupKind, externalId: Str },
     success: CompanionNativeItemPage,
+    error,
+  }),
+
+  Rpc.make("Companion.stations", {
+    /** `refresh` skips the server's cache. */
+    payload: { refresh: Schema.optional(Schema.Boolean) },
+    success: CompanionNativeStations,
+    error,
+  }),
+  Rpc.make("Companion.stationNext", {
+    payload: CompanionStationRequest.fields,
+    success: CompanionNativeStationNext,
     error,
   }),
 
@@ -408,6 +425,17 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
         Effect.map(
           call(companionApi.item(provider, kind, externalId)),
           toNativeItemPage,
+        ),
+
+      "Companion.stations": ({ refresh }) =>
+        Effect.map(
+          call(companionApi.stations(refresh ?? false)),
+          toNativeStations,
+        ),
+      "Companion.stationNext": (request) =>
+        Effect.map(
+          call(companionApi.stationNext(request)),
+          toNativeStationNext,
         ),
 
       "Companion.workflows": () =>

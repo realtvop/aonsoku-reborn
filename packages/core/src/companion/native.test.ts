@@ -25,6 +25,7 @@ import {
   CompanionRun,
   CompanionRunList,
   CompanionSearchResponse,
+  CompanionStationNext,
   CompanionWorkflowDocument,
   CompanionWorkflowList,
   CompanionWorkflowValidation,
@@ -39,6 +40,7 @@ import {
   CompanionNativeRun,
   CompanionNativeRunList,
   CompanionNativeSearch,
+  CompanionNativeStationNext,
   CompanionNativeWorkflowCheck,
   CompanionNativeWorkflowList,
   CompanionNativeWorkflowText,
@@ -50,6 +52,7 @@ import {
   toNativePlugin,
   toNativeRun,
   toNativeSearch,
+  toNativeStationNext,
   toNativeWorkflow,
   toNativeWorkflowCheck,
   toNativeWorkflowText,
@@ -145,6 +148,11 @@ describe("native Companion models", () => {
       CompanionNativeItemPage,
       toNativeItemPage(decode(CompanionItemPage, "item")),
     );
+    const station = toNativeStationNext(
+      decode(CompanionStationNext, "station-next"),
+    );
+    native(CompanionNativeStationNext, station);
+    expect(station.tracks[0]?.previewPath).toContain("externalId=rec-Ann-1");
     const next = toNativeActionResult(
       decode(CompanionActionResult, "plugin-action-next"),
     );

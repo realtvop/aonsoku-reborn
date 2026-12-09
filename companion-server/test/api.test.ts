@@ -177,6 +177,90 @@ describe("discovery", () => {
     expect(unknown.status).toBe(404);
   });
 
+  test("stations play page after page, never repeating a track", async () => {
+    const list = (await (
+      await call("/v1/discovery/stations", { headers: auth })
+    ).json()) as Json;
+    expect(list.stations).toHaveLength(1);
+    expect(list.stations[0]).toMatchObject({
+      provider: "fake",
+      externalId: "st-1",
+      type: "station",
+      supportsInstantPreview: false,
+      downloadWorkflowIds: [],
+    });
+
+    const next = async (body: Json) => {
+      const response = await call("/v1/discovery/stations/next", json(body));
+      return { status: response.status, body: (await response.json()) as Json };
+    };
+    const station = { provider: "fake", externalId: "st-1" };
+    const first = await next({ station, limit: 3 });
+    expect(first.status).toBe(200);
+    expect(first.body.tracks.map((t: Json) => t.externalId)).toEqual([
+      "s1-1",
+      "s1-2",
+      "s1-3",
+    ]);
+    // The plugin repeats a played track; the server drops it.
+    const second = await next({
+      station,
+      sessionId: first.body.sessionId,
+      history: [{ provider: "fake", externalId: "s1-1" }],
+      limit: 3,
+    });
+    expect(second.body.sessionId).toBe(first.body.sessionId);
+    expect(second.body.tracks.map((t: Json) => t.externalId)).toEqual([
+      "s2-1",
+      "s2-2",
+      "s2-3",
+    ]);
+    // Another station starts its own session.
+    const other = await next({
+      station: { provider: "fake", externalId: "st-2" },
+      sessionId: first.body.sessionId,
+      limit: 1,
+    });
+    expect(other.body.sessionId).not.toBe(first.body.sessionId);
+
+    expect((await next({})).status).toBe(400);
+    expect(
+      (await next({ discovery: { seeds: { artists: [], tracks: [] } } }))
+        .status,
+    ).toBe(400);
+  });
+
+  test("Discovery Station mixes seeds and follows feedback", async () => {
+    const next = async (body: Json) =>
+      (await (
+        await call("/v1/discovery/stations/next", json(body))
+      ).json()) as Json;
+    const discovery = {
+      seeds: { artists: [{ name: "Ann" }, { name: "Bob" }], tracks: [] },
+    };
+    const first = await next({
+      discovery,
+      // In the listener's library already.
+      exclude: [{ title: "Ann song 2", artist: "Ann" }],
+      limit: 4,
+    });
+    // Ann's song 2 is owned and her remaster is the same song as song 1.
+    expect(first.tracks.map((t: Json) => t.externalId)).toEqual([
+      "rec-Ann-1",
+      "rec-Ann-3",
+      "rec-Bob-1",
+      "rec-Bob-2",
+    ]);
+    const second = await next({
+      discovery,
+      sessionId: first.sessionId,
+      feedback: [{ provider: "fake", externalId: "rec-Bob-1", signal: "less" }],
+      limit: 4,
+    });
+    // Less of Bob: his seed is gone, and Ann's tracks are all played.
+    expect(second.tracks).toEqual([]);
+  });
+
   test("item pages come from lookup", async () => {
     const response = await call("/v1/discovery/items/fake/album/al-1", {
       headers: auth,

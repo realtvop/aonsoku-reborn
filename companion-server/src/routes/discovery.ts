@@ -1,5 +1,14 @@
 import { Hono } from "hono";
 import type { AppContext } from "../app";
+import {
+  applyListening,
+  excludeSongs,
+  mixTracks,
+  type StationSession,
+  StationSessions,
+  type StationSpec,
+  seenIds,
+} from "../discovery/stations";
 import { ApiError, errorMessage, invalidInput } from "../http/errors";
 import { proxyMedia, serveFile } from "../http/range";
 import {
@@ -12,6 +21,8 @@ import {
   type SearchItem,
   type SearchType,
   STANDARD_FEEDS,
+  type StationFeedback,
+  type StationSeeds,
 } from "../providers/types";
 import { mimeForPath } from "../util/fs";
 
@@ -47,6 +58,10 @@ const FEED_CACHE_ENTRIES = 200;
 /** For You follows the listener; charts and the rest change slowly. */
 const feedTtlMs = (feed: string) =>
   feed === "for-you" ? 15 * 60_000 : 30 * 60_000;
+
+/** Tracks a station answer holds unless the client asks for another count. */
+const STATION_TRACKS = 8;
+const STATIONS_TTL_MS = 30 * 60_000;
 
 interface ProviderFailure {
   provider: string;
@@ -343,6 +358,157 @@ export function discoveryRoutes(ctx: AppContext) {
     });
   });
 
+  // Every provider's stations, cached like a feed.
+  const stationsCache = new Map<
+    string,
+    { expires: number; items: SearchItem[] }
+  >();
+  app.get("/stations", async (c) => {
+    const refresh = c.req.query("refresh") === "1";
+    const providers = ctx.providers
+      .list()
+      .filter((info) => info.status !== "unavailable" && info.stations);
+    const answers = await Promise.all(
+      providers.map(async (info) => ({
+        provider: info.id,
+        ...(await isolated(ctx, info.id, c.req.raw, async (signal) => {
+          const source = ctx.providers.get(info.id);
+          if (!source.stations) return [];
+          const key = `${info.id}\0${source.generation ?? 0}`;
+          const hit = stationsCache.get(key);
+          if (hit && hit.expires > Date.now() && !refresh) return hit.items;
+          const items = await source.stations(signal);
+          stationsCache.set(key, {
+            expires: Date.now() + STATIONS_TTL_MS,
+            items,
+          });
+          return items;
+        })),
+      })),
+    );
+    return c.json({
+      stations: answers.flatMap(({ provider, value }) =>
+        value ? shape(provider, value) : [],
+      ),
+      providerErrors: answers.flatMap(({ error }) => (error ? [error] : [])),
+    });
+  });
+
+  // The next tracks of a provider station or of Discovery Station. The body
+  // names the station each time, so an ended session starts again.
+  const sessions = new StationSessions();
+  app.post("/stations/next", async (c) => {
+    const body = parseStationRequest(await c.req.json().catch(() => null));
+    let session = body.sessionId ? sessions.get(body.sessionId) : null;
+    if (session && !sameStation(session.spec, body.spec)) session = null;
+    if (!session) {
+      session = sessions.create(body.spec);
+      excludeSongs(session, body.exclude);
+    }
+    applyListening(session, body.history, body.feedback);
+
+    const answers =
+      session.spec.kind === "station"
+        ? [await providerStation(session, session.spec, body, c.req.raw)]
+        : await discoveryStation(session, body.limit, c.req.raw);
+    const picked = mixTracks(
+      session,
+      answers.flatMap(({ provider, value }) =>
+        value ? [{ provider, items: value }] : [],
+      ),
+      body.limit,
+    );
+    // Shape per provider, keeping the mixed order.
+    const shaped = new Map<string, ReturnType<typeof shape>>();
+    for (const provider of new Set(picked.map((entry) => entry.provider))) {
+      shaped.set(
+        provider,
+        shape(
+          provider,
+          picked
+            .filter((entry) => entry.provider === provider)
+            .map((entry) => entry.item),
+        ),
+      );
+    }
+    return c.json({
+      sessionId: session.id,
+      tracks: picked.map(({ provider }) => {
+        const list = shaped.get(provider);
+        const next = list?.shift();
+        if (!next) throw new Error("station shaping lost a track");
+        return next;
+      }),
+      providerErrors: answers.flatMap(({ error }) => (error ? [error] : [])),
+    });
+  });
+
+  const providerStation = async (
+    session: StationSession,
+    spec: Extract<StationSpec, { kind: "station" }>,
+    body: StationRequest,
+    request: Request,
+  ) => {
+    const source = ctx.providers.get(spec.provider);
+    if (!source.stationNext || !source.info().stations) {
+      throw new ApiError(404, "NOT_FOUND", "This provider has no stations");
+    }
+    const stationNext = source.stationNext.bind(source);
+    const answer = await isolated(ctx, spec.provider, request, (signal) =>
+      stationNext(spec.stationId, {
+        session: session.pluginSession,
+        history: seenIds(session, spec.provider),
+        feedback: body.feedback
+          .filter((entry) => entry.provider === spec.provider)
+          .map(({ externalId, signal }) => ({ externalId, signal })),
+        limit: body.limit,
+        signal,
+      }),
+    );
+    if (answer.value) session.pluginSession = answer.value.session;
+    if (answer.error && answer.error.code === "NOT_FOUND") {
+      throw new ApiError(404, "NOT_FOUND", answer.error.message);
+    }
+    return {
+      provider: spec.provider,
+      value: answer.value?.tracks ?? null,
+      error: answer.error,
+    };
+  };
+
+  const discoveryStation = async (
+    session: StationSession,
+    limit: number,
+    request: Request,
+  ) => {
+    const providers = ctx.providers
+      .list()
+      .filter((info) => info.status !== "unavailable" && info.recommend);
+    if (providers.length === 0) {
+      throw new ApiError(
+        404,
+        "NOT_FOUND",
+        "No provider recommends tracks for Discovery Station",
+      );
+    }
+    const seeds = session.seeds;
+    return Promise.all(
+      providers.map(async (info) => ({
+        provider: info.id,
+        ...(await isolated(ctx, info.id, request, (signal) => {
+          const source = ctx.providers.get(info.id);
+          if (!source.recommend) return Promise.resolve([]);
+          // Twice what is asked, since the mixer drops repeats.
+          return source.recommend(seeds, {
+            exclude: seenIds(session, info.id),
+            limit: limit * 2,
+            signal,
+          });
+        })),
+      })),
+    );
+  };
+
   // A provider's album, artist or playlist page.
   app.get("/items/:provider/:kind/:externalId", async (c) => {
     const { provider, kind, externalId } = c.req.param();
@@ -407,4 +573,113 @@ export function discoveryRoutes(ctx: AppContext) {
   });
 
   return app;
+}
+
+interface StationRequest {
+  spec: StationSpec;
+  sessionId: string | null;
+  history: { provider: string; externalId: string }[];
+  feedback: (StationFeedback & { provider: string })[];
+  exclude: { title: string; artist: string | null }[];
+  limit: number;
+}
+
+const SIGNALS = new Set(["more", "less", "skip"]);
+
+/** The body of `POST /stations/next`, checked field by field. */
+export function parseStationRequest(raw: unknown): StationRequest {
+  if (!raw || typeof raw !== "object")
+    throw invalidInput("A JSON body is required");
+  const body = raw as Record<string, unknown>;
+  const text = (value: unknown, max = 512) =>
+    typeof value === "string" && value.trim() !== "" && value.length <= max
+      ? value
+      : null;
+  const list = (value: unknown, max: number) =>
+    Array.isArray(value)
+      ? value
+          .slice(0, max)
+          .filter(
+            (entry): entry is Record<string, unknown> =>
+              Boolean(entry) && typeof entry === "object",
+          )
+      : [];
+  const tracks = (value: unknown) =>
+    list(value, 200).flatMap((entry) => {
+      const provider = text(entry.provider);
+      const externalId = text(entry.externalId);
+      return provider && externalId ? [{ provider, externalId }] : [];
+    });
+  const songs = (value: unknown, max: number) =>
+    list(value, max).flatMap((entry) => {
+      const title = text(entry.title);
+      return title ? [{ title, artist: text(entry.artist) }] : [];
+    });
+
+  let spec: StationSpec;
+  const station = body.station as Record<string, unknown> | undefined;
+  const discovery = body.discovery as Record<string, unknown> | undefined;
+  if (station && discovery) {
+    throw invalidInput("Give either station or discovery, not both");
+  }
+  if (station && typeof station === "object") {
+    const provider = text(station.provider);
+    const stationId = text(station.externalId);
+    if (!provider || !stationId) {
+      throw invalidInput("station needs provider and externalId");
+    }
+    spec = { kind: "station", provider, stationId };
+  } else if (discovery && typeof discovery === "object") {
+    const raw = (discovery.seeds ?? {}) as Record<string, unknown>;
+    const seeds: StationSeeds = {
+      artists: list(raw.artists, 50).flatMap((entry) => {
+        const name = text(entry.name);
+        return name ? [{ name }] : [];
+      }),
+      tracks: songs(raw.tracks, 50),
+    };
+    if (seeds.artists.length === 0 && seeds.tracks.length === 0) {
+      throw invalidInput("Discovery Station needs an artist or track seed");
+    }
+    spec = { kind: "discovery", seeds };
+  } else {
+    throw invalidInput("station or discovery is required");
+  }
+
+  const limit = Number(body.limit ?? STATION_TRACKS);
+  return {
+    spec,
+    sessionId: text(body.sessionId, 64),
+    history: tracks(body.history),
+    feedback: list(body.feedback, 200).flatMap((entry) => {
+      const provider = text(entry.provider);
+      const externalId = text(entry.externalId);
+      const signal = entry.signal;
+      return provider &&
+        externalId &&
+        typeof signal === "string" &&
+        SIGNALS.has(signal)
+        ? [
+            {
+              provider,
+              externalId,
+              signal: signal as StationFeedback["signal"],
+            },
+          ]
+        : [];
+    }),
+    exclude: songs(body.exclude, 500),
+    limit:
+      Number.isInteger(limit) && limit >= 1
+        ? Math.min(limit, 20)
+        : STATION_TRACKS,
+  };
+}
+
+function sameStation(a: StationSpec, b: StationSpec) {
+  if (a.kind === "station" && b.kind === "station") {
+    return a.provider === b.provider && a.stationId === b.stationId;
+  }
+  // A Discovery Station session keeps its own seeds once it started.
+  return a.kind === "discovery" && b.kind === "discovery";
 }

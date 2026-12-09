@@ -263,9 +263,9 @@ export class RunManager {
             Number(b.steps.some((step) => step.uses === SELECTED_PROVIDER)),
       );
     return (item) => {
-      // An artist is a page, not something to download.
+      // An artist is a page and a station a stream, not downloads.
       const type = item.type;
-      if (type === "artist") return [];
+      if (type === "artist" || type === "station") return [];
       return matches
         .filter((workflow) => {
           const url = workflow.inputs.url;

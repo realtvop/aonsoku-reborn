@@ -28,6 +28,8 @@ import {
   CompanionRun as CompanionRunSchema,
   CompanionSearchResponse,
   CompanionServiceList,
+  CompanionStationNext,
+  CompanionStations,
   CompanionUpdateAll,
   CompanionWorkflowDocument,
   CompanionWorkflowFileList,
@@ -89,6 +91,8 @@ describe("the server's responses decode", () => {
     ["explore", CompanionExplore],
     ["feed", CompanionFeedPage],
     ["item", CompanionItemPage],
+    ["stations", CompanionStations],
+    ["station-next", CompanionStationNext],
     ["plugin-rescan", CompanionPluginRescan],
     ["run-events", Schema.Array(CompanionRunEvent)],
     ["workflow-files", CompanionWorkflowFileList],
@@ -366,5 +370,32 @@ describe("helpers", () => {
       1,
     );
     expect(canUpdatePlugin({ ...echo, pinned: true })).toBe(true);
+  });
+});
+
+describe("stations", () => {
+  it("names the station on every call and sends what was played", () => {
+    const request = companionApi.stationNext({
+      seeds: { artists: [{ name: "Ann" }], tracks: [] },
+      sessionId: "s1",
+      history: [{ provider: "fake", externalId: "rec-Ann-1" }],
+    });
+    expect(request).toMatchObject({
+      method: "POST",
+      path: "/v1/discovery/stations/next",
+      body: {
+        discovery: { seeds: { artists: [{ name: "Ann" }], tracks: [] } },
+        sessionId: "s1",
+        history: [{ provider: "fake", externalId: "rec-Ann-1" }],
+        feedback: [],
+        exclude: [],
+      },
+    });
+    expect(request.body).not.toHaveProperty("station");
+    const stations = decode(CompanionStations, "stations");
+    expect(stations.stations[0]).toMatchObject({
+      type: "station",
+      downloadWorkflowIds: [],
+    });
   });
 });

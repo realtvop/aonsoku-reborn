@@ -96,6 +96,68 @@ async function handle(
         },
       });
     }
+    case "stations":
+      return send({
+        id,
+        result: {
+          stations: [
+            {
+              externalId: "st-1",
+              type: "station",
+              title: "Fake Radio",
+              supportsInstantPreview: false,
+            },
+            { title: "missing id is dropped" },
+          ],
+        },
+      });
+    case "stationNext": {
+      // Each call is one page further; the first track repeats one already
+      // played, which the server drops.
+      const page = Number(params.session ?? 0) + 1;
+      const history = (params.history as string[]) ?? [];
+      const limit = Number(params.limit);
+      return send({
+        id,
+        result: {
+          session: String(page),
+          tracks: [
+            ...history.slice(0, 1).map((played) => ({
+              externalId: played,
+              title: "Played already",
+              artist: "Radio",
+            })),
+            ...Array.from({ length: limit }, (_, n) => ({
+              externalId: `s${page}-${n + 1}`,
+              title: `Station song ${page}.${n + 1}`,
+              artist: "Radio",
+              durationSec: 200,
+            })),
+          ],
+        },
+      });
+    }
+    case "recommend": {
+      // Three tracks per seed artist, plus the first again under another id.
+      const seeds = params.seeds as { artists: { name: string }[] };
+      return send({
+        id,
+        result: {
+          tracks: seeds.artists.flatMap(({ name }) => [
+            ...[1, 2, 3].map((n) => ({
+              externalId: `rec-${name}-${n}`,
+              title: `${name} song ${n}`,
+              artist: name,
+            })),
+            {
+              externalId: `dup-${name}`,
+              title: `${name} song 1 (Remastered)`,
+              artist: name,
+            },
+          ]),
+        },
+      });
+    }
     case "lookup":
       if (params.externalId === "missing")
         return send({

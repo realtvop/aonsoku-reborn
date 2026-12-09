@@ -189,6 +189,14 @@ public struct CompanionClient: Sendable {
         return try await client.callUnary(tag: "Companion.setPlugin", payload: payload, errorType: CompanionSetPluginError.self)
     }
 
+    public func stationNext(_ payload: CompanionStationNextPayload) async throws -> CompanionStationNext {
+        return try await client.callUnary(tag: "Companion.stationNext", payload: payload, errorType: CompanionStationNextError.self)
+    }
+
+    public func stations(_ payload: CompanionStationsPayload) async throws -> CompanionStations {
+        return try await client.callUnary(tag: "Companion.stations", payload: payload, errorType: CompanionStationsError.self)
+    }
+
     public func trashFile(_ payload: CompanionTrashFilePayload) async throws -> CompanionTrashResult {
         return try await client.callUnary(tag: "Companion.trashFile", payload: payload, errorType: CompanionTrashFileError.self)
     }

@@ -1,0 +1,48 @@
+{
+  "sessionId": "gdVGextR-aUhKZBFjbVQA7AT",
+  "tracks": [
+    {
+      "provider": "fake",
+      "externalId": "rec-Ann-1",
+      "type": "track",
+      "title": "Ann song 1",
+      "artist": "Ann",
+      "album": null,
+      "durationSec": null,
+      "artworkUrl": null,
+      "sourceUrl": null,
+      "qualityHint": null,
+      "supportsInstantPreview": true,
+      "recommendedWorkflowId": "fake-download",
+      "downloadWorkflowIds": ["fake-download", "provider-download"],
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
+    },
+    {
+      "provider": "fake",
+      "externalId": "rec-Ann-2",
+      "type": "track",
+      "title": "Ann song 2",
+      "artist": "Ann",
+      "album": null,
+      "durationSec": null,
+      "artworkUrl": null,
+      "sourceUrl": null,
+      "qualityHint": null,
+      "supportsInstantPreview": true,
+      "recommendedWorkflowId": "fake-download",
+      "downloadWorkflowIds": ["fake-download", "provider-download"],
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
+    }
+  ],
+  "providerErrors": []
+}

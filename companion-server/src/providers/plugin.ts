@@ -35,6 +35,9 @@ import {
   type SearchItem,
   type SearchType,
   type SectionLayout,
+  type StationFeedback,
+  type StationSeeds,
+  type StationTracks,
 } from "./types";
 
 const log = logger("plugins");
@@ -69,6 +72,10 @@ export interface PluginManifest {
     lookup: LookupKind[];
     /** Feed ids, standard or `x-<id>`: `feed`. */
     feeds: string[];
+    /** `stations` and `stationNext`. */
+    stations: boolean;
+    /** `recommend`, for Discovery Station. */
+    recommend: boolean;
   };
   requiresServices: string[];
   recommendedWorkflowId: string | null;
@@ -175,6 +182,8 @@ export function parseManifest(raw: unknown): PluginManifest {
             ),
           ].slice(0, 16)
         : [],
+      stations: caps.stations === true,
+      recommend: caps.recommend === true,
     },
     requiresServices: services,
     recommendedWorkflowId:
@@ -291,6 +300,8 @@ export class PluginProvider implements Provider {
       message: this.#message,
       lookup: this.manifest.capabilities.lookup,
       feeds: this.manifest.capabilities.feeds,
+      stations: this.manifest.capabilities.stations,
+      recommend: this.manifest.capabilities.recommend,
     };
   }
 
@@ -774,6 +785,76 @@ export class PluginProvider implements Provider {
     };
   }
 
+  async stations(signal: AbortSignal): Promise<SearchItem[]> {
+    if (!this.manifest.capabilities.stations) {
+      throw new ApiError(404, "NOT_FOUND", "This provider has no stations");
+    }
+    const result = (await this.call(
+      "stations",
+      { services: this.options.serviceUrls() },
+      { signal },
+    )) as Record<string, unknown> | null;
+    return toItems(result?.stations, "station", MAX_SECTION_ITEMS);
+  }
+
+  async stationNext(
+    stationId: string,
+    options: {
+      session: string | null;
+      history: string[];
+      feedback: StationFeedback[];
+      limit: number;
+      signal: AbortSignal;
+    },
+  ): Promise<StationTracks> {
+    if (!this.manifest.capabilities.stations) {
+      throw new ApiError(404, "NOT_FOUND", "This provider has no stations");
+    }
+    const result = (await this.call(
+      "stationNext",
+      {
+        stationId,
+        session: options.session,
+        history: options.history,
+        feedback: options.feedback,
+        limit: options.limit,
+        services: this.options.serviceUrls(),
+      },
+      { signal: options.signal },
+    )) as Record<string, unknown> | null;
+    return {
+      tracks: toItems(result?.tracks, "track", MAX_SECTION_ITEMS).filter(
+        (item) => item.type === "track",
+      ),
+      session:
+        typeof result?.session === "string" && result.session.length <= 8192
+          ? result.session
+          : null,
+    };
+  }
+
+  async recommend(
+    seeds: StationSeeds,
+    options: { exclude: string[]; limit: number; signal: AbortSignal },
+  ): Promise<SearchItem[]> {
+    if (!this.manifest.capabilities.recommend) {
+      throw new ApiError(404, "NOT_FOUND", "This provider recommends nothing");
+    }
+    const result = (await this.call(
+      "recommend",
+      {
+        seeds,
+        exclude: options.exclude,
+        limit: options.limit,
+        services: this.options.serviceUrls(),
+      },
+      { signal: options.signal },
+    )) as Record<string, unknown> | null;
+    return toItems(result?.tracks, "track", MAX_SECTION_ITEMS).filter(
+      (item) => item.type === "track",
+    );
+  }
+
   async lookup(
     kind: LookupKind,
     externalId: string,
@@ -919,7 +1000,13 @@ class PluginCallError extends Error {
   }
 }
 
-const ITEM_TYPES = new Set<ItemType>(["track", "album", "playlist", "artist"]);
+const ITEM_TYPES = new Set<ItemType>([
+  "track",
+  "album",
+  "playlist",
+  "artist",
+  "station",
+]);
 const LAYOUTS = new Set<SectionLayout>(["shelf", "grid", "list", "chart"]);
 const MAX_SECTIONS = 30;
 const MAX_SECTION_ITEMS = 200;
@@ -929,6 +1016,18 @@ function cursorOf(value: unknown): string | null {
   return typeof value === "string" && value !== "" && value.length <= 512
     ? value
     : null;
+}
+
+function toItems(
+  raw: unknown,
+  fallbackType: ItemType,
+  limit: number,
+): SearchItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, limit).flatMap((item) => {
+    const parsed = toSearchItem(item, fallbackType);
+    return parsed ? [parsed] : [];
+  });
 }
 
 function toSections(raw: unknown): FeedSection[] {

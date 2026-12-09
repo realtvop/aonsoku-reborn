@@ -19,6 +19,8 @@ import {
   CompanionRun,
   CompanionSection,
   CompanionSettingState,
+  type CompanionStationNext,
+  type CompanionStations,
   CompanionWorkflow,
   CompanionWorkflowFile,
   CompanionWorkflowValidation,
@@ -151,6 +153,31 @@ export function toNativeFeedPage(
   page: CompanionFeedPage,
 ): CompanionNativeFeedPage {
   return { ...page, sections: page.sections.map(toNativeSection) };
+}
+
+export const CompanionNativeStations = Schema.Struct({
+  stations: list(CompanionNativeResult),
+  providerErrors: list(CompanionProviderError),
+});
+export type CompanionNativeStations = typeof CompanionNativeStations.Type;
+
+export const CompanionNativeStationNext = Schema.Struct({
+  sessionId: Str,
+  tracks: list(CompanionNativeResult),
+  providerErrors: list(CompanionProviderError),
+});
+export type CompanionNativeStationNext = typeof CompanionNativeStationNext.Type;
+
+export function toNativeStations(
+  stations: CompanionStations,
+): CompanionNativeStations {
+  return { ...stations, stations: stations.stations.map(toNativeResult) };
+}
+
+export function toNativeStationNext(
+  next: CompanionStationNext,
+): CompanionNativeStationNext {
+  return { ...next, tracks: next.tracks.map(toNativeResult) };
 }
 
 export function toNativeItemPage(

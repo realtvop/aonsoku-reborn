@@ -359,6 +359,14 @@ describe("client contract fixtures", () => {
       await call("/v1/discovery/feeds/fake/charts?cursor=12&limit=3"),
     );
     check("item", await call("/v1/discovery/items/fake/album/al-1"));
+    check("stations", await call("/v1/discovery/stations"));
+    check(
+      "station-next",
+      await post("/v1/discovery/stations/next", {
+        discovery: { seeds: { artists: [{ name: "Ann" }], tracks: [] } },
+        limit: 2,
+      }),
+    );
     check("workflows", await call("/v1/workflows"));
     check("error", await call("/v1/runs/run_missing"));
   });

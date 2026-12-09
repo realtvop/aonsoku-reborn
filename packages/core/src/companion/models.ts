@@ -57,6 +57,10 @@ export const CompanionProvider = Schema.Struct({
   lookup: optional(list(Str)),
   /** Feeds on Explore; servers before P1 leave it out. */
   feeds: optional(list(Str)),
+  /** It has stations; servers before P2 leave it out. */
+  stations: optional(Bool),
+  /** It feeds Discovery Station; servers before P2 leave it out. */
+  recommend: optional(Bool),
 });
 export type CompanionProvider = typeof CompanionProvider.Type;
 
@@ -120,12 +124,16 @@ export const CompanionDiscoveryType = Schema.Literals([
 ]);
 export type CompanionDiscoveryType = typeof CompanionDiscoveryType.Type;
 
-/** What an item is: search types, and artists from feeds and pages. */
+/**
+ * What an item is: search types, artists from feeds and pages, and
+ * stations from `GET /v1/discovery/stations`.
+ */
 export const CompanionItemType = Schema.Literals([
   "track",
   "album",
   "playlist",
   "artist",
+  "station",
 ]);
 export type CompanionItemType = typeof CompanionItemType.Type;
 
@@ -234,6 +242,68 @@ export const CompanionItemPage = Schema.Struct({
   sections: list(CompanionSection),
 });
 export type CompanionItemPage = typeof CompanionItemPage.Type;
+
+/** Every provider's stations. */
+export const CompanionStations = Schema.Struct({
+  stations: list(CompanionDiscoveryResult),
+  providerErrors: list(CompanionProviderError),
+});
+export type CompanionStations = typeof CompanionStations.Type;
+
+/** A provider's station, by its item. */
+export const CompanionStationRef = Schema.Struct({
+  provider: Str,
+  externalId: Str,
+});
+export type CompanionStationRef = typeof CompanionStationRef.Type;
+
+/** A song by its names: a seed, or one the listener owns. */
+export const CompanionSongRef = Schema.Struct({ title: Str, artist: NullStr });
+export type CompanionSongRef = typeof CompanionSongRef.Type;
+
+export const CompanionStationArtist = Schema.Struct({ name: Str });
+
+/** What Discovery Station starts from, taken from the listener's library. */
+export const CompanionStationSeeds = Schema.Struct({
+  artists: list(CompanionStationArtist),
+  tracks: list(CompanionSongRef),
+});
+export type CompanionStationSeeds = typeof CompanionStationSeeds.Type;
+
+export const CompanionStationSignal = Schema.Literals(["more", "less", "skip"]);
+export type CompanionStationSignal = typeof CompanionStationSignal.Type;
+
+export const CompanionStationFeedback = Schema.Struct({
+  provider: Str,
+  externalId: Str,
+  signal: CompanionStationSignal,
+});
+export type CompanionStationFeedback = typeof CompanionStationFeedback.Type;
+
+/**
+ * `POST /v1/discovery/stations/next`: a provider `station` or Discovery
+ * Station's `seeds`, named on every call so an ended session starts again.
+ */
+export const CompanionStationRequest = Schema.Struct({
+  station: optional(CompanionStationRef),
+  seeds: optional(CompanionStationSeeds),
+  sessionId: optional(NullStr),
+  /** Tracks played since the last call. */
+  history: optional(list(CompanionStationRef)),
+  feedback: optional(list(CompanionStationFeedback)),
+  /** Songs the listener owns, sent when the session starts. */
+  exclude: optional(list(CompanionSongRef)),
+  limit: optional(Schema.Int),
+});
+export type CompanionStationRequest = typeof CompanionStationRequest.Type;
+
+/** The next tracks of a station, in order. */
+export const CompanionStationNext = Schema.Struct({
+  sessionId: Str,
+  tracks: list(CompanionDiscoveryResult),
+  providerErrors: list(CompanionProviderError),
+});
+export type CompanionStationNext = typeof CompanionStationNext.Type;
 
 // --- Workflows and runs -------------------------------------------------
 
@@ -758,6 +828,8 @@ export const CompanionPluginCapabilities = Schema.Struct({
   download: Bool,
   lookup: optional(list(Str)),
   feeds: optional(list(Str)),
+  stations: optional(Bool),
+  recommend: optional(Bool),
 });
 
 export const CompanionSavedVersion = Schema.Struct({

@@ -473,6 +473,13 @@ helpers, and the preview song ID scheme.
   `releaseDate`, `trackCount`, `trackNumber` and `description` as optional
   keys (older servers leave them out); natively each gets its `previewPath`
   like a search result.
+- **Stations.** `companionApi.stations` and `stationNext` (RPCs
+  `Companion.stations`, `Companion.stationNext`) list every provider's
+  stations and fetch the next tracks of one, or of Discovery Station from
+  library `seeds` (companion-server.md §5.3). A request names its station
+  on every call, with the session, the tracks played since the last call
+  and any feedback; natively the tracks carry `previewPath`. Clients keep
+  playing a station by appending these previews to the queue (§9, §10).
 - **Plugin actions.** `companionApi.runPluginAction(id, actionId, { inputs,
   step })` runs an action with the values of its `inputs` and answers
   `{ ok, message, next }`; a `next` asks for more fields, sent back with its

@@ -34,6 +34,9 @@ import {
   type CompanionSectionMore,
   CompanionServiceInfo,
   CompanionServiceList,
+  CompanionStationNext,
+  type CompanionStationRequest,
+  CompanionStations,
   type CompanionTrackMetadata,
   CompanionTrashResult,
   CompanionUpdateAll,
@@ -242,6 +245,31 @@ export const companionApi = {
     get(
       `/v1/discovery/items/${enc(provider)}/${enc(kind)}/${enc(externalId)}`,
       CompanionItemPage,
+      60_000,
+    ),
+
+  /** Every provider's stations; `refresh` skips the server's cache. */
+  stations: (refresh = false) =>
+    get(
+      `/v1/discovery/stations${query({ refresh: refresh ? 1 : null })}`,
+      CompanionStations,
+      60_000,
+    ),
+  /** The next tracks of a provider station or of Discovery Station. */
+  stationNext: (request: CompanionStationRequest) =>
+    send(
+      "POST",
+      "/v1/discovery/stations/next",
+      {
+        ...(request.station ? { station: request.station } : {}),
+        ...(request.seeds ? { discovery: { seeds: request.seeds } } : {}),
+        sessionId: request.sessionId ?? null,
+        history: request.history ?? [],
+        feedback: request.feedback ?? [],
+        exclude: request.exclude ?? [],
+        ...(request.limit ? { limit: request.limit } : {}),
+      },
+      CompanionStationNext,
       60_000,
     ),
 

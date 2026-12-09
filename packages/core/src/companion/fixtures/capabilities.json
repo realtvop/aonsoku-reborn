@@ -42,6 +42,8 @@
       "message": "Not started",
       "lookup": [],
       "feeds": [],
+      "stations": false,
+      "recommend": false,
       "recommendedWorkflowId": "yt-dlp-standard"
     },
     {
@@ -56,6 +58,8 @@
       "message": "Not started",
       "lookup": ["album", "artist"],
       "feeds": ["charts", "x-picks"],
+      "stations": true,
+      "recommend": true,
       "recommendedWorkflowId": "fake-download"
     }
   ]

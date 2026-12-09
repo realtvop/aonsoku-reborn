@@ -1386,22 +1386,26 @@ public struct CompanionProvider: Codable, Sendable, Equatable {
     public let lookup: [String]?
     public let message: String?
     public let rpcName: String
+    public let recommend: Bool?
     public let recommendedWorkflowId: String?
     public let requiresServices: [String]
+    public let stations: Bool?
     public let status: CompanionProviderStatus
     public let supportsDownload: Bool
     public let supportsInstantPreview: Bool
     public let supportsSearch: Bool
 
-    public init(feeds: [String]? = nil, id: String, kind: CompanionProviderKind? = nil, lookup: [String]? = nil, message: String? = nil, rpcName: String, recommendedWorkflowId: String? = nil, requiresServices: [String], status: CompanionProviderStatus, supportsDownload: Bool, supportsInstantPreview: Bool, supportsSearch: Bool) {
+    public init(feeds: [String]? = nil, id: String, kind: CompanionProviderKind? = nil, lookup: [String]? = nil, message: String? = nil, rpcName: String, recommend: Bool? = nil, recommendedWorkflowId: String? = nil, requiresServices: [String], stations: Bool? = nil, status: CompanionProviderStatus, supportsDownload: Bool, supportsInstantPreview: Bool, supportsSearch: Bool) {
         self.feeds = feeds
         self.id = id
         self.kind = kind
         self.lookup = lookup
         self.message = message
         self.rpcName = rpcName
+        self.recommend = recommend
         self.recommendedWorkflowId = recommendedWorkflowId
         self.requiresServices = requiresServices
+        self.stations = stations
         self.status = status
         self.supportsDownload = supportsDownload
         self.supportsInstantPreview = supportsInstantPreview
@@ -1415,12 +1419,14 @@ public struct CompanionProvider: Codable, Sendable, Equatable {
         case field3 = "lookup"
         case field4 = "message"
         case field5 = "name"
-        case field6 = "recommendedWorkflowId"
-        case field7 = "requiresServices"
-        case field8 = "status"
-        case field9 = "supportsDownload"
-        case field10 = "supportsInstantPreview"
-        case field11 = "supportsSearch"
+        case field6 = "recommend"
+        case field7 = "recommendedWorkflowId"
+        case field8 = "requiresServices"
+        case field9 = "stations"
+        case field10 = "status"
+        case field11 = "supportsDownload"
+        case field12 = "supportsInstantPreview"
+        case field13 = "supportsSearch"
     }
 
     public init(from decoder: Decoder) throws {
@@ -1431,12 +1437,14 @@ public struct CompanionProvider: Codable, Sendable, Equatable {
         self.lookup = try container.decodeIfPresent([String].self, forKey: .field3)
         self.message = try container.decodeIfPresent(String.self, forKey: .field4)
         self.rpcName = try container.decode(String.self, forKey: .field5)
-        self.recommendedWorkflowId = try container.decodeIfPresent(String.self, forKey: .field6)
-        self.requiresServices = try container.decode([String].self, forKey: .field7)
-        self.status = try container.decode(CompanionProviderStatus.self, forKey: .field8)
-        self.supportsDownload = try container.decode(Bool.self, forKey: .field9)
-        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field10)
-        self.supportsSearch = try container.decode(Bool.self, forKey: .field11)
+        self.recommend = try container.decodeIfPresent(Bool.self, forKey: .field6)
+        self.recommendedWorkflowId = try container.decodeIfPresent(String.self, forKey: .field7)
+        self.requiresServices = try container.decode([String].self, forKey: .field8)
+        self.stations = try container.decodeIfPresent(Bool.self, forKey: .field9)
+        self.status = try container.decode(CompanionProviderStatus.self, forKey: .field10)
+        self.supportsDownload = try container.decode(Bool.self, forKey: .field11)
+        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field12)
+        self.supportsSearch = try container.decode(Bool.self, forKey: .field13)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1447,12 +1455,14 @@ public struct CompanionProvider: Codable, Sendable, Equatable {
         try container.encodeIfPresent(self.lookup, forKey: .field3)
         try container.encodeIfPresent(self.message, forKey: .field4)
         try container.encode(self.rpcName, forKey: .field5)
-        try container.encodeIfPresent(self.recommendedWorkflowId, forKey: .field6)
-        try container.encode(self.requiresServices, forKey: .field7)
-        try container.encode(self.status, forKey: .field8)
-        try container.encode(self.supportsDownload, forKey: .field9)
-        try container.encode(self.supportsInstantPreview, forKey: .field10)
-        try container.encode(self.supportsSearch, forKey: .field11)
+        try container.encodeIfPresent(self.recommend, forKey: .field6)
+        try container.encodeIfPresent(self.recommendedWorkflowId, forKey: .field7)
+        try container.encode(self.requiresServices, forKey: .field8)
+        try container.encodeIfPresent(self.stations, forKey: .field9)
+        try container.encode(self.status, forKey: .field10)
+        try container.encode(self.supportsDownload, forKey: .field11)
+        try container.encode(self.supportsInstantPreview, forKey: .field12)
+        try container.encode(self.supportsSearch, forKey: .field13)
     }
 }
 
@@ -1630,6 +1640,7 @@ public enum CompanionItemType: String, Codable, Sendable, Equatable {
     case album = "album"
     case artist = "artist"
     case playlist = "playlist"
+    case station = "station"
     case track = "track"
 }
 
@@ -2407,14 +2418,18 @@ public struct CompanionPluginCapabilities: Codable, Sendable, Equatable {
     public let feeds: [String]?
     public let instantPreview: Bool
     public let lookup: [String]?
+    public let recommend: Bool?
     public let search: Bool
+    public let stations: Bool?
 
-    public init(download: Bool, feeds: [String]? = nil, instantPreview: Bool, lookup: [String]? = nil, search: Bool) {
+    public init(download: Bool, feeds: [String]? = nil, instantPreview: Bool, lookup: [String]? = nil, recommend: Bool? = nil, search: Bool, stations: Bool? = nil) {
         self.download = download
         self.feeds = feeds
         self.instantPreview = instantPreview
         self.lookup = lookup
+        self.recommend = recommend
         self.search = search
+        self.stations = stations
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -2422,7 +2437,9 @@ public struct CompanionPluginCapabilities: Codable, Sendable, Equatable {
         case field1 = "feeds"
         case field2 = "instantPreview"
         case field3 = "lookup"
-        case field4 = "search"
+        case field4 = "recommend"
+        case field5 = "search"
+        case field6 = "stations"
     }
 
     public init(from decoder: Decoder) throws {
@@ -2431,7 +2448,9 @@ public struct CompanionPluginCapabilities: Codable, Sendable, Equatable {
         self.feeds = try container.decodeIfPresent([String].self, forKey: .field1)
         self.instantPreview = try container.decode(Bool.self, forKey: .field2)
         self.lookup = try container.decodeIfPresent([String].self, forKey: .field3)
-        self.search = try container.decode(Bool.self, forKey: .field4)
+        self.recommend = try container.decodeIfPresent(Bool.self, forKey: .field4)
+        self.search = try container.decode(Bool.self, forKey: .field5)
+        self.stations = try container.decodeIfPresent(Bool.self, forKey: .field6)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -2440,7 +2459,9 @@ public struct CompanionPluginCapabilities: Codable, Sendable, Equatable {
         try container.encodeIfPresent(self.feeds, forKey: .field1)
         try container.encode(self.instantPreview, forKey: .field2)
         try container.encodeIfPresent(self.lookup, forKey: .field3)
-        try container.encode(self.search, forKey: .field4)
+        try container.encodeIfPresent(self.recommend, forKey: .field4)
+        try container.encode(self.search, forKey: .field5)
+        try container.encodeIfPresent(self.stations, forKey: .field6)
     }
 }
 
@@ -3729,6 +3750,206 @@ public struct CompanionServiceInfo: Codable, Sendable, Equatable {
         try container.encode(self.rpcName, forKey: .field5)
         try container.encode(self.status, forKey: .field6)
         try container.encode(self.type, forKey: .field7)
+    }
+}
+
+public struct CompanionSongRef: Codable, Sendable, Equatable {
+    public let artist: String?
+    public let title: String
+
+    public init(artist: String?, title: String) {
+        self.artist = artist
+        self.title = title
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "artist"
+        case field1 = "title"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.artist = try container.decode(String?.self, forKey: .field0)
+        self.title = try container.decode(String.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.artist, forKey: .field0)
+        try container.encode(self.title, forKey: .field1)
+    }
+}
+
+public struct CompanionStationArtist: Codable, Sendable, Equatable {
+    public let rpcName: String
+
+    public init(rpcName: String) {
+        self.rpcName = rpcName
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "name"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.rpcName = try container.decode(String.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.rpcName, forKey: .field0)
+    }
+}
+
+public enum CompanionStationSignal: String, Codable, Sendable, Equatable {
+    case less = "less"
+    case more = "more"
+    case skip = "skip"
+}
+
+public struct CompanionStationFeedback: Codable, Sendable, Equatable {
+    public let externalId: String
+    public let provider: String
+    public let signal: CompanionStationSignal
+
+    public init(externalId: String, provider: String, signal: CompanionStationSignal) {
+        self.externalId = externalId
+        self.provider = provider
+        self.signal = signal
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "externalId"
+        case field1 = "provider"
+        case field2 = "signal"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.externalId = try container.decode(String.self, forKey: .field0)
+        self.provider = try container.decode(String.self, forKey: .field1)
+        self.signal = try container.decode(CompanionStationSignal.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.externalId, forKey: .field0)
+        try container.encode(self.provider, forKey: .field1)
+        try container.encode(self.signal, forKey: .field2)
+    }
+}
+
+public struct CompanionStationNext: Codable, Sendable, Equatable {
+    public let providerErrors: [CompanionExploreProviderErrorsItem]
+    public let sessionId: String
+    public let tracks: [CompanionDiscoveryResult]
+
+    public init(providerErrors: [CompanionExploreProviderErrorsItem], sessionId: String, tracks: [CompanionDiscoveryResult]) {
+        self.providerErrors = providerErrors
+        self.sessionId = sessionId
+        self.tracks = tracks
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "providerErrors"
+        case field1 = "sessionId"
+        case field2 = "tracks"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.providerErrors = try container.decode([CompanionExploreProviderErrorsItem].self, forKey: .field0)
+        self.sessionId = try container.decode(String.self, forKey: .field1)
+        self.tracks = try container.decode([CompanionDiscoveryResult].self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.providerErrors, forKey: .field0)
+        try container.encode(self.sessionId, forKey: .field1)
+        try container.encode(self.tracks, forKey: .field2)
+    }
+}
+
+public struct CompanionStationRef: Codable, Sendable, Equatable {
+    public let externalId: String
+    public let provider: String
+
+    public init(externalId: String, provider: String) {
+        self.externalId = externalId
+        self.provider = provider
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "externalId"
+        case field1 = "provider"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.externalId = try container.decode(String.self, forKey: .field0)
+        self.provider = try container.decode(String.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.externalId, forKey: .field0)
+        try container.encode(self.provider, forKey: .field1)
+    }
+}
+
+public struct CompanionStationSeeds: Codable, Sendable, Equatable {
+    public let artists: [CompanionStationArtist]
+    public let tracks: [CompanionSongRef]
+
+    public init(artists: [CompanionStationArtist], tracks: [CompanionSongRef]) {
+        self.artists = artists
+        self.tracks = tracks
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "artists"
+        case field1 = "tracks"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.artists = try container.decode([CompanionStationArtist].self, forKey: .field0)
+        self.tracks = try container.decode([CompanionSongRef].self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.artists, forKey: .field0)
+        try container.encode(self.tracks, forKey: .field1)
+    }
+}
+
+public struct CompanionStations: Codable, Sendable, Equatable {
+    public let providerErrors: [CompanionExploreProviderErrorsItem]
+    public let stations: [CompanionDiscoveryResult]
+
+    public init(providerErrors: [CompanionExploreProviderErrorsItem], stations: [CompanionDiscoveryResult]) {
+        self.providerErrors = providerErrors
+        self.stations = stations
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "providerErrors"
+        case field1 = "stations"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.providerErrors = try container.decode([CompanionExploreProviderErrorsItem].self, forKey: .field0)
+        self.stations = try container.decode([CompanionDiscoveryResult].self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.providerErrors, forKey: .field0)
+        try container.encode(self.stations, forKey: .field1)
     }
 }
 
@@ -10245,6 +10466,164 @@ public struct CompanionSetPluginPayload: Codable, Sendable, Equatable {
 }
 
 public enum CompanionSetPluginError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
+public struct CompanionStationNextPayload: Codable, Sendable, Equatable {
+    public let exclude: [CompanionSongRef]?
+    public let feedback: [CompanionStationFeedback]?
+    public let history: [CompanionStationRef]?
+    public let limit: Int64?
+    public let seeds: CompanionStationSeeds?
+    public let sessionId: String?
+    public let station: CompanionStationRef?
+
+    public init(exclude: [CompanionSongRef]? = nil, feedback: [CompanionStationFeedback]? = nil, history: [CompanionStationRef]? = nil, limit: Int64? = nil, seeds: CompanionStationSeeds? = nil, sessionId: String? = nil, station: CompanionStationRef? = nil) {
+        self.exclude = exclude
+        self.feedback = feedback
+        self.history = history
+        self.limit = limit
+        self.seeds = seeds
+        self.sessionId = sessionId
+        self.station = station
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "exclude"
+        case field1 = "feedback"
+        case field2 = "history"
+        case field3 = "limit"
+        case field4 = "seeds"
+        case field5 = "sessionId"
+        case field6 = "station"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.exclude = try container.decodeIfPresent([CompanionSongRef].self, forKey: .field0)
+        self.feedback = try container.decodeIfPresent([CompanionStationFeedback].self, forKey: .field1)
+        self.history = try container.decodeIfPresent([CompanionStationRef].self, forKey: .field2)
+        self.limit = try container.decodeIfPresent(Int64.self, forKey: .field3)
+        self.seeds = try container.decodeIfPresent(CompanionStationSeeds.self, forKey: .field4)
+        self.sessionId = try container.decodeIfPresent(String.self, forKey: .field5)
+        self.station = try container.decodeIfPresent(CompanionStationRef.self, forKey: .field6)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(self.exclude, forKey: .field0)
+        try container.encodeIfPresent(self.feedback, forKey: .field1)
+        try container.encodeIfPresent(self.history, forKey: .field2)
+        try container.encodeIfPresent(self.limit, forKey: .field3)
+        try container.encodeIfPresent(self.seeds, forKey: .field4)
+        try container.encodeIfPresent(self.sessionId, forKey: .field5)
+        try container.encodeIfPresent(self.station, forKey: .field6)
+    }
+}
+
+public enum CompanionStationNextError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
+public struct CompanionStationsPayload: Codable, Sendable, Equatable {
+    public let refresh: Bool?
+
+    public init(refresh: Bool? = nil) {
+        self.refresh = refresh
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "refresh"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.refresh = try container.decodeIfPresent(Bool.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(self.refresh, forKey: .field0)
+    }
+}
+
+public enum CompanionStationsError: Error, Codable, Sendable, Equatable {
     case companionError(code: String, detailsJson: String?, message: String, status: Int64)
 
     private enum CodingKeys: String, CodingKey {

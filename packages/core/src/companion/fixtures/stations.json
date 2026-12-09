@@ -1,0 +1,26 @@
+{
+  "stations": [
+    {
+      "provider": "fake",
+      "externalId": "st-1",
+      "type": "station",
+      "title": "Fake Radio",
+      "artist": null,
+      "album": null,
+      "durationSec": null,
+      "artworkUrl": null,
+      "sourceUrl": null,
+      "qualityHint": null,
+      "supportsInstantPreview": false,
+      "recommendedWorkflowId": "fake-download",
+      "downloadWorkflowIds": [],
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
+    }
+  ],
+  "providerErrors": []
+}

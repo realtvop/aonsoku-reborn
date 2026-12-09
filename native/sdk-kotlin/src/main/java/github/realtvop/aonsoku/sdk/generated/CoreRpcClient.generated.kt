@@ -378,6 +378,24 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionSetPluginErrorException.Serializer,
         )
 
+    suspend fun stationNext(payload: CompanionStationNextPayload): CompanionStationNext =
+        client.callUnary(
+            tag = "Companion.stationNext",
+            payload = payload,
+            payloadSerializer = CompanionStationNextPayload.serializer(),
+            successSerializer = CompanionStationNext.serializer(),
+            errorSerializer = CompanionStationNextErrorException.Serializer,
+        )
+
+    suspend fun stations(payload: CompanionStationsPayload): CompanionStations =
+        client.callUnary(
+            tag = "Companion.stations",
+            payload = payload,
+            payloadSerializer = CompanionStationsPayload.serializer(),
+            successSerializer = CompanionStations.serializer(),
+            errorSerializer = CompanionStationsErrorException.Serializer,
+        )
+
     suspend fun trashFile(payload: CompanionTrashFilePayload): CompanionTrashResult =
         client.callUnary(
             tag = "Companion.trashFile",

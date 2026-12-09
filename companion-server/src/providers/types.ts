@@ -21,11 +21,18 @@ export interface ProviderInfo {
   lookup: LookupKind[];
   /** Feeds the provider serves on Explore (`feed`). */
   feeds: string[];
+  /** It lists stations and plays them (`stations`, `stationNext`). */
+  stations: boolean;
+  /** It suggests tracks from seeds for Discovery Station (`recommend`). */
+  recommend: boolean;
 }
 
 export type SearchType = "track" | "album" | "playlist";
-/** What an item is; artists come from feeds and pages, never from search. */
-export type ItemType = SearchType | "artist";
+/**
+ * What an item is. Artists come from feeds and pages, stations from
+ * `stations`; neither from search.
+ */
+export type ItemType = SearchType | "artist" | "station";
 export type LookupKind = "album" | "artist" | "playlist";
 export const LOOKUP_KINDS: readonly LookupKind[] = [
   "album",
@@ -85,6 +92,26 @@ export interface LookupPage {
   sections: FeedSection[];
 }
 
+/** An artist or track Discovery Station starts from. */
+export interface StationSeeds {
+  artists: { name: string }[];
+  tracks: { title: string; artist: string | null }[];
+}
+
+/** How the listener took a station track. */
+export type StationSignal = "more" | "less" | "skip";
+
+export interface StationFeedback {
+  externalId: string;
+  signal: StationSignal;
+}
+
+export interface StationTracks {
+  tracks: SearchItem[];
+  /** The plugin's own state for its next call; null when it keeps none. */
+  session: string | null;
+}
+
 /** A playable media location returned by a provider. */
 export type MediaLocation =
   | { url: string; headers?: Record<string, string>; mimeType?: string }
@@ -131,6 +158,23 @@ export interface Provider {
     feed: string,
     options: { cursor: string | null; limit: number; signal: AbortSignal },
   ): Promise<FeedPage>;
+  /** For providers whose info has `stations`. */
+  stations?(signal: AbortSignal): Promise<SearchItem[]>;
+  stationNext?(
+    stationId: string,
+    options: {
+      session: string | null;
+      history: string[];
+      feedback: StationFeedback[];
+      limit: number;
+      signal: AbortSignal;
+    },
+  ): Promise<StationTracks>;
+  /** For providers whose info has `recommend`. */
+  recommend?(
+    seeds: StationSeeds,
+    options: { exclude: string[]; limit: number; signal: AbortSignal },
+  ): Promise<SearchItem[]>;
   /** For providers whose info lists the kind. */
   lookup?(
     kind: LookupKind,
