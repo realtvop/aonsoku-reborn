@@ -105,7 +105,10 @@ struct CompanionDiscoverView: View {
             AppList {
                 Section {
                     searchField
-                    filters
+                    // The filters narrow a search, so they wait for one.
+                    if isSearching {
+                        filters
+                    }
                     ForEach(providerErrors, id: \.provider) { error in
                         Label(
                             t("companion.discover.providerError", [
@@ -257,6 +260,9 @@ struct CompanionDiscoverView: View {
     }
 
     private var draft: Binding<String> { $state.draft }
+    private var isSearching: Bool {
+        !query.text.isEmpty || !state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
     private var query: Query {
         get { state.query }
         nonmutating set { state.query = newValue }

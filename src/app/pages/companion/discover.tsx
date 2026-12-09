@@ -94,34 +94,40 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {TYPES.map((item) => (
-          <Chip key={item} active={type === item} onClick={() => setType(item)}>
-            {t(`companion.discover.type.${item}`)}
-          </Chip>
-        ))}
-        {searchable.length > 1 && (
-          <>
-            <span className="mx-1 h-5 w-px bg-border" />
+      {(query || draft.trim()) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {TYPES.map((item) => (
             <Chip
-              active={providers.length === 0}
-              onClick={() => setProviders([])}
+              key={item}
+              active={type === item}
+              onClick={() => setType(item)}
             >
-              {t("companion.discover.allProviders")}
+              {t(`companion.discover.type.${item}`)}
             </Chip>
-            {searchable.map((provider) => (
+          ))}
+          {searchable.length > 1 && (
+            <>
+              <span className="mx-1 h-5 w-px bg-border" />
               <Chip
-                key={provider.id}
-                active={providers.includes(provider.id)}
-                disabled={provider.status === "unavailable"}
-                onClick={() => toggleProvider(provider.id)}
+                active={providers.length === 0}
+                onClick={() => setProviders([])}
               >
-                {provider.name}
+                {t("companion.discover.allProviders")}
               </Chip>
-            ))}
-          </>
-        )}
-      </div>
+              {searchable.map((provider) => (
+                <Chip
+                  key={provider.id}
+                  active={providers.includes(provider.id)}
+                  disabled={provider.status === "unavailable"}
+                  onClick={() => toggleProvider(provider.id)}
+                >
+                  {provider.name}
+                </Chip>
+              ))}
+            </>
+          )}
+        </div>
+      )}
 
       {query && search.data && (
         <ProviderErrors

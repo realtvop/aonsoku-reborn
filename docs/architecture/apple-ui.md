@@ -509,7 +509,8 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   shows the main player's state (pause while that song plays, a spinner
   while it buffers); there is no preview bar, and leaving the page keeps
   the music playing.
-- Search: type and provider chips, results with artwork, previews and a
+- Search: type and provider chips (shown once the field has text, since
+  they only narrow a search), results with artwork, previews and a
   download that opens `CompanionTriggerSheet` (the workflow's inputs as a
   form, the result's link prefilled; the new run's page opens on success).
   Runs: newest first with paging; `CompanionRunView` (`AppRoute.companionRun`)
