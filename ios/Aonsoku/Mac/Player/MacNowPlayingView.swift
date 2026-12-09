@@ -424,6 +424,20 @@ final class MacNowPlayingView: NSView {
         }
     }
 
+    /// Where a toast's bottom edge centers over the open player: above its
+    /// controls, never over the transport or the sliders.
+    var toastBase: CGPoint {
+        let margin: CGFloat = 12
+        if usesWideLayout {
+            let column = playback.frame
+            let offset = panel != nil ? wideSplitOffset : 0
+            return CGPoint(x: column.midX + offset, y: column.minY + coverTitle.frame.minY - margin)
+        }
+        guard !scrubber.isHidden else { return CGPoint(x: content.frame.midX, y: bounds.maxY - 16) }
+        let top = coverTitle.isHidden ? scrubber.frame.minY : coverTitle.frame.minY
+        return CGPoint(x: content.frame.midX, y: top - margin)
+    }
+
     /// Moves the playback column aside for lyrics or the queue.
     func setWideOffset(_ offset: CGFloat) {
         guard usesWideLayout, let layer = playback.layer else { return }

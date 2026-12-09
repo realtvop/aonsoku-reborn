@@ -160,6 +160,7 @@ final class MacPlayerView: NSView {
         }
         isExpanded = presented
         state.isExpanded = presented
+        publishToastBase()
         state.noteLandscapePanel(isLandscape: isLandscape, isRadio: isRadio)
         reducesMotion = MacAnimation.reduceMotion
         progress.move(to: [presented ? 1 : 0], linear: reducesMotion ? PlayerMotion.reducedDuration : nil)
@@ -278,6 +279,20 @@ final class MacPlayerView: NSView {
     private func slotsChanged() {
         moveCover(.layout)
         moveWide(animated: false)
+        publishToastBase()
+    }
+
+    /// Toasts sit above the bar, centered over the detail column, or above
+    /// the open player's controls.
+    private func publishToastBase() {
+        guard let window else { return }
+        var base: CGPoint?
+        if isPresented {
+            base = nowPlaying.toastBase
+        } else if let dock, !dock.isCovered {
+            base = CGPoint(x: dock.frame.midX, y: dock.frame.minY - 12)
+        }
+        window.toastBase = base.map { convert($0, to: nil) }
     }
 
     private var isSettled: Bool {
@@ -375,9 +390,15 @@ final class MacPlayerView: NSView {
         slotsChanged()
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow !== window { window?.toastBase = nil }
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window == nil { stop() } else { start() }
+        publishToastBase()
     }
 
     // MARK: Events

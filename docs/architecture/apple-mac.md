@@ -373,11 +373,16 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   AppKit greys prominent buttons out in inactive windows. AppKit puts QuickDraw's
   `RGBColor` next to `AonsokuKit.RGBColor`, so the app declares a typealias that
   wins. Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs: with `iOS 26` alone
-  the `*` counts macOS 15 as new enough and the Mac build fails. `ToastOverlay`
-  shows toasts in a click-through floating `NSPanel` centered under the active
+  the `*` counts macOS 15 as new enough and the Mac build fails. `MacToastPresenter`
+  shows toasts in a click-through floating `NSPanel` that follows the active
   `NSApp.keyWindow` (or its `sheetParent`, falling back to the main window;
   a `UIWindow` on iOS), so a toast stays above sheets and Settings windows; it hides while
-  the app is in the background. Scroll observation uses the iOS 18 / macOS 15
+  the app is in the background. It sits at the bottom: its capsule 12 points
+  above the player bar, centered over the detail column, or above the open
+  player's controls (the window's `toastBase`, which `MacPlayerView` publishes as
+  the window, the sidebar, the bar or the player change), and 16 points above
+  the bottom edge of a sheet, the Settings window or a window without a bar.
+  Capsules slide in from below and leave downward; Reduce Motion fades them. Scroll observation uses the iOS 18 / macOS 15
   SwiftUI APIs on macOS; the UIKit observers exist only for iOS 16/17. Synced
   lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
   `NSScrollView`) found by `LegacyScrollObserver`, on the frames of
