@@ -148,7 +148,10 @@ struct MacStackPage: ViewModifier {
         content
             .appHideScrollEdgeEffects(for: .top)
             .onPreferenceChange(MacTopBarTitleKey.self) { title in
-                MainActor.assumeIsolated { topBar?.title = title }
+                MainActor.assumeIsolated {
+                    guard let topBar, topBar.title != title else { return }
+                    topBar.title = title
+                }
             }
     }
 }
@@ -197,6 +200,11 @@ struct MacFilterField: ViewModifier {
 
 /// Hands the page's toolbar content to its top bar each time the page
 /// updates, and takes it back when the page goes.
+///
+/// The top bar changes on the next turn of the main queue, outside the
+/// page's update: SwiftUI tracks what `updateNSView` reads, so reading and
+/// changing the top bar there would invalidate the page's own graph and
+/// update it again, forever.
 private struct MacTopBarPublisher: NSViewRepresentable {
     let topBar: MacTopBar?
     let id: UUID
@@ -215,17 +223,25 @@ private struct MacTopBarPublisher: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         let coordinator = context.coordinator
-        if let previous = coordinator.topBar, previous !== topBar {
-            remove(previous, coordinator.id)
-        }
+        let previous = coordinator.topBar
+        let previousId = coordinator.id
+        let topBar = topBar
+        let id = id
+        let publish = publish
+        let remove = remove
         coordinator.topBar = topBar
         coordinator.id = id
         coordinator.remove = remove
-        if let topBar { publish(topBar, id) }
+        DispatchQueue.main.async {
+            if let previous, previous !== topBar { remove(previous, previousId) }
+            if let topBar { publish(topBar, id) }
+        }
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
-        if let topBar = coordinator.topBar { coordinator.remove?(topBar, coordinator.id) }
+        guard let topBar = coordinator.topBar, let remove = coordinator.remove else { return }
+        let id = coordinator.id
+        DispatchQueue.main.async { remove(topBar, id) }
     }
 }
 
