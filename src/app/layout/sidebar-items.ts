@@ -57,6 +57,17 @@ const companionMenuItem = {
 };
 
 /**
+ * Whether a sidebar row is the current page. Companion stays selected on
+ * all of its pages (every tab, a run, a feed, an item), as one section.
+ */
+export function isSidebarRouteActive(route: string, pathname: string) {
+  if (route === ROUTES.COMPANION.DISCOVER) {
+    return pathname === route || pathname.startsWith(`${route}/`);
+  }
+  return pathname === route;
+}
+
+/**
  * The main menu, with Companion after Home once a Companion Server is set
  * up. Without one, nothing about it shows.
  */
