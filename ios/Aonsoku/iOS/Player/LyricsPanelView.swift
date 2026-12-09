@@ -625,8 +625,58 @@ private final class LyricLineView: UIControl {
         fatalError("init(coder:) is not supported")
     }
 
+    /// How long a quick tap's press shows: the scroll view holds a touch back
+    /// for a moment, so a tap that ends first begins and ends at once.
+    private static let quickTapPress: CFTimeInterval = 0.1
+    private var pressedAt: CFTimeInterval = 0
+    private var isEndingTouch = false
+    private var pressRelease: DispatchWorkItem?
+
+    /// Pressed, the whole line (its romanization, original and translation,
+    /// blur included) dims to 0.6 at once, as the SwiftUI player's
+    /// touch-feedback button did. A drag that scrolls, or the finger leaving,
+    /// cancels the press at once and does not seek.
     override var isHighlighted: Bool {
-        didSet { host.alpha = isHighlighted ? 0.6 : 1 }
+        didSet { if isHighlighted != oldValue { pressChanged() } }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        isEndingTouch = true
+        defer { isEndingTouch = false }
+        super.touchesEnded(touches, with: event)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { isHighlighted = false }
+    }
+
+    private func pressChanged() {
+        pressRelease?.cancel()
+        pressRelease = nil
+        if isHighlighted {
+            pressedAt = CACurrentMediaTime()
+            setPressed(true)
+            return
+        }
+        // Only a tap keeps showing its press; a cancelled one ends now.
+        let remaining = isEndingTouch && window != nil
+            ? Self.quickTapPress - (CACurrentMediaTime() - pressedAt) : 0
+        guard remaining > 0 else {
+            setPressed(false)
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            // A newer press owns the line now.
+            guard let self, !self.isHighlighted else { return }
+            self.setPressed(false)
+        }
+        pressRelease = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
+    }
+
+    private func setPressed(_ pressed: Bool) {
+        UIView.performWithoutAnimation { alpha = pressed ? 0.6 : 1 }
     }
 
     override func accessibilityActivate() -> Bool {
