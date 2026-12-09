@@ -277,7 +277,6 @@ struct CompanionGeneralView: View {
                     Text(t(!capabilities.modules.library.enabled ? "companion.status.disabled"
                         : capabilities.modules.library.readOnly ? "companion.status.readOnly" : "companion.status.enabled"))
                 }
-                moduleRow("companion.module.coordination", on: capabilities.modules.coordination.enabled)
             }
             if !capabilities.providers.isEmpty {
                 Section(t("companion.settings.providers")) {

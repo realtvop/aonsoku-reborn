@@ -17,10 +17,6 @@
       "enabled": true,
       "readOnly": false,
       "tagEditing": false
-    },
-    "coordination": {
-      "enabled": false,
-      "protocolVersion": 1
     }
   },
   "navidrome": {

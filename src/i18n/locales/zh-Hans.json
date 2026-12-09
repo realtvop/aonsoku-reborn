@@ -1089,7 +1089,7 @@
     "radios": "电台",
     "search": "搜索…",
     "songs": "歌曲",
-    "companion": "发现"
+    "companion": "探索"
   },
   "songInfo": {
     "error": "不能获取歌曲信息，请稍候重试。",
@@ -1245,9 +1245,9 @@
     "noResults": "未找到结果"
   },
   "companion": {
-    "title": "发现",
+    "title": "探索",
     "tabs": {
-      "discover": "探索",
+      "discover": "浏览",
       "runs": "任务",
       "files": "文件",
       "settings": "设置"
@@ -1262,7 +1262,7 @@
     "moduleDisabled": "Companion 服务器未启用此功能。",
     "settings": {
       "title": "Companion 服务器",
-      "description": "与 Navidrome 并行的可选服务，提供发现、下载工作流与文件管理。不配置时 Aonsoku 照常使用。",
+      "description": "与 Navidrome 并行的可选服务，提供音乐探索、下载工作流与文件管理。不配置时 Aonsoku 照常使用。",
       "url": "服务器地址",
       "urlInfo": "例如 http://192.168.1.10:4545",
       "token": "访问令牌",
@@ -1280,7 +1280,7 @@
       "warmup": "预热",
       "saved": "已保存 Companion 服务器",
       "mixedContent": "当前页面通过 HTTPS 提供，浏览器可能会阻止 http:// 的 Companion 服务器。",
-      "open": "在“发现”中打开",
+      "open": "在“探索”中打开",
       "sections": {
         "general": "通用",
         "connection": "连接"
@@ -1288,10 +1288,9 @@
       "needsConnection": "连接服务器后才能打开此页面。"
     },
     "module": {
-      "discovery": "发现",
+      "discovery": "探索",
       "workflow": "工作流",
-      "library": "音乐文件",
-      "coordination": "跨设备协同"
+      "library": "音乐文件"
     },
     "status": {
       "healthy": "正常",
@@ -1325,7 +1324,7 @@
     },
     "runs": {
       "new": "新建任务",
-      "empty": "还没有任务。可从“发现”或“新建任务”开始。",
+      "empty": "还没有任务。可从“浏览”或“新建任务”开始。",
       "artifacts_one": "{{count}} 首",
       "artifacts_other": "{{count}} 首",
       "expires": "{{time}}删除",
@@ -1460,7 +1459,7 @@
         "plugins": "插件"
       },
       "field": {
-        "modules_discovery": "发现",
+        "modules_discovery": "探索",
         "modules_workflow": "工作流",
         "modules_library": "音乐文件",
         "library_music_dir": "音乐文件夹",

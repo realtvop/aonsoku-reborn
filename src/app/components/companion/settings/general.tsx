@@ -125,12 +125,11 @@ function Modules({ capabilities }: { capabilities: CompanionCapabilities }) {
       on: modules.library.enabled,
       readOnly: modules.library.readOnly,
     },
-    { id: "coordination", on: modules.coordination.enabled },
   ];
 
   return (
     <Group title={t("companion.settings.modules")}>
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {rows.map((row) => (
           <li
             key={row.id}

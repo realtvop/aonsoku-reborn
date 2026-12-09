@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { GitHubClient } from "./admin/github";
-import { PluginManager } from "./admin/plugins";
+import { PluginManager, recoverPluginChanges } from "./admin/plugins";
 import type { AppContext } from "./app";
 import type { Config } from "./config";
 import { openDatabase } from "./db";
@@ -45,8 +45,10 @@ export interface ContextOptions {
   reload?: () => Promise<void>;
   /** Replaces `fetch` for GitHub (tests serve fixtures through it). */
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
-  /** How long an update waits for a busy plugin (tests shorten it). */
+  /** How long a plugin change waits for calls in flight (tests shorten it). */
   busyWaitMs?: number;
+  /** Called between the steps of a plugin swap (tests fail or stop one). */
+  pluginStep?: (step: string) => void | Promise<void>;
 }
 
 export type Context = AppContext & {
@@ -68,7 +70,11 @@ export async function createContext(
     config.auth.allowedIdentityOrigins,
   );
   const services = new ServicePool(config.services);
-  const providers = new ProviderRegistry(config, services);
+  // Plugin changes the last run did not finish, before the folders load.
+  await recoverPluginChanges(config);
+  const providers = new ProviderRegistry(config, services, {
+    busyWaitMs: options.busyWaitMs,
+  });
   await providers.load();
   const artifacts = new ArtifactManager(config, store, tags, scanner);
   const runs = new RunManager(
@@ -82,13 +88,10 @@ export async function createContext(
   await runs.load();
   runs.recoverInterrupted();
   const github = new GitHubClient(config.providers.githubToken, options.fetch);
-  const plugins = new PluginManager(
-    config,
-    providers,
-    github,
-    (id) => runs.usingProvider(id),
-    { busyWaitMs: options.busyWaitMs },
-  );
+  providers.downloadsFor = (id) => runs.usingProvider(id);
+  const plugins = new PluginManager(config, providers, github, {
+    onStep: options.pluginStep,
+  });
 
   if (options.background !== false) {
     services.startEager();
@@ -126,6 +129,9 @@ export async function createContext(
     dispose,
     shutdown: async (timeoutMs = 5000) => {
       plugins.dispose();
+      // A plugin change in progress stops at its next step and undoes
+      // itself; the next context must not find it half-way.
+      await providers.settle(30_000);
       await runs.close(timeoutMs);
       dispose();
     },

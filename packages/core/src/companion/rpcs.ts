@@ -72,7 +72,12 @@ const Str = Schema.String;
 const Bool = Schema.Boolean;
 const NullStr = Schema.NullOr(Schema.String);
 const runId = { runId: Str };
-const pluginId = { id: Str };
+/**
+ * A change that stops the plugin (turning it off, settings, a restart, a
+ * removal): the server answers PLUGIN_BUSY while runs download through
+ * it, and `force` goes ahead and stops those downloads.
+ */
+const pluginChange = { id: Str, force: Schema.optional(Bool) };
 
 /**
  * `Companion.*`: the Companion Server for native hosts. The core makes the
@@ -338,7 +343,7 @@ export const CompanionRpcs = RpcGroup.make(
   }),
   Rpc.make("Companion.setPlugin", {
     payload: {
-      id: Str,
+      ...pluginChange,
       enabled: Schema.optional(Bool),
       pinned: Schema.optional(Bool),
     },
@@ -347,12 +352,12 @@ export const CompanionRpcs = RpcGroup.make(
   }),
   Rpc.make("Companion.savePluginSettings", {
     /** `valuesJson`: a JSON object; file settings carry the file's text. */
-    payload: { id: Str, valuesJson: Str },
+    payload: { ...pluginChange, valuesJson: Str },
     success: CompanionNativePlugin,
     error,
   }),
   Rpc.make("Companion.restartPlugin", {
-    payload: pluginId,
+    payload: pluginChange,
     success: CompanionNativePlugin,
     error,
   }),
@@ -370,7 +375,7 @@ export const CompanionRpcs = RpcGroup.make(
     success: CompanionNativeActionResult,
     error,
   }),
-  Rpc.make("Companion.removePlugin", { payload: pluginId, error }),
+  Rpc.make("Companion.removePlugin", { payload: pluginChange, error }),
 );
 
 /** Parses a JSON object a native screen sent as text. */
@@ -579,20 +584,20 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
           call(companionApi.rollbackPlugin(id, version, force)),
           toNativeInstall,
         ),
-      "Companion.setPlugin": ({ id, enabled, pinned }) =>
+      "Companion.setPlugin": ({ id, enabled, pinned, force }) =>
         Effect.map(
-          call(companionApi.setPlugin(id, { enabled, pinned })),
+          call(companionApi.setPlugin(id, { enabled, pinned, force })),
           toNativePlugin,
         ),
-      "Companion.savePluginSettings": ({ id, valuesJson }) =>
+      "Companion.savePluginSettings": ({ id, valuesJson, force }) =>
         object(valuesJson, "valuesJson").pipe(
           Effect.flatMap((values) =>
-            call(companionApi.savePluginSettings(id, values)),
+            call(companionApi.savePluginSettings(id, values, force)),
           ),
           Effect.map(toNativePlugin),
         ),
-      "Companion.restartPlugin": ({ id }) =>
-        Effect.map(call(companionApi.restartPlugin(id)), toNativePlugin),
+      "Companion.restartPlugin": ({ id, force }) =>
+        Effect.map(call(companionApi.restartPlugin(id, force)), toNativePlugin),
       "Companion.runPluginAction": ({ id, actionId, inputsJson, step }) =>
         (inputsJson
           ? object(inputsJson, "inputsJson")
@@ -608,8 +613,8 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
           ),
           Effect.map(toNativeActionResult),
         ),
-      "Companion.removePlugin": ({ id }) =>
-        Effect.asVoid(call(companionApi.removePlugin(id))),
+      "Companion.removePlugin": ({ id, force }) =>
+        Effect.asVoid(call(companionApi.removePlugin(id, force))),
     };
   }),
 );

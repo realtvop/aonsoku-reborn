@@ -332,6 +332,7 @@ struct CompanionPluginDetailView: View {
     @State private var isConfirmingRemove = false
     @State private var isWorking = false
     @State private var asking: CompanionPluginActionStep?
+    @State private var busy: CompanionBusyPrompt?
 
     @Environment(CompanionStore.self) private var companion
     @Environment(Router.self) private var router
@@ -346,7 +347,7 @@ struct CompanionPluginDetailView: View {
                     if let plugin {
                         overview(plugin)
                         if !plugin.settings.isEmpty {
-                            CompanionPluginSettingsSection(plugin: plugin)
+                            CompanionPluginSettingsSection(plugin: plugin, busy: $busy)
                         }
                         if !plugin.actions.isEmpty {
                             Section {
@@ -402,6 +403,7 @@ struct CompanionPluginDetailView: View {
                 Text(t(plugin?.overridesBundled == true
                     ? "companion.plugins.removeOverrideDescription" : "companion.plugins.removeDescription"))
             }
+            .companionBusyAlert($busy, toasts: toasts, t: t)
         }
     }
 
@@ -410,7 +412,7 @@ struct CompanionPluginDetailView: View {
             Toggle(t("companion.plugins.enabled"), isOn: Binding(
                 get: { plugin.enabled },
                 set: { isOn in
-                    perform { try await companion.setPlugin(plugin.id, enabled: isOn) }
+                    guarded { force in try await companion.setPlugin(plugin.id, enabled: isOn, force: force) }
                 }
             ))
             LabeledContent(t("companion.settings.status")) {
@@ -473,8 +475,8 @@ struct CompanionPluginDetailView: View {
             }
             if plugin.enabled {
                 Button(t("companion.plugins.restart")) {
-                    perform {
-                        try await companion.restartPlugin(plugin.id)
+                    guarded { force in
+                        try await companion.restartPlugin(plugin.id, force: force)
                         toasts.success("companion.plugins.restarted")
                     }
                 }
@@ -490,6 +492,16 @@ struct CompanionPluginDetailView: View {
         Task {
             defer { isWorking = false }
             do { try await task() } catch { toasts.show(companion: error, t) }
+        }
+    }
+
+    /// A change that stops the plugin: on `PLUGIN_BUSY` it asks before
+    /// stopping the runs' downloads with `force`.
+    private func guarded(_ task: @escaping @MainActor (Bool) async throws -> Void) {
+        isWorking = true
+        Task {
+            await companionGuard(task, prompt: $busy, toasts: toasts, t: t)
+            isWorking = false
         }
     }
 
@@ -520,8 +532,8 @@ struct CompanionPluginDetailView: View {
 
     private func remove(_ plugin: CompanionPlugin?) {
         guard let plugin else { return }
-        perform {
-            try await companion.removePlugin(plugin.id)
+        guarded { force in
+            try await companion.removePlugin(plugin.id, force: force)
             toasts.success("companion.plugins.removed", ["name": plugin.rpcName])
             // Removing an override brings the bundled plugin back under its id.
             if !plugin.overridesBundled { close() }
@@ -540,6 +552,8 @@ struct CompanionPluginDetailView: View {
 /// server only says whether one is stored.
 private struct CompanionPluginSettingsSection: View {
     let plugin: CompanionPlugin
+    /// Owned by the plugin page, which shows the prompt.
+    @Binding var busy: CompanionBusyPrompt?
 
     private enum FileChange: Equatable {
         case upload(name: String, content: String)
@@ -769,13 +783,12 @@ private struct CompanionPluginSettingsSection: View {
         guard !values.isEmpty else { return }
         isSaving = true
         Task {
-            defer { isSaving = false }
-            do {
-                try await companion.savePluginSettings(plugin.id, values: values)
+            // Saving restarts the plugin, which would stop runs' downloads.
+            await companionGuard({ force in
+                try await companion.savePluginSettings(plugin.id, values: values, force: force)
                 toasts.success("companion.plugins.settingsSaved")
-            } catch {
-                toasts.show(companion: error, t)
-            }
+            }, prompt: $busy, toasts: toasts, t: t)
+            isSaving = false
         }
     }
 }

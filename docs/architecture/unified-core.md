@@ -483,13 +483,13 @@ helpers, and the preview song ID scheme.
 - **Plugin actions.** `companionApi.runPluginAction(id, actionId, { inputs,
   step })` runs an action with the values of its `inputs` and answers
   `{ ok, message, next }`; a `next` asks for more fields, sent back with its
-  `step` (companion-server.md §5.7). The HTTP schemas default `inputs` to
+  `step` (companion-server.md §5.6). The HTTP schemas default `inputs` to
   `[]` and `next` to null for older servers. Natively an input's default is
   `defaultJson`, and `Companion.runPluginAction` takes `inputsJson` (a JSON
   object) and `step`.
 - **Workflow files.** `companionApi.adminWorkflows`, `adminWorkflow`,
   `validateWorkflow`, `saveWorkflow` and `deleteWorkflow` cover
-  `/v1/admin/workflows` (companion-server.md §5.7). The web sends YAML or
+  `/v1/admin/workflows` (companion-server.md §5.6). The web sends YAML or
   the parsed `document` and lets `validateWorkflow` convert between them.
   The native RPCs are YAML-only: `Companion.adminWorkflows` (the shared file
   list), `adminWorkflow` and `saveWorkflow` (`CompanionWorkflowText`, the

@@ -77,10 +77,6 @@ export const CompanionCapabilities = Schema.Struct({
       readOnly: Bool,
       tagEditing: optional(Bool),
     }),
-    coordination: Schema.Struct({
-      enabled: Bool,
-      protocolVersion: optional(Int),
-    }),
   }),
   navidrome: optional(Schema.Struct({ scanConfigured: Bool })),
   /** Only for an authenticated caller. */

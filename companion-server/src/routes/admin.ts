@@ -238,8 +238,9 @@ export function adminRoutes(ctx: AppContext) {
     ),
   );
 
+  // Tries versions that did not start on an earlier reload again.
   app.post("/plugins/rescan", async (c) => {
-    const changed = await providers.rescan();
+    const changed = await providers.rescan({ retryFailed: true });
     return c.json({
       changed,
       plugins: await Promise.all(providers.plugins().map(view)),
@@ -289,40 +290,52 @@ export function adminRoutes(ctx: AppContext) {
     return c.json(await result(outcome));
   });
 
-  // { enabled?, pinned? }
+  // Changes that stop a plugin (turning it off, settings, a restart, a
+  // removal) answer PLUGIN_BUSY while runs download through it; `force`
+  // goes ahead and stops those downloads.
+
+  // { enabled?, pinned?, force? }
   app.patch("/plugins/:id", async (c) => {
-    const id = c.req.param("id");
     const body = await jsonBody(c.req.raw);
     const hasEnabled = typeof body.enabled === "boolean";
     const hasPinned = typeof body.pinned === "boolean";
     if (!hasEnabled && !hasPinned) {
       throw invalidInput("Body needs { enabled } or { pinned } (booleans)");
     }
-    if (hasPinned) await providers.setPinned(id, body.pinned as boolean);
-    if (hasEnabled) await providers.setEnabled(id, body.enabled as boolean);
-    return c.json(await view(providers.plugin(id)));
+    const record = await providers.patch(
+      c.req.param("id"),
+      {
+        enabled: hasEnabled ? (body.enabled as boolean) : undefined,
+        pinned: hasPinned ? (body.pinned as boolean) : undefined,
+      },
+      { force: body.force === true },
+    );
+    return c.json(await view(record));
   });
 
+  // { values, force? }: settings arrive in `initialize`, so the plugin
+  // restarts to read them.
   app.put("/plugins/:id/settings", async (c) => {
-    const record = providers.plugin(c.req.param("id"));
     const body = await jsonBody(c.req.raw);
     const values = body.values;
     if (!values || typeof values !== "object" || Array.isArray(values)) {
       throw invalidInput("Body needs { values }");
     }
-    await providers.settings.update(
-      record.manifest.id,
-      record.manifest.settings,
+    const record = await providers.saveSettings(
+      c.req.param("id"),
       values as Record<string, unknown>,
+      { force: body.force === true },
     );
-    // Settings arrive in `initialize`, so the plugin restarts to read them.
-    await providers.restart(record.manifest.id);
     return c.json(await view(record));
   });
 
+  // { force? } or ?force=
   app.post("/plugins/:id/restart", async (c) => {
-    await providers.restart(c.req.param("id"));
-    return c.json(await view(providers.plugin(c.req.param("id"))));
+    const body = await jsonBody(c.req.raw, { optional: true });
+    const record = await providers.restart(c.req.param("id"), {
+      force: body.force === true || flag(c.req.query("force")),
+    });
+    return c.json(await view(record));
   });
 
   app.post("/plugins/:id/actions/:actionId", async (c) => {
@@ -348,7 +361,9 @@ export function adminRoutes(ctx: AppContext) {
   });
 
   app.delete("/plugins/:id", async (c) => {
-    await plugins.remove(c.req.param("id"));
+    await plugins.remove(c.req.param("id"), {
+      force: flag(c.req.query("force")),
+    });
     return c.json({ removed: true });
   });
 

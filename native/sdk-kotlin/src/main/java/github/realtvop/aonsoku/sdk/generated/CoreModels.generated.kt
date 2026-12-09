@@ -521,14 +521,6 @@ data class CompanionCapabilitiesAuth(
 )
 
 @Serializable
-data class CompanionCapabilitiesModulesCoordination(
-    @SerialName("enabled")
-    val enabled: kotlin.Boolean,
-    @SerialName("protocolVersion")
-    val protocolVersion: kotlin.Long? = null,
-)
-
-@Serializable
 data class CompanionCapabilitiesModulesDiscovery(
     @SerialName("enabled")
     val enabled: kotlin.Boolean,
@@ -554,8 +546,6 @@ data class CompanionCapabilitiesModulesWorkflow(
 
 @Serializable
 data class CompanionCapabilitiesModules(
-    @SerialName("coordination")
-    val coordination: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesCoordination,
     @SerialName("discovery")
     val discovery: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesDiscovery,
     @SerialName("library")
@@ -3917,6 +3907,8 @@ sealed interface CompanionReloadError {
 
 @Serializable
 data class CompanionRemovePluginPayload(
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
 )
@@ -3957,6 +3949,8 @@ sealed interface CompanionRescanPluginsError {
 
 @Serializable
 data class CompanionRestartPluginPayload(
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
 )
@@ -4107,6 +4101,8 @@ sealed interface CompanionRunsError {
 
 @Serializable
 data class CompanionSavePluginSettingsPayload(
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
     @SerialName("valuesJson")
@@ -4272,6 +4268,8 @@ sealed interface CompanionSetConnectionError {
 data class CompanionSetPluginPayload(
     @SerialName("enabled")
     val enabled: kotlin.Boolean? = null,
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
     @SerialName("pinned")

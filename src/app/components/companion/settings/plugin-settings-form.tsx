@@ -2,6 +2,7 @@ import { FileUp, Loader2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import { usePluginBusyGuard } from "@/app/components/companion/settings/plugin-busy";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import {
@@ -13,7 +14,6 @@ import {
 } from "@/app/components/ui/select";
 import { Switch } from "@/app/components/ui/switch";
 import { Textarea } from "@/app/components/ui/textarea";
-import { companionErrorMessage } from "@/companion/errors";
 import type {
   CompanionPlugin,
   PluginSettingSpec,
@@ -49,6 +49,7 @@ function initialDraft(plugin: CompanionPlugin): Draft {
 export function PluginSettingsForm({ plugin }: { plugin: CompanionPlugin }) {
   const { t } = useTranslation();
   const { savePluginSettings } = useCompanionAdminMutations();
+  const { guard, dialog: busyDialog } = usePluginBusyGuard();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(plugin));
 
   useEffect(() => {
@@ -82,59 +83,64 @@ export function PluginSettingsForm({ plugin }: { plugin: CompanionPlugin }) {
     setDraft((current) => ({ ...current, [key]: value }));
 
   async function save() {
-    try {
-      await savePluginSettings.mutateAsync({ id: plugin.id, values: changes });
+    // Saving restarts the plugin, which would stop runs' downloads.
+    const values = changes;
+    await guard(async (force) => {
+      await savePluginSettings.mutateAsync({ id: plugin.id, values, force });
       toast.success(t("companion.plugins.settingsSaved"));
-    } catch (error) {
-      toast.error(companionErrorMessage(error, t));
-    }
+    });
   }
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (dirty && !savePluginSettings.isPending) save();
-      }}
-    >
-      {plugin.settings.map((spec) => (
-        <div key={spec.key} className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{spec.label}</span>
-          <SettingControl
-            spec={spec}
-            view={plugin.values[spec.key]}
-            value={draft[spec.key]}
-            onChange={(value) => set(spec.key, value)}
-          />
-          {spec.description && (
-            <p className="text-xs text-muted-foreground">{spec.description}</p>
+    <>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty && !savePluginSettings.isPending) save();
+        }}
+      >
+        {plugin.settings.map((spec) => (
+          <div key={spec.key} className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">{spec.label}</span>
+            <SettingControl
+              spec={spec}
+              view={plugin.values[spec.key]}
+              value={draft[spec.key]}
+              onChange={(value) => set(spec.key, value)}
+            />
+            {spec.description && (
+              <p className="text-xs text-muted-foreground">
+                {spec.description}
+              </p>
+            )}
+          </div>
+        ))}
+        <div className="flex justify-end gap-2">
+          {dirty && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setDraft(initialDraft(plugin))}
+            >
+              {t("companion.admin.discard")}
+            </Button>
           )}
-        </div>
-      ))}
-      <div className="flex justify-end gap-2">
-        {dirty && (
           <Button
-            type="button"
+            type="submit"
             size="sm"
-            variant="ghost"
-            onClick={() => setDraft(initialDraft(plugin))}
+            disabled={!dirty || savePluginSettings.isPending}
           >
-            {t("companion.admin.discard")}
+            {savePluginSettings.isPending && (
+              <Loader2 className="mr-2 size-4 animate-spin" />
+            )}
+            {t("companion.plugins.saveSettings")}
           </Button>
-        )}
-        <Button
-          type="submit"
-          size="sm"
-          disabled={!dirty || savePluginSettings.isPending}
-        >
-          {savePluginSettings.isPending && (
-            <Loader2 className="mr-2 size-4 animate-spin" />
-          )}
-          {t("companion.plugins.saveSettings")}
-        </Button>
-      </div>
-    </form>
+        </div>
+      </form>
+      {busyDialog}
+    </>
   );
 }
 

@@ -28,7 +28,6 @@ export function capabilityRoutes(ctx: AppContext, guard: AuthGuard) {
           readOnly: config.library.readOnly,
           tagEditing: authenticated ? await ctx.tags.available() : undefined,
         },
-        coordination: { enabled: false, protocolVersion: 1 },
       },
       navidrome: { scanConfigured: ctx.scanner.configured },
       // Plugins with an update from GitHub, so clients can show a badge.
