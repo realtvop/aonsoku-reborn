@@ -9,11 +9,16 @@ Usage (always one JSON object on stdout):
 
 `write` payload: {"tags": {title, artist, album, albumArtist, trackNumber,
 discNumber, year, genre}, "lyrics": str|null, "replaygain": {...}|null}.
-Keys that are absent are left unchanged; null removes the tag.
+Keys that are absent are left unchanged; null removes the tag. A track or
+disc number keeps the file's total, and a year keeps the file's full date in
+that year. A sort tag equal to the old value follows the new one, and a
+multi-value artist list the new artist no longer names is removed, so a
+rename leaves no stale copy of the old name behind.
 """
 
 import base64
 import json
+import re
 import sys
 
 try:
@@ -196,9 +201,117 @@ def write_replaygain(audio, values):
             if audio.tags is None:
                 audio.add_tags()
             if text is None:
-                audio.tags.pop(name.upper(), None)
+                if name.upper() in audio.tags:
+                    del audio.tags[name.upper()]
             else:
                 audio.tags[name.upper()] = [text]
+
+
+# The sort tag that holds a sortable copy of each name.
+SORT_KEYS = {
+    "title": "titlesort",
+    "artist": "artistsort",
+    "album": "albumsort",
+    "albumArtist": "albumartistsort",
+}
+
+# Multi-value artist lists (Picard, AMDL) that repeat a name tag, and the
+# single-value copy AMDL keeps as PERFORMER.
+ARTIST_LISTS = {"artist": "ARTISTS", "albumArtist": "ALBUMARTISTS"}
+ARTIST_COPIES = {"artist": "PERFORMER"}
+
+
+NAME_JOINS = re.compile(r"\s*(?:&|,|;|/|\u3001|\bfeat\.?|\bft\.?)\s*", re.I)
+
+
+def same_names(a, b):
+    """Whether two names list the same people, however they are joined."""
+    if a is None or b is None:
+        return False
+    if a == b:
+        return True
+    split = lambda text: {part for part in NAME_JOINS.split(text) if part}
+    return split(a) == split(b)
+
+
+def easy_value(tags, key):
+    try:
+        return first(tags.get(key))
+    except Exception:
+        return None
+
+
+def easy_set(tags, key, value):
+    try:
+        if value is None or value == "":
+            if key in tags:
+                del tags[key]
+        else:
+            tags[key] = [str(value)]
+    except Exception:
+        pass  # a format without this key keeps what it has
+
+
+def tag_text(key, value, old):
+    """The text to write for key, keeping the old total or full date."""
+    text = str(value)
+    old = "" if old is None else str(old).strip()
+    if key in ("trackNumber", "discNumber") and "/" in old:
+        total = old.split("/", 1)[1].strip()
+        if total and total != "0" and "/" not in text:
+            return text + "/" + total
+    if key == "year" and len(old) > len(text) and old.startswith(text):
+        return old
+    return text
+
+
+def raw_list(audio, name):
+    tags = audio.tags
+    if tags is None:
+        return None
+    if isinstance(tags, ID3):
+        frame = tags.get("TXXX:" + name)
+        return list(frame.text) if frame else None
+    if isinstance(audio, MP4):
+        values = tags.get("----:com.apple.iTunes:" + name)
+        return [bytes(v).decode("utf-8", "replace") for v in values] if values else None
+    values = tags.get(name)
+    return list(values) if values else None
+
+
+def raw_set_list(audio, name, values):
+    tags = audio.tags
+    if isinstance(tags, ID3):
+        tags.delall("TXXX:" + name)
+        if values:
+            tags.add(TXXX(encoding=3, desc=name, text=values))
+    elif isinstance(audio, MP4):
+        atom = "----:com.apple.iTunes:" + name
+        tags.pop(atom, None)
+        if values:
+            tags[atom] = [MP4FreeForm(v.encode("utf-8")) for v in values]
+    else:
+        if name in tags:
+            del tags[name]  # Vorbis comments have no pop(key, default)
+        if values:
+            tags[name] = values
+
+
+def follow_renames(audio, renamed):
+    """Brings artist lists and copies in line with renamed artists."""
+    changed = False
+    for key, (old, new) in renamed.items():
+        name = ARTIST_LISTS.get(key)
+        listed = raw_list(audio, name) if name else None
+        if listed and not all(item in (new or "") for item in listed):
+            raw_set_list(audio, name, None)
+            changed = True
+        name = ARTIST_COPIES.get(key)
+        copy = raw_list(audio, name) if name else None
+        if copy and len(copy) == 1 and same_names(copy[0], old):
+            raw_set_list(audio, name, [new] if new else None)
+            changed = True
+    return changed
 
 
 def cmd_write(path):
@@ -208,25 +321,38 @@ def cmd_write(path):
         fail("unsupported file", 2)
     if easy.tags is None:
         easy.add_tags()
+    renamed = {}
     for key, value in (payload.get("tags") or {}).items():
         easy_key = EASY_KEYS.get(key)
         if easy_key is None:
             continue
-        if value is None or value == "":
-            if easy_key in easy.tags:
-                del easy.tags[easy_key]
-        else:
-            easy.tags[easy_key] = [str(value)]
+        old = easy_value(easy.tags, easy_key)
+        new = None if value is None or value == "" else tag_text(key, value, old)
+        easy_set(easy.tags, easy_key, new)
+        if new == old:
+            continue
+        sort_key = SORT_KEYS.get(key)
+        if sort_key and old is not None:
+            if same_names(easy_value(easy.tags, sort_key), old):
+                easy_set(easy.tags, sort_key, new)
+        if key in ARTIST_LISTS:
+            renamed[key] = (old, new)
     easy.save()
 
-    needs_raw = "lyrics" in payload or payload.get("replaygain")
+    needs_raw = "lyrics" in payload or payload.get("replaygain") or renamed
     if needs_raw:
         audio = mutagen.File(path)
+        if audio.tags is None:
+            audio.add_tags()
+        changed = follow_renames(audio, renamed)
         if "lyrics" in payload:
             write_lyrics(audio, payload.get("lyrics"))
+            changed = True
         if payload.get("replaygain"):
             write_replaygain(audio, payload["replaygain"])
-        audio.save()
+            changed = True
+        if changed:
+            audio.save()
     print(json.dumps({"ok": True}))
 
 

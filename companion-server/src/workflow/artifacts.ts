@@ -84,7 +84,10 @@ export class ArtifactManager {
     const metadata = cleanMetadata(
       (options.metadata ?? {}) as Record<string, unknown>,
     );
-    await this.#probeInto(row, metadata);
+    const fromTags = await this.#probeInto(row, metadata);
+    if (fromTags && (await this.#writeProvided(row, metadata, fromTags))) {
+      row.size_bytes = (await stat(row.file_path)).size;
+    }
     if (!row.artwork_path && options.artworkUrl) {
       row.artwork_path = await this.#downloadArtwork(
         runId,
@@ -126,9 +129,47 @@ export class ArtifactManager {
     return updated;
   }
 
-  /** Fills technical info and merges existing tags (provider metadata wins). */
-  async #probeInto(row: ArtifactRow, metadata: TrackMetadata, tagsWin = false) {
+  /**
+   * Writes the provider's metadata into the file where its tags say
+   * otherwise, so the file holds what the run shows without a tags step.
+   * Lyrics go in only when the file has none.
+   */
+  async #writeProvided(
+    row: ArtifactRow,
+    provided: TrackMetadata,
+    fromTags: TrackMetadata,
+  ): Promise<boolean> {
+    const tags: Record<string, string | number> = {};
+    for (const key of METADATA_KEYS) {
+      const value = provided[key];
+      if (key === "lyrics" || value === null || value === undefined) continue;
+      if (value !== fromTags[key]) tags[key] = value;
+    }
+    const lyrics = provided.lyrics && !fromTags.lyrics ? provided.lyrics : null;
+    if (Object.keys(tags).length === 0 && !lyrics) return false;
+    try {
+      await this.tags.write(row.file_path, {
+        tags,
+        ...(lyrics ? { lyrics } : {}),
+      });
+      return true;
+    } catch (error) {
+      log.warn(`could not tag ${row.filename}: ${errorMessage(error)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Fills technical info and merges existing tags (provider metadata wins).
+   * Returns the file's own tags, or null when they could not be read.
+   */
+  async #probeInto(
+    row: ArtifactRow,
+    metadata: TrackMetadata,
+    tagsWin = false,
+  ): Promise<TrackMetadata | null> {
     let merged = metadata;
+    let fromTags: TrackMetadata | null = null;
     if (await this.tags.available()) {
       try {
         const read = await this.tags.read(row.file_path);
@@ -138,7 +179,7 @@ export class ArtifactManager {
         row.sample_rate_hz = read.info.sampleRateHz;
         if (read.info.mimeType?.startsWith("audio/"))
           row.mime_type = read.info.mimeType;
-        const fromTags = cleanMetadata({ ...read.tags, lyrics: read.lyrics });
+        fromTags = cleanMetadata({ ...read.tags, lyrics: read.lyrics });
         merged = tagsWin
           ? { ...metadata, ...fromTags }
           : { ...fromTags, ...metadata };
@@ -157,6 +198,7 @@ export class ArtifactManager {
       }
     }
     row.metadata = JSON.stringify(merged);
+    return fromTags;
   }
 
   async #downloadArtwork(runId: string, artifactId: string, url: string) {
