@@ -62,14 +62,8 @@
 		4E5A00000000000000001311 /* Exceptions for "App" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				AonsokuApp.swift,
-				AppCommands.swift,
-				AppDelegate.swift,
 				MainTabView.swift,
 				PadTabBarController.swift,
-				ShakeToDebug.swift,
-				NowPlayingWidgetPublisher.swift,
-				SiriMediaIntentHandler.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
 		};

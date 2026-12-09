@@ -2,118 +2,19 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-#if canImport(UIKit)
-import UIKit
-#elseif canImport(AppKit)
+#if canImport(AppKit)
 import AppKit
-#endif
 
 extension View {
-    /// Shows the app's toasts in a window of their own, so they stay above
-    /// sheets and Now Playing. Use once per window root.
+    /// Shows the app's toasts above the window, so they stay above sheets
+    /// and Now Playing. Use once per window root. (iOS: `ToastWindowController`.)
     func toastHost(_ app: AppModel) -> some View {
         modifier(ToastHostModifier(app: app))
     }
 }
+#endif
 
-#if canImport(UIKit)
-private struct ToastHostModifier: ViewModifier {
-    let app: AppModel
-    @State private var presenter = ToastWindowPresenter()
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            content
-                .background {
-                    WithPerceptionTracking {
-                        WindowSceneReader { scene in
-                            presenter.attach(to: scene, app: app)
-                        }
-                    }
-                }
-                .appOnChange(of: app.toasts.current?.id) { _, id in
-                    presenter.setVisible(id != nil)
-                }
-        }
-    }
-}
-
-/// Owns the toast window, which is shown only while a toast is up so it
-/// never affects the status bar or rotation the rest of the time.
-@MainActor
-private final class ToastWindowPresenter {
-    private var window: UIWindow?
-    private var hideTask: Task<Void, Never>?
-
-    func attach(to scene: UIWindowScene, app: AppModel) {
-        guard window?.windowScene !== scene else { return }
-        let host = UIHostingController(
-            rootView: ToastLayer()
-                .themeRoot()
-                .environment(app.toasts)
-                .environment(app.localizer)
-                .environment(app.settings)
-        )
-        host.view.backgroundColor = .clear
-        let window = PassthroughWindow(windowScene: scene)
-        window.windowLevel = .alert + 1
-        window.backgroundColor = .clear
-        window.rootViewController = host
-        window.isUserInteractionEnabled = false
-        window.isHidden = app.toasts.current == nil
-        self.window = window
-    }
-
-    func setVisible(_ isVisible: Bool) {
-        hideTask?.cancel()
-        if isVisible {
-            window?.isHidden = false
-        } else {
-            // Leaves time for the toast's exit animation.
-            hideTask = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(600))
-                guard !Task.isCancelled else { return }
-                self?.window?.isHidden = true
-            }
-        }
-    }
-}
-
-/// A window that lets every touch through to the app below.
-private final class PassthroughWindow: UIWindow {
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        nil
-    }
-}
-
-/// Reports the window scene a view is shown in.
-private struct WindowSceneReader: UIViewRepresentable {
-    let onScene: (UIWindowScene) -> Void
-
-    func makeUIView(context: Context) -> SceneReportingView {
-        let view = SceneReportingView()
-        view.isUserInteractionEnabled = false
-        view.onScene = onScene
-        return view
-    }
-
-    func updateUIView(_ view: SceneReportingView, context: Context) {
-        view.onScene = onScene
-    }
-
-    final class SceneReportingView: UIView {
-        var onScene: ((UIWindowScene) -> Void)?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if let scene = window?.windowScene {
-                onScene?(scene)
-            }
-        }
-    }
-}
-
-#else
+#if canImport(AppKit)
 /// On a Mac the toast is a click-through panel over the window's top edge,
 /// one level up so it stays above sheets too: AppKit draws them as windows of
 /// their own over the window. It follows the window instead of being its

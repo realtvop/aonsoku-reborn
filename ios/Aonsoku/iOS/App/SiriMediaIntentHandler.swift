@@ -10,7 +10,7 @@ final class SiriMediaIntentHandler: NSObject,
 {
     static let shared = SiriMediaIntentHandler()
 
-    /// The live app model, set when `AonsokuApp` creates it. Siri plays
+    /// The live app model, set when `AppDelegate` creates it. Siri plays
     /// through its `PlayerStore` and library, the same core queue and
     /// library the UI uses.
     @MainActor weak var app: AppModel?

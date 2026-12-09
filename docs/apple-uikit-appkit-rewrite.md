@@ -70,7 +70,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 |---|---|---|---|
 | 0 | Plan (this document) | ☑ | ☑ |
 | 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
-| 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☐ | ☐ |
+| 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☐ |
 | 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☐ | ☐ |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☐ |
 | 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
