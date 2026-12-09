@@ -14,7 +14,7 @@ final class MacPage: NSViewController {
 
     init(route: AppRoute?, section: SidebarSection, shell: MacShellEnvironment) {
         self.route = route
-        let topBar = MacTopBar()
+        let topBar = MacTopBar(showsBack: route != nil)
         self.topBar = topBar
         let page = MacPage.content(route: route, section: section, context: shell.context)
             .padPlayerBarInset()

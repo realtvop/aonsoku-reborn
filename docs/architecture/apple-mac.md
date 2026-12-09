@@ -108,7 +108,16 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   that rebuilds its content drops the old publisher after the new one has
   published. The toolbar sets the title where the SwiftUI top bar did, at the
   page margin or past Back, and closes Now Playing with a round glass
-  chevron. Only Home shows a large heading
+  chevron. Back and the title are one item, never hidden from page to page,
+  and the actions item shrinks to nothing rather than hide: `NSToolbar`
+  scales an item in and out as it shows or hides it, and lays it out at its
+  old width meanwhile. Back follows the top page (`MacTopBar.showsBack`), so
+  it changes with the title; the title fades only as the page's own scrolls
+  in or out. The item is as wide as the label's cell (the label's intrinsic
+  width leaves out its padding and truncates), and may narrow below that, so
+  a long title truncates at its tail when the window is too narrow instead of
+  leaving the toolbar. The filter item still hides, as a search item keeps
+  its width while shown. Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and
   scroll-revealed detail headers show left-aligned small titles beside Back (or

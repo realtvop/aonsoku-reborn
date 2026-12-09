@@ -54,6 +54,8 @@ nonisolated private struct MacTopBarTitleKey: PreferenceKey {
 @MainActor
 @Perceptible
 final class MacTopBar {
+    /// Back shows over a page past the section's first, with its title.
+    let showsBack: Bool
     var title = MacTopBarTitle()
     private(set) var actions: [MacTopBarActions] = []
     private(set) var filter: MacTopBarFilter?
@@ -61,6 +63,10 @@ final class MacTopBar {
     /// content, the old publisher may still publish, and goes after the new
     /// one has: the field stays the newest one's.
     @PerceptionIgnored private var filters: [(owner: UUID, filter: MacTopBarFilter)] = []
+
+    init(showsBack: Bool = false) {
+        self.showsBack = showsBack
+    }
 
     func setFilter(_ filter: MacTopBarFilter, owner: UUID) {
         if let index = filters.firstIndex(where: { $0.owner == owner }) {

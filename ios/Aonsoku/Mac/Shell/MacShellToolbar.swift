@@ -16,13 +16,17 @@ final class MacShellState {
 /// Back while the section has a previous page, the page's inline title,
 /// and at the trailing end the page's actions and its filter field. The
 /// page's items step aside while Now Playing covers it.
+///
+/// The toolbar scales an item in or out whenever it shows or hides it, and
+/// lays a shown item out at its old width for the first frames, so Back,
+/// the title and the actions never hide from page to page: Back and the
+/// title share one item, and the actions shrink to nothing.
 final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate {
     private enum ID {
         static let windowControls = NSToolbarItem.Identifier("github.realtvop.aonsoku.windowControls")
         static let closeNowPlaying = NSToolbarItem.Identifier("github.realtvop.aonsoku.closeNowPlaying")
         static let separator = NSToolbarItem.Identifier("github.realtvop.aonsoku.sidebarSeparator")
-        static let back = NSToolbarItem.Identifier("github.realtvop.aonsoku.back")
-        static let title = NSToolbarItem.Identifier("github.realtvop.aonsoku.title")
+        static let navigation = NSToolbarItem.Identifier("github.realtvop.aonsoku.navigation")
         static let actions = NSToolbarItem.Identifier("github.realtvop.aonsoku.actions")
         static let filter = NSToolbarItem.Identifier("github.realtvop.aonsoku.filter")
     }
@@ -35,16 +39,16 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
 
     private var windowControlsItem: NSToolbarItem?
     private var closeItem: NSToolbarItem?
-    private var backItem: NSToolbarItem?
-    private var titleItem: NSToolbarItem?
-    private let titleLabel = NSTextField(labelWithString: "")
-    private lazy var titleView = MacToolbarTitleView(label: titleLabel)
+    private var navigationItem: NSToolbarItem?
+    private lazy var navigationView = MacToolbarNavigationView(target: self, action: #selector(goBack))
     private var actionsItem: NSToolbarItem?
     private var actionsHost: NSView?
     private var actionsWidth: NSLayoutConstraint?
     private var filterItem: NSSearchToolbarItem?
     private var filter: MacTopBarFilter?
     private var filterFocusRequests = 0
+    /// The page whose title shows, and whether it shows.
+    private var titlePage: ObjectIdentifier?
     private var titleIsVisible: Bool?
     private let windowControls = MacFullScreenWindowControls()
 
@@ -63,23 +67,11 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         toolbar.autosavesConfiguration = false
-        titleLabel.font = .display(.inline)
-        titleLabel.textColor = .labelColor
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        titleLabel.setAccessibilityRole(.staticText)
         let router = router
         let t = shell.context.t
         observe { [weak self] in
             guard let self else { return }
-            let topBar = self.state.topBar
-            self.update(
-                isCovered: router.isNowPlayingPresented,
-                canGoBack: router.canGoBack,
-                title: topBar?.title ?? MacTopBarTitle(),
-                hasActions: !(topBar?.actions.isEmpty ?? true),
-                filter: topBar?.filter
-            )
+            self.update(router: router, topBar: self.state.topBar)
             self.retitle(t)
         }
         filterFocusRequests = peek { router.filterFocusRequests }
@@ -96,38 +88,31 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
 
     // MARK: Updating
 
-    private func update(isCovered: Bool, canGoBack: Bool, title: MacTopBarTitle, hasActions: Bool, filter: MacTopBarFilter?) {
+    private func update(router: Router, topBar: MacTopBar?) {
+        let isCovered = router.isNowPlayingPresented
+        let title = topBar?.title ?? MacTopBarTitle()
+        let filter = topBar?.filter
         closeItem?.isHidden = !isCovered
-        backItem?.isHidden = isCovered || !canGoBack
-        // Where the SwiftUI top bar set the title: at the page's margin, or
-        // 11pt past Back. The toolbar sets its own items 7pt past the sidebar
-        // and 6pt past Back.
-        titleView.leadingInset = canGoBack ? 10 : 25
-        titleItem?.isHidden = isCovered || title.text.isEmpty
-        if titleLabel.stringValue != title.text {
-            titleLabel.stringValue = title.text
-            titleView.invalidateIntrinsicContentSize()
-            titleView.needsLayout = true
-        }
-        titleLabel.setAccessibilityElement(title.isVisible)
-        if titleIsVisible != title.isVisible {
-            let animate = titleIsVisible != nil
+        navigationItem?.isHidden = isCovered
+        // From the page, which comes a moment after the router's path, so
+        // that Back and the title change together.
+        navigationView.showsBack = topBar?.showsBack ?? false
+        // The title fades as the page's own scrolls in or out, and changes
+        // at once with the page and when the page first names itself.
+        let page = topBar.map(ObjectIdentifier.init)
+        if titlePage != page || titleIsVisible != title.isVisible {
+            let animate = titlePage == page && navigationView.title == title.text && titleIsVisible != nil
+            titlePage = page
             titleIsVisible = title.isVisible
-            let alpha: CGFloat = title.isVisible ? 1 : 0
-            if animate {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.2
-                    titleLabel.animator().alphaValue = alpha
-                }
-            } else {
-                titleLabel.alphaValue = alpha
-            }
+            navigationView.setTitleVisible(title.isVisible, animated: animate)
         }
-        actionsItem?.isHidden = isCovered || !hasActions
-        // Once the actions have drawn: the toolbar keeps an item's first size.
+        navigationView.title = title.text
+        actionsItem?.isHidden = isCovered
+        // Once the actions have drawn, as wide as they are.
         DispatchQueue.main.async { [weak self] in self?.fitActions() }
         self.filter = filter
         if let filterItem {
+            // A search item keeps its width while shown: it hides instead.
             filterItem.isHidden = isCovered || filter == nil
             if let filter {
                 let field = filterItem.searchField
@@ -140,9 +125,7 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
     }
 
     private func retitle(_ t: Localizer) {
-        let back = t("navigation.back")
-        backItem?.label = back
-        backItem?.toolTip = back
+        navigationView.backLabel = t("navigation.back")
         let close = t("native.mac.player.hideNowPlaying")
         closeItem?.label = close
         closeItem?.toolTip = close
@@ -152,7 +135,7 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
     // MARK: Items
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [ID.windowControls, ID.closeNowPlaying, ID.separator, ID.back, ID.title, .flexibleSpace, ID.actions, ID.filter]
+        [ID.windowControls, ID.closeNowPlaying, ID.separator, ID.navigation, .flexibleSpace, ID.actions, ID.filter]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -180,20 +163,12 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
         case ID.separator:
             guard let splitView else { return nil }
             return NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: splitView, dividerIndex: 0)
-        case ID.back:
+        case ID.navigation:
             item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.image = NSImage(systemSymbolName: "chevron.backward", accessibilityDescription: nil)
-            item.isNavigational = true
-            item.isBordered = true
-            item.target = self
-            item.action = #selector(goBack)
-            backItem = item
-        case ID.title:
-            item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.view = titleView
+            item.view = navigationView
             item.isBordered = false
-            item.visibilityPriority = .low
-            titleItem = item
+            item.visibilityPriority = .high
+            navigationItem = item
         case ID.actions:
             item = NSToolbarItem(itemIdentifier: itemIdentifier)
             let host = NSHostingView(rootView: shell.hosted(MacTopBarActionsView(state: state)))
@@ -236,38 +211,21 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
         let router = router
         let state = state
         peek {
-            let topBar = state.topBar
-            update(
-                isCovered: router.isNowPlayingPresented,
-                canGoBack: router.canGoBack,
-                title: topBar?.title ?? MacTopBarTitle(),
-                hasActions: !(topBar?.actions.isEmpty ?? true),
-                filter: topBar?.filter
-            )
+            update(router: router, topBar: state.topBar)
             retitle(shell.context.t)
         }
     }
 
     /// Drawn as the controls of Now Playing, which is dark in every theme.
     private func makeCloseButton() -> NSButton {
-        let button = NSButton(
-            image: NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil) ?? NSImage(),
-            target: self,
-            action: #selector(closeNowPlaying)
-        )
+        let button = NSButton.macToolbarRoundButton(symbol: "chevron.down", target: self, action: #selector(closeNowPlaying))
         button.appearance = NSAppearance(named: .darkAqua)
         if #available(macOS 26, *) {
-            // A round glass button as tall as the toolbar's.
-            button.bezelStyle = .glass
-            button.borderShape = .circle
-            button.controlSize = .extraLarge
             button.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
-                button.widthAnchor.constraint(equalToConstant: 36),
-                button.heightAnchor.constraint(equalToConstant: 36),
+                button.widthAnchor.constraint(equalToConstant: MacToolbarNavigationView.buttonSize),
+                button.heightAnchor.constraint(equalToConstant: MacToolbarNavigationView.buttonSize),
             ])
-        } else {
-            button.bezelStyle = .texturedRounded
         }
         return button
     }
@@ -378,23 +336,82 @@ final class MacFullScreenWindowControls: NSView {
     }
 }
 
-/// The toolbar's title, set in by `leadingInset`.
-private final class MacToolbarTitleView: NSView {
-    private let label: NSTextField
+extension NSButton {
+    /// A round glass button as tall as the toolbar's.
+    static func macToolbarRoundButton(symbol: String, target: AnyObject, action: Selector) -> NSButton {
+        let button = NSButton(
+            image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(),
+            target: target,
+            action: action
+        )
+        if #available(macOS 26, *) {
+            button.bezelStyle = .glass
+            button.borderShape = .circle
+            button.controlSize = .extraLarge
+        } else {
+            button.bezelStyle = .texturedRounded
+        }
+        return button
+    }
+}
 
-    var leadingInset: CGFloat = 0 {
+/// Back and the page's inline title, where the SwiftUI top bar set them:
+/// Back 14pt into the column and the title at the page's 32pt margin, or
+/// 11pt past Back.
+private final class MacToolbarNavigationView: NSView {
+    static let buttonSize: CGFloat = 36
+    /// The toolbar sets its first item 4pt into the column, and the label
+    /// sets its text 3pt in.
+    private static let backX: CGFloat = 10
+    private static let titleX: CGFloat = 25
+    private static let titleXPastBack: CGFloat = 54
+
+    private let backButton: NSButton
+    private let label = NSTextField(labelWithString: "")
+    private var minimumWidth: NSLayoutConstraint!
+
+    var showsBack = false {
         didSet {
-            guard leadingInset != oldValue else { return }
-            invalidateIntrinsicContentSize()
-            needsLayout = true
+            guard showsBack != oldValue else { return }
+            backButton.isHidden = !showsBack
+            resize()
         }
     }
 
-    init(label: NSTextField) {
-        self.label = label
-        super.init(frame: .zero)
-        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    var title = "" {
+        didSet {
+            guard title != oldValue else { return }
+            label.stringValue = title
+            resize()
+        }
+    }
+
+    var backLabel = "" {
+        didSet {
+            guard backLabel != oldValue else { return }
+            backButton.toolTip = backLabel
+            backButton.setAccessibilityLabel(backLabel)
+        }
+    }
+
+    init(target: AnyObject, action: Selector) {
+        backButton = .macToolbarRoundButton(symbol: "chevron.backward", target: target, action: action)
+        super.init(frame: NSRect(x: 0, y: 0, width: Self.titleX, height: Self.buttonSize))
+        backButton.isHidden = true
+        label.font = .display(.inline)
+        label.textColor = .labelColor
+        label.lineBreakMode = .byTruncatingTail
+        label.setAccessibilityRole(.staticText)
+        label.setAccessibilityElement(false)
+        addSubview(backButton)
         addSubview(label)
+        // The toolbar sizes an item from its fitting size up to its
+        // intrinsic one: it may narrow the title, down to Back, rather than
+        // move the item into the overflow menu.
+        setContentCompressionResistancePriority(NSLayoutConstraint.Priority(1), for: .horizontal)
+        setContentHuggingPriority(.required, for: .horizontal)
+        minimumWidth = widthAnchor.constraint(greaterThanOrEqualToConstant: Self.titleX)
+        minimumWidth.isActive = true
     }
 
     @available(*, unavailable)
@@ -402,17 +419,52 @@ private final class MacToolbarTitleView: NSView {
         fatalError("init(coder:) is not supported")
     }
 
+    private var titleX: CGFloat { showsBack ? Self.titleXPastBack : Self.titleX }
+
+    private func resize() {
+        minimumWidth.constant = titleX
+        invalidateIntrinsicContentSize()
+        needsLayout = true
+    }
+
+    func setTitleVisible(_ isVisible: Bool, animated: Bool) {
+        label.setAccessibilityElement(isVisible)
+        let alpha: CGFloat = isVisible ? 1 : 0
+        guard animated else {
+            label.layer?.removeAllAnimations()
+            label.alphaValue = alpha
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            label.animator().alphaValue = alpha
+        }
+    }
+
+    /// As wide as the label's cell draws the title whole: the label's own
+    /// intrinsic width leaves out the cell's padding, which cut the title off.
     override var intrinsicContentSize: NSSize {
-        let size = label.intrinsicContentSize
-        return NSSize(width: leadingInset + size.width, height: size.height)
+        let width = title.isEmpty ? 0 : ceil(label.cell?.cellSize.width ?? label.intrinsicContentSize.width)
+        return NSSize(width: titleX + width, height: Self.buttonSize)
     }
 
     override func layout() {
         super.layout()
+        let middle = bounds.midY
+        backButton.frame = CGRect(
+            x: Self.backX, y: middle - Self.buttonSize / 2,
+            width: Self.buttonSize, height: Self.buttonSize
+        )
         let height = label.intrinsicContentSize.height
         label.frame = CGRect(
-            x: leadingInset, y: (bounds.height - height) / 2,
-            width: max(bounds.width - leadingInset, 0), height: height
+            x: titleX, y: (middle - height / 2).rounded(),
+            width: max(bounds.width - titleX, 0), height: height
         )
+    }
+
+    /// Only Back takes the mouse: the title is empty toolbar to it.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit?.isDescendant(of: backButton) == true ? hit : nil
     }
 }
