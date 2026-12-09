@@ -255,14 +255,13 @@ export const companionApi = {
       CompanionStations,
       60_000,
     ),
-  /** The next tracks of a provider station or of Discovery Station. */
+  /** The next tracks of a provider station. */
   stationNext: (request: CompanionStationRequest) =>
     send(
       "POST",
       "/v1/discovery/stations/next",
       {
-        ...(request.station ? { station: request.station } : {}),
-        ...(request.seeds ? { discovery: { seeds: request.seeds } } : {}),
+        station: request.station,
         sessionId: request.sessionId ?? null,
         history: request.history ?? [],
         feedback: request.feedback ?? [],

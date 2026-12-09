@@ -36,7 +36,6 @@ import {
   type SearchType,
   type SectionLayout,
   type StationFeedback,
-  type StationSeeds,
   type StationTracks,
 } from "./types";
 
@@ -74,8 +73,6 @@ export interface PluginManifest {
     feeds: string[];
     /** `stations` and `stationNext`. */
     stations: boolean;
-    /** `recommend`, for Discovery Station. */
-    recommend: boolean;
   };
   requiresServices: string[];
   recommendedWorkflowId: string | null;
@@ -183,7 +180,6 @@ export function parseManifest(raw: unknown): PluginManifest {
           ].slice(0, 16)
         : [],
       stations: caps.stations === true,
-      recommend: caps.recommend === true,
     },
     requiresServices: services,
     recommendedWorkflowId:
@@ -301,7 +297,6 @@ export class PluginProvider implements Provider {
       lookup: this.manifest.capabilities.lookup,
       feeds: this.manifest.capabilities.feeds,
       stations: this.manifest.capabilities.stations,
-      recommend: this.manifest.capabilities.recommend,
     };
   }
 
@@ -831,28 +826,6 @@ export class PluginProvider implements Provider {
           ? result.session
           : null,
     };
-  }
-
-  async recommend(
-    seeds: StationSeeds,
-    options: { exclude: string[]; limit: number; signal: AbortSignal },
-  ): Promise<SearchItem[]> {
-    if (!this.manifest.capabilities.recommend) {
-      throw new ApiError(404, "NOT_FOUND", "This provider recommends nothing");
-    }
-    const result = (await this.call(
-      "recommend",
-      {
-        seeds,
-        exclude: options.exclude,
-        limit: options.limit,
-        services: this.options.serviceUrls(),
-      },
-      { signal: options.signal },
-    )) as Record<string, unknown> | null;
-    return toItems(result?.tracks, "track", MAX_SECTION_ITEMS).filter(
-      (item) => item.type === "track",
-    );
   }
 
   async lookup(

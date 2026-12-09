@@ -224,41 +224,7 @@ describe("discovery", () => {
     expect(other.body.sessionId).not.toBe(first.body.sessionId);
 
     expect((await next({})).status).toBe(400);
-    expect(
-      (await next({ discovery: { seeds: { artists: [], tracks: [] } } }))
-        .status,
-    ).toBe(400);
-  });
-
-  test("Discovery Station mixes seeds and follows feedback", async () => {
-    const next = async (body: Json) =>
-      (await (
-        await call("/v1/discovery/stations/next", json(body))
-      ).json()) as Json;
-    const discovery = {
-      seeds: { artists: [{ name: "Ann" }, { name: "Bob" }], tracks: [] },
-    };
-    const first = await next({
-      discovery,
-      // In the listener's library already.
-      exclude: [{ title: "Ann song 2", artist: "Ann" }],
-      limit: 4,
-    });
-    // Ann's song 2 is owned and her remaster is the same song as song 1.
-    expect(first.tracks.map((t: Json) => t.externalId)).toEqual([
-      "rec-Ann-1",
-      "rec-Ann-3",
-      "rec-Bob-1",
-      "rec-Bob-2",
-    ]);
-    const second = await next({
-      discovery,
-      sessionId: first.sessionId,
-      feedback: [{ provider: "fake", externalId: "rec-Bob-1", signal: "less" }],
-      limit: 4,
-    });
-    // Less of Bob: his seed is gone, and Ann's tracks are all played.
-    expect(second.tracks).toEqual([]);
+    expect((await next({ station: { provider: "fake" } })).status).toBe(400);
   });
 
   test("item pages come from lookup", async () => {

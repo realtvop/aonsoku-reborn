@@ -152,7 +152,7 @@ describe("native Companion models", () => {
       decode(CompanionStationNext, "station-next"),
     );
     native(CompanionNativeStationNext, station);
-    expect(station.tracks[0]?.previewPath).toContain("externalId=rec-Ann-1");
+    expect(station.tracks[0]?.previewPath).toContain("externalId=s1-1");
     const next = toNativeActionResult(
       decode(CompanionActionResult, "plugin-action-next"),
     );

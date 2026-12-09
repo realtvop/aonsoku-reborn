@@ -22,8 +22,7 @@
     "download": false,
     "lookup": [],
     "feeds": [],
-    "stations": false,
-    "recommend": false
+    "stations": false
   },
   "requiresServices": [],
   "engines": {

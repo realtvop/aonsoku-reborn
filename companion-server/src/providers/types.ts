@@ -23,8 +23,6 @@ export interface ProviderInfo {
   feeds: string[];
   /** It lists stations and plays them (`stations`, `stationNext`). */
   stations: boolean;
-  /** It suggests tracks from seeds for Discovery Station (`recommend`). */
-  recommend: boolean;
 }
 
 export type SearchType = "track" | "album" | "playlist";
@@ -90,12 +88,6 @@ export interface FeedPage {
 export interface LookupPage {
   item: SearchItem;
   sections: FeedSection[];
-}
-
-/** An artist or track Discovery Station starts from. */
-export interface StationSeeds {
-  artists: { name: string }[];
-  tracks: { title: string; artist: string | null }[];
 }
 
 /** How the listener took a station track. */
@@ -170,11 +162,6 @@ export interface Provider {
       signal: AbortSignal;
     },
   ): Promise<StationTracks>;
-  /** For providers whose info has `recommend`. */
-  recommend?(
-    seeds: StationSeeds,
-    options: { exclude: string[]; limit: number; signal: AbortSignal },
-  ): Promise<SearchItem[]>;
   /** For providers whose info lists the kind. */
   lookup?(
     kind: LookupKind,

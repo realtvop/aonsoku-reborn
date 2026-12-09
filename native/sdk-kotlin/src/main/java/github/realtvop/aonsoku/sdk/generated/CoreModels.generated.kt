@@ -604,8 +604,6 @@ data class CompanionProvider(
     val message: kotlin.String? = null,
     @SerialName("name")
     val rpcName: kotlin.String,
-    @SerialName("recommend")
-    val recommend: kotlin.Boolean? = null,
     @SerialName("recommendedWorkflowId")
     val recommendedWorkflowId: kotlin.String? = null,
     @SerialName("requiresServices")
@@ -1010,8 +1008,6 @@ data class CompanionPluginCapabilities(
     val instantPreview: kotlin.Boolean,
     @SerialName("lookup")
     val lookup: kotlin.collections.List<kotlin.String>? = null,
-    @SerialName("recommend")
-    val recommend: kotlin.Boolean? = null,
     @SerialName("search")
     val search: kotlin.Boolean,
     @SerialName("stations")
@@ -1570,12 +1566,6 @@ data class CompanionSongRef(
 )
 
 @Serializable
-data class CompanionStationArtist(
-    @SerialName("name")
-    val rpcName: kotlin.String,
-)
-
-@Serializable
 enum class CompanionStationSignal {
     @SerialName("less")
     Less,
@@ -1611,14 +1601,6 @@ data class CompanionStationRef(
     val externalId: kotlin.String,
     @SerialName("provider")
     val provider: kotlin.String,
-)
-
-@Serializable
-data class CompanionStationSeeds(
-    @SerialName("artists")
-    val artists: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionStationArtist>,
-    @SerialName("tracks")
-    val tracks: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionSongRef>,
 )
 
 @Serializable
@@ -4323,12 +4305,10 @@ data class CompanionStationNextPayload(
     val history: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionStationRef>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
-    @SerialName("seeds")
-    val seeds: github.realtvop.aonsoku.sdk.generated.CompanionStationSeeds? = null,
     @SerialName("sessionId")
     val sessionId: kotlin.String? = null,
     @SerialName("station")
-    val station: github.realtvop.aonsoku.sdk.generated.CompanionStationRef? = null,
+    val station: github.realtvop.aonsoku.sdk.generated.CompanionStationRef,
 )
 
 @Serializable

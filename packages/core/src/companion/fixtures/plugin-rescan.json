@@ -25,8 +25,7 @@
         "download": true,
         "lookup": ["album", "artist"],
         "feeds": ["charts", "x-picks"],
-        "stations": true,
-        "recommend": true
+        "stations": true
       },
       "requiresServices": [],
       "engines": {
@@ -67,8 +66,7 @@
         "download": false,
         "lookup": [],
         "feeds": [],
-        "stations": false,
-        "recommend": false
+        "stations": false
       },
       "requiresServices": [],
       "engines": {
@@ -215,8 +213,7 @@
         "download": true,
         "lookup": [],
         "feeds": [],
-        "stations": false,
-        "recommend": false
+        "stations": false
       },
       "requiresServices": [],
       "engines": {

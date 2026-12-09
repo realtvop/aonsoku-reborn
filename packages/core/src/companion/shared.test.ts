@@ -376,22 +376,21 @@ describe("helpers", () => {
 describe("stations", () => {
   it("names the station on every call and sends what was played", () => {
     const request = companionApi.stationNext({
-      seeds: { artists: [{ name: "Ann" }], tracks: [] },
+      station: { provider: "fake", externalId: "st-1" },
       sessionId: "s1",
-      history: [{ provider: "fake", externalId: "rec-Ann-1" }],
+      history: [{ provider: "fake", externalId: "s1-1" }],
     });
     expect(request).toMatchObject({
       method: "POST",
       path: "/v1/discovery/stations/next",
       body: {
-        discovery: { seeds: { artists: [{ name: "Ann" }], tracks: [] } },
+        station: { provider: "fake", externalId: "st-1" },
         sessionId: "s1",
-        history: [{ provider: "fake", externalId: "rec-Ann-1" }],
+        history: [{ provider: "fake", externalId: "s1-1" }],
         feedback: [],
         exclude: [],
       },
     });
-    expect(request.body).not.toHaveProperty("station");
     const stations = decode(CompanionStations, "stations");
     expect(stations.stations[0]).toMatchObject({
       type: "station",

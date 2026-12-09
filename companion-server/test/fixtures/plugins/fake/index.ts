@@ -137,27 +137,6 @@ async function handle(
         },
       });
     }
-    case "recommend": {
-      // Three tracks per seed artist, plus the first again under another id.
-      const seeds = params.seeds as { artists: { name: string }[] };
-      return send({
-        id,
-        result: {
-          tracks: seeds.artists.flatMap(({ name }) => [
-            ...[1, 2, 3].map((n) => ({
-              externalId: `rec-${name}-${n}`,
-              title: `${name} song ${n}`,
-              artist: name,
-            })),
-            {
-              externalId: `dup-${name}`,
-              title: `${name} song 1 (Remastered)`,
-              artist: name,
-            },
-          ]),
-        },
-      });
-    }
     case "lookup":
       if (params.externalId === "missing")
         return send({

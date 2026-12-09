@@ -43,7 +43,6 @@
       "lookup": [],
       "feeds": [],
       "stations": false,
-      "recommend": false,
       "recommendedWorkflowId": "yt-dlp-standard"
     },
     {
@@ -59,7 +58,6 @@
       "lookup": ["album", "artist"],
       "feeds": ["charts", "x-picks"],
       "stations": true,
-      "recommend": true,
       "recommendedWorkflowId": "fake-download"
     }
   ]

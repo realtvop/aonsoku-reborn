@@ -59,8 +59,6 @@ export const CompanionProvider = Schema.Struct({
   feeds: optional(list(Str)),
   /** It has stations; servers before P2 leave it out. */
   stations: optional(Bool),
-  /** It feeds Discovery Station; servers before P2 leave it out. */
-  recommend: optional(Bool),
 });
 export type CompanionProvider = typeof CompanionProvider.Type;
 
@@ -257,18 +255,9 @@ export const CompanionStationRef = Schema.Struct({
 });
 export type CompanionStationRef = typeof CompanionStationRef.Type;
 
-/** A song by its names: a seed, or one the listener owns. */
+/** A song by its names, one the listener owns. */
 export const CompanionSongRef = Schema.Struct({ title: Str, artist: NullStr });
 export type CompanionSongRef = typeof CompanionSongRef.Type;
-
-export const CompanionStationArtist = Schema.Struct({ name: Str });
-
-/** What Discovery Station starts from, taken from the listener's library. */
-export const CompanionStationSeeds = Schema.Struct({
-  artists: list(CompanionStationArtist),
-  tracks: list(CompanionSongRef),
-});
-export type CompanionStationSeeds = typeof CompanionStationSeeds.Type;
 
 export const CompanionStationSignal = Schema.Literals(["more", "less", "skip"]);
 export type CompanionStationSignal = typeof CompanionStationSignal.Type;
@@ -281,12 +270,11 @@ export const CompanionStationFeedback = Schema.Struct({
 export type CompanionStationFeedback = typeof CompanionStationFeedback.Type;
 
 /**
- * `POST /v1/discovery/stations/next`: a provider `station` or Discovery
- * Station's `seeds`, named on every call so an ended session starts again.
+ * `POST /v1/discovery/stations/next`: a provider `station`, named on every
+ * call so an ended session starts again.
  */
 export const CompanionStationRequest = Schema.Struct({
-  station: optional(CompanionStationRef),
-  seeds: optional(CompanionStationSeeds),
+  station: CompanionStationRef,
   sessionId: optional(NullStr),
   /** Tracks played since the last call. */
   history: optional(list(CompanionStationRef)),
@@ -829,7 +817,6 @@ export const CompanionPluginCapabilities = Schema.Struct({
   lookup: optional(list(Str)),
   feeds: optional(list(Str)),
   stations: optional(Bool),
-  recommend: optional(Bool),
 });
 
 export const CompanionSavedVersion = Schema.Struct({

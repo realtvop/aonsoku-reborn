@@ -363,7 +363,7 @@ describe("client contract fixtures", () => {
     check(
       "station-next",
       await post("/v1/discovery/stations/next", {
-        discovery: { seeds: { artists: [{ name: "Ann" }], tracks: [] } },
+        station: { provider: "fake", externalId: "st-1" },
         limit: 2,
       }),
     );

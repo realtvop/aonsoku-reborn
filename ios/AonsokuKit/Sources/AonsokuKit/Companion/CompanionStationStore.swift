@@ -79,8 +79,8 @@ public final class CompanionStationStore {
         feedback: [CompanionStationFeedback] = []
     ) -> CompanionStationNextPayload {
         CompanionStationNextPayload(
-            exclude: [], feedback: feedback, history: history, limit: Self.page,
-            seeds: nil, sessionId: sessionId, station: ref
+            feedback: feedback, history: history, limit: Self.page,
+            sessionId: sessionId, station: ref
         )
     }
 
