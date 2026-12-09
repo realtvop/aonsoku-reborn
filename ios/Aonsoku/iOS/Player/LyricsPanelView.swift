@@ -612,9 +612,9 @@ private final class LyricsScrollView: UIScrollView {
 /// One line: the romanization above the original above the translation, as
 /// the web player stacks them. Emphasis belongs to the original alone. The
 /// labels sit in a SwiftUI host whose gaussian blur is the line's blur, the
-/// only per-view blur iOS offers. Under the pointer or the Apple Pencil, the
-/// web's hover box fills the padded line behind the host, outside its blur
-/// and press dimming.
+/// only per-view blur iOS offers. Under the pointer or the Apple Pencil, and
+/// while pressed, the web's hover box fills the padded line behind the host,
+/// outside its blur and press dimming.
 private final class LyricLineView: UIControl {
     private let host = UIView()
     private let blur: UIHostingController<LyricBlurView>
@@ -674,20 +674,24 @@ private final class LyricLineView: UIControl {
     private var pressedAt: CFTimeInterval = 0
     private var isEndingTouch = false
     private var pressRelease: DispatchWorkItem?
-    /// The press comes from a pointer's button, not a finger or the Pencil.
+    /// What holds the line down: a pointer's button, or a finger or the
+    /// Pencil's tip.
+    private enum Press { case none, touch, pointer }
     private var pressIsPointer = false
-    private var isPointerPressed = false
+    private var press = Press.none
 
     /// The pointer or the Apple Pencil hovers over the line.
     var isHovered = false {
         didSet { if isHovered != oldValue { updateBox() } }
     }
 
-    /// Pressed, the whole line (its romanization, original and translation,
-    /// blur included) dims to 0.6 at once, as the SwiftUI player's
-    /// touch-feedback button did; a pointer's click lightens the hover box
-    /// instead, as the web's `:active`. A drag that scrolls, or the finger
-    /// leaving, cancels the press at once and does not seek.
+    /// Pressed by a finger or the Pencil, the whole line (its romanization,
+    /// original and translation, blur included) dims to 0.6 at once, as the
+    /// SwiftUI player's touch-feedback button did, and the web's box shows
+    /// behind it at once; a pointer's click lightens the hover box instead
+    /// of dimming, as the web's `:active`. The box fades out after the
+    /// press. A drag that scrolls, or the finger leaving, cancels the press
+    /// at once and does not seek.
     override var isHighlighted: Bool {
         didSet { if isHighlighted != oldValue { pressChanged() } }
     }
@@ -736,19 +740,26 @@ private final class LyricLineView: UIControl {
     }
 
     private func setPressed(_ pressed: Bool) {
-        let byPointer = pressed && pressIsPointer
+        let press: Press = !pressed ? .none : pressIsPointer ? .pointer : .touch
         // The host holds everything the line draws but the box.
-        UIView.performWithoutAnimation { blur.view.alpha = pressed && !byPointer ? 0.6 : 1 }
-        if byPointer != isPointerPressed {
-            isPointerPressed = byPointer
-            updateBox()
-        }
+        UIView.performWithoutAnimation { blur.view.alpha = press == .touch ? 0.6 : 1 }
+        guard press != self.press else { return }
+        self.press = press
+        // A touch shows the box at once, as the dim, so a quick tap's short
+        // press shows it too.
+        updateBox(animated: press != .touch)
     }
 
     /// Fades the box to the hover or press white over 0.25s, as the web's
-    /// `background-color` transition, from whatever shows now.
-    private func updateBox() {
-        let state: LyricsHoverBox.State = isPointerPressed ? .pressed : isHovered ? .hovered : .hidden
+    /// `background-color` transition, from whatever shows now. One box per
+    /// line: a press wins over hover, and a touch leaves nothing behind once
+    /// it ends, unlike a phone browser's sticky `:hover`.
+    private func updateBox(animated: Bool = true) {
+        let state: LyricsHoverBox.State = switch press {
+        case .pointer: .pressed
+        case .touch: .hovered
+        case .none: isHovered ? .hovered : .hidden
+        }
         guard state != boxState else { return }
         boxState = state
         let box = box ?? makeBox()
@@ -756,7 +767,7 @@ private final class LyricLineView: UIControl {
         let shown = box.layer.presentation()?.backgroundColor ?? box.layer.backgroundColor
         UIView.performWithoutAnimation { box.backgroundColor = color }
         box.layer.removeAnimation(forKey: "hover")
-        guard window != nil else { return }
+        guard animated, window != nil else { return }
         let fade = CABasicAnimation(keyPath: "backgroundColor")
         fade.fromValue = shown
         fade.toValue = color.cgColor

@@ -711,12 +711,16 @@ Animation does not render once the text is clipped. Each line is a bare
 `UIControl` that seeks on `.touchUpInside` (only `UIButton` and other system
 controls send `.primaryActionTriggered`) and dims to 0.6 while pressed; the
 scroll view cancels a line's touch as soon as a drag starts, so a drag
-from a line still scrolls. On iPad, the pointer and Apple Pencil hover draw
-the web's hover box (`LyricsHoverBox` in `Shared/Player/`) over the padded
-synced line under them: a subview behind the blur host that rides the line's
-springs outside its blur and press dim, lightened by a pointer click instead
-of the dim, and gone when the pointer leaves, the lyrics scroll or the page
-stops following. Plain lyrics scroll and select in a text view
+from a line still scrolls. The web's hover box (`LyricsHoverBox` in
+`Shared/Player/`) fills the padded synced line, a subview behind the blur
+host that rides the line's springs outside its blur and press dim: a finger
+or the Pencil's tip pressing a line shows it at once beside the dim, for
+the quick tap's 0.1s too, and fades it out over 0.25s after release or a
+cancelled press, never left behind like a phone browser's sticky `:hover`;
+on iPad, pointer and Apple Pencil hover draw it too, a pointer click
+lightens it instead of dimming, a press wins over hover on the one box, and
+hover goes when the pointer leaves, the lyrics scroll or the page stops
+following. Plain lyrics scroll and select in a text view
 and do not seek. The playback column above the panels passes touches
 through, so the lyrics and the queue scroll and take taps under it.
 
