@@ -11,11 +11,14 @@ import QuartzCore
 ///
 /// It lays out the slots the player's one cover moves between and reports
 /// them (`slot(_:)`); `MacPlayerView` places the cover and moves the
-/// playback column while it slides aside.
+/// playback column while it slides aside. There is no handle: the toolbar's
+/// chevron, Esc and ⌃⌘I close it.
 final class MacNowPlayingView: NSView {
+    /// The band under the toolbar where the iPad draws its handle, left empty.
+    private static let topSpace = NowPlayingMetrics.grabberHeight
+
     private let context: AppContext
     private let state: NowPlayingState
-    private let grabber: MacGrabber
     private let capsules: MacStatusCapsules
     private let playback = MacPlaybackColumn()
     private let coverTitle: MacNowPlayingTitleRow
@@ -57,7 +60,6 @@ final class MacNowPlayingView: NSView {
     init(context: AppContext, state: NowPlayingState) {
         self.context = context
         self.state = state
-        grabber = MacGrabber(context: context)
         capsules = MacStatusCapsules(context: context)
         coverTitle = MacNowPlayingTitleRow(context: context, isCompact: false)
         headerTitle = MacNowPlayingTitleRow(context: context, isCompact: true)
@@ -87,7 +89,6 @@ final class MacNowPlayingView: NSView {
         addSubview(playback)
         for view in [capsules, coverTitle, scrubber, transport, volume] as [NSView] { playback.addSubview(view) }
         for view in [lyricsButton, routePicker, devicesButton, queueButton] as [NSView] { addSubview(view) }
-        addSubview(grabber)
 
         routePicker.isRoutePickerButtonBordered = false
         routePicker.setRoutePickerButtonColor(.white.withAlphaComponent(0.65), for: .normal)
@@ -112,7 +113,6 @@ final class MacNowPlayingView: NSView {
 
     private func wire() {
         let router = context.router
-        grabber.onPress = { router.isNowPlayingPresented = false }
         lyricsButton.onPress = { [weak self] in self?.toggle(.lyrics) }
         queueButton.onPress = { [weak self] in self?.toggle(.queue) }
         devicesButton.onPress = { router.present(.devices) }
@@ -284,9 +284,7 @@ final class MacNowPlayingView: NSView {
         let width = min(size.width, NowPlayingMetrics.compactMaxWidth)
         let left = (size.width - width) / 2
         let inset = NowPlayingMetrics.playbackInset
-        var y = top
-        grabber.frame = CGRect(x: left, y: y, width: width, height: NowPlayingMetrics.grabberHeight)
-        y += NowPlayingMetrics.grabberHeight
+        var y = top + Self.topSpace
         playback.frame = bounds
         playback.layer?.transform = CATransform3DIdentity
         let capsulesSize = capsules.fittingSize
@@ -358,8 +356,7 @@ final class MacNowPlayingView: NSView {
         compact = nil
         let columns = NowPlayingColumns(width: size.width)
         let inset = NowPlayingMetrics.playbackInset
-        grabber.frame = CGRect(x: 0, y: top, width: size.width, height: NowPlayingMetrics.grabberHeight)
-        let columnTop = top + NowPlayingMetrics.grabberHeight
+        let columnTop = top + Self.topSpace
         let columnBottom = bounds.height - NowPlayingMetrics.wideFooterHeight
         for view in [coverTitle, scrubber, transport, volume, lyricsButton, routePicker, devicesButton, queueButton] as [NSView] {
             view.isHidden = false
@@ -401,13 +398,13 @@ final class MacNowPlayingView: NSView {
             x: column.minX + area.midX - side / 2, y: column.minY + area.midY - side / 2, width: side, height: side
         )
 
-        let panelHeight = max(size.height - NowPlayingMetrics.grabberHeight - NowPlayingMetrics.wideFooterHeight, 0)
+        let panelHeight = max(size.height - Self.topSpace - NowPlayingMetrics.wideFooterHeight, 0)
         content.frame = CGRect(x: 0, y: columnTop, width: size.width, height: panelHeight)
         let panelFrame = CGRect(x: columns.panelCenterX - columns.panelWidth / 2, y: 0, width: columns.panelWidth, height: panelHeight)
         lyricsReveal.frame = panelFrame
         lyrics.frame = lyricsReveal.bounds
-        // The wide queue's list starts a grabber's height under the panel's
-        // top, where the SwiftUI player's list started.
+        // The wide queue's list starts the iPad handle's height under the
+        // panel's top, where the SwiftUI player's list started.
         let queueTop = NowPlayingMetrics.grabberHeight
         queueReveal.frame = CGRect(
             x: panelFrame.minX + NowPlayingMetrics.widePanelInset, y: panelFrame.minY + queueTop,
@@ -736,27 +733,6 @@ private final class MacArtistLine: NSView {
 }
 
 // MARK: - Pieces
-
-/// The handle at the top that closes the player.
-private final class MacGrabber: MacPlayerButton {
-    private let capsule = CALayer()
-
-    init(context: AppContext) {
-        super.init()
-        feedback = .dim(scale: 0.95)
-        capsule.backgroundColor = NSColor.white.withAlphaComponent(0.35).cgColor
-        capsule.cornerRadius = 2.5
-        layer?.addSublayer(capsule)
-        setLabel(context.t("fullscreen.switchButton"))
-    }
-
-    override func layout() {
-        super.layout()
-        CALayer.performWithoutAnimation {
-            capsule.frame = CGRect(x: (bounds.width - 38) / 2, y: (bounds.height - 5) / 2, width: 38, height: 5)
-        }
-    }
-}
 
 /// Lyrics or the queue: black on a white circle while its page shows.
 private final class MacPanelButton: MacPlayerButton {

@@ -261,7 +261,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   Lyrics, AirPlay (`LabeledRoutePickerView`), Devices and Queue. The window's
   toolbar stays above it with only a light chevron that closes it, the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
-  player. Esc, ⌃⌘I and the grabber close it too; a Mac has no pull gesture.
+  player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
+  the band the iPad's handle takes stays empty.
   The player view also hosts the global sheets and alerts (`globalPresentations`
   for the window and for Now Playing) without taking clicks.
   Synced lyrics (`MacLyricsView`) are Core Animation layers moved with AMLL's
