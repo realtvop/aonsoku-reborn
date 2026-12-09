@@ -37,6 +37,9 @@ describe("search ranking", () => {
     expect(partial).toBeGreaterThan(0.6);
     expect(partial).toBeLessThan(1);
     expect(matchScore("hello", item("Goodbye"))).toBe(0);
+    // Traditional and Simplified Chinese match each other.
+    expect(matchScore("爱不释耳", item("愛不釋耳"))).toBe(1);
+    expect(matchScore("專屬推薦", item("专属推荐歌单"))).toBeGreaterThan(0.6);
   });
 
   test("puts the best match first and keeps each provider's order", () => {

@@ -1,3 +1,4 @@
+import { Converter } from "opencc-js/t2cn";
 import type { SearchItem } from "../providers/types";
 
 /**
@@ -8,9 +9,17 @@ import type { SearchItem } from "../providers/types";
  * matches nothing keeps the providers in turn.
  */
 
-/** Lower-cased, without accents and punctuation, words split by spaces. */
+// Traditional Chinese (Taiwan and Hong Kong forms) as Simplified, so a
+// query in either script matches names in the other.
+const fromTaiwan = Converter({ from: "tw", to: "cn" });
+const fromHongKong = Converter({ from: "hk", to: "cn" });
+
+/**
+ * Lower-cased, Chinese in Simplified characters, without accents and
+ * punctuation, words split by spaces.
+ */
 export function plainText(text: string): string {
-  return text
+  return fromHongKong(fromTaiwan(text))
     .toLowerCase()
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")

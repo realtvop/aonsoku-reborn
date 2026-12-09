@@ -13,7 +13,8 @@
     "plugin:run": "bun scripts/plugin.ts run"
   },
   "dependencies": {
-    "hono": "4.13.24"
+    "hono": "4.13.24",
+    "opencc-js": "1.4.2"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
