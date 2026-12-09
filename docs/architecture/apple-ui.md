@@ -249,191 +249,191 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   keeping the navigation bar in layout. Leaving Home root, opening the sidebar
   or entering compact width animates both bars back, and coming back to a
   scrolled Home root animates them away again.
-  On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
-  `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
-  rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
-  the song's artwork and metadata, then Favorite, More, Lyrics, Queue and
-  Devices (fewer actions in narrow bars). Play is a plain primary-colored
-  Play/Pause symbol and active modes carry the web player's dot. Lyrics and Queue open Now Playing
-  on that page. `PlayerTrackSwipe` drives horizontal song paging for the
-  mini player and for the artwork and metadata area of the iPad bar. Drag
-  left for the next queued song or right for the previous song in history.
-  On iOS, `PlayerAccessoryPress` grows the collapsed glass (mini player or
+  The player is UIKit (`ios/Aonsoku/iOS/Player/`). `MainShellController`
+  keeps one `NowPlayingContainerController` above the shell for the
+  scene's life. It owns the collapsed player (`MiniPlayerView` or
+  `PadPlayerBarView`), the full player (`NowPlayingContentView`), their
+  shared background (`NowPlayingBackgroundView`), the one Liquid Glass
+  surface and the sole cover (`PlayerArtworkView`). `NowPlayingState`
+  (`Shared/Player/`) holds the page selection, the dock and the wide layout;
+  `Router.isNowPlayingPresented` remains the presentation authority. The
+  shell places layout-only dock views that write the collapsed player's
+  window frame to `NowPlayingState.dock` (`PlayerDockLayout`), and the
+  container draws the mini player or bar, its glass and the cover there.
+  While the player is open the container's light status bar wins.
+  On iPad in regular width (`MainShellController.usesPadBar`) the collapsed
+  player is `PadPlayerBarView`, a floating Liquid Glass bar after Apple
+  Music's iPad bar rather than the accessory mini player:
+  Shuffle/Previous/Play/Next/Repeat, the song's artwork and metadata, then
+  Favorite, More, Lyrics, Queue and Devices (fewer actions in narrow bars).
+  Play is a plain primary-colored Play/Pause symbol and active modes carry
+  the web player's dot. Lyrics and Queue open Now Playing on that page.
+  `PlayerTrackPager` drives horizontal song paging for the mini player and
+  for the artwork and metadata area of the iPad bar. Drag left for the next
+  queued song or right for the previous song in history.
+  `PlayerPressRecognizer`, on the collapsed glass, grows it (mini player or
   iPad bar) by 10pt from the moment a finger touches it anywhere, whatever
   the finger then does, and keeps a quick tap's growth for at least 180ms.
-  A UIKit recognizer on the window that never recognizes observes the touch
-  from the moment it lands, so neither the press nor the pull waits for
-  SwiftUI's buttons, tap and context-menu long press to settle; it never
-  delays, cancels or prevents them.
-  An upward pull opens Now Playing as soon as it reaches 40pt, without
-  waiting for release; a shorter upward flick opens it on release. The host
-  applies that growth as one scale about the pill to the glass, controls and
-  the shared artwork.
-  The iOS song context menu uses the whole collapsed capsule as its source,
-  including the glass, shared artwork, and playback controls. Its preview is a
-  compact artwork and metadata card. The separately hosted card receives the
-  app environment explicitly so it can read playback data and cached artwork.
-  The iPad bar's More button (`PadPlayerMoreButton`, a UIKit `UIButton`)
+  It never recognizes, so it never delays, cancels or prevents the buttons,
+  paging and context menu beneath it. An upward pull opens Now Playing as
+  soon as it reaches 40pt, without waiting for release; a shorter upward
+  flick opens it on release. The growth is one scale about the pill applied
+  to the glass, controls and the shared artwork.
+  The song context menu (`UIContextMenuInteraction` on the glass) uses the
+  whole collapsed capsule as its source, including the glass, shared artwork
+  and playback controls. Its preview (`PlayerMenuPreviewController`) is a
+  compact artwork and metadata card.
+  The iPad bar's More button (`PadPlayerMoreMenuButton`, a `UIButton`)
   opens the system menu. Its highlight and dismissal previews are a clear
   sliver 12pt above the capsule, so the menu grows above the bar and the bar's
-  glass stays in place. On iPadOS, the presentation host dims the compact
-  artwork and shows a Now Playing expansion icon on mouse, trackpad or Apple
-  Pencil hover.
-  Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
-  window-frame measurement only, while each page inside `NavigationStack` (tab root and pushed
-  destinations) applies `padPlayerBarInset()` (`safeAreaBar` on iOS 26+,
+  glass stays in place. On iPadOS, the container dims the compact artwork and
+  shows a Now Playing expansion icon on mouse, trackpad or Apple Pencil hover.
+  In regular width each shell stack (`RouteStackController`) keeps a
+  layout-only `PlayerBarDockSlot` at its bottom for window-frame measurement
+  only, while each hosted page applies `padPlayerBarInset()`
+  (`iOS/Bridge/PlayerBarInset.swift`: `safeAreaBar` on iOS 26+,
   `safeAreaInset` earlier) so scroll views and lists keep full-bleed
   scrolling, the `.soft` bottom scroll edge effect on iOS 26+, and bottom
-  clearance above the floating bar. Its `PadPlayerColumnProbe` measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
-  on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
-  centered inside the unobscured content column. The bar targets 85% of the
-  column when the sidebar is docked (660–900pt) and, when it is hidden, 90%
-  in a portrait window or 64% otherwise (600–900pt), with at least 16pt of clearance on each side. With a home
-  indicator the bar rests on the bottom safe-area edge, so the indicator sits
-  as far from the bar as from the screen edge; without one it keeps 12pt. While a sidebar
-  floats over the page (portrait), the bar keeps the full window's content
-  width and is marked `isCovered`, dropping it below the window. On iOS 26+,
-  closing restores the frame from the full window even before UIKit resets
+  clearance above the floating bar. The slot measures the main content
+  column in window coordinates (`UITabBarController.contentLayoutGuide` on
+  iOS 26+, the safe area earlier) so the bar stays centered inside the
+  unobscured content column. The bar targets 85% of the column when the
+  sidebar is docked (660–900pt) and, when it is hidden, 90% in a portrait
+  window or 64% otherwise (600–900pt), with at least 16pt of clearance on
+  each side. With a home indicator the bar rests on the bottom safe-area
+  edge, so the indicator sits as far from the bar as from the screen edge;
+  without one it keeps 12pt. While a sidebar floats over the page
+  (portrait), the bar keeps the full window's content width and is marked
+  `isCovered`, dropping it below the window. On iOS 26+, closing restores
+  the frame from the full window even before UIKit resets
   `contentLayoutGuide`. The sidebar animation completion resamples the frame
-  even if the slot's layout did not change. UIKit's sidebar delegate and the
-  legacy split view's column visibility report through `PadNavigationChromeState`.
-  On iOS 26 and later, `PadTabBarController` attaches a layout-only
-  `PlayerAccessoryMarkerView` directly in `UITabAccessory` in compact width
-  and removes the accessory in regular width, without adding non-tab child
-  `UIHostingController`s to `UITabBarController`; horizontal size-class and
-  sidebar-visibility transitions defer synchronization to a main-actor task.
-  The UIKit controller also publishes its current width layout through
-  `PadNavigationChromeState`, so page clearance follows the accessory switch.
-  The UIKit marker reads its placement from UIKit view traits and centers at
-  most 36pt of mini-player content inside the measured accessory frame.
-  `PadPlayerBarLayout`
-  is the bar's only geometry source: the bar and the presentation host's
-  compact artwork frame both read it, never a measured view.
-  `NowPlayingPresentation` keeps the full-screen player in the same view
-  tree as the tabs. One persistent container owns `MiniPlayer`,
-  `NowPlayingView`, their shared background and the sole `PlayerArtwork`.
+  even if the slot's layout did not change. The bar's moves between places
+  use their own 0.35s spring. `PlayerBarLayout` is the bar's only geometry
+  source: the bar and the container's compact artwork frame both read it,
+  never a measured view.
+  On iOS 26 and later, `TabShellController` puts a layout-only
+  `PlayerAccessoryDockMarker` directly in `UITabAccessory` in compact width
+  and removes the accessory in regular width. The marker reads its placement
+  from UIKit view traits and centers at most 36pt of mini-player content
+  inside the measured accessory frame. On iOS 16–18 a
+  `LegacyMiniPlayerDockMarker` above the tab bar is the mini player's dock.
   Full-screen pages and pinned queue headers share one solid background rule:
   the cover's RMS average color blended at the configured intensity over the
   selected dark theme background, matching the web player's color treatment
-  while retaining the native player's light controls. `NowPlayingBackground`
-  blends these colors into one opaque fill shared by the surface and pinned
-  headers.
+  while retaining the native player's light controls.
+  `NowPlayingBackgroundView` blends these colors into one opaque fill shared
+  by the surface and pinned headers (`NowPlayingFillSource`).
   The full-screen background and page content (including opaque pinned headers)
-  composite together before fading toward the glass during dismissal, so headers
-  cannot remain as solid rectangles over a translucent player surface. The shared
-  artwork stays outside that fade group.
+  composite together in one fade group before fading toward the glass during
+  dismissal, so headers cannot remain as solid rectangles over a translucent
+  player surface. The shared artwork stays outside that fade group.
   The queue hides system scroll-edge effects and uses a top/bottom
   marquee-style edge fade gradient mask; its width matches the playback
-  scrubber, extending directly to the top of the progress bar. Palette changes animate
-  the fill without inserting or removing color layers.
+  scrubber, extending directly to the top of the progress bar. Palette
+  changes animate the fill without inserting or removing color layers.
   The system accessory reserves space and reports native geometry only.
-  A scoped UIKit marker hides the immediate host of the public
+  The marker hides the immediate host of the public
   `UITabAccessory.contentView`, leaving tab bar layout/minimization intact.
   A passive `UIUpdateLink` samples the accessory's presentation-layer frame
   during native minimization. The mini player, sole cover and glass follow
   that frame; compact controls interpolate with its width instead of
-  switching layouts immediately or starting a separate animation.
-  The presentation container owns the sole Liquid Glass surface; its frame
-  and corners animate together with the player into the final pill, so no
-  stationary accessory glass remains underneath during a transition.
-  Interactive expansion/collapse changes only its Y offset at
-  the full viewport width. Downward pans start anywhere on the surface
-  except the progress/volume slider touch targets; horizontal pans do not
-  dismiss it. Lyrics scroll back to their top before dismissal; the queue
-  keeps its own history/upcoming scroll gestures, except that its current-track
-  row can start dismissal while settled at the top anchor.
+  switching layouts immediately or starting a separate animation. The
+  marker keeps its last valid frame while accessory hosts are recycled, so
+  a closing player cannot lose its target.
+  The container owns the sole Liquid Glass surface (`UIGlassEffect` on
+  iOS 26, a material before); its frame and corners animate together with the
+  player into the final pill, so no stationary accessory glass remains
+  underneath during a transition.
+  Interactive expansion/collapse changes only its Y offset at the full
+  viewport width, through one `UIPanGestureRecognizer` on the surface.
+  Downward pans start anywhere on the surface except the progress/volume
+  slider touch targets; horizontal pans do not dismiss it. Lyrics must be at
+  their top before a pan can dismiss; the queue keeps its own
+  history/upcoming scroll gestures, except that its current-track row can
+  start dismissal while settled at the top anchor. A pan that dismisses
+  cancels the touched scroll view's own pan and restores its offset. A
+  release commits past 100pt, or past 12pt at 500pt/s downward.
   Full-screen progress and volume use the app target's pinned
-  `realtvop/slidercontrol` Swift package (`SliderControlView`). Progress uses
+  `realtvop/slidercontrol` Swift package (`ProgressSliderControl` and
+  `VolumeSliderControl` from `SliderControl`). Progress uses
   `.progressLabels`, with elapsed/remaining labels and the quality badge in
   its independently sized center slot, and seeks on release. Volume uses
   `.volumeIcons`, including inertia and elastic limits, with coalesced store
   updates and an exact trailing value.
-  `PlayerPresentationState` owns the interactive dismissal offset, while
-  `Router.isNowPlayingPresented` remains the presentation authority.
-  `MainTabView` retains that one state and passes it to the presentation host
-  and explicitly into the native bottom accessory. The system accessory's
-  separate hosting tree must not rely on environment injection from inside
-  the presentation modifier.
-  The presentation host captures the compact accessory layout before animating.
-  Opening and settled artwork both use the live expanded frame and clipping
-  viewport, so late layout measurements can retarget the animation.
-  Interrupted transitions invalidate older completion callbacks.
+  Opening, closing and a cancelled pan's return run on
+  `PlayerTransitionClock`, a display-link spring with a completion. Each frame
+  mixes the geometry captured when the transition began with the live target
+  (the expanded cover's frame and clipping viewport, the accessory's frame),
+  so late measurements retarget the motion instead of restarting it. A newer
+  transition replaces the older one and its completion.
   A queue cover that is already offscreen stays hidden throughout collapse
   and reappears only in its settled mini slot.
   While the finger is down, artwork keeps its expanded size and moves only
   with the container. Only a committed release retargets it to the mini player.
-  A stationary full-viewport UIKit probe resolves the screen/window corner
-  radius through iOS 26's public concentric corner APIs. Earlier systems grow
-  the mask from 0 to 32pt during dismissal. iOS 16 observes an animatable progress
-  endpoint for transition completion, retaining revision checks when interrupted;
-  iOS 17+ retains native withAnimation completion callbacks. Rounded viewports
-  keep that radius throughout the Y slide; square viewports grow from 0 to
-  32pt over the first 96pt of downward movement. After release into a
-  committed dismissal, one animatable surface mask morphs into the pill's
-  bounds while the cover retargets its mini slot; a canceled drag restores
-  the whole expanded container. The same mask encloses background, controls
-  and artwork throughout, without recreating the image reader.
-  The same host renders one persistent `PlayerArtwork` at large resolution
-  in both compact and expanded states. The mini player and iPad bar reserve
-  its thumbnail space. The main player and lyrics header contain only
-  `PlayerArtworkSlot` layout markers; the queue uses `QueueHeaderTrackingReader`
-  for its native row.
-  A Companion preview's cover carries `CompanionPreviewBadge`
-  (`Features/Companion/CompanionComponents.swift`): the Discovery tab's
-  symbol (`CompanionSymbols.discovery`) in a theme-primary circle at the
-  bottom-right corner, labelled with `companion.preview.label`. It is an
-  overlay of `SongArtwork`, so the one `PlayerArtwork` (bar, mini player,
-  full player, Mac bar), the queue rows on iOS and the Mac and the menu
-  preview all show it without another current-track image; it scales with
-  the cover's side between 14 and 32pt, keeps clear of the rounded corner,
-  and has no animation of its own. Previews hide the library-only actions:
-  the heart, `SongMenuItems`' favorite, playlist, Play Next, album, artist,
-  info and download, the iPad bar's More menu (sleep timer only), the
-  Mac's Like command and Dock item, lyrics selection, and the replacement
+  A stationary full-viewport `PlayerCornerProbe` resolves the screen/window
+  corner radius through iOS 26's public concentric corner APIs. Rounded
+  viewports keep that radius throughout the Y slide; earlier systems and
+  square viewports grow from 0 to 32pt over the first 96pt of downward
+  movement. After release into a committed dismissal, one surface mask view
+  morphs into the pill's bounds while the cover retargets its mini slot; a
+  canceled drag restores the whole expanded container. The same mask
+  encloses background, controls and artwork throughout, without recreating
+  the image view.
+  The container renders one persistent `PlayerArtworkView` at large
+  resolution in both compact and expanded states. The mini player and iPad
+  bar reserve its thumbnail space. The full player reports where the cover
+  goes (`NowPlayingArtworkTarget`: frame, shadow, clipping and whether it is
+  offscreen) from its cover, lyrics-header and queue-row slots.
+  A Companion preview's cover carries `CompanionPreviewBadgeView`: the
+  Discovery tab's symbol (`CompanionSymbols.discovery`) in a theme-primary
+  circle at the bottom-right corner, labelled with
+  `companion.preview.label`. The one `PlayerArtworkView` (bar, mini player,
+  full player), the queue rows and the menu preview all show it without
+  another current-track image; it scales with the cover's side between 14
+  and 32pt, keeps clear of the rounded corner, and has no animation of its
+  own. Previews hide the library-only actions: the heart, `SongMenuItems`'
+  favorite, playlist, Play Next, album, artist, info and download, the iPad
+  bar's More menu (sleep timer only), lyrics selection, and the replacement
   dialog's Play Next.
-  The compact cover destination is derived directly from
-  the stationary native accessory. Keep its last valid frame while native
-  accessory hosts are recycled, so a closing player cannot lose its target.
   Only the artwork shares geometry between layouts. Full and compact
   controls have independent layouts anchored at the container's top;
   the background fades with downward movement and becomes transparent in
   the pill. Cover transitions use the container's zero-bounce timing.
-  The markers drive the image's position, size, corner radius and shadow,
-  including paused scaling and interactive collapse; never add separate
-  current-track images to them.
+  The slots drive the image's position, size, corner radius and shadow,
+  including paused scaling (`PlayerMotion.pausedCover`) and interactive
+  collapse; never add separate current-track images to them.
   Full-screen layouts share one compact transport/slider layout
-  (`TransportControls(scale: 0.85)` with
-  6pt vertical transport padding) across all pages. On iOS and macOS,
-  `NowPlayingPresentation` stores the landscape panel in app preferences and
-  restores it if the first opening after launch is in landscape.
-  Regular-width landscape windows at least 900pt wide use `WideNowPlayingLayout`
-  to reserve both columns across all pages. The playback column keeps the same cover slot,
-  song metadata, scrubber, transport and volume. It slides horizontally
-  between centered and split positions. Its artwork slot reports its frame
-  within the column, and the presentation host applies the same horizontal offset and
-  spring to the shared cover. On iPad the player uses the attached UIKit
-  window's last active bounds and safe area when the overlay reports a
-  conflicting aspect ratio during scene restoration. Window relayout is
-  immediate. Opening or closing the side panel from the full-screen player's
-  controls animates the playback column. The grabber and bottom actions stay fixed; the
-  actions line up with the split columns' content (the playback title and
-  controls on the left, the queue rows on the right).
+  (`TransportControlsView`, scale 0.85, with 6pt vertical transport padding)
+  across all pages. `NowPlayingState` stores the landscape panel in app
+  preferences and restores it if the first opening after launch is in
+  landscape.
+  Regular-width landscape windows at least 900pt wide use the wide layout
+  (`NowPlayingColumns`) to reserve both columns across all pages. The
+  playback column keeps the same cover slot, song metadata, scrubber,
+  transport and volume. It slides horizontally between centered and split
+  positions on a velocity-preserving `PlayerSpringValue`, and the cover takes
+  the same offset and spring. On iPad the container uses the window's last
+  active bounds and safe area when its view reports a conflicting aspect
+  ratio during scene restoration. Window relayout is immediate. Opening or
+  closing the side panel from the full-screen player's controls animates the
+  playback column. The grabber and bottom actions stay fixed; the actions
+  line up with the split columns' content (the playback title and controls
+  on the left, the queue rows on the right).
   Switching between Lyrics and Queue only animates the right panel. Wide
   lyrics scrolling keeps playback controls visible. The wide transport puts
   icon-only Shuffle and Repeat at the ends of the playback row. The wide
   queue opens at a stable row between History and the upcoming sections.
-  Continue Playing is a native pinned section header, showing the source name
+  Continue Playing is a pinned section header, showing the source name
   when available. The wide queue has no top edge fade, which would fade
   its pinned headers; their fill fades out over its last 18pt instead, so rows
   fade in as they leave it. A trailing spacer gives short queues room to reach the
-  opening position. That row is magnetic like the compact current track:
-  `QueueHeaderTrackingReader` marks it, and a release within 44pt of it into
-  History returns to it, while one further in settles with Continue Playing
-  below the viewport. Upcoming rows scroll freely. Compact queues keep the
-  playback mode controls. Reduce
-  Motion positions the column immediately and fades the right panel. On compact layouts,
-  `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
-  markers above those controls. The metadata layout slots stay mounted.
+  opening position. That row is magnetic like the compact current track: a
+  release within 44pt of it into History returns to it, while one further
+  in settles with Continue Playing below the viewport. Upcoming rows scroll
+  freely. Compact queues keep the playback mode controls. Reduce Motion
+  positions the column immediately and fades the right panel. On compact
+  layouts, `NowPlayingCompactLayout` positions the cover/lyrics metadata and
+  the cover slots above those controls. The metadata stays mounted.
   Leaving the cover page moves its title/actions upward toward the compact
   header, scales them to 0.85 and fades them out; returning reveals them
   from 64pt below. Compact lyrics/queue metadata crossfades in place between
@@ -441,22 +441,24 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   Entering a panel from the cover delays its compact metadata by 160ms.
   Compact lyrics, queue rows and section headers float up 24pt after a 140ms
   delay, with a 380ms zero-bounce spring and fade; outgoing content fades
-  downward over 180ms. Queue effects apply to row/header rendering, leaving the List,
-  native current-song marker and viewport stationary. The content viewport
-  clips these effects above the fixed playback controls.
-  Page buttons animate their selection appearance while staying bottom-aligned.
-  The footer uses its intrinsic height directly, so cover metadata grows upward
-  without a measured-height feedback pass shifting the buttons during page changes.
-  `PlayerPresentationState.panel`
-  is the single page selection and derives the artwork destination synchronously.
-  Lyrics/queue panels mount before their first switch; lyrics preserve scrolling
-  and hidden lyrics stop their playback-following task. Hidden content loses
-  hit testing and accessibility immediately. Reduce Motion uses short linear
-  fades without content movement and a short linear artwork transition.
-  `PlayerPageReveal` explicitly interpolates render progress, and its content
-  descendants do not inherit an animation transaction. Never animate page
-  selection, native List layout/scroll resets or artwork markers through a
-  global transaction.
+  downward over 180ms (`PlayerContentReveal`, `PlayerRevealTiming`). The
+  reveal transforms rows and headers only, leaving the table, the current
+  song's cover slot and the viewport stationary. The content viewport clips
+  these effects above the fixed playback controls.
+  Page buttons (`NowPlayingPanelButton`) animate their selection appearance
+  while staying bottom-aligned. The footer uses its intrinsic height
+  directly, so cover metadata grows upward without a measured-height
+  feedback pass shifting the buttons during page changes.
+  `NowPlayingState.panel` is the single page selection and derives the
+  artwork destination synchronously; the full player asks for the cover's
+  move before its layout changes, so the move starts where the cover is.
+  The player opens with the selected page already in place. Lyrics/queue
+  panels exist before their first switch; lyrics preserve scrolling and
+  hidden lyrics stop following playback. Hidden content loses hit testing
+  and accessibility immediately. Reduce Motion uses short linear fades
+  without content movement and a short linear artwork transition. Page
+  selection and cover moves animate only through their own reveal and
+  springs, never an enclosing animation block.
   In compact layouts, manually scrolling down through synced or plain lyrics
   collapses the footer (progress, transport, volume and bottom actions) and expands the lyrics
   viewport. Scrolling back or tapping lyrics restores it, as do changing panels,
@@ -464,41 +466,50 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   resize callbacks do not toggle the footer. The footer stays mounted to retain
   slider state, with hit testing and accessibility disabled while collapsed.
   Collapsed sliders also stop excluding touches from the player dismiss pan.
-  The compact queue is one native `List` matching the progress bar width and
-  extending directly to its top edge: history, a current-track metadata
-  row with an artwork layout marker, then the upcoming section with pinned
-  mode/title controls. Cover/lyrics metadata stays mounted but is invisible,
-  noninteractive and accessibility-hidden while the queue owns that row, so
-  native scrolling also starts on its buttons. The sole
-  artwork follows the marker's native scroll frame via a passive `UIUpdateLink`
-  during dragging and deceleration; no second current-track image is created.
-  A persistent animatable rectangular mask clips queue artwork to its viewport
+  The compact queue (`QueuePanelView`) is one `UITableView` matching the
+  progress bar width and extending directly to its top edge: history, a
+  current-track metadata row with the cover's slot, then the upcoming
+  section with pinned mode/title controls. Cover/lyrics metadata stays
+  mounted but is invisible, noninteractive and accessibility-hidden while
+  the queue owns that row, so scrolling also starts on its buttons. The sole
+  artwork follows the slot's scroll frame frame by frame during dragging and
+  deceleration; no second current-track image is created.
+  A persistent rectangular clip view bounds queue artwork to its viewport
   vertically, while spanning the full player width so the cover's shadow can
-  extend into the page margins. It expands to the full surface on other pages;
-  never conditionally replace
-  the artwork's mask or let a scrolling cover paint over transport controls.
-  Every compact queue entry, including reopening fullscreen with Queue selected,
-  positions the current track at the top. The mounted queue registers a
-  preparation callback that resets its offset before selection and supplies
-  the artwork's top-row destination synchronously, before List layout catches
-  up. It also keeps sampling its marker while hidden.
-  `QueueHeaderTrackingReader` observes the existing pan without replacing its
-  delegate and retains native rubber banding, row moves and swipe deletion.
+  extend into the page margins. It expands to the full surface on other
+  pages; never replace the artwork's clip or let a scrolling cover paint
+  over transport controls.
+  Every compact queue entry, including reopening fullscreen with Queue
+  selected, positions the current track at the top. The queue registers a
+  synchronous preparation callback (`NowPlayingState.prepareQueueForPresentation`)
+  that resets its offset before selection, so the cover's top-row
+  destination is known before the first frame. It keeps its rows' native
+  rubber banding, moves and swipe deletion.
   Slow/settled releases within 44pt snap to the current/upcoming boundary.
   Moving more than 44pt into history instead settles with the entire current
   row below the viewport; measured leading space makes this possible even
   for short histories. Coming back out of History works the same way round:
-  `QueueScrollSnapAnimation.rest` keeps the side the queue last rested on, and
-  leaving it by more than 44pt reaches the current track. A panel-owned `UIUpdateLink` drives the offset with a
-  380ms cubic ease-in/out, keeping artwork and metadata in step even when
-  the row is recycled. New touches or leaving Queue cancel the animation;
-  Reduce Motion settles immediately. Fully hidden rows leave history free
-  to scroll normally. `QueueScrollAnchors` owns the measured destinations.
-  Snap/mode-button selection feedback uses the shared `haptic` modifier and
-  respects the playback haptics setting. Queue list pans stay within the list,
+  `QueueScrollAnchors.Rest` keeps the side the queue last rested on, and
+  leaving it by more than 44pt reaches the current track. A panel-owned
+  display link drives the offset with a 380ms cubic ease-in/out, keeping
+  artwork and metadata in step even when the row is recycled. New touches or
+  leaving Queue cancel the animation; Reduce Motion settles immediately.
+  Fully hidden rows leave history free to scroll normally.
+  `QueueScrollAnchors` owns the measured destinations.
+  Snap/mode-button selection feedback uses `context.haptic` and respects
+  the playback haptics setting. Queue list pans stay within the list,
   except downward pans starting on the current-track row while it is settled
-  at its top anchor. That row cancels the List pan and dismisses the player;
-  other rows continue to browse history. The grabber also dismisses the player.
+  at its top anchor. That row cancels the table's pan and dismisses the
+  player; other rows continue to browse history. The grabber also dismisses
+  the player.
+  Toasts (`ToastWindowController`, a pass-through window per scene) sit
+  bottom-centered 12pt above the collapsed player (mini player, iPad bar or
+  the iOS 16–18 mini player), or above the bottom safe area and tab bar
+  with no song. The container publishes that edge through the scene's
+  `ToastPlacement` as the bar moves, minimizes and rotates; while Now
+  Playing is open, toasts sit above its progress bar and transport, or above
+  the bottom safe area while lyrics hide them. They slide in from below and
+  leave downward; Reduce Motion keeps the plain fade.
 
 ## Companion Server screens
 
@@ -654,7 +665,14 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
 
 ## Native iOS AMLL lyrics
 
-SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AMLL-style line springs, following and browsing. LyricsText.swift measures and draws unlimited wrapping UILabel text at an explicit width; transforms must not feed back into line geometry. Keep original text semibold to preserve wrapping.
+`LyricsPanelView` (`iOS/Player/LyricsPanelView.swift`) draws synced lyrics
+in UIKit and Core Animation over the pure Swift `LyricsMotion.swift`
+(`LyricsMotionEngine`) and `LyricsFollower`: AMLL-style line springs,
+following, browsing (scrolling by hand holds following back for a moment)
+and tap-to-seek. Each line measures and draws unlimited wrapping `UILabel`
+text at an explicit width; transforms must not feed back into line
+geometry. Keep original text semibold to preserve wrapping. Plain lyrics
+scroll and select in a text view.
 
 On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt
 in the stacked layout and 40pt in the wide two-column layout, before Dynamic

@@ -72,7 +72,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
 | 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☑ |
 | 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ |
-| 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☑ |
+| 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☑ | ☑ |
 | 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
 | 5b | Library: songs, albums, artists, genres, playlists, radios, downloads | ☐ | ☐ |
 | 5c | Details: album, playlist (+ editor, add to playlist), artist; artwork zoom on iOS | ☐ | ☐ |
@@ -83,7 +83,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 
 ## Check by hand (iOS)
 
-Phases 2–3 are compiled, not run. Try on a device or simulator:
+Phases 2–4 are compiled, not run. Try on a device or simulator:
 
 - Hosted pages in UIKit stacks: titles, large/inline display, toolbar items,
   hidden bars, search fields (`searchable`), list-row links and their chevron.
@@ -101,6 +101,31 @@ Phases 2–3 are compiled, not run. Try on a device or simulator:
 - Global sheets (detents, swipe to close), alerts, the account sheet and its
   sign-out, the account-switch alert, toasts, the debug panel (shake).
 - Menus and keyboard shortcuts, their titles and enablement.
+- Player opening and closing: tap, a 40pt pull, a short flick; dragging
+  down from the cover, lyrics (only once at their top), the queue's settled
+  current row and the grabber; horizontal drags and the sliders never
+  dismiss; a cancelled drag; the corner radius (iOS 26 concentric, earlier
+  0→32pt); the mask morphing into the pill and the cover landing in the mini
+  slot, also while the accessory minimizes; status bar style.
+- Collapsed player: the 10pt press growth on taps and on buttons, paging,
+  the context menu's capsule source and card, the iPad bar's More menu
+  sliver, pointer hover, the bar moving with the sidebar and rotation,
+  Companion previews (badge, hidden library actions).
+- Full player: page switches and their reveal timings, the cover title
+  leaving and returning, the wide layout (≥900pt landscape) column slide
+  with the cover, iPad scene restoration in landscape, the landscape panel
+  restored after launch, palette changes, radio.
+- Sliders: seeking on release, the quality badge, volume inertia and the
+  hardware buttons, the route picker, the sleep timer, haptics off.
+- Lyrics: following, browsing, tap-to-seek, plain lyrics, translation,
+  31.2pt/40pt sizes, the footer collapsing on scroll down, background and
+  foreground.
+- Queue: opening on the current track, 44pt snapping in and out of
+  history, moves and swipe deletion, the cover following the row and
+  clipped to the list, the wide queue's pinned header and magnetic row.
+- Toasts at the bottom above the mini player, iPad bar and iOS 16–18 mini
+  player, with no song, following minimization and rotation, and above the
+  open player's controls.
 
 ## Check by hand (Mac)
 
