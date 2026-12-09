@@ -484,6 +484,9 @@ export function ProviderErrors({
 /**
  * Explore with no search: Discovery Station, every provider's feeds as
  * sections, then their stations. Without any of them, the search hint.
+ * Discovery Station (mixed here from the library) is offered only when no
+ * provider lists stations of its own, which may include its own Discovery
+ * Station.
  */
 export function ExploreLanding({
   capabilities,
@@ -506,13 +509,18 @@ export function ExploreLanding({
   const stations = useCompanionStations(hasStations);
   const sections = explore.data?.sections ?? [];
   const stationItems = stations.data?.stations ?? [];
+  const showDiscovery =
+    hasRecommend &&
+    (!hasStations ||
+      ((stations.data !== undefined || stations.isError) &&
+        stationItems.length === 0));
   const errors = [
     ...(explore.data?.providerErrors ?? []),
     ...(stations.data?.providerErrors ?? []),
   ];
 
   const nothing =
-    !hasRecommend &&
+    !showDiscovery &&
     (!hasFeeds || (explore.data && sections.length === 0)) &&
     (!hasStations || (stations.data && stationItems.length === 0));
   if (nothing) {
@@ -528,7 +536,7 @@ export function ExploreLanding({
   return (
     <div className="flex flex-col gap-8">
       <ProviderErrors errors={errors} capabilities={capabilities} />
-      {hasRecommend && <DiscoveryStationCard />}
+      {showDiscovery && <DiscoveryStationCard />}
       {explore.error ? (
         <p className="py-8 text-center text-sm text-destructive">
           {companionErrorMessage(explore.error, t)}

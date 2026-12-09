@@ -120,7 +120,7 @@ struct CompanionDiscoverView: View {
                 .listRowSeparator(.hidden)
                 .themedRow(plain: true)
                 if query.text.isEmpty {
-                    if hasRecommend {
+                    if showsDiscoveryStation {
                         CompanionDiscoveryStationCard()
                             .listRowSeparator(.hidden)
                             .themedRow(plain: true)
@@ -239,7 +239,7 @@ struct CompanionDiscoverView: View {
         if query.text.isEmpty {
             let explore = companion.explore
             let noStations = !hasStations || companion.stations.value?.stations.isEmpty == true
-            if hasRecommend {
+            if showsDiscoveryStation {
                 EmptyView()
             } else if (!hasFeeds || explore.value?.sections.isEmpty == true) && noStations {
                 EmptyStateView(title: t("companion.discover.empty"), systemImage: "magnifyingglass")
@@ -278,9 +278,17 @@ struct CompanionDiscoverView: View {
         companion.capabilities?.providers.contains { !($0.feeds ?? []).isEmpty } == true
     }
 
-    /// Whether a provider feeds Discovery Station.
-    private var hasRecommend: Bool {
-        companion.capabilities?.providers.contains { $0.recommend == true && $0.status != .unavailable } == true
+    /// Discovery Station (mixed from the library) shows when a provider
+    /// recommends and none lists stations of its own, which may include
+    /// its own Discovery Station.
+    private var showsDiscoveryStation: Bool {
+        let recommends = companion.capabilities?.providers.contains {
+            $0.recommend == true && $0.status != .unavailable
+        } == true
+        guard recommends else { return false }
+        guard hasStations else { return true }
+        let loads = companion.stations
+        return loads.value?.stations.isEmpty ?? (loads.failure != nil)
     }
 
     private var hasStations: Bool {
