@@ -81,6 +81,12 @@ final class MainShellController: UIViewController {
         let playlists = context.playlists
         Task { await playlists.loadIfNeeded() }
         observe { [weak self] in self?.followStores() }
+        // A link's push and a Back button's pop start with the tap.
+        router.addPathFollower { [weak self] in
+            guard let self else { return false }
+            updateShell()
+            return true
+        }
     }
 
     override func viewWillLayoutSubviews() {

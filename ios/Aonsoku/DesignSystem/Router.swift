@@ -332,6 +332,25 @@ final class Router {
 
     var currentPath: [AppRoute] { path(for: selectedTab) }
 
+    /// Native shells whose stacks follow the paths at once, each kept while
+    /// it returns true.
+    @PerceptionIgnored private var pathFollowers: [() -> Bool] = []
+
+    /// Registers a native shell (iOS) whose stacks follow the paths when
+    /// `followPathsNow()` asks, in the turn of the tap that changed them,
+    /// before the shell's observers run. `follow` returns false once the
+    /// shell is gone.
+    func addPathFollower(_ follow: @escaping () -> Bool) {
+        pathFollowers.append(follow)
+    }
+
+    /// Has the stacks push or pop for the paths now: a link's push and a
+    /// Back button's pop start with the tap.
+    func followPathsNow() {
+        let followers = pathFollowers
+        pathFollowers = followers.filter { $0() }
+    }
+
     /// Opens `route` on the selected tab or section, closing what is presented
     /// over it.
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
@@ -342,6 +361,7 @@ final class Router {
         case .tabs:
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
+            followPathsNow()
         case .sidebar:
             let path = sectionPaths[section] ?? []
             // The page on top is only uncovered: pushed again, Back would

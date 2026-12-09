@@ -600,6 +600,7 @@ private struct AlbumBackButton: ViewModifier {
                         Button {
                             // The page is on top of the selected tab's stack.
                             router.popPath(of: router.selectedTab, toDepth: router.currentPath.count - 1)
+                            router.followPathsNow()
                         } label: {
                             Image(systemName: "chevron.backward")
                                 .font(.system(size: 17, weight: .semibold))

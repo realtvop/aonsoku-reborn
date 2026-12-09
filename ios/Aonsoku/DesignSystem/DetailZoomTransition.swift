@@ -234,6 +234,9 @@ final class DetailZoomTransitions {
         private let albumCoverID: String?
         private let sharedArtwork: (UIView & UIContentView)?
         private var artworkReturned = false
+        /// The Back button or the router is zooming the page back: no
+        /// touch catches it on the way.
+        var isPoppingOnItsOwn = false
 
         init(key: DetailZoomKey, source: DetailZoomAnchorView, sourceFrame: CGRect) {
             self.key = key
@@ -266,6 +269,13 @@ final class DetailZoomTransitions {
     /// Pages that opened with the zoom and keep it until they are popped.
     private let zoomedPages = NSMapTable<UIViewController, Zoom>.weakToStrongObjects()
     private var pendingPush: (key: DetailZoomKey, time: CFTimeInterval)?
+    /// The pop under way that no gesture drives, and the page it uncovers.
+    private var runningPop: RunningPop?
+
+    private struct RunningPop {
+        weak var navigation: UINavigationController?
+        weak var destination: UIView?
+    }
     private var lastTouch: (point: CGPoint, time: CFTimeInterval)?
     private weak var lastTouchWindow: UIWindow?
 
@@ -324,7 +334,9 @@ final class DetailZoomTransitions {
         // Swiping back from the edge zooms the page back into its artwork. A
         // vertical drag keeps scrolling the page and pulling to refresh.
         options.interactiveDismissShouldBegin = { context in
-            context.willBegin && abs(context.velocity.dy) <= abs(context.velocity.dx)
+            // A pop the Back button started runs to its end: a tap during
+            // it is meant for the page it uncovers.
+            !zoom.isPoppingOnItsOwn && context.willBegin && abs(context.velocity.dy) <= abs(context.velocity.dx)
         }
         return .zoom(options: options) { context in
             self.sourceView(for: zoom, in: context)
@@ -341,6 +353,14 @@ final class DetailZoomTransitions {
         else {
             return zoom.source.flatMap { $0.isDescendant(of: container) ? $0 : nil }
         }
+        if !coordinator.isInteractive, let navigation = context.sourceViewController.navigationController {
+            zoom.isPoppingOnItsOwn = true
+            runningPop = RunningPop(navigation: navigation, destination: container)
+            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                zoom.isPoppingOnItsOwn = false
+                if self?.runningPop?.navigation === navigation { self?.runningPop = nil }
+            }
+        }
         guard let source = returningSource(for: zoom, in: container) else { return nil }
         if source.artwork != nil {
             coordinator.animate(alongsideTransition: nil) { [weak container] context in
@@ -351,6 +371,25 @@ final class DetailZoomTransitions {
             hideArtwork(of: source, during: coordinator, in: container)
         }
         return source
+    }
+
+    /// Where a touch that lands while the Back button zooms a page back
+    /// goes: on the shrinking page or the transition's own views it would
+    /// catch the page on its way (UIKit's zoom is interruptible), so it
+    /// goes to the page being uncovered, as after the pop. `AppWindow`
+    /// asks for every hit test.
+    func hit(_ hit: UIView?, at point: CGPoint, in window: UIWindow, with event: UIEvent?) -> UIView? {
+        guard let pop = runningPop, let hit else { return hit }
+        guard let navigation = pop.navigation, let destination = pop.destination,
+              navigation.transitionCoordinator != nil
+        else {
+            runningPop = nil
+            return hit
+        }
+        guard destination.window === window, hit.isDescendant(of: navigation.view),
+              !hit.isDescendant(of: destination), !hit.isDescendant(of: navigation.navigationBar)
+        else { return hit }
+        return destination.hitTest(destination.convert(point, from: window), with: event) ?? hit
     }
 
     /// The artwork a page zooms back into: the one it opened from, or the

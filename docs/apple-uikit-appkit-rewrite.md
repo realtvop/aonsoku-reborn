@@ -147,6 +147,9 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
 - Queue: opening on the current track, 44pt snapping in and out of
   history, moves and swipe deletion, the cover following the row and
   clipped to the list, the wide queue's pinned header and magnetic row.
+- Album zoom from Home: the push and the Back button's pop start with the
+  tap; a tap on Home while the album shrinks back reaches Home (another
+  album opens once the pop ends) and never lands on the old album.
 - iPad sidebar in landscape: opening and closing it, the first time after
   launch too, from Home, a Library list and a pushed page; the page makes
   room while the sidebar moves and right after.

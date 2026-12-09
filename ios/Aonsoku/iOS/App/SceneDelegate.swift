@@ -51,8 +51,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 /// The app's window. A shake opens the native player debug panel, and the
-/// artwork zoom learns where links are tapped.
+/// artwork zoom learns where links are tapped and sends the touches that
+/// land on a page the Back button is zooming away to the page beneath.
 final class AppWindow: UIWindow {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        if #available(iOS 18, *) {
+            return DetailZoomTransitions.shared.hit(hit, at: point, in: self, with: event)
+        }
+        return hit
+    }
+
     override func sendEvent(_ event: UIEvent) {
         if #available(iOS 18, *), event.type == .touches, let touches = event.allTouches {
             for touch in touches where touch.phase == .began || touch.phase == .ended {

@@ -52,20 +52,27 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   moves into the detail slot for UIKit's zoom and back to the source slot after
   a completed pop. It stays in detail on a cancelled swipe. Both slots provide
   rendered artwork for UIKit's snapshots. Playlist artwork uses transparent
-  anchors. `Router.binding(for:)` records
-  each link push; `UINavigationController` push/`setViewControllers` hooks
-  attach `.zoom` to the hosting controller SwiftUI pushes, and its
+  anchors. `AppNavigationLink` records each link push
+  (`DetailZoom.noteLinkPush`); `RouteStackController` asks
+  `prepareZoom(for:pushedOnto:animated:)` for each page it pushes, which
+  sets `.zoom` as its `preferredTransition`, and the zoom's
   `alignmentRectProvider` lines the page cover up with the artwork (the whole
-  page zooms when the cover is not half visible). A `UIWindow.sendEvent` hook
+  page zooms when the cover is not half visible). `AppWindow.sendEvent`
   keeps the last touch to choose between tiles of the same album. Popping
   zooms back into that artwork, or into the same item's artwork nearest its
   old frame when a list recreated it. Playlist sources hide the artwork in
   front of the anchor until the pop ends or the swipe back is cancelled.
-  SwiftUI clears the transition of pages it pushes, so a `preferredTransition`
-  setter hook keeps it on zoomed pages. Only horizontal interactive dismissal
-  (the swipe back) may begin;
-  vertical drags still scroll and pull to refresh. Menu and other
+  Only horizontal interactive dismissal (the swipe back) may begin;
+  vertical drags still scroll and pull to refresh. A pop no gesture drives
+  (the Back button, the router) runs to its end: no touch catches the
+  shrinking page, and `AppWindow.hitTest` sends touches that land on it or
+  on the transition's views to the page it uncovers, where a link opens
+  its page once the pop ends. Menu and other
   programmatic navigation pushes normally, as does iOS 16/17.
+  A link's push and the album page's Back button pop start in the tap's
+  turn: `Router.navigate(to:)` and that button call `followPathsNow()`,
+  which has each registered shell (`addPathFollower`, the iOS main shell)
+  update its stacks at once instead of waiting for its `observe {}` run.
   ThemeColor tokens resolve through environment-reading foreground/fill/background
   modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
