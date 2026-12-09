@@ -90,7 +90,7 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
 
     private func update(router: Router, topBar: MacTopBar?) {
         let isCovered = router.isNowPlayingPresented
-        let title = topBar?.title ?? MacTopBarTitle()
+        let title = topBar.map { $0.hidesTitle ? MacTopBarTitle() : $0.title } ?? MacTopBarTitle()
         let filter = topBar?.filter
         closeItem?.isHidden = !isCovered
         navigationItem?.isHidden = isCovered

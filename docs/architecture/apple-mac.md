@@ -117,7 +117,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   width leaves out its padding and truncates), and may narrow below that, so
   a long title truncates at its tail when the window is too narrow instead of
   leaving the toolbar. The filter item still hides, as a search item keeps
-  its width while shown. Only Home shows a large heading
+  its width while shown. An album page never puts its name in the toolbar
+  (`MacTopBar.hidesTitle`, set from the `.album` route): its header's title
+  scrolls away with Back and the actions left. Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and
   scroll-revealed detail headers show left-aligned small titles beside Back (or

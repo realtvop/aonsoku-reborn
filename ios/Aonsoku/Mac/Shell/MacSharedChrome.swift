@@ -56,6 +56,8 @@ nonisolated private struct MacTopBarTitleKey: PreferenceKey {
 final class MacTopBar {
     /// Back shows over a page past the section's first, with its title.
     let showsBack: Bool
+    /// The page's title stays out of the toolbar, even scrolled.
+    let hidesTitle: Bool
     var title = MacTopBarTitle()
     private(set) var actions: [MacTopBarActions] = []
     private(set) var filter: MacTopBarFilter?
@@ -64,8 +66,9 @@ final class MacTopBar {
     /// one has: the field stays the newest one's.
     @PerceptionIgnored private var filters: [(owner: UUID, filter: MacTopBarFilter)] = []
 
-    init(showsBack: Bool = false) {
+    init(showsBack: Bool = false, hidesTitle: Bool = false) {
         self.showsBack = showsBack
+        self.hidesTitle = hidesTitle
     }
 
     func setFilter(_ filter: MacTopBarFilter, owner: UUID) {

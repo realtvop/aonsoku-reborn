@@ -14,7 +14,10 @@ final class MacPage: NSViewController {
 
     init(route: AppRoute?, section: SidebarSection, shell: MacShellEnvironment) {
         self.route = route
-        let topBar = MacTopBar(showsBack: route != nil)
+        // An album's name stays in its header.
+        var isAlbum = false
+        if case .album = route { isAlbum = true }
+        let topBar = MacTopBar(showsBack: route != nil, hidesTitle: isAlbum)
         self.topBar = topBar
         let page = MacPage.content(route: route, section: section, context: shell.context)
             .padPlayerBarInset()
