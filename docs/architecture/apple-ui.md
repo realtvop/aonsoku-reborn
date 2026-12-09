@@ -398,7 +398,9 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   While the finger is down, artwork keeps its expanded size and moves only
   with the container. Only a committed release retargets it to the mini player.
   A stationary full-viewport `PlayerCornerProbe` resolves the screen/window
-  corner radius through iOS 26's public concentric corner APIs. Rounded
+  corner radius through iOS 26's public concentric corner APIs. A surface
+  that reaches the top of the viewport (fully open) has square corners, as
+  the SwiftUI player's did; once it moves down, rounded
   viewports keep that radius throughout the Y slide; earlier systems and
   square viewports grow from 0 to 32pt over the first 96pt of downward
   movement. After release into a committed dismissal, one surface mask view

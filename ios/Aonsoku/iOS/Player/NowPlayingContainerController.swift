@@ -508,9 +508,8 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        // A surface at the top of the viewport keeps square corners unless
-        // the viewport itself is round.
-        let radius = geometry.surface.minY <= full.minY + 0.5 && cornerProbe.radius == 0 ? 0 : geometry.radius
+        // A surface that reaches the top of the viewport has square corners.
+        let radius = geometry.surface.minY <= full.minY + 0.5 ? 0 : geometry.radius
         surfaceMask.frame = geometry.surface
         surfaceMask.layer.cornerRadius = max(radius, 0)
 
