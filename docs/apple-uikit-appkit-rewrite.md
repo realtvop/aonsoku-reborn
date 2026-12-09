@@ -1,20 +1,31 @@
 # Apple apps: SwiftUI → UIKit / AppKit rewrite
 
-Tracking document for branch `feat/uikit-appkit-rewrite`. The iOS/iPadOS app
-moves to UIKit and the macOS app to AppKit. Every experience and animation
-described in `docs/architecture/apple-ui.md` and `apple-mac.md` is kept;
-the workarounds those documents describe for SwiftUI defects are not carried
-over (see "Not carried over").
+Tracking document for branch `feat/uikit-appkit-rewrite`. The shell and the
+player of the iOS/iPadOS app move to UIKit and those of the macOS app to
+AppKit; the pages stay shared SwiftUI views hosted in the native stacks.
+Every experience and animation described in `docs/architecture/apple-ui.md`
+and `apple-mac.md` is kept; the workarounds those documents describe for
+SwiftUI defects are not carried over (see "Not carried over").
+
+**Scope (decided 2026-12-09).** The SwiftUI defects sat in navigation and the
+player, and a native rewrite of every page would mean writing each one twice,
+in UIKit and in AppKit, for every future feature as well. So only the shell
+(phases 2–3) and the player (phase 4) are native. A page moves to UIKit and
+AppKit only when it hits a SwiftUI defect that cannot be fixed in SwiftUI;
+otherwise its look and interaction are improved in SwiftUI, as Discovery's
+were.
 
 ## Ground rules
 
 - **Always shippable.** Every commit builds both targets
-  (`Aonsoku`, `AonsokuMac`) and the app keeps working. A page not yet
-  rewritten is shown by a hosting controller of its existing SwiftUI view
-  (`hostedPage(_:context:)`: `HostedPage` on iOS, `MacHostedPage` on the
-  Mac) until its own commit replaces it.
-- **Atomic commits.** One step (a shell, a screen, a component family) per
-  commit, `<type>(ios|mac): …`, pushed right away.
+  (`Aonsoku`, `AonsokuMac`) and the app keeps working.
+- **Pages are hosted SwiftUI.** A page is a hosting controller of its SwiftUI
+  view (`hostedPage(_:context:)`: `HostedPage` on iOS, `MacHostedPage` on the
+  Mac); this bridge is permanent. Links in pages go through
+  `router.navigate(to:)` (`AppNavigationLink`), never `NavigationLink`, since
+  no SwiftUI navigation stack surrounds them.
+- **Atomic commits.** One step (a shell, a player part, a page) per commit,
+  `<type>(ios|mac): …`, pushed right away.
 - **Services untouched.** `AonsokuKit` keeps its stores and services; only
   the app targets change. Stores stay `@Perceptible`.
 - **Widget stays SwiftUI.** WidgetKit only renders SwiftUI views, so
@@ -28,9 +39,9 @@ over (see "Not carried over").
 | Folder | Targets | Contents |
 |---|---|---|
 | `ios/Aonsoku/Shared/` | both | Platform-neutral UI support: observation (`observe {}` over Perception), platform type aliases, theme → `UIColor`/`NSColor`, fonts, artwork image loading, view models pulled out of SwiftUI screens, Core Animation pieces |
-| `ios/Aonsoku/iOS/` | iOS | UIKit app: lifecycle, shell, player, screens |
-| `ios/Aonsoku/Mac/` | Mac | AppKit app: lifecycle, windows, menus, shell, player, screens |
-| `App/`, `Compatibility/`, `DesignSystem/`, `Features/` | both | The SwiftUI app; shrinks screen by screen, deleted in the last phase |
+| `ios/Aonsoku/iOS/` | iOS | UIKit app: lifecycle, shell, player, the hosting bridge |
+| `ios/Aonsoku/Mac/` | Mac | AppKit app: lifecycle, windows, menus, shell, player, the hosting bridge; Mac-only SwiftUI pages and settings panes |
+| `Compatibility/`, `DesignSystem/`, `Features/` | both | The SwiftUI pages, their components and the `app`-prefixed modifiers that keep them free of platform branches |
 
 ## Conventions
 
@@ -58,9 +69,11 @@ over (see "Not carried over").
   `registerForTraitChanges(ThemeRuntime.colorTraits)` /
   `traitCollectionDidChange(_:)` on iOS and `updateLayer()` /
   `viewDidChangeEffectiveAppearance()` on the Mac.
-- **Platform split.** iOS and Mac screens are separate UIKit and AppKit
-  implementations over the same view models; the "screens never branch on
-  platform" rule becomes "view models never import UIKit or AppKit".
+- **Platform split.** The native shell and player are separate UIKit and
+  AppKit implementations over the platform-neutral models in `Shared/`
+  (`Shared/Player/`: `NowPlayingState`, layouts, springs, timings, the queue
+  and lyrics models), which never import UIKit or AppKit. SwiftUI pages stay
+  shared and keep the rule that screens never branch on platform.
 
 ## Phases
 
@@ -73,20 +86,26 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☑ |
 | 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☑ | ☑ |
-| 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
-| 5b | Library: songs, albums, artists, genres, playlists, radios, downloads | ☐ | ☐ |
-| 5c | Details: album, playlist (+ editor, add to playlist), artist; artwork zoom on iOS | ☐ | ☐ |
-| 5d | Home and Search | ☐ | ☐ |
-| 5e | Login, account, settings, devices, song info | ☐ | ☐ |
-| 5f | Companion (Discovery, runs, files, workflows, plugins, settings) | ☐ | ☐ |
-| 6 | Remove the SwiftUI app code, membership exceptions and `Compatibility/`; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` rules | ☐ | ☐ |
+| 5 | Pages: stay SwiftUI; a page goes native only for a SwiftUI defect it cannot work around (none so far). Discovery redesigned in SwiftUI (browse, search, item and feed pages; Runs, Files and Settings pushed from its toolbar) | ☑ | ☑ |
+| 6 | Remove the SwiftUI shell and player code the native ones replaced, their workarounds and membership exceptions; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` | ◐ | ◐ |
+
+Phase 6 so far: the SwiftUI shell and player files are deleted and the
+architecture documents describe the native shell and player. Left: delete
+`Compatibility/` and `DesignSystem/` pieces that only the old shell or player
+used, once hosted pages are confirmed on a device.
 
 ## Check by hand (iOS)
 
 Phases 2–4 are compiled, not run. Try on a device or simulator:
 
-- Hosted pages in UIKit stacks: titles, large/inline display, toolbar items,
-  hidden bars, search fields (`searchable`), list-row links and their chevron.
+- **First, before anything else:** hosted pages in UIKit stacks: titles,
+  large/inline display, toolbar items, hidden bars, search fields
+  (`searchable`), safe areas above the mini player and iPad bar, list-row
+  links and their chevron. The whole hosted-pages approach rests on this.
+- Discovery: search on Return and the type scope, clearing back to the
+  landing, snapping shelves and chart columns, the "…" menu, long press and
+  swipe to download, preview state on covers, the Runs/Files/Settings toolbar
+  items and their badges, the connect form without a server.
 - Push, pop, swipe back, the Back button and its menu on every tab; the
   album/playlist artwork zoom and its zoom back (iOS 18+).
 - iPad iOS 26: top bar and its title tab (push, Back, swipe back, tapping the
@@ -187,6 +206,11 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   the playing song and mode buttons above it in a narrow window; queue
   changes while a menu or a drag is open.
 - Sleep timer from More, the full player's capsule and the Playback menu.
+- Route links in pages (Home's See all headers, genre tiles, Library's
+  playlist rows, an artist's latest release) open their page.
+- Discovery: toolbar search (Return, Esc, ⌘F only on its root), hover play on
+  tiles, right-click menus, shelf paging buttons, the feed loading more as it
+  scrolls, Settings ▸ Open in Discovery pushing its settings.
 
 ## Not carried over
 
