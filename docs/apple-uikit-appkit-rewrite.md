@@ -225,6 +225,11 @@ Phases 2–4 are compiled, not run. Try on a Mac:
 - Lyrics: synced lines on their springs, click to seek, scrolling away and
   coming back, the footer giving way in a narrow window, plain lyrics, the
   lyrics settings, translations; the display link stopping while hidden.
+- Lyrics hover: a rounded box fades in behind the synced line under the
+  mouse, sharp on blurred lines and riding their springs; holding the button
+  lightens it and the click still seeks; with the mouse still, scrolling or
+  the song moving on hands it to the line now under it; it fades on leaving
+  the lyrics and closing the player; frame rate unchanged while hovering.
 - Queue: history, user queue and source with Clear; opening at what plays
   next and following songs unless scrolled or selected; double-click and
   Return, Delete, drag within a section, the menus for one and several rows;

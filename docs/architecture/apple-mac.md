@@ -249,7 +249,12 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   Synced lyrics (`MacLyricsView`) are Core Animation layers moved with AMLL's
   springs by `LyricsFollower` on a display link that stops while they are
   hidden; `LyricsLineMetrics.desktop` sizes the lines, at most 40pt as in the
-  iPad's two-column player. Player metadata that overflows scrolls as an image
+  iPad's two-column player. The mouse lights the web's hover box
+  (`LyricsHoverBox`) in a layer behind the synced line's texts, which blur in
+  their own layer; a tracking area finds the line again as the mouse moves
+  and as lines scroll or spring under it, touching a layer only when its line
+  changes state, holding the button lightens it, and it fades when the mouse
+  leaves or the player closes. Player metadata that overflows scrolls as an image
   copy inside an edge fade (`MacMarqueeLabel`), only while it shows.
   The volume, in the full player and the menus, is `PlayerStore.setVolume`, which
   reaches `AppVolumeControl` (`audio.appVolume.v1`) locally or the controlled

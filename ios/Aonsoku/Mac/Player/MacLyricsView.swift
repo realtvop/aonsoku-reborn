@@ -392,6 +392,13 @@ final class MacSyncedLyricsView: NSView {
     private var observers: [NSObjectProtocol] = []
     private var occlusionObserver: NSObjectProtocol?
     private var reduceMotion = MacAnimation.reduceMotion
+    private var trackingArea: NSTrackingArea?
+    /// The mouse over the lyrics, in window coordinates.
+    private var pointer: NSPoint?
+    /// The lines that show the hover box: the one under the mouse and the
+    /// one its button holds down.
+    private var hoveredIndex: Int?
+    private var pressedIndex: Int?
 
     var showsTranslation: Bool {
         didSet { if showsTranslation != oldValue { remeasure(force: true) } }
@@ -402,6 +409,9 @@ final class MacSyncedLyricsView: NSView {
             guard isActive != oldValue else { return }
             travel.reset()
             updateRunning()
+            // Hidden lyrics hear no mouse: wait for the next move.
+            if !isActive { pointer = nil }
+            updateHover()
         }
     }
 
@@ -444,6 +454,7 @@ final class MacSyncedLyricsView: NSView {
         canvas.lines = { [weak self] in self?.lines ?? [] }
         canvas.contentOffset = { [weak self] in self?.content.position.y ?? 0 }
         canvas.onClick = { [weak self] index in self?.play(from: index) }
+        canvas.onPressChange = { [weak self] index in self?.pressChanged(index) }
 
         follower.scroll = scrollView
         follower.setReducedMotion(reduceMotion)
@@ -456,7 +467,9 @@ final class MacSyncedLyricsView: NSView {
             if !scrolling { travel.reset() }
         }
         scrollView.onScroll = { [weak self] old, new in
-            guard let self, isActive, scrollView.isUserScrolling,
+            guard let self else { return }
+            if pointer != nil { updateHover() }
+            guard isActive, scrollView.isUserScrolling,
                   let hides = travel.scrolled(from: old, to: new) else { return }
             onControlsHiddenChange?(hides)
         }
@@ -502,6 +515,9 @@ final class MacSyncedLyricsView: NSView {
             ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateRunning() }
             }
+        } else {
+            pointer = nil
+            setHover(hovered: nil, pressed: nil)
         }
         updateRunning()
     }
@@ -643,6 +659,8 @@ final class MacSyncedLyricsView: NSView {
             content.opacity = follower.isReady ? 1 : 0
         }
         if layoutChanged { updateCanvasSize() }
+        // The lines spring past a mouse that stays put.
+        if pointer != nil { updateHover() }
     }
 
     private func place(_ index: Int, engine: LyricsMotionEngine, full: Bool) {
@@ -656,6 +674,63 @@ final class MacSyncedLyricsView: NSView {
             scale: CGFloat(engine.scales[index]),
             about: CGPoint(x: 0, y: 0.5)
         )
+    }
+
+    // MARK: Hover
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea { removeTrackingArea(trackingArea) }
+        let area = NSTrackingArea(
+            rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            owner: self
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { pointerMoved(to: event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { pointerMoved(to: event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { pointerMoved(to: nil) }
+
+    private func pointerMoved(to location: NSPoint?) {
+        pointer = location
+        updateHover()
+    }
+
+    /// The line the mouse button holds down, or nil once it is released.
+    private func pressChanged(_ index: Int?) {
+        if index == nil, let window {
+            // The mouse may have left while the button was held.
+            let location = window.mouseLocationOutsideOfEventStream
+            pointer = visibleRect.contains(convert(location, from: nil)) ? location : nil
+        }
+        setHover(hovered: hoveredIndex, pressed: index)
+        updateHover()
+    }
+
+    /// The web player's box goes behind the line under the mouse, read again
+    /// as the mouse moves and as the lines scroll or spring under it; only a
+    /// line whose state changes touches its layer.
+    private func updateHover() {
+        var index: Int?
+        if let pointer, isActive, follower.isReady {
+            let clip = scrollView.contentView
+            if clip.bounds.contains(clip.convert(pointer, from: nil)) {
+                index = canvas.index(at: canvas.convert(pointer, from: nil))
+            }
+        }
+        setHover(hovered: index, pressed: pressedIndex)
+    }
+
+    private func setHover(hovered: Int?, pressed: Int?) {
+        guard hovered != hoveredIndex || pressed != pressedIndex else { return }
+        let changed = Set([hoveredIndex, pressedIndex, hovered, pressed].compactMap { $0 })
+        hoveredIndex = hovered
+        pressedIndex = pressed
+        for index in changed where lines.indices.contains(index) {
+            lines[index].setHover(index == pressed ? .pressed : index == hovered ? .hovered : .hidden)
+        }
     }
 
     // MARK: Clicks
@@ -678,11 +753,14 @@ private final class MacLyricsCanvas: NSView {
     /// The lines' layer is moved down by this while the scroll catches up.
     var contentOffset: () -> CGFloat = { 0 }
     var onClick: ((Int) -> Void)?
+    /// The line the mouse button holds down, then nil once it is released.
+    var onPressChange: ((Int?) -> Void)?
 
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    private func index(at point: CGPoint) -> Int? {
+    /// The line at `point` in the canvas.
+    func index(at point: CGPoint) -> Int? {
         let local = CGPoint(x: point.x, y: point.y - contentOffset())
         return lines().firstIndex { $0.frame.contains(local) }
     }
@@ -690,9 +768,11 @@ private final class MacLyricsCanvas: NSView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         guard let index = index(at: point), let window else { return }
+        onPressChange?(index)
         window.trackEvents(matching: [.leftMouseUp], timeout: .infinity, mode: .eventTracking) { _, stop in
             stop.pointee = true
         }
+        onPressChange?(nil)
         let end = convert(window.mouseLocationOutsideOfEventStream, from: nil)
         if self.index(at: end) == index { onClick?(index) }
     }
@@ -735,23 +815,33 @@ private extension MacLyricsLineElement {
 
 /// One line: romanization above the original above the translation, in the
 /// web player's hierarchy. Emphasis belongs to the original alone: it is
-/// measured at its focused size and only drawn smaller.
+/// measured at its focused size and only drawn smaller. The texts blur
+/// together in their own layer, so the web's hover box behind them, a
+/// sibling that moves and scales with the line, stays sharp.
 private final class MacLyricLineLayer: CALayer {
     private var line: LyricLine?
     private var reduceMotion = false
+    private let text = CALayer()
     private let romanization = CALayer()
     private let original = CALayer()
     private let translation = CALayer()
     private var appearance: LyricsLineAppearance?
+    /// Made the first time the line is hovered.
+    private var box: CALayer?
+    private var boxCorner: CGFloat = 0
+    private var hover = LyricsHoverBox.State.hidden
 
     init(line: LyricLine) {
         self.line = line
         super.init()
         anchorPoint = .zero
         masksToBounds = false
+        text.anchorPoint = .zero
+        text.masksToBounds = false
+        addSublayer(text)
         for layer in [romanization, original, translation] {
             layer.anchorPoint = .zero
-            addSublayer(layer)
+            text.addSublayer(layer)
         }
         romanization.opacity = 0.3
         translation.opacity = 0.3
@@ -810,6 +900,12 @@ private final class MacLyricLineLayer: CALayer {
                 y += height
             }
             bounds = CGRect(x: 0, y: 0, width: width, height: y + metrics.vertical)
+            text.bounds = bounds
+            boxCorner = LyricsHoverBox.cornerRadius(base: metrics.base)
+            if let box {
+                box.frame = bounds
+                box.cornerRadius = boxCorner
+            }
             if let appearance {
                 original.transform = original.transform(
                     scale: Self.scale(appearance, reduce: reduceMotion), about: CGPoint(x: 0, y: 0.5)
@@ -845,8 +941,34 @@ private final class MacLyricLineLayer: CALayer {
             )
         }
         if old?.blur != new.blur {
-            animateBlur(to: CGFloat(new.blur), animated && !reduceMotion ? .easeOut(0.2) : .none)
+            text.animateBlur(to: CGFloat(new.blur), animated && !reduceMotion ? .easeOut(0.2) : .none)
         }
+    }
+
+    /// Fades the box behind the texts to the hover or press white over
+    /// 0.25s, as the web's `background-color` transition, from whatever
+    /// shows now.
+    func setHover(_ state: LyricsHoverBox.State) {
+        guard state != hover else { return }
+        hover = state
+        let box = box ?? makeBox()
+        let curve = LyricsHoverBox.fadeCurve
+        box.animate(
+            "backgroundColor", to: CGColor(gray: 1, alpha: LyricsHoverBox.alpha(state)),
+            .curve(curve.x1, curve.y1, curve.x2, curve.y2, duration: LyricsHoverBox.fadeDuration)
+        )
+    }
+
+    private func makeBox() -> CALayer {
+        let box = CALayer()
+        CALayer.performWithoutAnimation {
+            box.frame = bounds
+            box.cornerRadius = boxCorner
+            box.backgroundColor = CGColor(gray: 1, alpha: 0)
+            insertSublayer(box, at: 0)
+        }
+        self.box = box
+        return box
     }
 }
 
