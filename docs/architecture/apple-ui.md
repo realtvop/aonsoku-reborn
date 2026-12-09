@@ -518,6 +518,21 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   cancel, retry and delete. Files: breadcrumbs, a name filter, previews, tags
   with lyrics and the `.lrc` sidecar, move or rename, move to trash, and a
   Navidrome scan; writes hide when the folder is read-only.
+- Explore (the first segment, `companion.tabs.discover`): with an empty
+  search field the list shows Explore's sections below the field
+  (`CompanionStore.loadExplore`, reused for 15 minutes, pull to refresh
+  skips both caches), each as `CompanionSectionRows`: its title and See all,
+  then a sideways shelf or a grid of `CompanionTile`s (artists round) or
+  rows (charts numbered). Clearing the field brings them back. See all is
+  `CompanionFeedView` (`AppRoute.companionFeed`), which appends Load more's
+  items to the sections with the same id. A result whose provider has pages
+  for its kind opens `CompanionItemView` (`AppRoute.companionItem`): cover,
+  type, title, the artist as a link when the provider has artist pages,
+  year, song count, quality and note, Play (the first track list's
+  previews, under the page's title) and Download, then its sections (an
+  album's tracks numbered, without covers). Rows offer Go to artist in
+  their context menu. Both pages close with the server
+  (`needsCompanionServer`).
 - Settings (`CompanionSettingsView`, no title of its own): without a
   server only the connection form; with one, a list of pages pushed with
   `AppFormLink` (through the router on the Mac, like `AppNavigationLink`):

@@ -45,6 +45,9 @@ public final class CompanionStore {
     public private(set) var status: Status = .notConfigured
 
     public private(set) var search = CompanionLoad<CompanionSearch>()
+    /// Explore's landing: every provider's feeds as sections.
+    public private(set) var explore = CompanionLoad<CompanionExplore>()
+    @PerceptionIgnored private var exploreLoadedAt: Date?
     public private(set) var workflows = CompanionLoad<CompanionWorkflowList>()
     public private(set) var runs = CompanionLoad<[CompanionRun]>()
     public private(set) var runsCursor: String?
@@ -168,6 +171,8 @@ public final class CompanionStore {
 
     private func clearLoadedState() {
         search = .init()
+        explore = .init()
+        exploreLoadedAt = nil
         workflows = .init()
         runs = .init()
         runsCursor = nil
@@ -245,6 +250,32 @@ public final class CompanionStore {
     }
 
     public func clearSearch() { search = .init() }
+
+    /// Loads Explore's landing unless it is under 15 minutes old, or
+    /// whatever its age with `refresh`, which also skips the server's cache.
+    public func loadExplore(refresh: Bool = false) async {
+        if !refresh, explore.value != nil, let loaded = exploreLoadedAt,
+           Date().timeIntervalSince(loaded) < 15 * 60 {
+            return
+        }
+        await load(\.explore) { try await $0.explore(.init(refresh: refresh)) }
+        if explore.failure == nil, explore.value != nil { exploreLoadedAt = Date() }
+    }
+
+    /// A page of a section's See all, from its `more` or a later cursor.
+    public func feedPage(_ more: CompanionSectionMore, cursor: String? = nil) async throws -> CompanionFeedPage {
+        let payload = CompanionFeedPayload(
+            cursor: cursor ?? more.cursor, feed: more.feed, limit: nil, provider: more.provider
+        )
+        return try await call { try await $0.feed(payload) }
+    }
+
+    /// A provider's album, artist or playlist page.
+    public func itemPage(provider: String, kind: CompanionLookupKind, externalId: String) async throws
+        -> CompanionItemPage {
+        let payload = CompanionItemPayload(externalId: externalId, kind: kind, provider: provider)
+        return try await call { try await $0.item(payload) }
+    }
 
     public func loadServices() async {
         await load(\.services) { try await $0.services() }

@@ -123,6 +123,10 @@ enum AppRoute: Hashable {
     case companionGeneral
     case companionConnection
     case companionRun(id: String)
+    /// A section's See all in Explore, from its `more`.
+    case companionFeed(provider: String, feed: String, cursor: String)
+    /// A provider's album, artist or playlist page in Explore.
+    case companionItem(provider: String, kind: CompanionLookupKind, externalId: String)
     /// The settings saved on the Companion Server.
     case companionServerSettings
     case companionPlugins
@@ -163,7 +167,7 @@ enum AppRoute: Hashable {
     var needsCompanionServer: Bool {
         switch self {
         case .companionGeneral, .companionConnection, .companionRun, .companionServerSettings, .companionPlugins,
-             .companionPlugin, .companionWorkflow:
+             .companionPlugin, .companionWorkflow, .companionFeed, .companionItem:
             true
         default: false
         }
@@ -709,6 +713,10 @@ struct RouteView: View {
                 CompanionConnectionView()
             case let .companionRun(id):
                 CompanionRunView(runId: id)
+            case let .companionFeed(provider, feed, cursor):
+                CompanionFeedView(more: CompanionSectionMore(cursor: cursor, feed: feed, provider: provider))
+            case let .companionItem(provider, kind, externalId):
+                CompanionItemView(provider: provider, kind: kind, externalId: externalId)
             case .companionServerSettings:
                 CompanionServerSettingsView()
             case .companionPlugins:

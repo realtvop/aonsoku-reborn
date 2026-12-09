@@ -73,6 +73,8 @@ struct CompanionArtwork: View {
     let path: String?
     var size: CGFloat = 48
     var symbol = "music.note"
+    /// Artists are round.
+    var isRound = false
 
     @Environment(CompanionStore.self) private var companion
     @State private var image: PlatformImage?
@@ -92,7 +94,7 @@ struct CompanionArtwork: View {
                 }
             }
             .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .clipShape(RoundedRectangle(cornerRadius: isRound ? size / 2 : 6))
             .task(id: path) {
                 image = nil
                 guard let data = await companion.artworkData(path) else { return }
