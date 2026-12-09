@@ -22,7 +22,7 @@
     "emptyPlaylist": "No playlists created yet",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
-    "companion": "Discovery"
+    "companion": "Discover"
   },
   "menu": {
     "language": "Language",
@@ -1254,7 +1254,7 @@
     "noResults": "No results found"
   },
   "companion": {
-    "title": "Discovery",
+    "title": "Discover",
     "tabs": {
       "discover": "Explore",
       "runs": "Runs",
@@ -1289,7 +1289,7 @@
       "warmup": "Warm up",
       "saved": "Companion Server saved",
       "mixedContent": "This page is served over HTTPS, so the browser may block an http:// Companion Server.",
-      "open": "Open in Discovery",
+      "open": "Open in Discover",
       "sections": {
         "general": "General",
         "connection": "Connection"
@@ -1297,7 +1297,7 @@
       "needsConnection": "Connect to the server to open this page."
     },
     "module": {
-      "discovery": "Discovery",
+      "discovery": "Discover",
       "workflow": "Workflows",
       "library": "Library files"
     },
@@ -1333,7 +1333,7 @@
     },
     "runs": {
       "new": "New run",
-      "empty": "No runs yet. Start one from Discover or with New run.",
+      "empty": "No runs yet. Start one from Explore or with New run.",
       "artifacts_one": "{{count}} track",
       "artifacts_other": "{{count}} tracks",
       "expires": "Deleted {{time}}",
@@ -1470,7 +1470,7 @@
         "plugins": "Plugins"
       },
       "field": {
-        "modules_discovery": "Discovery",
+        "modules_discovery": "Discover",
         "modules_workflow": "Workflows",
         "modules_library": "Library files",
         "library_music_dir": "Music folder",
