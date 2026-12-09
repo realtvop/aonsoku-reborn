@@ -265,10 +265,15 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   toolbar stays above it with only a light chevron that closes it, the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
   player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
-  the content starts 24 points under the 52-point toolbar, 76 from the
-  window's top, where the SwiftUI player's started under its 32-point title
-  bar and the iPad's 44-point handle, so the covers and controls keep its
-  places and sizes in every window.
+  the capsules, lyrics, queue and compact header start 24 points under the
+  52-point toolbar. At the owner's request the cover page groups like the web
+  player, in both layouts (`MacCoverGroup`): the cover, the song 16 points
+  below, then 28 to the scrubber, 20 around a transport row at least 56 tall,
+  the volume and 28 under it, centered between the toolbar and the footer
+  buttons. A short window shrinks the cover, never the gaps, and the cover is
+  never wider than the controls (440 in the wide column). In the compact
+  layout the controls move between this group and the foot of the lyrics and
+  queue pages on the presentation spring as the cover flies.
   The player view also hosts the global sheets and alerts (`globalPresentations`
   for the window and for Now Playing) without taking clicks.
   Synced lyrics (`MacLyricsView`) are Core Animation layers moved with AMLL's
