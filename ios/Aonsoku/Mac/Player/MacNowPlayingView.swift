@@ -406,7 +406,14 @@ final class MacNowPlayingView: NSView {
         let panelFrame = CGRect(x: columns.panelCenterX - columns.panelWidth / 2, y: 0, width: columns.panelWidth, height: panelHeight)
         lyricsReveal.frame = panelFrame
         lyrics.frame = lyricsReveal.bounds
-        queueReveal.frame = panelFrame.insetBy(dx: NowPlayingMetrics.widePanelInset, dy: 0)
+        // The wide queue's list starts a grabber's height under the panel's
+        // top, where the SwiftUI player's list started.
+        let queueTop = NowPlayingMetrics.grabberHeight
+        queueReveal.frame = CGRect(
+            x: panelFrame.minX + NowPlayingMetrics.widePanelInset, y: panelFrame.minY + queueTop,
+            width: max(panelFrame.width - NowPlayingMetrics.widePanelInset * 2, 0),
+            height: max(panelFrame.height - queueTop, 0)
+        )
         queue.frame = queueReveal.bounds
 
         // The footer lines up with the split columns' content.
@@ -522,7 +529,7 @@ final class MacClipView: NSView {
 final class MacNowPlayingTitleRow: NSView {
     private let context: AppContext
     private let isCompact: Bool
-    private let texts = NSView()
+    private let texts = MacPlayerContainerView()
     private let title: MacMarqueeLabel
     private let artist: MacArtistLine
     private let favorite = MacPlayerButton()
@@ -886,11 +893,11 @@ private final class MacTransport: NSView {
 private final class MacStatusCapsules: NSView {
     private let context: AppContext
     private let remote = MacGlassView()
-    private let remoteIcon = NSImageView()
+    private let remoteIcon = MacSymbolView()
     private let remoteLabel = MacLabel.make(font: PlatformFont.text(.footnote, weight: .semibold), color: .white)
     private let exit = MacTextButton()
     private let sleep = MacGlassView()
-    private let sleepIcon = NSImageView()
+    private let sleepIcon = MacSymbolView()
     private let sleepLabel = MacLabel.make(font: MacLabel.digits(.footnote, weight: .semibold), color: .white)
     private let sleepButton = MacPlayerButton()
     private let menus: MacSongMenu

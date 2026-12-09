@@ -416,9 +416,12 @@ final class MacSnapshotDriver {
         return [root] + root.subviews.flatMap { views(under: $0) }
     }
 
-    /// Resizes the main window, keeping its top leading corner.
+    /// Resizes the main window, keeping its top leading corner, no smaller
+    /// than the user could make it.
     func resizeMainWindow(to size: CGSize) {
         guard let window = mainWindow else { return }
+        let minimum = window.frameRect(forContentRect: CGRect(origin: .zero, size: window.contentMinSize)).size
+        let size = CGSize(width: max(size.width, minimum.width), height: max(size.height, minimum.height))
         var frame = window.frame
         frame.origin.y += frame.height - size.height
         frame.size = size

@@ -17,7 +17,8 @@ protocol MacWindowChrome: AnyObject {
 /// Window menu bring the same window back.
 final class MacMainWindowController: NSWindowController, NSWindowDelegate {
     static let defaultSize = NSSize(width: 1200, height: 780)
-    static let minimumSize = NSSize(width: 860, height: 560)
+    /// Pages of at least 860 × 560 under the 52pt toolbar.
+    static let minimumSize = NSSize(width: 860, height: 560 + 52)
 
     private let root: MacRootViewController
 

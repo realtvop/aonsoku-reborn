@@ -448,7 +448,7 @@ final class MacGlassView: NSView {
 
 enum MacLabel {
     static func make(font: NSFont, color: NSColor = .labelColor, lines: Int = 1) -> NSTextField {
-        let label = NSTextField(labelWithString: "")
+        let label = MacTextLabel(labelWithString: "")
         label.font = font
         label.textColor = color
         label.maximumNumberOfLines = lines
@@ -462,6 +462,45 @@ enum MacLabel {
     /// A monospaced-digit system font.
     static func digits(_ style: AppTextStyle, weight: NSFont.Weight) -> NSFont {
         NSFont.monospacedDigitSystemFont(ofSize: PlatformFont.text(style).pointSize, weight: weight)
+    }
+}
+
+/// A label that draws its text edge to edge, as SwiftUI's `Text`.
+/// `NSTextField` pads its text by 2pt on each side but leaves that out of
+/// its intrinsic width, so a label framed at that width would cut its text
+/// short, and its text would start 2pt in.
+final class MacTextLabel: NSTextField {
+    override class var cellClass: AnyClass? {
+        get { MacTextLabelCell.self }
+        set {}
+    }
+}
+
+private final class MacTextLabelCell: NSTextFieldCell {
+    override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+        attributedStringValue.draw(
+            with: cellFrame, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil
+        )
+    }
+}
+
+/// A symbol drawn at its own size, as SwiftUI's `Image(systemName:)`. An
+/// `NSImageView`'s intrinsic size is the symbol's alignment rectangle, a
+/// few points shorter than the image, which it would scale the image down
+/// into.
+final class MacSymbolView: NSImageView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        imageScaling = .scaleNone
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var intrinsicContentSize: NSSize {
+        image?.size ?? NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
     }
 }
 

@@ -232,7 +232,15 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
         )
         button.appearance = NSAppearance(named: .darkAqua)
         if #available(macOS 26, *) {
+            // A round glass button as tall as the toolbar's.
             button.bezelStyle = .glass
+            button.borderShape = .circle
+            button.controlSize = .extraLarge
+            button.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                button.widthAnchor.constraint(equalToConstant: 36),
+                button.heightAnchor.constraint(equalToConstant: 36),
+            ])
         } else {
             button.bezelStyle = .texturedRounded
         }

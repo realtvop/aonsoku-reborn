@@ -193,7 +193,7 @@ private final class MacLyricsMessage: NSView {
 
     init(text: String, symbol: String?, showsProgress: Bool, button: NSButton?) {
         self.symbol = symbol.map {
-            let view = NSImageView()
+            let view = MacSymbolView()
             view.image = MacSymbol.image($0, size: PlatformFont.text(.largeTitle).pointSize)
             view.contentTintColor = .white.withAlphaComponent(0.5)
             return view

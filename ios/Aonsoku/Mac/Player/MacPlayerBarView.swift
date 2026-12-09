@@ -615,8 +615,8 @@ final class MacBarTitles: NSView {
     private let scale: CGFloat
     private let title: MacMarqueeLabel
     private let subtitle: MacMarqueeLabel
-    private let moon = NSImageView()
-    private let speaker = NSImageView()
+    private let moon = MacSymbolView()
+    private let speaker = MacSymbolView()
     private var showsMoon = false
     private var showsSpeaker = false
 

@@ -456,8 +456,8 @@ final class MacScrubberView: NSView {
 final class MacVolumeView: NSView {
     private let context: AppContext
     private let slider = MacCapsuleSlider()
-    private let low = NSImageView()
-    private let high = NSImageView()
+    private let low = MacSymbolView()
+    private let high = MacSymbolView()
     private var dragValue: Double?
     private var lastSent: Double?
     private var isEditing = false

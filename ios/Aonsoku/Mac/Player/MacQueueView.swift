@@ -326,11 +326,22 @@ extension MacQueuePanel: NSTableViewDataSource, NSTableViewDelegate {
         guard model.items.indices.contains(row) else { return 1 }
         switch model.items[row] {
         case .song: return Self.rowHeight
-        case let .header(kind): return MacQueueHeaderCell.height(hasSubtitle: kind == .context && model.sourceName != nil)
+        case let .header(kind):
+            return headerSpacing(at: row) + MacQueueHeaderCell.height(hasSubtitle: kind == .context && model.sourceName != nil)
         case .openingAnchor: return 1
         case .note: return 32
         case .endSpacer:
             return max(model.endSpacerHeight(viewport: scrollView.contentView.bounds.height, rowHeight: Self.rowHeight), 1)
+        }
+    }
+
+    /// The gap between sections, as the SwiftUI player's sidebar list had
+    /// above a header that follows rows.
+    private func headerSpacing(at row: Int) -> CGFloat {
+        guard row > 0, model.items.indices.contains(row - 1) else { return 0 }
+        switch model.items[row - 1] {
+        case .song, .note: return 13
+        default: return 0
         }
     }
 
@@ -364,7 +375,8 @@ extension MacQueuePanel: NSTableViewDataSource, NSTableViewDelegate {
             let subtitle = kind == .context ? model.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) } : nil
             cell.configure(
                 title: t(kind.titleKey), subtitle: subtitle,
-                clear: kind.hasClear ? t("generic.clear") : nil
+                clear: kind.hasClear ? t("generic.clear") : nil,
+                topSpacing: headerSpacing(at: row)
             ) { [weak self] in self?.clear(kind) }
             return cell
         case let .note(note):
@@ -598,15 +610,18 @@ private final class MacQueueRowView: NSTableRowView {
 /// A queue row with the iPad's look: cover, title and artist, the length,
 /// and a handle on rows that move.
 private final class MacQueueSongCell: NSTableCellView {
+    /// Where the artwork and the headers' text start, as in the sidebar
+    /// list of the SwiftUI player.
+    static let leading: CGFloat = 24
     static let identifier = NSUserInterfaceItemIdentifier("queue-song")
     private let context: AppContext
     private let artwork: MacSongArtworkView
     private let title = MacLabel.make(font: PlatformFont.text(.body))
-    private let explicit = NSImageView()
-    private let heart = NSImageView()
+    private let explicit = MacSymbolView()
+    private let heart = MacSymbolView()
     private let artist = MacLabel.make(font: PlatformFont.text(.subheadline))
     private let duration = MacLabel.make(font: MacLabel.digits(.subheadline, weight: .regular))
-    private let handle = NSImageView()
+    private let handle = MacSymbolView()
     private var song: Song?
     private var isFavorite = false
     private var favoriteToken: ObservationToken?
@@ -676,8 +691,8 @@ private final class MacQueueSongCell: NSTableCellView {
     override func layout() {
         super.layout()
         let height = bounds.height
-        // Artwork 10pt in, handles ending 22pt in, as the headers line up.
-        var x: CGFloat = 10
+        // Artwork 24pt in, handles ending 22pt in, as the headers line up.
+        var x: CGFloat = MacQueueSongCell.leading
         artwork.frame = CGRect(x: x, y: (height - 44) / 2, width: 44, height: 44)
         x += 44 + 12
         var trailing = bounds.width - 22
@@ -720,9 +735,11 @@ private final class MacQueueHeaderCell: NSTableCellView {
     private let title = MacLabel.make(font: titleFont, color: .white)
     private let subtitle = MacLabel.make(font: subtitleFont, color: .white.withAlphaComponent(0.6))
     private let clear = MacTextButton()
+    private var topSpacing: CGFloat = 0
 
     static func height(hasSubtitle: Bool) -> CGFloat {
-        let titleHeight = ceil(titleFont.ascender - titleFont.descender + titleFont.leading)
+        // A single line without the heading font's line gap, as SwiftUI sets it.
+        let titleHeight = ceil(titleFont.ascender - titleFont.descender)
         let subtitleHeight = ceil(subtitleFont.ascender - subtitleFont.descender + subtitleFont.leading)
         return 8 + titleHeight + (hasSubtitle ? 1 + subtitleHeight : 0) + 8
     }
@@ -741,7 +758,8 @@ private final class MacQueueHeaderCell: NSTableCellView {
 
     override var isFlipped: Bool { true }
 
-    func configure(title: String, subtitle: String?, clear: String?, onClear: @escaping () -> Void) {
+    func configure(title: String, subtitle: String?, clear: String?, topSpacing: CGFloat, onClear: @escaping () -> Void) {
+        self.topSpacing = topSpacing
         self.title.stringValue = title
         self.subtitle.stringValue = subtitle ?? ""
         self.subtitle.isHidden = subtitle == nil
@@ -754,17 +772,18 @@ private final class MacQueueHeaderCell: NSTableCellView {
 
     override func layout() {
         super.layout()
-        let leading: CGFloat = 10
+        let leading = MacQueueSongCell.leading
         let trailing = bounds.width - 22
         let clearSize = clear.isHidden ? .zero : clear.intrinsicContentSize
         let titleHeight = title.intrinsicContentSize.height
         let textWidth = max(trailing - leading - clearSize.width - 8, 0)
-        title.frame = CGRect(x: leading, y: 8, width: textWidth, height: titleHeight)
+        let top = topSpacing + 8
+        title.frame = CGRect(x: leading, y: top, width: textWidth, height: titleHeight)
         if !subtitle.isHidden {
-            subtitle.frame = CGRect(x: leading, y: 8 + titleHeight + 1, width: textWidth, height: subtitle.intrinsicContentSize.height)
+            subtitle.frame = CGRect(x: leading, y: top + titleHeight + 1, width: textWidth, height: subtitle.intrinsicContentSize.height)
         }
         // On the title's baseline.
-        let baseline = 8 + title.font!.ascender
+        let baseline = top + title.font!.ascender
         let clearFont = PlatformFont.text(.subheadline, weight: .semibold)
         clear.frame = CGRect(
             x: trailing - clearSize.width, y: baseline - clearFont.ascender,
@@ -776,7 +795,7 @@ private final class MacQueueHeaderCell: NSTableCellView {
 /// The queue's end, or Repeat and Shuffle.
 private final class MacQueueNoteCell: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("queue-note")
-    private let icon = NSImageView()
+    private let icon = MacSymbolView()
     private let label = MacLabel.make(font: PlatformFont.text(.footnote))
 
     init() {
@@ -886,7 +905,7 @@ final class MacTextButton: NSView {
 /// Shuffle or Repeat as a capsule toggle at the top of what plays next:
 /// black on white while on.
 final class MacQueueModeToggle: NSView {
-    private let icon = NSImageView()
+    private let icon = MacSymbolView()
     private let label = MacLabel.make(font: PlatformFont.text(.subheadline, weight: .semibold))
     private let capsule = CALayer()
     private let action: () -> Void
