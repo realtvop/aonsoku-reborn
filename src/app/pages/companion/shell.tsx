@@ -1,10 +1,11 @@
 import { AlertCircle, Loader2, ServerCog } from "lucide-react";
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CompanionUpdatesBadge } from "@/app/components/companion/updates-badge";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
+import { preloadCompanionTabs } from "@/app/pages/companion/tabs";
 import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionCapabilities } from "@/companion/types";
 import { cn } from "@/lib/utils";
@@ -112,6 +113,12 @@ export function CompanionShell(props: CompanionShellProps) {
   const moduleTabs = data
     ? MODULE_TABS.filter((item) => item.enabled(data))
     : [];
+
+  // The first switch to another tab then shows it at once, with no blank
+  // frame while its code loads.
+  useEffect(() => {
+    if (url) preloadCompanionTabs();
+  }, [url]);
 
   let body: ReactNode;
   // The page's actions only make sense beside its own content.
