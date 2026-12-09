@@ -43,12 +43,13 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   Featured album cards, album and artist rows and the shared tiles push through
   `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
   (`AppNavigationLink`).
-  `MacBackSwipe` recognizes the detail column's phased trackpad scroll events,
-  accumulating motion across the initial samples to lock the gesture direction.
-  Horizontal scroll views keep their gestures away from the column's leading
-  edge. A few snapshots from before route pushes provide the interactive
-  preview. Releasing past the return threshold pops the current stack. Reduce
-  Motion skips the sliding preview. The size class is
+  Pushes, pops and section switches show their page at once, with no slide or
+  fade, as desktop apps navigate; only the full-window player animates its
+  opening and closing. `MacStackController` (one per section, following
+  `Router.sectionPaths`) takes a two-finger swipe to the right that the
+  trackpad's Swipe between pages setting allows: the previous page follows the
+  fingers, and once they lift the swipe goes back or stays at once, without
+  AppKit's settling animation. Reduce Motion skips the following preview. The size class is
   forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
   an iPad with its sidebar open, so shared pages take their iPad layouts. The
   selected section is saved in `@AppStorage("mac.sidebar.section")`, the window

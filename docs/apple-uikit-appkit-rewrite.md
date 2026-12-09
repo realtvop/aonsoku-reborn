@@ -188,9 +188,11 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   playlists (Favorites, owned, others refused), sync progress, the account
   menu (ping, Sync Now, Cancel, Settings, Sign Out); its width (200–320,
   saved) and that it never collapses.
-- Stacks: push and pop slides, Back in the toolbar, ⌘[ and ⌘], two-finger
-  swipe back (also with Reduce Motion), titles appearing as headings scroll
-  away, page actions and filter fields in the toolbar, ⌘F.
+- Stacks: pushes, pops and section switches changing at once (no slide or
+  fade), Back in the toolbar, ⌘[ and ⌘], two-finger swipe back with the
+  previous page following the fingers and ending as they lift (also with
+  Reduce Motion), titles appearing as headings scroll away, page actions and
+  filter fields in the toolbar, ⌘F.
 - Player overlay: bar placement as the sidebar resizes, clicks reaching the
   bar and the pages under the rest, drops on the sidebar, Now Playing open
   and close (chevron, Esc, ⌃⌘I), the keyboard returning to the covered page,

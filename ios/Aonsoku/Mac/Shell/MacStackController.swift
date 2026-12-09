@@ -1,6 +1,5 @@
 import AonsokuKit
 import AppKit
-import QuartzCore
 
 /// Told when a link or `navigate(to:)` pushes onto a sidebar section's
 /// stack (`Router.sidebarPushObserver`).
@@ -10,17 +9,16 @@ protocol MacSidebarPushObserver: AnyObject {
 }
 
 /// One sidebar section's stack: its root page and a page for each route of
-/// `Router.sectionPaths[section]`, which it follows. A push slides the new
-/// page in over the last, a pop slides it back out, and a two-finger swipe
-/// to the right goes back with the previous page following the fingers.
-/// Pages below the top keep their state, as in a navigation stack.
+/// `Router.sectionPaths[section]`, which it follows. A push or a pop shows
+/// its page at once, as a desktop app does. A two-finger swipe to the right
+/// goes back with the previous page following the fingers, and once they
+/// lift the swipe ends at once. Pages below the top keep their state, as in
+/// a navigation stack.
 final class MacStackController: NSViewController {
     let section: SidebarSection
     private let shell: MacShellEnvironment
     private var router: Router { shell.context.router }
     private(set) var pages: [MacPage] = []
-    private var animationGeneration = 0
-    private var isAnimating = false
     private var swipe: BackSwipe?
 
     /// The page on top changed.
@@ -63,13 +61,13 @@ final class MacStackController: NSViewController {
         let section = section
         observe { [weak self] in
             let path = router.sectionPaths[section] ?? []
-            DispatchQueue.main.async { [weak self] in self?.sync(to: path, animated: true) }
+            DispatchQueue.main.async { [weak self] in self?.sync(to: path) }
         }
     }
 
     // MARK: Following the router
 
-    private func sync(to path: [AppRoute], animated: Bool) {
+    private func sync(to path: [AppRoute]) {
         guard swipe == nil else { return }
         let routes = pages.dropFirst().compactMap(\.route)
         var common = 0
@@ -83,13 +81,15 @@ final class MacStackController: NSViewController {
         added.forEach(addChild)
         pages = Array(pages.prefix(1 + common)) + added
         guard let top = pages.last, let previousTop else { return }
-        let isPop = added.isEmpty
-        let canAnimate = animated && view.window != nil && previousTop !== top
-        transition(from: previousTop, to: top, isPop: isPop, animated: canAnimate) {
-            for page in removed where !self.pages.contains(page) {
-                page.view.removeFromSuperview()
-                page.removeFromParent()
-            }
+        // A swipe's previous page may still be in the view.
+        for subview in view.subviews where subview !== top.view {
+            subview.removeFromSuperview()
+        }
+        if previousTop !== top { previousTop.view.removeFromSuperview() }
+        show(top)
+        for page in removed where !pages.contains(page) {
+            page.view.removeFromSuperview()
+            page.removeFromParent()
         }
     }
 
@@ -100,70 +100,12 @@ final class MacStackController: NSViewController {
         onTopPageChange?(page)
     }
 
-    private func transition(from old: MacPage, to new: MacPage, isPop: Bool, animated: Bool, completion: @escaping () -> Void) {
-        animationGeneration += 1
-        let generation = animationGeneration
-        // A transition still running ends where it was going.
-        for subview in view.subviews where subview !== old.view && subview !== new.view {
-            subview.removeFromSuperview()
-        }
-        guard animated else {
-            isAnimating = false
-            old.view.removeFromSuperview()
-            show(new)
-            completion()
-            return
-        }
-        let bounds = view.bounds
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        new.view.frame = bounds
-        new.view.autoresizingMask = [.width, .height]
-        if isPop {
-            view.addSubview(new.view, positioned: .below, relativeTo: old.view)
-        } else {
-            view.addSubview(new.view, positioned: .above, relativeTo: old.view)
-        }
-        onTopPageChange?(new)
-        let width = bounds.width
-        if reduceMotion {
-            new.view.alphaValue = 0
-        } else if isPop {
-            new.view.frame.origin.x = -width * 0.25
-        } else {
-            new.view.frame.origin.x = width
-        }
-        isAnimating = true
-        NSAnimationContext.runAnimationGroup { animation in
-            animation.duration = reduceMotion ? 0.2 : 0.3
-            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animation.allowsImplicitAnimation = true
-            if reduceMotion {
-                new.view.animator().alphaValue = 1
-                old.view.animator().alphaValue = 0
-            } else {
-                new.view.animator().frame = bounds
-                old.view.animator().frame = bounds.offsetBy(dx: isPop ? width : -width * 0.25, dy: 0)
-            }
-        } completionHandler: {
-            MainActor.assumeIsolated {
-                old.view.alphaValue = 1
-                new.view.alphaValue = 1
-                if generation == self.animationGeneration {
-                    self.isAnimating = false
-                    if old !== self.pages.last { old.view.removeFromSuperview() }
-                    new.view.frame = self.view.bounds
-                }
-                completion()
-            }
-        }
-    }
-
     // MARK: Back swipe
 
     /// Whether a swipe can go back now: in the key window, over its root
     /// layer with no sheet up, with a previous page.
     fileprivate var canSwipeBack: Bool {
-        guard !isAnimating, swipe == nil, pages.count > 1, let window = view.window,
+        guard swipe == nil, pages.count > 1, let window = view.window,
               window.isKeyWindow, window.attachedSheet == nil else { return false }
         let router = router
         return peek { router.section == section && router.topLayer == .root && router.sheet == nil && router.canGoBack }
@@ -187,13 +129,15 @@ final class MacStackController: NSViewController {
             max: 1
         ) { [weak self] amount, phase, isComplete, _ in
             MainActor.assumeIsolated {
+                // Once the fingers lift, the swipe has ended: the rest of
+                // AppKit's settling animation changes nothing.
                 guard let self, var swipe = self.swipe else { return }
-                if phase == .ended {
-                    swipe.willGoBack = true
-                } else if phase == .cancelled {
-                    swipe.willGoBack = false
+                if phase == .ended || phase == .cancelled {
+                    swipe.willGoBack = phase == .ended
+                    self.swipe = swipe
+                    self.finishSwipe()
+                    return
                 }
-                self.swipe = swipe
                 if !reduceMotion {
                     let offset = width * max(0, min(amount, 1))
                     swipe.top.view.frame.origin.x = offset
@@ -209,16 +153,12 @@ final class MacStackController: NSViewController {
         self.swipe = nil
         if swipe.willGoBack {
             router.goBack()
-            let path = peek { router.sectionPaths[section] ?? [] }
-            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            // The previous page is in place already, unless nothing moved.
-            sync(to: path, animated: reduceMotion)
         } else {
             swipe.below.view.removeFromSuperview()
             swipe.top.view.frame = view.bounds
-            // What changed meanwhile.
-            sync(to: peek { router.sectionPaths[section] ?? [] }, animated: false)
         }
+        // Where the router is now, the previous page included.
+        sync(to: peek { router.sectionPaths[section] ?? [] })
     }
 }
 
