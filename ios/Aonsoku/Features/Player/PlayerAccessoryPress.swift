@@ -72,6 +72,7 @@ private struct PlayerAccessoryPressGesture: ViewModifier {
         current.hasOpened = true
         press = current
         open()
+        release()
     }
 
     private func ended(_ translation: CGSize, _ velocity: CGSize) {
@@ -179,10 +180,13 @@ final class PlayerAccessoryTouchRecognizer: UIGestureRecognizer, UIGestureRecogn
         delegate = self
     }
 
+    /// Callers include SwiftUI view updates, where a state change can be
+    /// dropped; report the cancellation on the next main-loop turn instead.
     func cancelTracking() {
         guard tracked != nil else { return }
         tracked = nil
-        cancelled()
+        let cancelled = cancelled
+        DispatchQueue.main.async { cancelled() }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {

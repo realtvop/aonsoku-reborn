@@ -443,6 +443,8 @@ private struct NowPlayingPresentation: ViewModifier {
             isExpanded = expanded
             presentation.isExpanded = expanded
             presentation.dragOffset = 0
+            // A press that opened the player never leaves the bar grown.
+            presentation.accessoryGrowth = 0
             transitionProgress += 1
         }
         if #available(iOS 17, *) {
