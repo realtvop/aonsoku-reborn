@@ -1,0 +1,79 @@
+{
+  "provider": "fake",
+  "item": {
+    "provider": "fake",
+    "externalId": "al-1",
+    "type": "album",
+    "title": "An Album",
+    "artist": "Tester",
+    "album": null,
+    "durationSec": null,
+    "artworkUrl": null,
+    "sourceUrl": null,
+    "qualityHint": null,
+    "supportsInstantPreview": true,
+    "recommendedWorkflowId": "fake-download",
+    "downloadWorkflowIds": ["fake-download", "provider-download"],
+    "inLibrary": false,
+    "artistId": "ar-1",
+    "releaseDate": "2024-05-01",
+    "trackCount": 2,
+    "trackNumber": null,
+    "description": "Notes"
+  },
+  "sections": [
+    {
+      "provider": "fake",
+      "feed": null,
+      "id": "tracks",
+      "title": "Tracks",
+      "subtitle": null,
+      "layout": "list",
+      "items": [
+        {
+          "provider": "fake",
+          "externalId": "t-1",
+          "type": "track",
+          "title": "Track 1",
+          "artist": "Tester",
+          "album": null,
+          "durationSec": 180,
+          "artworkUrl": null,
+          "sourceUrl": null,
+          "qualityHint": null,
+          "supportsInstantPreview": true,
+          "recommendedWorkflowId": "fake-download",
+          "downloadWorkflowIds": ["fake-download", "provider-download"],
+          "inLibrary": false,
+          "artistId": null,
+          "releaseDate": null,
+          "trackCount": null,
+          "trackNumber": 1,
+          "description": null
+        },
+        {
+          "provider": "fake",
+          "externalId": "t-2",
+          "type": "track",
+          "title": "Track 2",
+          "artist": "Tester",
+          "album": null,
+          "durationSec": 180,
+          "artworkUrl": null,
+          "sourceUrl": null,
+          "qualityHint": null,
+          "supportsInstantPreview": true,
+          "recommendedWorkflowId": "fake-download",
+          "downloadWorkflowIds": ["fake-download", "provider-download"],
+          "inLibrary": false,
+          "artistId": null,
+          "releaseDate": null,
+          "trackCount": null,
+          "trackNumber": 2,
+          "description": null
+        }
+      ],
+      "more": null
+    }
+  ]
+}

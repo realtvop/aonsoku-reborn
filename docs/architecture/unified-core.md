@@ -465,6 +465,14 @@ helpers, and the preview song ID scheme.
   maps whose order matters become lists. Edits that must say "clear" send a
   JSON object (`changesJson`, `metadataJson`, `valuesJson`) because generated
   optionals cannot encode an explicit null.
+- **Explore.** `companionApi.explore`, `feed` and `item` (RPCs
+  `Companion.explore`, `Companion.feed`, `Companion.item`) read Explore's
+  landing, a section's See all page from its `more`, and a provider's album,
+  artist or playlist page (companion-server.md §5.3). Their items are
+  Discovery results, which since P1 may be artists and carry `artistId`,
+  `releaseDate`, `trackCount`, `trackNumber` and `description` as optional
+  keys (older servers leave them out); natively each gets its `previewPath`
+  like a search result.
 - **Plugin actions.** `companionApi.runPluginAction(id, actionId, { inputs,
   step })` runs an action with the values of its `inputs` and answers
   `{ ok, message, next }`; a `next` asks for more fields, sent back with its

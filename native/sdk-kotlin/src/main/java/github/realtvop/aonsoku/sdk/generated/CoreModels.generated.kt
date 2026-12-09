@@ -592,10 +592,14 @@ enum class CompanionProviderStatus {
 
 @Serializable
 data class CompanionProvider(
+    @SerialName("feeds")
+    val feeds: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("id")
     val id: kotlin.String,
     @SerialName("kind")
     val kind: github.realtvop.aonsoku.sdk.generated.CompanionProviderKind? = null,
+    @SerialName("lookup")
+    val lookup: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("message")
     val message: kotlin.String? = null,
     @SerialName("name")
@@ -669,9 +673,11 @@ data class CompanionConnectionInfo(
 )
 
 @Serializable
-enum class CompanionDiscoveryType {
+enum class CompanionItemType {
     @SerialName("album")
     Album,
+    @SerialName("artist")
+    Artist,
     @SerialName("playlist")
     Playlist,
     @SerialName("track")
@@ -684,8 +690,12 @@ data class CompanionDiscoveryResult(
     val album: kotlin.String?,
     @SerialName("artist")
     val artist: kotlin.String?,
+    @SerialName("artistId")
+    val artistId: kotlin.String? = null,
     @SerialName("artworkUrl")
     val artworkUrl: kotlin.String?,
+    @SerialName("description")
+    val rpcDescription: kotlin.String? = null,
     @SerialName("downloadWorkflowIds")
     val downloadWorkflowIds: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("durationSec")
@@ -702,15 +712,31 @@ data class CompanionDiscoveryResult(
     val qualityHint: kotlin.String?,
     @SerialName("recommendedWorkflowId")
     val recommendedWorkflowId: kotlin.String?,
+    @SerialName("releaseDate")
+    val releaseDate: kotlin.String? = null,
     @SerialName("sourceUrl")
     val sourceUrl: kotlin.String?,
     @SerialName("supportsInstantPreview")
     val supportsInstantPreview: kotlin.Boolean,
     @SerialName("title")
     val title: kotlin.String,
+    @SerialName("trackCount")
+    val trackCount: kotlin.Long? = null,
+    @SerialName("trackNumber")
+    val trackNumber: kotlin.Long? = null,
     @SerialName("type")
-    val type: github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType,
+    val type: github.realtvop.aonsoku.sdk.generated.CompanionItemType,
 )
+
+@Serializable
+enum class CompanionDiscoveryType {
+    @SerialName("album")
+    Album,
+    @SerialName("playlist")
+    Playlist,
+    @SerialName("track")
+    Track,
+}
 
 @Serializable
 enum class CompanionDuplicatePolicy {
@@ -721,6 +747,80 @@ enum class CompanionDuplicatePolicy {
     @SerialName("skip")
     Skip,
 }
+
+@Serializable
+data class CompanionExploreProviderErrorsItem(
+    @SerialName("code")
+    val code: kotlin.String,
+    @SerialName("message")
+    val message: kotlin.String,
+    @SerialName("provider")
+    val provider: kotlin.String,
+)
+
+@Serializable
+enum class CompanionSectionLayout {
+    @SerialName("chart")
+    Chart,
+    @SerialName("grid")
+    Grid,
+    @SerialName("list")
+    List,
+    @SerialName("shelf")
+    Shelf,
+}
+
+@Serializable
+data class CompanionSectionMore(
+    @SerialName("cursor")
+    val cursor: kotlin.String,
+    @SerialName("feed")
+    val feed: kotlin.String,
+    @SerialName("provider")
+    val provider: kotlin.String,
+)
+
+@Serializable
+data class CompanionSection(
+    @SerialName("feed")
+    val feed: kotlin.String?,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("items")
+    val items: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryResult>,
+    @SerialName("layout")
+    val layout: github.realtvop.aonsoku.sdk.generated.CompanionSectionLayout,
+    @SerialName("more")
+    val more: github.realtvop.aonsoku.sdk.generated.CompanionSectionMore?,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("subtitle")
+    val subtitle: kotlin.String?,
+    @SerialName("title")
+    val title: kotlin.String,
+)
+
+@Serializable
+data class CompanionExplore(
+    @SerialName("providerErrors")
+    val providerErrors: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionExploreProviderErrorsItem>,
+    @SerialName("sections")
+    val sections: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionSection>,
+)
+
+@Serializable
+data class CompanionFeedPage(
+    @SerialName("feed")
+    val feed: kotlin.String,
+    @SerialName("nextCursor")
+    val nextCursor: kotlin.String?,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("sections")
+    val sections: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionSection>,
+    @SerialName("title")
+    val title: kotlin.String?,
+)
 
 @Serializable
 data class CompanionFileMetadata(
@@ -799,6 +899,16 @@ data class CompanionGitHubReleases(
 )
 
 @Serializable
+data class CompanionItemPage(
+    @SerialName("item")
+    val item: github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryResult,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("sections")
+    val sections: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionSection>,
+)
+
+@Serializable
 enum class CompanionLibraryEntryType {
     @SerialName("directory")
     Directory,
@@ -841,6 +951,16 @@ enum class CompanionLogStream {
 }
 
 @Serializable
+enum class CompanionLookupKind {
+    @SerialName("album")
+    Album,
+    @SerialName("artist")
+    Artist,
+    @SerialName("playlist")
+    Playlist,
+}
+
+@Serializable
 data class CompanionMoveResult(
     @SerialName("to")
     val to: kotlin.String,
@@ -878,8 +998,12 @@ data class CompanionPluginBusy(
 data class CompanionPluginCapabilities(
     @SerialName("download")
     val download: kotlin.Boolean,
+    @SerialName("feeds")
+    val feeds: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("instantPreview")
     val instantPreview: kotlin.Boolean,
+    @SerialName("lookup")
+    val lookup: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("search")
     val search: kotlin.Boolean,
 )
@@ -1376,19 +1500,9 @@ data class CompanionScanResult(
 )
 
 @Serializable
-data class CompanionSearchProviderErrorsItem(
-    @SerialName("code")
-    val code: kotlin.String,
-    @SerialName("message")
-    val message: kotlin.String,
-    @SerialName("provider")
-    val provider: kotlin.String,
-)
-
-@Serializable
 data class CompanionSearch(
     @SerialName("providerErrors")
-    val providerErrors: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionSearchProviderErrorsItem>,
+    val providerErrors: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionExploreProviderErrorsItem>,
     @SerialName("query")
     val query: kotlin.String,
     @SerialName("results")
@@ -3413,6 +3527,58 @@ sealed interface CompanionDeleteWorkflowError {
 }
 
 @Serializable
+data class CompanionExplorePayload(
+    @SerialName("refresh")
+    val refresh: kotlin.Boolean? = null,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionExploreError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionExploreError
+}
+
+@Serializable
+data class CompanionFeedPayload(
+    @SerialName("cursor")
+    val cursor: kotlin.String,
+    @SerialName("feed")
+    val feed: kotlin.String,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("provider")
+    val provider: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionFeedError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionFeedError
+}
+
+@Serializable
 data class CompanionFileMetadataPayload(
     @SerialName("path")
     val path: kotlin.String,
@@ -3520,6 +3686,33 @@ sealed interface CompanionInstallPluginFromGitHubError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionInstallPluginFromGitHubError
+}
+
+@Serializable
+data class CompanionItemPayload(
+    @SerialName("externalId")
+    val externalId: kotlin.String,
+    @SerialName("kind")
+    val kind: github.realtvop.aonsoku.sdk.generated.CompanionLookupKind,
+    @SerialName("provider")
+    val provider: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionItemError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionItemError
 }
 
 @Serializable
@@ -6994,6 +7187,30 @@ class CompanionDeleteWorkflowErrorException(val error: CompanionDeleteWorkflowEr
     }
 }
 
+@Serializable(with = CompanionExploreErrorException.Serializer::class)
+class CompanionExploreErrorException(val error: CompanionExploreError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionExploreErrorException> {
+        private val delegate = CompanionExploreError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionExploreErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionExploreErrorException =
+            CompanionExploreErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionFeedErrorException.Serializer::class)
+class CompanionFeedErrorException(val error: CompanionFeedError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionFeedErrorException> {
+        private val delegate = CompanionFeedError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionFeedErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionFeedErrorException =
+            CompanionFeedErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CompanionFileMetadataErrorException.Serializer::class)
 class CompanionFileMetadataErrorException(val error: CompanionFileMetadataError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CompanionFileMetadataErrorException> {
@@ -7039,6 +7256,18 @@ class CompanionInstallPluginFromGitHubErrorException(val error: CompanionInstall
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionInstallPluginFromGitHubErrorException =
             CompanionInstallPluginFromGitHubErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionItemErrorException.Serializer::class)
+class CompanionItemErrorException(val error: CompanionItemError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionItemErrorException> {
+        private val delegate = CompanionItemError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionItemErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionItemErrorException =
+            CompanionItemErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

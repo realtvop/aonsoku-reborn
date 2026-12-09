@@ -117,6 +117,98 @@ describe("discovery", () => {
     expect(failing).toEqual(["nope", "yt-dlp"]);
   });
 
+  test("explore lists feeds in order, cached, with See all pages", async () => {
+    const get = async (url: string) =>
+      (await (await call(url, { headers: auth })).json()) as Json;
+    const caps = await get("/v1/capabilities");
+    const fake = caps.providers.find((p: Json) => p.id === "fake");
+    // An invalid feed id in the manifest is dropped.
+    expect(fake).toMatchObject({
+      lookup: ["album", "artist"],
+      feeds: ["charts", "x-picks"],
+    });
+
+    const explore = await get("/v1/discovery/explore");
+    // Standard feeds first; empty sections are left out.
+    expect(
+      explore.sections.map((s: Json) => [s.feed, s.id, s.items.length]),
+    ).toEqual([
+      ["charts", "songs", 12],
+      ["x-picks", "picks", 1],
+    ]);
+    const chart = explore.sections[0];
+    expect(chart).toMatchObject({
+      provider: "fake",
+      layout: "chart",
+      more: { provider: "fake", feed: "charts", cursor: "12" },
+    });
+    expect(chart.items[0]).toMatchObject({
+      externalId: "chart-0",
+      trackNumber: 1,
+      artistId: null,
+      downloadWorkflowIds: ["fake-download", "provider-download"],
+    });
+    // An album links its artist, and is not something to preview.
+    expect(explore.sections[1].items[0]).toMatchObject({
+      type: "album",
+      artistId: "ar-1",
+    });
+    const again = await get("/v1/discovery/explore");
+    expect(again.sections[0].title).toBe(chart.title);
+    const fresh = await get("/v1/discovery/explore?refresh=1");
+    expect(fresh.sections[0].title).not.toBe(chart.title);
+
+    const page = await get("/v1/discovery/feeds/fake/charts?cursor=12&limit=5");
+    expect(page).toMatchObject({
+      provider: "fake",
+      feed: "charts",
+      nextCursor: "17",
+    });
+    expect(page.sections[0].items[0].externalId).toBe("chart-12");
+    expect(page.sections[0].items).toHaveLength(5);
+
+    const failed = await call("/v1/discovery/feeds/fake/x-picks?cursor=fail", {
+      headers: auth,
+    });
+    expect(failed.status).toBeGreaterThanOrEqual(400);
+    const unknown = await call("/v1/discovery/feeds/fake/new-releases", {
+      headers: auth,
+    });
+    expect(unknown.status).toBe(404);
+  });
+
+  test("item pages come from lookup", async () => {
+    const response = await call("/v1/discovery/items/fake/album/al-1", {
+      headers: auth,
+    });
+    const page = (await response.json()) as Json;
+    expect(page.item).toMatchObject({
+      provider: "fake",
+      type: "album",
+      title: "An Album",
+      artistId: "ar-1",
+      releaseDate: "2024-05-01",
+      trackCount: 2,
+      description: "Notes",
+    });
+    expect(page.sections[0]).toMatchObject({
+      id: "tracks",
+      feed: null,
+      more: null,
+    });
+    expect(page.sections[0].items.map((t: Json) => t.trackNumber)).toEqual([
+      1, 2,
+    ]);
+    const playlist = await call("/v1/discovery/items/fake/playlist/p-1", {
+      headers: auth,
+    });
+    expect(playlist.status).toBe(404);
+    const bad = await call("/v1/discovery/items/fake/song/x", {
+      headers: auth,
+    });
+    expect(bad.status).toBe(400);
+  });
+
   test("preview streams with Range support", async () => {
     const response = await call(
       "/v1/discovery/preview?provider=fake&externalId=x&token=test-token",

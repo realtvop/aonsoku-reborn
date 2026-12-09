@@ -18,15 +18,23 @@ import {
   parseSettingSpecs,
 } from "./plugin-settings";
 import { isValidRange, satisfies } from "./semver";
-import type {
-  DownloadContext,
-  DownloadedFile,
-  MediaLocation,
-  Provider,
-  ProviderInfo,
-  ProviderStatus,
-  SearchItem,
-  SearchType,
+import {
+  type DownloadContext,
+  type DownloadedFile,
+  FEED_ID,
+  type FeedPage,
+  type FeedSection,
+  type ItemType,
+  LOOKUP_KINDS,
+  type LookupKind,
+  type LookupPage,
+  type MediaLocation,
+  type Provider,
+  type ProviderInfo,
+  type ProviderStatus,
+  type SearchItem,
+  type SearchType,
+  type SectionLayout,
 } from "./types";
 
 const log = logger("plugins");
@@ -53,7 +61,15 @@ export interface PluginManifest {
   homepage: string | null;
   /** Argument array, run with the plugin directory as cwd. */
   command: string[];
-  capabilities: { search: boolean; instantPreview: boolean; download: boolean };
+  capabilities: {
+    search: boolean;
+    instantPreview: boolean;
+    download: boolean;
+    /** Kinds with a page: `lookup`. */
+    lookup: LookupKind[];
+    /** Feed ids, standard or `x-<id>`: `feed`. */
+    feeds: string[];
+  };
   requiresServices: string[];
   recommendedWorkflowId: string | null;
   callTimeoutMs: number | null;
@@ -146,6 +162,19 @@ export function parseManifest(raw: unknown): PluginManifest {
       search: caps.search === true,
       instantPreview: caps.instantPreview === true,
       download: caps.download === true,
+      lookup: LOOKUP_KINDS.filter(
+        (kind) => Array.isArray(caps.lookup) && caps.lookup.includes(kind),
+      ),
+      feeds: Array.isArray(caps.feeds)
+        ? [
+            ...new Set(
+              caps.feeds.filter(
+                (feed): feed is string =>
+                  typeof feed === "string" && FEED_ID.test(feed),
+              ),
+            ),
+          ].slice(0, 16)
+        : [],
     },
     requiresServices: services,
     recommendedWorkflowId:
@@ -237,6 +266,13 @@ export class PluginProvider implements Provider {
     return this.options.dataDir ?? path.join(this.dir, "data");
   }
 
+  #generation = 0;
+
+  /** Grows with every restart, so answers cached before new settings drop. */
+  get generation() {
+    return this.#generation;
+  }
+
   /** Calls waiting for a reply; an update waits until this is zero. */
   get pendingCalls() {
     return this.#pending.size;
@@ -253,6 +289,8 @@ export class PluginProvider implements Provider {
       status: Date.now() < this.#openUntil ? "unavailable" : this.#status,
       kind: this.options.location === "bundled" ? "bundled" : "plugin",
       message: this.#message,
+      lookup: this.manifest.capabilities.lookup,
+      feeds: this.manifest.capabilities.feeds,
     };
   }
 
@@ -334,6 +372,7 @@ export class PluginProvider implements Provider {
    * it again with fresh settings. Calls in flight fail.
    */
   restart() {
+    this.#generation++;
     this.#failures = 0;
     this.#openUntil = 0;
     this.#status = "degraded";
@@ -711,6 +750,52 @@ export class PluginProvider implements Provider {
     });
   }
 
+  async feed(
+    feed: string,
+    options: { cursor: string | null; limit: number; signal: AbortSignal },
+  ): Promise<FeedPage> {
+    if (!this.manifest.capabilities.feeds.includes(feed)) {
+      throw new ApiError(404, "NOT_FOUND", "This provider has no such feed");
+    }
+    const result = (await this.call(
+      "feed",
+      {
+        feed,
+        cursor: options.cursor,
+        limit: options.limit,
+        services: this.options.serviceUrls(),
+      },
+      { signal: options.signal },
+    )) as Record<string, unknown> | null;
+    return {
+      title: typeof result?.title === "string" ? result.title : null,
+      sections: toSections(result?.sections),
+      nextCursor: cursorOf(result?.nextCursor),
+    };
+  }
+
+  async lookup(
+    kind: LookupKind,
+    externalId: string,
+    signal: AbortSignal,
+  ): Promise<LookupPage> {
+    if (!this.manifest.capabilities.lookup.includes(kind)) {
+      throw new ApiError(
+        404,
+        "NOT_FOUND",
+        `This provider has no ${kind} pages`,
+      );
+    }
+    const result = (await this.call(
+      "lookup",
+      { kind, externalId, services: this.options.serviceUrls() },
+      { signal },
+    )) as Record<string, unknown> | null;
+    const item = toSearchItem(result?.item, kind);
+    if (!item) throw new ApiError(404, "NOT_FOUND", "Nothing has this id");
+    return { item, sections: toSections(result?.sections) };
+  }
+
   async preview(
     externalId: string,
     signal: AbortSignal,
@@ -834,20 +919,65 @@ class PluginCallError extends Error {
   }
 }
 
-function toSearchItem(
-  raw: unknown,
-  fallbackType: SearchType,
-): SearchItem | null {
+const ITEM_TYPES = new Set<ItemType>(["track", "album", "playlist", "artist"]);
+const LAYOUTS = new Set<SectionLayout>(["shelf", "grid", "list", "chart"]);
+const MAX_SECTIONS = 30;
+const MAX_SECTION_ITEMS = 200;
+
+/** A cursor the plugin made; opaque here, but short and plain. */
+function cursorOf(value: unknown): string | null {
+  return typeof value === "string" && value !== "" && value.length <= 512
+    ? value
+    : null;
+}
+
+function toSections(raw: unknown): FeedSection[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw.slice(0, MAX_SECTIONS).flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object") return [];
+    const value = entry as Record<string, unknown>;
+    if (typeof value.title !== "string" || !Array.isArray(value.items))
+      return [];
+    let id =
+      typeof value.id === "string" && value.id ? value.id : `section-${index}`;
+    if (seen.has(id)) id = `${id}-${index}`;
+    seen.add(id);
+    const items = value.items.slice(0, MAX_SECTION_ITEMS).flatMap((item) => {
+      const parsed = toSearchItem(item, "track");
+      return parsed ? [parsed] : [];
+    });
+    return [
+      {
+        id,
+        title: value.title,
+        subtitle: typeof value.subtitle === "string" ? value.subtitle : null,
+        layout: LAYOUTS.has(value.layout as SectionLayout)
+          ? (value.layout as SectionLayout)
+          : "shelf",
+        items,
+        more: cursorOf(value.more),
+      },
+    ];
+  });
+}
+
+function toSearchItem(raw: unknown, fallbackType: ItemType): SearchItem | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
   if (typeof value.externalId !== "string" || typeof value.title !== "string")
     return null;
   const text = (key: string) =>
     typeof value[key] === "string" ? (value[key] as string) : null;
-  const type =
-    value.type === "album" || value.type === "playlist"
-      ? value.type
-      : fallbackType;
+  const count = (key: string) =>
+    typeof value[key] === "number" &&
+    Number.isInteger(value[key]) &&
+    (value[key] as number) >= 0
+      ? (value[key] as number)
+      : null;
+  const type = ITEM_TYPES.has(value.type as ItemType)
+    ? (value.type as ItemType)
+    : fallbackType;
   return {
     externalId: value.externalId,
     type,
@@ -860,6 +990,11 @@ function toSearchItem(
     sourceUrl: text("sourceUrl"),
     qualityHint: text("qualityHint"),
     supportsInstantPreview: value.supportsInstantPreview !== false,
+    artistId: text("artistId"),
+    releaseDate: text("releaseDate"),
+    trackCount: count("trackCount"),
+    trackNumber: count("trackNumber"),
+    description: text("description"),
   };
 }
 

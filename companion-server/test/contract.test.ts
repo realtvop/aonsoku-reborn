@@ -353,6 +353,12 @@ describe("client contract fixtures", () => {
       "search",
       await call("/v1/discovery/search?q=song&providers=fake,nope"),
     );
+    check("explore", await call("/v1/discovery/explore"));
+    check(
+      "feed",
+      await call("/v1/discovery/feeds/fake/charts?cursor=12&limit=3"),
+    );
+    check("item", await call("/v1/discovery/items/fake/album/al-1"));
     check("workflows", await call("/v1/workflows"));
     check("error", await call("/v1/runs/run_missing"));
   });

@@ -2,6 +2,12 @@
   "id": "fake",
   "name": "Fake Provider",
   "command": ["bun", "index.ts"],
-  "capabilities": { "search": true, "instantPreview": true, "download": true },
+  "capabilities": {
+    "search": true,
+    "instantPreview": true,
+    "download": true,
+    "lookup": ["album", "artist"],
+    "feeds": ["charts", "x-picks", "bogus feed"]
+  },
   "recommendedWorkflowId": "fake-download"
 }

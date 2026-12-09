@@ -262,13 +262,16 @@ export class RunManager {
           Number(a.steps.some((step) => step.uses === SELECTED_PROVIDER)) -
             Number(b.steps.some((step) => step.uses === SELECTED_PROVIDER)),
       );
-    return (item) =>
-      matches
+    return (item) => {
+      // An artist is a page, not something to download.
+      const type = item.type;
+      if (type === "artist") return [];
+      return matches
         .filter((workflow) => {
           const url = workflow.inputs.url;
           return (
             (!workflow.discoveryTypes ||
-              workflow.discoveryTypes.includes(item.type)) &&
+              workflow.discoveryTypes.includes(type)) &&
             (!url?.required || Boolean(item.sourceUrl || url.default)) &&
             (!url?.pattern ||
               !item.sourceUrl ||
@@ -276,6 +279,7 @@ export class RunManager {
           );
         })
         .map((workflow) => workflow.id);
+    };
   }
 
   #bindProvider(

@@ -15,7 +15,12 @@
       "supportsInstantPreview": true,
       "recommendedWorkflowId": "fake-download",
       "downloadWorkflowIds": ["fake-download", "provider-download"],
-      "inLibrary": false
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
     }
   ],
   "providerErrors": [

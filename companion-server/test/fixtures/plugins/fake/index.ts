@@ -5,6 +5,8 @@ import path from "node:path";
 const send = (message: unknown) =>
   process.stdout.write(`${JSON.stringify(message)}\n`);
 
+const calls = { feed: 0 };
+
 async function handle(
   id: number,
   method: string,
@@ -38,6 +40,97 @@ async function handle(
         },
       });
     }
+    case "feed": {
+      if (params.feed === "x-picks") {
+        if (params.cursor === "fail")
+          return send({ id, error: { code: "NOPE", message: "no picks" } });
+        return send({
+          id,
+          result: {
+            title: "Picks",
+            sections: [
+              {
+                id: "picks",
+                title: "Picks",
+                layout: "grid",
+                items: [
+                  {
+                    externalId: "al-1",
+                    type: "album",
+                    title: "An Album",
+                    artistId: "ar-1",
+                  },
+                ],
+              },
+            ],
+            nextCursor: null,
+          },
+        });
+      }
+      calls.feed++;
+      const offset = Number(params.cursor ?? 0) || 0;
+      const limit = Number(params.limit);
+      const items = Array.from({ length: limit }, (_, i) => ({
+        externalId: `chart-${offset + i}`,
+        type: "track",
+        title: `Chart song ${offset + i + 1}`,
+        artist: "Tester",
+        trackNumber: offset + i + 1,
+      }));
+      return send({
+        id,
+        result: {
+          sections: [
+            // The call count shows whether the server answered from its cache.
+            {
+              id: "songs",
+              title: `Top songs ${calls.feed}`,
+              layout: "chart",
+              items,
+              more: String(offset + limit),
+            },
+            { id: "empty", title: "Nothing", items: [] },
+            { title: "no items is dropped" },
+          ],
+          nextCursor: String(offset + limit),
+        },
+      });
+    }
+    case "lookup":
+      if (params.externalId === "missing")
+        return send({
+          id,
+          error: { code: "NOT_FOUND", message: "no such album" },
+        });
+      return send({
+        id,
+        result: {
+          item: {
+            externalId: params.externalId,
+            type: params.kind,
+            title: "An Album",
+            artist: "Tester",
+            artistId: "ar-1",
+            releaseDate: "2024-05-01",
+            trackCount: 2,
+            description: "Notes",
+          },
+          sections: [
+            {
+              id: "tracks",
+              title: "Tracks",
+              layout: "list",
+              items: [1, 2].map((n) => ({
+                externalId: `t-${n}`,
+                title: `Track ${n}`,
+                artist: "Tester",
+                trackNumber: n,
+                durationSec: 180,
+              })),
+            },
+          ],
+        },
+      });
     case "preview":
       if (params.externalId === "escape")
         return send({ id, result: { path: "/etc/hosts" } });

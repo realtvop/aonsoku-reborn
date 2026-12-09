@@ -4,8 +4,11 @@ import {
   type CompanionActionResult,
   CompanionAdminSettings,
   CompanionDiscoveryResult,
+  type CompanionExplore,
+  CompanionFeedPage,
   CompanionFileError,
   CompanionInputType,
+  type CompanionItemPage,
   CompanionLogStream,
   CompanionPlugin,
   CompanionPluginInput,
@@ -14,6 +17,7 @@ import {
   CompanionPluginSettingSpec,
   CompanionProviderError,
   CompanionRun,
+  CompanionSection,
   CompanionSettingState,
   CompanionWorkflow,
   CompanionWorkflowFile,
@@ -90,17 +94,72 @@ export const CompanionNativeSearch = Schema.Struct({
 });
 export type CompanionNativeSearch = typeof CompanionNativeSearch.Type;
 
+function toNativeResult(result: CompanionDiscoveryResult) {
+  return {
+    ...result,
+    previewPath: result.supportsInstantPreview
+      ? companionPaths.preview(result.provider, result.externalId)
+      : null,
+  };
+}
+
 export function toNativeSearch(
   response: SearchResponse,
 ): CompanionNativeSearch {
+  return { ...response, results: response.results.map(toNativeResult) };
+}
+
+export const CompanionNativeSection = Schema.Struct({
+  ...CompanionSection.fields,
+  items: list(CompanionNativeResult),
+});
+export type CompanionNativeSection = typeof CompanionNativeSection.Type;
+
+export const CompanionNativeExplore = Schema.Struct({
+  sections: list(CompanionNativeSection),
+  providerErrors: list(CompanionProviderError),
+});
+export type CompanionNativeExplore = typeof CompanionNativeExplore.Type;
+
+export const CompanionNativeFeedPage = Schema.Struct({
+  ...CompanionFeedPage.fields,
+  sections: list(CompanionNativeSection),
+});
+export type CompanionNativeFeedPage = typeof CompanionNativeFeedPage.Type;
+
+export const CompanionNativeItemPage = Schema.Struct({
+  provider: Str,
+  item: CompanionNativeResult,
+  sections: list(CompanionNativeSection),
+});
+export type CompanionNativeItemPage = typeof CompanionNativeItemPage.Type;
+
+const toNativeSection = (
+  section: CompanionSection,
+): CompanionNativeSection => ({
+  ...section,
+  items: section.items.map(toNativeResult),
+});
+
+export function toNativeExplore(
+  explore: CompanionExplore,
+): CompanionNativeExplore {
+  return { ...explore, sections: explore.sections.map(toNativeSection) };
+}
+
+export function toNativeFeedPage(
+  page: CompanionFeedPage,
+): CompanionNativeFeedPage {
+  return { ...page, sections: page.sections.map(toNativeSection) };
+}
+
+export function toNativeItemPage(
+  page: CompanionItemPage,
+): CompanionNativeItemPage {
   return {
-    ...response,
-    results: response.results.map((result) => ({
-      ...result,
-      previewPath: result.supportsInstantPreview
-        ? companionPaths.preview(result.provider, result.externalId)
-        : null,
-    })),
+    provider: page.provider,
+    item: toNativeResult(page.item),
+    sections: page.sections.map(toNativeSection),
   };
 }
 

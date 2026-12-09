@@ -9,10 +9,14 @@ import {
   type CompanionDiscoveryType,
   type CompanionDuplicatePolicy,
   CompanionErrorBody,
+  CompanionExplore,
+  CompanionFeedPage,
   CompanionFileMetadata,
   CompanionFileUpdateResult,
   CompanionGitHubReleases,
+  CompanionItemPage,
   CompanionLibraryListing,
+  type CompanionLookupKind,
   CompanionMoveResult,
   CompanionPlugin,
   CompanionPluginInstall,
@@ -27,6 +31,7 @@ import {
   type CompanionScalar,
   CompanionScanResult,
   CompanionSearchResponse,
+  type CompanionSectionMore,
   CompanionServiceInfo,
   CompanionServiceList,
   type CompanionTrackMetadata,
@@ -213,6 +218,30 @@ export const companionApi = {
         limit: input.limit ?? 20,
       })}`,
       CompanionSearchResponse,
+      60_000,
+    ),
+
+  /** Explore's landing; `refresh` skips the server's feed cache. */
+  explore: (refresh = false) =>
+    get(
+      `/v1/discovery/explore${query({ refresh: refresh ? 1 : null })}`,
+      CompanionExplore,
+      60_000,
+    ),
+  /** One page of a section's See all, from its `more`. */
+  feed: (more: CompanionSectionMore, limit = 50) =>
+    get(
+      `/v1/discovery/feeds/${enc(more.provider)}/${enc(more.feed)}${query({
+        cursor: more.cursor,
+        limit,
+      })}`,
+      CompanionFeedPage,
+      60_000,
+    ),
+  item: (provider: string, kind: CompanionLookupKind, externalId: string) =>
+    get(
+      `/v1/discovery/items/${enc(provider)}/${enc(kind)}/${enc(externalId)}`,
+      CompanionItemPage,
       60_000,
     ),
 

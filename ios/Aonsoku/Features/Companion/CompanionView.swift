@@ -353,6 +353,7 @@ private struct CompanionResultRow: View {
         case .track: "music.note"
         case .album: "square.stack"
         case .playlist: "music.note.list"
+        case .artist: "music.mic"
         }
     }
 

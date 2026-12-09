@@ -115,6 +115,24 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionDeleteWorkflowErrorException.Serializer,
         )
 
+    suspend fun explore(payload: CompanionExplorePayload): CompanionExplore =
+        client.callUnary(
+            tag = "Companion.explore",
+            payload = payload,
+            payloadSerializer = CompanionExplorePayload.serializer(),
+            successSerializer = CompanionExplore.serializer(),
+            errorSerializer = CompanionExploreErrorException.Serializer,
+        )
+
+    suspend fun feed(payload: CompanionFeedPayload): CompanionFeedPage =
+        client.callUnary(
+            tag = "Companion.feed",
+            payload = payload,
+            payloadSerializer = CompanionFeedPayload.serializer(),
+            successSerializer = CompanionFeedPage.serializer(),
+            errorSerializer = CompanionFeedErrorException.Serializer,
+        )
+
     suspend fun fileMetadata(payload: CompanionFileMetadataPayload): CompanionFileMetadata =
         client.callUnary(
             tag = "Companion.fileMetadata",
@@ -149,6 +167,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             payloadSerializer = CompanionInstallPluginFromGitHubPayload.serializer(),
             successSerializer = CompanionPluginInstall.serializer(),
             errorSerializer = CompanionInstallPluginFromGitHubErrorException.Serializer,
+        )
+
+    suspend fun item(payload: CompanionItemPayload): CompanionItemPage =
+        client.callUnary(
+            tag = "Companion.item",
+            payload = payload,
+            payloadSerializer = CompanionItemPayload.serializer(),
+            successSerializer = CompanionItemPage.serializer(),
+            errorSerializer = CompanionItemErrorException.Serializer,
         )
 
     suspend fun libraryFiles(payload: CompanionLibraryFilesPayload): CompanionLibraryListing =

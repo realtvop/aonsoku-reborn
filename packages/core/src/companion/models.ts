@@ -53,6 +53,10 @@ export const CompanionProvider = Schema.Struct({
   kind: optional(Schema.Literals(["builtin", "bundled", "plugin"])),
   message: optional(NullStr),
   recommendedWorkflowId: optional(NullStr),
+  /** Kinds with a provider page (`GET /v1/discovery/items/…`); servers before P1 leave it out. */
+  lookup: optional(list(Str)),
+  /** Feeds on Explore; servers before P1 leave it out. */
+  feeds: optional(list(Str)),
 });
 export type CompanionProvider = typeof CompanionProvider.Type;
 
@@ -116,10 +120,31 @@ export const CompanionDiscoveryType = Schema.Literals([
 ]);
 export type CompanionDiscoveryType = typeof CompanionDiscoveryType.Type;
 
+/** What an item is: search types, and artists from feeds and pages. */
+export const CompanionItemType = Schema.Literals([
+  "track",
+  "album",
+  "playlist",
+  "artist",
+]);
+export type CompanionItemType = typeof CompanionItemType.Type;
+
+/** The kinds a provider page can be about. */
+export const CompanionLookupKind = Schema.Literals([
+  "album",
+  "artist",
+  "playlist",
+]);
+export type CompanionLookupKind = typeof CompanionLookupKind.Type;
+
+/**
+ * An item of a search, an Explore section or a provider page. The last
+ * five keys came with P1; older servers leave them out.
+ */
 export const CompanionDiscoveryResult = Schema.Struct({
   provider: Str,
   externalId: Str,
-  type: CompanionDiscoveryType,
+  type: CompanionItemType,
   title: Str,
   artist: NullStr,
   album: NullStr,
@@ -132,6 +157,13 @@ export const CompanionDiscoveryResult = Schema.Struct({
   recommendedWorkflowId: NullStr,
   downloadWorkflowIds: optional(list(Str)),
   inLibrary: Bool,
+  /** The artist's own external id, when the provider has artist pages. */
+  artistId: optional(NullStr),
+  releaseDate: optional(NullStr),
+  trackCount: optional(NullInt),
+  /** Its number on its album, in an album's track list. */
+  trackNumber: optional(NullInt),
+  description: optional(NullStr),
 });
 export type CompanionDiscoveryResult = typeof CompanionDiscoveryResult.Type;
 
@@ -147,6 +179,61 @@ export const CompanionSearchResponse = Schema.Struct({
   providerErrors: list(CompanionProviderError),
 });
 export type CompanionSearchResponse = typeof CompanionSearchResponse.Type;
+
+export const CompanionSectionLayout = Schema.Literals([
+  "shelf",
+  "grid",
+  "list",
+  "chart",
+]);
+export type CompanionSectionLayout = typeof CompanionSectionLayout.Type;
+
+/** Where a section's See all page is: `GET /v1/discovery/feeds/…`. */
+export const CompanionSectionMore = Schema.Struct({
+  provider: Str,
+  feed: Str,
+  cursor: Str,
+});
+export type CompanionSectionMore = typeof CompanionSectionMore.Type;
+
+export const CompanionSection = Schema.Struct({
+  provider: Str,
+  /** The feed it came from; null on a provider page. */
+  feed: NullStr,
+  /** Unique with `provider` and `feed`. */
+  id: Str,
+  title: Str,
+  subtitle: NullStr,
+  layout: CompanionSectionLayout,
+  items: list(CompanionDiscoveryResult),
+  more: Schema.NullOr(CompanionSectionMore),
+});
+export type CompanionSection = typeof CompanionSection.Type;
+
+/** Explore's landing: every provider's feeds, in the server's order. */
+export const CompanionExplore = Schema.Struct({
+  sections: list(CompanionSection),
+  providerErrors: list(CompanionProviderError),
+});
+export type CompanionExplore = typeof CompanionExplore.Type;
+
+/** One page of a section's See all. */
+export const CompanionFeedPage = Schema.Struct({
+  provider: Str,
+  feed: Str,
+  title: NullStr,
+  sections: list(CompanionSection),
+  nextCursor: NullStr,
+});
+export type CompanionFeedPage = typeof CompanionFeedPage.Type;
+
+/** A provider's album, artist or playlist page. */
+export const CompanionItemPage = Schema.Struct({
+  provider: Str,
+  item: CompanionDiscoveryResult,
+  sections: list(CompanionSection),
+});
+export type CompanionItemPage = typeof CompanionItemPage.Type;
 
 // --- Workflows and runs -------------------------------------------------
 
@@ -669,6 +756,8 @@ export const CompanionPluginCapabilities = Schema.Struct({
   search: Bool,
   instantPreview: Bool,
   download: Bool,
+  lookup: optional(list(Str)),
+  feeds: optional(list(Str)),
 });
 
 export const CompanionSavedVersion = Schema.Struct({

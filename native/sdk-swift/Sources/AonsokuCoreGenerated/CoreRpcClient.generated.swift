@@ -73,6 +73,14 @@ public struct CompanionClient: Sendable {
         return try await client.callUnary(tag: "Companion.deleteWorkflow", payload: payload, errorType: CompanionDeleteWorkflowError.self)
     }
 
+    public func explore(_ payload: CompanionExplorePayload) async throws -> CompanionExplore {
+        return try await client.callUnary(tag: "Companion.explore", payload: payload, errorType: CompanionExploreError.self)
+    }
+
+    public func feed(_ payload: CompanionFeedPayload) async throws -> CompanionFeedPage {
+        return try await client.callUnary(tag: "Companion.feed", payload: payload, errorType: CompanionFeedError.self)
+    }
+
     public func fileMetadata(_ payload: CompanionFileMetadataPayload) async throws -> CompanionFileMetadata {
         return try await client.callUnary(tag: "Companion.fileMetadata", payload: payload, errorType: CompanionFileMetadataError.self)
     }
@@ -87,6 +95,10 @@ public struct CompanionClient: Sendable {
 
     public func installPluginFromGitHub(_ payload: CompanionInstallPluginFromGitHubPayload) async throws -> CompanionPluginInstall {
         return try await client.callUnary(tag: "Companion.installPluginFromGitHub", payload: payload, errorType: CompanionInstallPluginFromGitHubError.self)
+    }
+
+    public func item(_ payload: CompanionItemPayload) async throws -> CompanionItemPage {
+        return try await client.callUnary(tag: "Companion.item", payload: payload, errorType: CompanionItemError.self)
     }
 
     public func libraryFiles(_ payload: CompanionLibraryFilesPayload) async throws -> CompanionLibraryListing {

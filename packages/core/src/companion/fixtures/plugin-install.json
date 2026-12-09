@@ -8,8 +8,8 @@
   "location": "installed",
   "repository": "acme/gh-echo",
   "installedTag": "v1.0.0",
-  "sha256": "b9e087980b00d63e9e7737d1b5d1aad8fac9ee347afc71feeeba721a8490c077",
-  "installedAt": "2026-12-09T07:57:38.641Z",
+  "sha256": "e4533b3755d2e9c73e2887123b02c6d1084a116322394b3fe99ab52ee5f89a39",
+  "installedAt": "2026-12-09T10:16:57.945Z",
   "pinned": false,
   "overridesBundled": false,
   "removable": true,
@@ -19,7 +19,9 @@
   "capabilities": {
     "search": true,
     "instantPreview": false,
-    "download": false
+    "download": false,
+    "lookup": [],
+    "feeds": []
   },
   "requiresServices": [],
   "engines": {

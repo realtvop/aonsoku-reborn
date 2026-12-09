@@ -16,6 +16,7 @@ import {
   CompanionFileUpdateResult,
   CompanionGitHubReleases,
   CompanionLibraryListing,
+  CompanionLookupKind,
   CompanionMoveResult,
   CompanionPluginUpdates,
   CompanionPluginVersions,
@@ -33,6 +34,9 @@ import {
   CompanionError,
   CompanionNativeActionResult,
   CompanionNativeAdminSettings,
+  CompanionNativeExplore,
+  CompanionNativeFeedPage,
+  CompanionNativeItemPage,
   CompanionNativePlugin,
   CompanionNativePluginInstall,
   CompanionNativePluginList,
@@ -47,6 +51,9 @@ import {
   parseJsonObject,
   toNativeActionResult,
   toNativeAdminSettings,
+  toNativeExplore,
+  toNativeFeedPage,
+  toNativeItemPage,
   toNativePlugin,
   toNativeRun,
   toNativeSearch,
@@ -97,6 +104,29 @@ export const CompanionRpcs = RpcGroup.make(
       limit: Schema.optional(Schema.Int),
     },
     success: CompanionNativeSearch,
+    error,
+  }),
+
+  Rpc.make("Companion.explore", {
+    /** `refresh` skips the server's feed cache. */
+    payload: { refresh: Schema.optional(Schema.Boolean) },
+    success: CompanionNativeExplore,
+    error,
+  }),
+  Rpc.make("Companion.feed", {
+    /** A section's `more`, and the page size. */
+    payload: {
+      provider: Str,
+      feed: Str,
+      cursor: Str,
+      limit: Schema.optional(Schema.Int),
+    },
+    success: CompanionNativeFeedPage,
+    error,
+  }),
+  Rpc.make("Companion.item", {
+    payload: { provider: Str, kind: CompanionLookupKind, externalId: Str },
+    success: CompanionNativeItemPage,
     error,
   }),
 
@@ -363,6 +393,22 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
 
       "Companion.search": (input) =>
         Effect.map(call(companionApi.search(input)), toNativeSearch),
+
+      "Companion.explore": ({ refresh }) =>
+        Effect.map(
+          call(companionApi.explore(refresh ?? false)),
+          toNativeExplore,
+        ),
+      "Companion.feed": ({ provider, feed, cursor, limit }) =>
+        Effect.map(
+          call(companionApi.feed({ provider, feed, cursor }, limit ?? 50)),
+          toNativeFeedPage,
+        ),
+      "Companion.item": ({ provider, kind, externalId }) =>
+        Effect.map(
+          call(companionApi.item(provider, kind, externalId)),
+          toNativeItemPage,
+        ),
 
       "Companion.workflows": () =>
         Effect.map(call(companionApi.workflows()), (list) => ({

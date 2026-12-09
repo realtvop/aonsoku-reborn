@@ -18,6 +18,8 @@ import {
 import {
   CompanionActionResult,
   CompanionAdminSettings,
+  CompanionExplore,
+  CompanionItemPage,
   CompanionPluginInstall,
   CompanionPluginList,
   CompanionRun,
@@ -30,6 +32,8 @@ import {
 import {
   CompanionNativeActionResult,
   CompanionNativeAdminSettings,
+  CompanionNativeExplore,
+  CompanionNativeItemPage,
   CompanionNativePluginInstall,
   CompanionNativePluginList,
   CompanionNativeRun,
@@ -41,6 +45,8 @@ import {
   CompanionRunUpdate,
   toNativeActionResult,
   toNativeAdminSettings,
+  toNativeExplore,
+  toNativeItemPage,
   toNativePlugin,
   toNativeRun,
   toNativeSearch,
@@ -129,6 +135,16 @@ describe("native Companion models", () => {
       ["password", "null"],
       ["region", '"us"'],
     ]);
+    const explore = toNativeExplore(decode(CompanionExplore, "explore"));
+    native(CompanionNativeExplore, explore);
+    // Only tracks that preview get a preview path.
+    expect(explore.sections[0]?.items[0]?.previewPath).toContain(
+      "externalId=chart-0",
+    );
+    native(
+      CompanionNativeItemPage,
+      toNativeItemPage(decode(CompanionItemPage, "item")),
+    );
     const next = toNativeActionResult(
       decode(CompanionActionResult, "plugin-action-next"),
     );

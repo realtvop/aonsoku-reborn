@@ -9,9 +9,12 @@ import {
   CompanionCapabilities,
   CompanionClientCode,
   CompanionCommitResult,
+  CompanionExplore,
+  CompanionFeedPage,
   CompanionFileMetadata,
   CompanionFileUpdateResult,
   CompanionGitHubReleases,
+  CompanionItemPage,
   CompanionLibraryListing,
   CompanionPlugin,
   CompanionPluginInstall,
@@ -83,6 +86,9 @@ describe("the server's responses decode", () => {
     ["library-update", CompanionFileUpdateResult],
     ["plugin-action", CompanionActionResult],
     ["plugin-action-next", CompanionActionResult],
+    ["explore", CompanionExplore],
+    ["feed", CompanionFeedPage],
+    ["item", CompanionItemPage],
     ["plugin-rescan", CompanionPluginRescan],
     ["run-events", Schema.Array(CompanionRunEvent)],
     ["workflow-files", CompanionWorkflowFileList],
@@ -138,6 +144,37 @@ describe("the server's responses decode", () => {
       actions: [{ id: "a", label: "A", description: null }],
     });
     expect(oldPlugin.actions[0]?.inputs).toEqual([]);
+  });
+
+  it("reads Explore sections, and results from servers before them", () => {
+    const explore = decode(CompanionExplore, "explore");
+    const [chart, picks] = explore.sections;
+    expect(chart?.more).toEqual({
+      provider: "fake",
+      feed: "charts",
+      cursor: "12",
+    });
+    expect(picks?.items[0]).toMatchObject({ type: "album", artistId: "ar-1" });
+    const page = decode(CompanionItemPage, "item");
+    expect(page.sections[0]?.items.map((t) => t.trackNumber)).toEqual([1, 2]);
+    const caps = decode(CompanionCapabilities, "capabilities");
+    expect(caps.providers.find((p) => p.id === "fake")?.feeds).toEqual([
+      "charts",
+      "x-picks",
+    ]);
+    // A result as servers before P1 send it.
+    const before: Record<string, unknown> = {
+      ...decode(CompanionSearchResponse, "search").results[0],
+    };
+    for (const key of ["artistId", "releaseDate", "trackCount", "trackNumber"])
+      delete before[key];
+    delete before.description;
+    const decoded = Schema.decodeUnknownSync(CompanionSearchResponse)({
+      query: "q",
+      results: [before],
+      providerErrors: [],
+    });
+    expect(decoded.results[0]?.artistId).toBeUndefined();
   });
 
   it("refuses a response that changed shape", () => {

@@ -40,6 +40,8 @@
       "status": "degraded",
       "kind": "bundled",
       "message": "Not started",
+      "lookup": [],
+      "feeds": [],
       "recommendedWorkflowId": "yt-dlp-standard"
     },
     {
@@ -52,6 +54,8 @@
       "status": "degraded",
       "kind": "plugin",
       "message": "Not started",
+      "lookup": ["album", "artist"],
+      "feeds": ["charts", "x-picks"],
       "recommendedWorkflowId": "fake-download"
     }
   ]

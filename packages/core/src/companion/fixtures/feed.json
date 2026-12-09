@@ -1,0 +1,96 @@
+{
+  "provider": "fake",
+  "feed": "charts",
+  "title": null,
+  "sections": [
+    {
+      "provider": "fake",
+      "feed": "charts",
+      "id": "songs",
+      "title": "Top songs 2",
+      "subtitle": null,
+      "layout": "chart",
+      "items": [
+        {
+          "provider": "fake",
+          "externalId": "chart-12",
+          "type": "track",
+          "title": "Chart song 13",
+          "artist": "Tester",
+          "album": null,
+          "durationSec": null,
+          "artworkUrl": null,
+          "sourceUrl": null,
+          "qualityHint": null,
+          "supportsInstantPreview": true,
+          "recommendedWorkflowId": "fake-download",
+          "downloadWorkflowIds": ["fake-download", "provider-download"],
+          "inLibrary": false,
+          "artistId": null,
+          "releaseDate": null,
+          "trackCount": null,
+          "trackNumber": 13,
+          "description": null
+        },
+        {
+          "provider": "fake",
+          "externalId": "chart-13",
+          "type": "track",
+          "title": "Chart song 14",
+          "artist": "Tester",
+          "album": null,
+          "durationSec": null,
+          "artworkUrl": null,
+          "sourceUrl": null,
+          "qualityHint": null,
+          "supportsInstantPreview": true,
+          "recommendedWorkflowId": "fake-download",
+          "downloadWorkflowIds": ["fake-download", "provider-download"],
+          "inLibrary": false,
+          "artistId": null,
+          "releaseDate": null,
+          "trackCount": null,
+          "trackNumber": 14,
+          "description": null
+        },
+        {
+          "provider": "fake",
+          "externalId": "chart-14",
+          "type": "track",
+          "title": "Chart song 15",
+          "artist": "Tester",
+          "album": null,
+          "durationSec": null,
+          "artworkUrl": null,
+          "sourceUrl": null,
+          "qualityHint": null,
+          "supportsInstantPreview": true,
+          "recommendedWorkflowId": "fake-download",
+          "downloadWorkflowIds": ["fake-download", "provider-download"],
+          "inLibrary": false,
+          "artistId": null,
+          "releaseDate": null,
+          "trackCount": null,
+          "trackNumber": 15,
+          "description": null
+        }
+      ],
+      "more": {
+        "provider": "fake",
+        "feed": "charts",
+        "cursor": "15"
+      }
+    },
+    {
+      "provider": "fake",
+      "feed": "charts",
+      "id": "empty",
+      "title": "Nothing",
+      "subtitle": null,
+      "layout": "shelf",
+      "items": [],
+      "more": null
+    }
+  ],
+  "nextCursor": "15"
+}
