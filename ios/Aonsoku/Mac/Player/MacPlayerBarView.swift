@@ -611,6 +611,17 @@ final class MacBarSongArea: NSView {
 /// Radio, with a moon while the sleep timer runs. The live copy follows the
 /// player; the swipe's neighbors show a queued song.
 final class MacBarTitles: NSView {
+    /// SwiftUI blends text on glass with what lies behind it, which leaves
+    /// it darker in light and brighter in dark than the plain label colors;
+    /// these are what it usually comes to.
+    private static let titleColor = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white.withAlphaComponent(0.85) : .black.withAlphaComponent(0.85)
+    }
+    private static let subtitleColor = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? .white.withAlphaComponent(0.56) : .black.withAlphaComponent(0.52)
+    }
+
     private let context: AppContext
     private let scale: CGFloat
     private let title: MacMarqueeLabel
@@ -630,14 +641,14 @@ final class MacBarTitles: NSView {
     init(context: AppContext, scale: CGFloat, isLive: Bool) {
         self.context = context
         self.scale = scale
-        title = MacMarqueeLabel(font: .systemFont(ofSize: 16 * scale, weight: .semibold))
-        subtitle = MacMarqueeLabel(font: .systemFont(ofSize: 14 * scale), color: .secondaryLabelColor)
+        title = MacMarqueeLabel(font: .systemFont(ofSize: 16 * scale, weight: .semibold), color: Self.titleColor)
+        subtitle = MacMarqueeLabel(font: .systemFont(ofSize: 14 * scale), color: Self.subtitleColor)
         super.init(frame: .zero)
         wantsLayer = true
         title.respectsReduceMotion = false
         subtitle.respectsReduceMotion = false
         for image in [moon, speaker] {
-            image.contentTintColor = .secondaryLabelColor
+            image.contentTintColor = Self.subtitleColor
             image.imageScaling = .scaleNone
             addSubview(image)
         }
