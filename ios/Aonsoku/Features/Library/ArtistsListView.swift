@@ -152,6 +152,7 @@ struct ArtistRow: View {
                         }
                     }
                 }
+                .appRowLinkLabel()
             }
             #if os(macOS)
             .buttonStyle(.plain)

@@ -100,7 +100,7 @@ struct LibraryView: View {
             VStack(spacing: 2) {
                 ForEach(displayedPlaylists) { playlist in
                     WithPerceptionTracking {
-                        NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
+                        AppRouteLink(route: .playlist(id: playlist.id)) {
                             LibraryRow(
                                 title: playlist.displayName(t),
                                 subtitle: t("playlist.songCount", count: playlist.songCount)

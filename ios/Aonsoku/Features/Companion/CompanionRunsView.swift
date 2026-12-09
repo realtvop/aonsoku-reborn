@@ -17,6 +17,7 @@ struct CompanionRunsView: View {
                     WithPerceptionTracking {
                         AppNavigationLink(route: .companionRun(id: run.id)) {
                             CompanionRunRow(run: run)
+                                .appRowLinkLabel()
                         }
                         .themedRow(plain: true)
                     }

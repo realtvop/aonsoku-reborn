@@ -288,7 +288,7 @@ struct PlaylistRow: View {
     var body: some View {
         WithPerceptionTracking {
             let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
-            NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
+            AppRouteLink(route: .playlist(id: playlist.id)) {
                 HStack(spacing: 12) {
                     PlaylistArtwork(
                         playlistId: playlist.id,
@@ -310,6 +310,7 @@ struct PlaylistRow: View {
                         .themeForeground(.mutedForeground)
                     }
                 }
+                .appRowLinkLabel()
             }
             .listRowSeparator(.hidden)
             .compactRowInsets()

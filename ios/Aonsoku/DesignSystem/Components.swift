@@ -168,7 +168,7 @@ struct SectionHeader: View {
         WithPerceptionTracking {
             Group {
                 if let route {
-                    NavigationLink(value: route) {
+                    AppRouteLink(route: route) {
                         TitleDisclosureLabel {
                             heading
                         }
@@ -198,28 +198,65 @@ struct SectionHeader: View {
 
 // MARK: - Tiles
 
-/// A link to a page. On a Mac it pushes through the router, so the toolbar
-/// sees its history.
+/// A link to a page. It pushes through the router: on a Mac so the toolbar
+/// sees its history, on iOS because UIKit stacks follow the router's paths.
+/// An iOS link also tells the artwork zoom that the page opens from it.
 struct AppNavigationLink<Label: View>: View {
     let route: AppRoute
     @ViewBuilder let label: () -> Label
 
-    #if os(macOS)
     @Environment(Router.self) private var router
-    #endif
+
+    var body: some View {
+        Button(action: open, label: label)
+    }
+
+    private func open() {
+        #if os(iOS)
+        DetailZoom.noteLinkPush(route)
+        #endif
+        router.navigate(to: route)
+    }
+}
+
+/// A link to a page where a Mac stack pushes it with `NavigationLink`. On
+/// iOS it is an `AppNavigationLink`.
+struct AppRouteLink<Label: View>: View {
+    let route: AppRoute
+    @ViewBuilder let label: () -> Label
 
     var body: some View {
         #if os(macOS)
-        Button(action: { router.navigate(to: route) }, label: label)
-        #else
         NavigationLink(value: route, label: label)
+        #else
+        AppNavigationLink(route: route, label: label)
         #endif
     }
 }
 
-/// A form row opening a page, with its disclosure chevron. On a Mac it
-/// pushes through the router as `AppNavigationLink` does, drawn as a row of
-/// the form rather than as a push button.
+extension View {
+    /// The label of a link that is a whole list row: on iOS, in the primary
+    /// color with the disclosure chevron a `NavigationLink` row has.
+    @ViewBuilder
+    func appRowLinkLabel() -> some View {
+        #if os(iOS)
+        HStack(spacing: 8) {
+            foregroundStyle(Color.primary)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(uiColor: .tertiaryLabel))
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        #else
+        self
+        #endif
+    }
+}
+
+/// A form row opening a page, with its disclosure chevron. On a Mac it is
+/// drawn as a row of the form rather than as a push button.
 struct AppFormLink<Label: View>: View {
     let route: AppRoute
     @ViewBuilder let label: () -> Label
@@ -239,7 +276,9 @@ struct AppFormLink<Label: View>: View {
         }
         .buttonStyle(.plain)
         #else
-        NavigationLink(value: route, label: label)
+        AppNavigationLink(route: route) {
+            label().appRowLinkLabel()
+        }
         #endif
     }
 }
