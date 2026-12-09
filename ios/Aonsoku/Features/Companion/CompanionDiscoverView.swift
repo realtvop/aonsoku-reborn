@@ -254,8 +254,12 @@ struct CompanionDiscoverView: View {
         }
     }
 
+    /// Searches the providers chosen that search; those that only suggest
+    /// or play stations are left out unless nothing else is chosen.
     private func search() async {
-        await companion.search(query: query.text, type: query.type, providers: Array(query.providers))
+        let searching = query.providers.filter { id in searchable.contains { $0.id == id } }
+        let providers = searching.isEmpty ? query.providers : searching
+        await companion.search(query: query.text, type: query.type, providers: Array(providers))
     }
 
     /// Return searches; again for the same words, it searches afresh.
