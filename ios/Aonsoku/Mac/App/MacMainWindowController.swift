@@ -35,6 +35,8 @@ final class MacMainWindowController: NSWindowController, NSWindowDelegate {
         window.titlebarSeparatorStyle = .none
         window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
+        // The Window menu has its own item for it.
+        window.isExcludedFromWindowsMenu = true
         window.tabbingMode = .disallowed
         window.collectionBehavior.insert(.fullScreenPrimary)
         root = MacRootViewController(context: context, presentation: presentation)

@@ -111,7 +111,7 @@ final class MacRootViewController: NSViewController {
         switch screen {
         case .restoring: MacRestoringController()
         case .login: MacLoginController(context: context)
-        case .main: MacLegacyShellController(context: context, presentation: presentation)
+        case .main: MacShellController(context: context, presentation: presentation)
         }
     }
 

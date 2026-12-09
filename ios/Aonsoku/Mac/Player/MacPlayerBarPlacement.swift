@@ -1,12 +1,14 @@
 import SwiftUI
 
+// Phase 4: feeds the hosted SwiftUI player its geometry.
+
 /// Where the floating player bar sits in the Mac window: centered in the
 /// content column a little above the window's bottom edge, with the iPad's
 /// widths scaled to the Mac's compact size. The presentation host draws the
 /// bar, its glass and cover.
 ///
-/// The split view reports the column's leading edge as the sidebar resizes.
-/// The column's own width can lag behind, and its trailing edge is the window's.
+/// The shell reports the column's leading edge as the sidebar resizes; the
+/// column's trailing edge is the window's.
 @MainActor
 final class MacPlayerBarPlacement {
     private static let bottomMargin: CGFloat = 16
@@ -19,25 +21,12 @@ final class MacPlayerBarPlacement {
     private var window: CGRect?
     private var columnLeading: CGFloat?
 
-    func windowChanged(to frame: CGRect, in presentation: PlayerPresentationState) {
-        window = frame
+    /// `window` is the player's whole area and `columnLeading` the detail
+    /// column's leading edge in it, both from the top left.
+    func update(window: CGRect, columnLeading: CGFloat, in presentation: PlayerPresentationState) {
+        self.window = window
+        self.columnLeading = columnLeading
         publish(to: presentation)
-    }
-
-    /// A reopened window is where it was, so its geometry does not change.
-    func windowAppeared(in presentation: PlayerPresentationState) {
-        publish(to: presentation)
-    }
-
-    func columnMoved(to leading: CGFloat, in presentation: PlayerPresentationState) {
-        // A window that opens reports the sidebar's width twice over for a
-        // moment, and not always where the column ends up. No sidebar is as
-        // wide as two narrow ones.
-        guard leading < MacSidebar.widths.lowerBound * 2 else { return }
-        columnLeading = leading
-        // Reported while the split view lays out its columns, which would skip
-        // a layout that starts meanwhile.
-        Task { publish(to: presentation) }
     }
 
     private func publish(to presentation: PlayerPresentationState) {

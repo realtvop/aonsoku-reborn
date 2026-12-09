@@ -36,7 +36,7 @@ struct MacCompanionSettingsTab: View {
         router.openCompanion(.settings)
         // A main window that was closed restores its saved section as it
         // opens, which must be the one just selected.
-        UserDefaults.standard.set(router.section.storageKey, forKey: MacMainView.sectionStorageKey)
+        UserDefaults.standard.set(router.section.storageKey, forKey: MacShellController.sectionStorageKey)
         MacAppDelegate.shared.showMainWindow()
     }
 }
