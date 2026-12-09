@@ -281,8 +281,13 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   It never recognizes, so it never delays, cancels or prevents the buttons,
   paging and context menu beneath it. An upward pull opens Now Playing as
   soon as it reaches 40pt, without waiting for release; a shorter upward
-  flick opens it on release. The growth is one scale about the pill applied
-  to the glass, controls and the shared artwork.
+  flick opens it on release. A pull that began in the system's bottom-edge
+  zone (the bottom safe area, at least 20pt, and 12pt above it) may be the
+  home or Control Center swipe, so it opens only on a clean release, never
+  at 40pt. Nothing opens while the scene is not foreground-active; when it
+  resigns active the press is cancelled, and a player a press opened less
+  than 0.6s before closes again. The growth is one scale about the pill
+  applied to the glass, controls and the shared artwork.
   The song context menu (`UIContextMenuInteraction` on the glass) uses the
   whole collapsed capsule as its source, including the glass, shared artwork
   and playback controls. Its preview (`PlayerMenuPreviewController`) is a

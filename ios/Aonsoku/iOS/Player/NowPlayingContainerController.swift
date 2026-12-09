@@ -38,6 +38,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     private let cornerProbe = PlayerCornerProbe()
     private var dismissPan: UIPanGestureRecognizer!
     private var press: PlayerPressRecognizer!
+    private var sceneObserver: NSObjectProtocol?
     private var hover: UIHoverGestureRecognizer!
     private var frameLink: PlayerFrameLink!
 
@@ -83,6 +84,10 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    deinit {
+        if let sceneObserver { NotificationCenter.default.removeObserver(sceneObserver) }
     }
 
     override func loadView() {
@@ -139,6 +144,14 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         press.ended = { [weak self] translation, velocity in self?.pressEnded(translation, velocity) }
         press.cancelled = { [weak self] in self?.pressReleased() }
         glass.addGestureRecognizer(press)
+        sceneObserver = NotificationCenter.default.addObserver(
+            forName: UIScene.willDeactivateNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, let scene = note.object as? UIScene, scene === self.view.window?.windowScene else { return }
+                self.sceneWillDeactivate()
+            }
+        }
 
         if AppDevice.isPad {
             hover = UIHoverGestureRecognizer(target: self, action: #selector(hoverChanged(_:)))
@@ -564,11 +577,15 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
 
     private var pressStart: CFTimeInterval?
     private var pressOpened = false
+    private var pressOpenTime: CFTimeInterval?
     private var pressRelease: DispatchWorkItem?
 
     private static let pressGrowth: CGFloat = 10
     private static let pressOpenDistance: CGFloat = 40
     private static let pressMinimumHold: Double = 0.18
+    /// A player a press opened this recently closes again if the window
+    /// stops being active: the press was the system's swipe.
+    private static let pressResignWindow: Double = 0.6
     private static let pressSpring = PlayerSpring(duration: 0.18, bounce: 0.2)
     private static let releaseSpring = PlayerSpring(duration: 0.3, bounce: 0.35)
 
@@ -580,17 +597,36 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     }
 
     private func pressMoved(_ translation: CGSize) {
-        guard pressStart != nil, !pressOpened, Self.pull(translation) >= Self.pressOpenDistance else { return }
+        // A pull from the bottom edge may be the system's home or Control
+        // Center swipe: it opens only when the finger lets go.
+        guard pressStart != nil, !pressOpened, !press.beganInSystemGestureZone,
+              Self.pull(translation) >= Self.pressOpenDistance else { return }
         pressOpened = true
-        open(nil)
+        openFromPress()
         pressReleased()
     }
 
     private func pressEnded(_ translation: CGSize, _ velocity: CGSize) {
         if pressStart != nil, !pressOpened, Self.flicks(translation: translation, velocity: velocity) {
-            open(nil)
+            openFromPress()
         }
         pressReleased()
+    }
+
+    private func openFromPress() {
+        guard view.window?.windowScene?.activationState == .foregroundActive else { return }
+        pressOpenTime = CACurrentMediaTime()
+        open(nil)
+    }
+
+    /// The system took the touch (home, app switcher, Control Center): the
+    /// press stops, and a player it has just opened closes.
+    private func sceneWillDeactivate() {
+        press.cancelTracking()
+        defer { pressOpenTime = nil }
+        guard let opened = pressOpenTime, CACurrentMediaTime() - opened < Self.pressResignWindow,
+              peek({ router.isNowPlayingPresented }) else { return }
+        router.isNowPlayingPresented = false
     }
 
     /// A quick tap keeps its growth for 180ms, so the press still shows.
@@ -862,6 +898,9 @@ final class PlayerPressRecognizer: UIGestureRecognizer, UIGestureRecognizerDeleg
 
     private weak var tracked: UITouch?
     private var start: CGPoint = .zero
+    /// The tracked touch landed where the system's bottom-edge swipes start:
+    /// the bottom safe area (at least 20pt) and 12pt above it.
+    private(set) var beganInSystemGestureZone = false
     private var last: (point: CGPoint, time: TimeInterval) = (.zero, 0)
     private var velocity: CGSize = .zero
 
@@ -887,6 +926,12 @@ final class PlayerPressRecognizer: UIGestureRecognizer, UIGestureRecognizerDeleg
         }
         tracked = touch
         start = touch.location(in: nil)
+        if let window = touch.window {
+            let zone = max(window.safeAreaInsets.bottom, 20) + 12
+            beganInSystemGestureZone = start.y > window.bounds.maxY - zone
+        } else {
+            beganInSystemGestureZone = false
+        }
         last = (start, touch.timestamp)
         velocity = .zero
         began()

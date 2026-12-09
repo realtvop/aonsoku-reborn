@@ -125,7 +125,10 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
   current row and the grabber; horizontal drags and the sliders never
   dismiss; a cancelled drag; the corner radius (iOS 26 concentric, earlier
   0→32pt); the mask morphing into the pill and the cover landing in the mini
-  slot, also while the accessory minimizes; status bar style.
+  slot, also while the accessory minimizes; status bar style. A home swipe
+  or Control Center swipe started on the mini player (minimized accessory,
+  iPad bar) never leaves the player open; a pull from the pill above the
+  bottom edge still opens at 40pt.
 - Collapsed player: the 10pt press growth on taps and on buttons, paging,
   the context menu's capsule source and card, the iPad bar's More menu
   sliver, pointer hover, the bar moving with the sidebar and rotation,
