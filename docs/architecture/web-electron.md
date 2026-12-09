@@ -327,7 +327,7 @@ Web and Electron follow the native iPad layout where the platforms allow it
   `.w-player-bar-docked` in `src/index.css`), at least 16px from each side.
   Its order is the iPad's: transport, the song (48px artwork, title and
   artists), then the actions. The progress is the Mac's
-  (`MacMiniPlayerProgress`): a 2px line along the bottom of the song column,
+  (`MacMiniProgressView`): a 2px line along the bottom of the song column,
   below the artwork; pointed at, it grows to 8px, the elapsed and remaining
   times show just above it and the artwork and titles behind them blur
   (`.player-bar-song` in `src/index.css`). Container queries on `.player-bar` leave out Favorite

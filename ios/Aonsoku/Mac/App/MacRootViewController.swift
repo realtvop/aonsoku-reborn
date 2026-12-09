@@ -15,7 +15,7 @@ final class MacRootViewController: NSViewController {
     }
 
     private let context: AppContext
-    private let presentation: PlayerPresentationState
+    private let presentation: NowPlayingState
     private(set) var screen: Screen?
     private var current: NSViewController?
     private var wasSignedIn: Bool?
@@ -26,7 +26,7 @@ final class MacRootViewController: NSViewController {
     /// What the current screen puts in the window.
     private(set) weak var chrome: MacWindowChrome?
 
-    init(context: AppContext, presentation: PlayerPresentationState) {
+    init(context: AppContext, presentation: NowPlayingState) {
         self.context = context
         self.presentation = presentation
         super.init(nibName: nil, bundle: nil)

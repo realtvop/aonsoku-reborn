@@ -1,53 +1,33 @@
+import AppKit
 import SwiftUI
 
-// Phase 4: feeds the hosted SwiftUI player its geometry.
-
 /// Where the floating player bar sits in the Mac window: centered in the
-/// content column a little above the window's bottom edge, with the iPad's
-/// widths scaled to the Mac's compact size. The presentation host draws the
-/// bar, its glass and cover.
+/// detail column a little above the window's bottom edge, with the iPad's
+/// widths scaled to the Mac's compact size. Its controls and cover scale
+/// with it (`PlayerBarLayout.scale`).
 ///
 /// The shell reports the column's leading edge as the sidebar resizes; the
 /// column's trailing edge is the window's.
-@MainActor
-final class MacPlayerBarPlacement {
-    private static let bottomMargin: CGFloat = 16
-    private static let height = PadPlayerBarLayout.height * PadPlayerBarLayout.scale
+enum MacPlayerBarPlacement {
+    static let bottomMargin: CGFloat = 16
+    static let height = PlayerBarLayout.height * PlayerBarLayout.scale
 
     /// What a page keeps free under its content: the bar, the margin below it
     /// and the iPad's gap above it.
-    static var pageRoom: CGFloat { height + PadPlayerBarLayout.topPadding + bottomMargin }
+    static var pageRoom: CGFloat { height + PlayerBarLayout.topPadding + bottomMargin }
 
-    private var window: CGRect?
-    private var columnLeading: CGFloat?
-
-    /// `window` is the player's whole area and `columnLeading` the detail
-    /// column's leading edge in it, both from the top left.
-    func update(window: CGRect, columnLeading: CGFloat, in presentation: PlayerPresentationState) {
-        self.window = window
-        self.columnLeading = columnLeading
-        publish(to: presentation)
-    }
-
-    private func publish(to presentation: PlayerPresentationState) {
-        guard let window, let columnLeading, window.width > 0, window.height > 0 else { return }
-        let leading = min(max(columnLeading, window.minX), window.maxX)
-        let column = window.maxX - leading
-        let width = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: true) * PadPlayerBarLayout.scale
-        let layout = PlayerAccessoryLayout(
-            frame: CGRect(
-                x: leading + (column - width) / 2,
-                y: window.maxY - Self.bottomMargin - Self.height,
-                width: width, height: Self.height
-            ),
-            compactProgress: 0,
-            style: .bar
+    /// The bar's frame in `bounds`, the player's whole area from the top
+    /// left, with the detail column starting at `columnLeading`.
+    static func frame(in bounds: CGRect, columnLeading: CGFloat) -> CGRect? {
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let leading = min(max(columnLeading, bounds.minX), bounds.maxX)
+        let column = bounds.maxX - leading
+        let width = PlayerBarLayout.width(inColumn: column, isSidebarDocked: true) * PlayerBarLayout.scale
+        return CGRect(
+            x: leading + (column - width) / 2,
+            y: bounds.maxY - bottomMargin - height,
+            width: width, height: height
         )
-        guard presentation.accessory != layout else { return }
-        // The geometry already moves with the window and the sidebar.
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { presentation.accessory = layout }
     }
 }
 

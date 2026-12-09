@@ -14,16 +14,15 @@ final class MacShellController: NSViewController, MacWindowChrome {
     private let split: MacSplitController
     private let sidebar: MacSidebarController
     private let detail: MacDetailController
-    private let overlay: MacPlayerOverlay
+    private let player: MacPlayerView
     private let shellToolbar: MacShellToolbar
-    private let placement = MacPlayerBarPlacement()
     private var context: AppContext { shell.context }
     private weak var coveredResponder: NSView?
     private var playbackStarts: Int?
     private var wasCovered = false
     private var windowObservers: [NSObjectProtocol] = []
 
-    init(context: AppContext, presentation: PlayerPresentationState) {
+    init(context: AppContext, presentation: NowPlayingState) {
         let shell = MacShellEnvironment(
             context: context,
             presentation: presentation,
@@ -37,7 +36,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
         sidebar = MacSidebarController(context: context)
         detail = MacDetailController(shell: shell, state: state)
         split = MacSplitController(sidebar: sidebar, detail: detail)
-        overlay = MacPlayerOverlay(shell: shell)
+        player = MacPlayerView(shell: shell)
         shellToolbar = MacShellToolbar(shell: shell, state: state, splitView: split.splitView)
         super.init(nibName: nil, bundle: nil)
     }
@@ -48,14 +47,15 @@ final class MacShellController: NSViewController, MacWindowChrome {
     }
 
     override func loadView() {
-        let view = NSView(frame: NSRect(origin: .zero, size: MacMainWindowController.defaultSize))
+        let view = MacShellRootView(frame: NSRect(origin: .zero, size: MacMainWindowController.defaultSize))
         addChild(split)
         split.view.frame = view.bounds
         split.view.autoresizingMask = [.width, .height]
         view.addSubview(split.view)
-        overlay.frame = view.bounds
-        overlay.autoresizingMask = [.width, .height]
-        view.addSubview(overlay)
+        player.frame = view.bounds
+        player.autoresizingMask = [.width, .height]
+        view.addSubview(player)
+        view.player = player
         self.view = view
     }
 
@@ -119,7 +119,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers.removeAll()
         (view.window as? MacMainWindow)?.cancelHandler = nil
-        shell.presentation.accessory = nil
+        shell.presentation.dock = nil
         shell.presentation.panel = nil
     }
 
@@ -144,13 +144,12 @@ final class MacShellController: NSViewController, MacWindowChrome {
     /// The floating bar sits in the detail column, over the window's bottom
     /// edge (`MacPlayerBarPlacement`).
     private func publishPlacement() {
-        guard view.window != nil, overlay.bounds.width > 0 else { return }
-        let leading = detail.view.convert(detail.view.bounds, to: overlay).minX
-        placement.update(
-            window: CGRect(origin: .zero, size: overlay.bounds.size),
-            columnLeading: leading,
-            in: shell.presentation
-        )
+        guard view.window != nil, player.bounds.width > 0 else { return }
+        let leading = detail.view.convert(detail.view.bounds, to: player).minX
+        guard let frame = MacPlayerBarPlacement.frame(in: player.bounds, columnLeading: leading) else { return }
+        let dock = PlayerDockLayout(frame: frame)
+        let presentation = shell.presentation
+        if peek({ presentation.dock }) != dock { presentation.dock = dock }
     }
 
     private func playbackStarted(_ starts: Int) {
@@ -166,6 +165,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
     private func coverChanged(_ isCovered: Bool) {
         guard isCovered != wasCovered, let window = view.window else { return }
         wasCovered = isCovered
+        (view as? MacShellRootView)?.isCovered = isCovered
         if isCovered {
             coveredResponder = Self.view(holding: window)
             window.makeFirstResponder(nil)
@@ -303,50 +303,21 @@ final class MacDetailController: NSViewController {
     }
 }
 
-// MARK: - Player overlay
+// MARK: - Root view
 
-// Phase 4: the SwiftUI player, hosted over the split view until it is
-// rewritten. It draws the floating bar and the full-window Now Playing
-// (`nowPlayingPresentation`), and presents the global sheets and alerts.
-
-/// Hosts the player above both columns. Clicks reach it only on the bar,
-/// or anywhere while Now Playing covers the window; elsewhere they pass to
-/// the pages beneath. It takes no drops, so drags reach the sidebar.
-final class MacPlayerOverlay: NSHostingView<AnyView> {
-    private let router: Router
-    private let presentation: PlayerPresentationState
-
-    init(shell: MacShellEnvironment) {
-        router = shell.context.router
-        presentation = shell.presentation
-        let presentation = shell.presentation
-        super.init(rootView: AnyView(shell.hosted(
-            Color.clear
-                .nowPlayingPresentation(presentation)
-                .globalPresentations(.root)
-        )))
-        sceneBridgingOptions = []
-        sizingOptions = []
+/// The window's content: the split view and the player over it. While Now
+/// Playing covers the window, VoiceOver sees only the player.
+private final class MacShellRootView: NSView {
+    weak var player: NSView?
+    var isCovered = false {
+        didSet {
+            guard isCovered != oldValue else { return }
+            NSAccessibility.post(element: self, notification: .layoutChanged)
+        }
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    @MainActor
-    required init(rootView: AnyView) {
-        fatalError("init(rootView:) is not supported")
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let hit = super.hitTest(point) else { return nil }
-        let router = router
-        let presentation = presentation
-        let (isCovered, bar) = peek { (router.isNowPlayingPresented, presentation.accessory?.frame) }
-        if isCovered { return hit }
-        // SwiftUI's coordinates: from the top left, as this view's.
-        let local = convert(point, from: superview)
-        return bar?.contains(local) == true ? hit : nil
+    override func accessibilityChildren() -> [Any]? {
+        if isCovered, let player { return [player] }
+        return super.accessibilityChildren()
     }
 }

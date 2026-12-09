@@ -406,7 +406,7 @@ enum MacSnapshotScript {
         },
         // A right-click on the bar's song opens the menu of its More button.
         .init(name: "bar-menu", captures: false) { driver in
-            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            guard let bar = driver.presentation.dock?.frame else { return driver.note("no bar") }
             await driver.noteContextMenu("bar-song", at: CGPoint(x: bar.midX, y: bar.midY))
         },
         .init(name: "player-page-end") { driver in
@@ -430,7 +430,7 @@ enum MacSnapshotScript {
         .init(name: "clicks", captures: false) { driver in
             await driver.select(.songs)
             try? await Task.sleep(for: .seconds(2))
-            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            guard let bar = driver.presentation.dock?.frame else { return driver.note("no bar") }
             let table = driver.pageScrollView()?.documentView as? NSTableView
             driver.click(at: CGPoint(x: bar.minX - 20, y: bar.midY))
             try? await Task.sleep(for: .seconds(1))
@@ -461,8 +461,7 @@ enum MacSnapshotScript {
             if let songs = try? await driver.app.repository.songs(ids: ["so20", "so31"]) {
                 driver.app.player.enqueue(songs, position: .last)
             }
-            driver.presentation.prepareQueueForPresentation?()
-            driver.presentation.panel = .queue
+            driver.presentation.select(.queue)
             try? await Task.sleep(for: .seconds(1))
             driver.notePlayer()
         },
@@ -620,7 +619,7 @@ enum MacSnapshotScript {
             driver.notePlayer()
         },
         .init(name: "radio-menu", captures: false) { driver in
-            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            guard let bar = driver.presentation.dock?.frame else { return driver.note("no bar") }
             await driver.noteContextMenu("bar-radio", at: CGPoint(x: bar.midX, y: bar.midY))
         },
         .init(name: "stop-radio", captures: false) { driver in

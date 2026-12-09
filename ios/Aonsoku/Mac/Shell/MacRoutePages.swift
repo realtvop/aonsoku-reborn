@@ -119,19 +119,18 @@ final class MacPage: NSViewController {
     }
 }
 
-/// What the shell's hosted SwiftUI shares: the app environment, the player
-/// presentation and the iPad chrome the shared pages read.
+/// What the shell shares: the app environment, the player's presentation
+/// and the iPad chrome the shared pages read.
 @MainActor
 struct MacShellEnvironment {
     let context: AppContext
-    let presentation: PlayerPresentationState
+    let presentation: NowPlayingState
     let chrome: PadNavigationChromeState
 
     func hosted<Content: View>(_ content: Content, topBar: MacTopBar? = nil) -> some View {
         HostedRoot(
             content: content
                 .environment(\.macTopBar, topBar)
-                .environment(presentation)
                 .environment(chrome)
                 .environment(\.horizontalSizeClass, .regular),
             context: context

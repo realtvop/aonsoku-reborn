@@ -21,7 +21,7 @@ final class MacMainWindowController: NSWindowController, NSWindowDelegate {
 
     private let root: MacRootViewController
 
-    init(context: AppContext, presentation: PlayerPresentationState) {
+    init(context: AppContext, presentation: NowPlayingState) {
         let window = MacMainWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

@@ -10,7 +10,7 @@ import AppKit
 @MainActor
 final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     private let context: AppContext
-    private let presentation: PlayerPresentationState
+    private let presentation: NowPlayingState
     private weak var delegate: MacAppDelegate?
     /// Items and menus titled by the Localizer, with their keys.
     private var localized: [(item: NSMenuItem, key: String)] = []
@@ -21,7 +21,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     private weak var libraryMenu: NSMenu?
     private weak var sleepTimerMenu: NSMenu?
 
-    init(context: AppContext, presentation: PlayerPresentationState, delegate: MacAppDelegate) {
+    init(context: AppContext, presentation: NowPlayingState, delegate: MacAppDelegate) {
         self.context = context
         self.presentation = presentation
         self.delegate = delegate
@@ -292,7 +292,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 menuItem.title = t(isPresented ? "native.mac.player.hideNowPlaying" : "native.mac.player.showNowPlaying")
                 return hasMedia || isPresented
             case #selector(toggleLyrics), #selector(toggleQueue):
-                let target: PlayerPanel = action == #selector(toggleLyrics) ? .lyrics : .queue
+                let target: NowPlayingPanel = action == #selector(toggleLyrics) ? .lyrics : .queue
                 menuItem.state = router.isNowPlayingPresented && presentation.panel == target ? .on : .off
                 return hasMedia && !isRadio
             case #selector(goToCurrentSong):
@@ -384,14 +384,13 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     @objc private func toggleQueue() { togglePanel(.queue) }
 
     /// Shows `target` in Now Playing; switched off, returns to the cover.
-    private func togglePanel(_ target: PlayerPanel) {
+    private func togglePanel(_ target: NowPlayingPanel) {
         let router = context.router
         if router.isNowPlayingPresented, presentation.panel == target {
-            presentation.panel = nil
+            presentation.select(nil)
             return
         }
-        if target == .queue { presentation.prepareQueueForPresentation?() }
-        presentation.panel = target
+        presentation.select(target)
         router.presentNowPlaying()
     }
 

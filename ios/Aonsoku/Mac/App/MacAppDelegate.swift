@@ -23,7 +23,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private(set) static var shared: MacAppDelegate!
 
     private(set) var context: AppContext!
-    private(set) var presentation: PlayerPresentationState!
+    private(set) var presentation: NowPlayingState!
     private var mainMenu: MacMainMenu?
     private var toasts: MacToastPresenter?
     private var mainWindowController: MacMainWindowController?
@@ -55,7 +55,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         let router = Router(style: .sidebar)
         let context = AppContext(app: app, router: router)
         self.context = context
-        presentation = PlayerPresentationState()
+        presentation = NowPlayingState()
         ThemeRuntime.shared.bind(to: app.settings)
         router.settingsWindowOpener = { [weak self] in self?.showSettings() }
         router.aboutWindowOpener = { [weak self] in self?.showAbout() }
@@ -139,10 +139,10 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         let t = app.localizer
         let player = app.player
         let menu = NSMenu()
-        let nowPlaying = NSMenuItem(title: NowPlayingText.title(player, t), action: nil, keyEquivalent: "")
+        let nowPlaying = NSMenuItem(title: PlayerTitles.title(player, t), action: nil, keyEquivalent: "")
         nowPlaying.isEnabled = false
         menu.addItem(nowPlaying)
-        if let subtitle = NowPlayingText.subtitle(player, t) {
+        if let subtitle = PlayerTitles.subtitle(player, t) {
             let item = NSMenuItem(title: subtitle, action: nil, keyEquivalent: "")
             item.isEnabled = false
             menu.addItem(item)

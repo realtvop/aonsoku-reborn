@@ -73,11 +73,11 @@ final class MacSnapshotDriver {
     let options: Options
     let app: AppModel
     let router: Router
-    let presentation: PlayerPresentationState
+    let presentation: NowPlayingState
     private var report: [String] = []
     private var index = 0
 
-    init(options: Options, app: AppModel, router: Router, presentation: PlayerPresentationState) {
+    init(options: Options, app: AppModel, router: Router, presentation: NowPlayingState) {
         self.options = options
         self.app = app
         self.router = router
@@ -85,7 +85,7 @@ final class MacSnapshotDriver {
     }
 
     /// Starts the script once the main window exists. Call once at launch.
-    static func startIfRequested(app: AppModel, router: Router, presentation: PlayerPresentationState) {
+    static func startIfRequested(app: AppModel, router: Router, presentation: NowPlayingState) {
         guard let options else { return }
         let driver = MacSnapshotDriver(options: options, app: app, router: router, presentation: presentation)
         Task { @MainActor in
@@ -439,7 +439,7 @@ final class MacSnapshotDriver {
         note(
             "layout window \(Int(window.frame.width))x\(Int(window.frame.height)) "
                 + "toolbar \(Int(window.frame.height - window.contentLayoutRect.height)) "
-                + "sidebar \(sidebar ?? "none") bar \(presentation.accessory.map { text($0.frame) } ?? "none")"
+                + "sidebar \(sidebar ?? "none") bar \(presentation.dock.map { text($0.frame) } ?? "none")"
         )
     }
 
