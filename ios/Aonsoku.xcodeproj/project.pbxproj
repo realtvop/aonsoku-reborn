@@ -59,14 +59,6 @@
 			);
 			target = 4E5A00000000000000000501 /* Aonsoku */;
 		};
-		4E5A00000000000000001311 /* Exceptions for "App" folder in "AonsokuMac" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				MainTabView.swift,
-				PadTabBarController.swift,
-			);
-			target = 4E5A00000000000000001501 /* AonsokuMac */;
-		};
 		4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -119,9 +111,6 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4E5A00000000000000001301 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				4E5A00000000000000001311 /* Exceptions for "App" folder in "AonsokuMac" target */,
-			);
 			path = App;
 			sourceTree = "<group>";
 		};

@@ -50,8 +50,18 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// The app's window. A shake opens the native player debug panel.
+/// The app's window. A shake opens the native player debug panel, and the
+/// artwork zoom learns where links are tapped.
 final class AppWindow: UIWindow {
+    override func sendEvent(_ event: UIEvent) {
+        if #available(iOS 18, *), event.type == .touches, let touches = event.allTouches {
+            for touch in touches where touch.phase == .began || touch.phase == .ended {
+                DetailZoomTransitions.shared.noteTouch(at: touch.location(in: self), in: self)
+            }
+        }
+        super.sendEvent(event)
+    }
+
     override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         if motion == .motionShake {
             NotificationCenter.default.post(name: .openDebugPanel, object: nil)

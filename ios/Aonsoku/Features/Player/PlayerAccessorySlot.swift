@@ -1,96 +1,16 @@
 import AonsokuKit
-import Perception
-import SwiftUI
 import UIKit
 
-/// The system accessory supplies layout only. The presentation container
-/// owns the sole glass surface, both control layouts, and the artwork.
-/// While the iPad bar owns the layout, it stays silent.
-@available(iOS 26, *)
-struct PlayerAccessorySlot: View {
-    var publishes = true
-    var usesUIKitPlacement = false
-
-    @Environment(PlayerPresentationState.self) private var presentation
-
-    var body: some View {
-        if usesUIKitPlacement {
-            slot(isInline: nil)
-        } else {
-            SwiftUIPlayerAccessoryPlacement { isInline in
-                slot(isInline: isInline)
-            }
-        }
-    }
-
-    private func slot(isInline: Bool?) -> some View {
-        WithPerceptionTracking {
-            Color.clear
-                .frame(height: MiniPlayerLayout.contentHeight)
-                .background {
-                    WithPerceptionTracking {
-                        PlayerAccessoryLayoutReader(
-                            isInline: isInline,
-                            isEnabled: publishes,
-                            // Interpolate minimization only from this accessory's own
-                            // frames, never from the iPad bar's.
-                            previousLayout: presentation.accessory?.style == .mini
-                                ? presentation.accessory : nil
-                        ) { layout in
-                            presentation.accessory = layout
-                        }
-                    }
-                }
-                // Native accessory hosts are recycled while changing placement.
-                // Keep the last destination until a new positive frame replaces it.
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// Only a SwiftUI tab accessory supplies this environment value.
-@available(iOS 26, *)
-private struct SwiftUIPlayerAccessoryPlacement<Content: View>: View {
-    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
-    let content: (Bool) -> Content
-
-    var body: some View {
-        content(placement == .inline)
-    }
-}
-
-/// Keep native accessory placement/minimization without leaving a second
-/// glass pill underneath the moving player. Scope this to the public
-/// bottomAccessory.contentView's immediate host, never the tab bar itself.
-@available(iOS 26, *)
-private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
-    /// SwiftUI supplies the placement for its TabView. UIKit supplies a view trait.
-    var isInline: Bool?
-    var isEnabled: Bool
-    var previousLayout: PlayerAccessoryLayout?
-    var onChange: (PlayerAccessoryLayout) -> Void
-
-    func makeUIView(context: Context) -> PlayerAccessoryMarkerView {
-        PlayerAccessoryMarkerView(
-            isInline: isInline, isEnabled: isEnabled,
-            previousLayout: previousLayout, onChange: onChange
-        )
-    }
-
-    func updateUIView(_ view: PlayerAccessoryMarkerView, context: Context) {
-        view.update(isInline: isInline, isEnabled: isEnabled, onChange: onChange)
-        view.suppressAccessoryGlass()
-    }
-
-    static func dismantleUIView(_ view: PlayerAccessoryMarkerView, coordinator: ()) {
-        view.stopObserving()
-    }
-}
-
+/// The mini player's slot in the iOS 26 tab bar's bottom accessory
+/// (`UITabAccessory`): layout only. The accessory places and minimizes it;
+/// this view reports its frame on UIKit's own updates and hides the
+/// accessory's glass, since the player overlay owns the sole glass surface,
+/// both control layouts and the artwork. While the iPad bar owns the layout,
+/// it stays silent. (Phase 4: the overlay is still the SwiftUI player.)
 @available(iOS 26, *)
 final class PlayerAccessoryMarkerView: UIView {
     private var isInline: Bool
+    /// The placement a SwiftUI accessory gave; UIKit's comes from a trait.
     private var swiftUIPlacement: Bool?
     private var isEnabled: Bool
     private var onChange: (PlayerAccessoryLayout) -> Void

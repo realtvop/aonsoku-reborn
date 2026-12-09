@@ -71,7 +71,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 0 | Plan (this document) | ☑ | ☑ |
 | 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
 | 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☑ |
-| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☐ | ☑ |
+| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☐ |
 | 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
 | 5b | Library: songs, albums, artists, genres, playlists, radios, downloads | ☐ | ☐ |
@@ -80,6 +80,27 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 5e | Login, account, settings, devices, song info | ☐ | ☐ |
 | 5f | Companion (Discovery, runs, files, workflows, plugins, settings) | ☐ | ☐ |
 | 6 | Remove the SwiftUI app code, membership exceptions and `Compatibility/`; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` rules | ☐ | ☐ |
+
+## Check by hand (iOS)
+
+Phases 2–3 are compiled, not run. Try on a device or simulator:
+
+- Hosted pages in UIKit stacks: titles, large/inline display, toolbar items,
+  hidden bars, search fields (`searchable`), list-row links and their chevron.
+- Push, pop, swipe back, the Back button and its menu on every tab; the
+  album/playlist artwork zoom and its zoom back (iOS 18+).
+- iPad iOS 26: top bar and its title tab (push, Back, swipe back, tapping the
+  tab), sidebar show/hide (⌥⌘S), Library categories edit/reorder/hide,
+  playlists, Discovery, account bar, Home scroll fade, status bar blur, Library
+  toolbar placement, scroll restore after the app switcher.
+- iOS 16–18: iPhone tab bar with the mini player above it; iPad split view
+  (sidebar tile and overlay, edit, playlists menu, account bar) and its switch
+  to tabs in a compact window.
+- Mini player (iOS 26 accessory, minimize on scroll), iPad bar placement and
+  covering, press/pull to open Now Playing, closing it, auto-open on play.
+- Global sheets (detents, swipe to close), alerts, the account sheet and its
+  sign-out, the account-switch alert, toasts, the debug panel (shake).
+- Menus and keyboard shortcuts, their titles and enablement.
 
 ## Check by hand (Mac)
 

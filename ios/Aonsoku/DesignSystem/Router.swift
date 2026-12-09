@@ -1,7 +1,7 @@
 import AonsokuCoreGenerated
 import AonsokuKit
+import Foundation
 import Perception
-import SwiftUI
 
 enum AppTab: Hashable {
     case home
@@ -233,16 +233,10 @@ struct PlaylistSongRemoval: Equatable {
     let indexes: [Int]
 }
 
-#if os(iOS)
-/// Follows the tabs' stacks ahead of their NavigationStacks.
-@MainActor
-protocol TabPathObserver: AnyObject {
-    /// `tab`'s stack is now `path`. SwiftUI pushes or pops its pages next.
-    func tabPathDidChange(_ tab: AppTab, to path: [AppRoute])
-}
-#endif
-
-/// Navigation and presentation state for the signed-in interface.
+/// Navigation and presentation state for the signed-in interface. It knows
+/// nothing of the views that show it: iOS stacks follow `paths` (and report
+/// the pops they make themselves with `popPath(of:toDepth:)`), and the
+/// SwiftUI helpers live in `RouterSwiftUI.swift`.
 @MainActor
 @Perceptible
 final class Router {
@@ -264,12 +258,6 @@ final class Router {
     var selectedTab: AppTab = .home
     private(set) var lastLibraryTab: AppTab = .albums
     var paths: [AppTab: [AppRoute]] = [:]
-    #if os(iOS)
-    /// Told when a link or `navigate(to:)` changes a tab's stack, before
-    /// SwiftUI pushes or pops its pages: the iPad's top bar moves the stack
-    /// to the tab that shows it first.
-    @PerceptionIgnored weak var tabPathObserver: (any TabPathObserver)?
-    #endif
     /// The destinations available in the current regular-width iPad sidebar.
     var sidebarDestinations: Set<AppTab> = []
     var isSidebarShown = false
@@ -324,33 +312,13 @@ final class Router {
         paths[tab, default: []]
     }
 
-    func binding(for tab: AppTab) -> Binding<[AppRoute]> {
-        Binding(get: { self.path(for: tab) }, set: { path in
-            let previous = self.path(for: tab)
-            if let route = path.last, path.count == previous.count + 1,
-               path.dropLast().elementsEqual(previous) {
-                if self.openSidebarDestination(route.sidebarDestination, from: tab) { return }
-                DetailZoom.noteLinkPush(route)
-            }
-            self.paths[tab] = path
-            #if os(iOS)
-            if path != previous { self.tabPathObserver?.tabPathDidChange(tab, to: path) }
-            #endif
-        })
-    }
-
-    #if os(iOS)
-    /// Takes `tab`'s stack back to its page `depth` pages above the root, for
-    /// a pop its Back button, menu or a key asked for: the observer moves the
-    /// stack at once, as for a tap on the tab, and SwiftUI pops it.
+    /// Takes `tab`'s stack back to its page `depth` pages above the root:
+    /// the stack's Back button, its menu, a key or the swipe back went there.
     func popPath(of tab: AppTab, toDepth depth: Int) {
         let previous = path(for: tab)
         guard depth < previous.count else { return }
-        let path = Array(previous.prefix(max(depth, 0)))
-        paths[tab] = path
-        tabPathObserver?.tabPathDidChange(tab, to: path)
+        paths[tab] = Array(previous.prefix(max(depth, 0)))
     }
-    #endif
 
     var currentPath: [AppRoute] { path(for: selectedTab) }
 
@@ -364,9 +332,6 @@ final class Router {
         case .tabs:
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
-            #if os(iOS)
-            tabPathObserver?.tabPathDidChange(selectedTab, to: currentPath)
-            #endif
         case .sidebar:
             let path = sectionPaths[section] ?? []
             // The page on top is only uncovered: pushed again, Back would
@@ -416,9 +381,6 @@ final class Router {
     private func setPath(_ path: [AppRoute], for tab: AppTab) {
         guard path != self.path(for: tab) else { return }
         paths[tab] = path
-        #if os(iOS)
-        tabPathObserver?.tabPathDidChange(tab, to: path)
-        #endif
     }
 
     private struct SidebarReturnOrigin {
@@ -447,23 +409,8 @@ final class Router {
 
     // MARK: Sidebar
 
-    /// The stack for the selected sidebar section.
-    var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
-
-    /// The stack of `section`, for the stack that shows it. SwiftUI also
-    /// empties the path of a stack it takes down, which must not count as
-    /// popping the selected section's.
-    func sectionPath(for section: SidebarSection) -> Binding<[AppRoute]> {
-        Binding(
-            get: { self.sectionPaths[section] ?? [] },
-            set: { path in
-                guard section == self.section else { return }
-                self.setSectionPath(path, for: section)
-            }
-        )
-    }
-
-    private func setSectionPath(_ path: [AppRoute], for section: SidebarSection) {
+    /// Sets `section`'s stack, as a link or the stack itself does.
+    func setSectionPath(_ path: [AppRoute], for section: SidebarSection) {
         let previous = sectionPaths[section] ?? []
         guard path != previous else { return }
         #if os(macOS)
@@ -656,233 +603,6 @@ final class Router {
         sectionPaths.removeAll()
         sectionForwardPaths.removeAll()
         section = .home
-    }
-}
-
-// MARK: - Destinations
-
-extension View {
-    /// Registers the shared routes on a navigation stack.
-    func appDestinations(in tab: AppTab = .home) -> some View {
-        navigationDestination(for: AppRoute.self) { route in
-            RouteView(route: route)
-                .padPlayerBarInset()
-                .appStackPage()
-                .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
-        }
-    }
-
-    /// Presents the global sheet and the confirmation dialogs when `layer`
-    /// is the topmost one. On iOS, UIKit presents them (`GlobalPresenter`).
-    @ViewBuilder
-    func globalPresentations(_ layer: Router.Layer) -> some View {
-        #if os(iOS)
-        self
-        #else
-        modifier(GlobalPresentationsModifier(layer: layer))
-        #endif
-    }
-}
-
-struct RouteView: View {
-    let route: AppRoute
-
-    var body: some View {
-        WithPerceptionTracking {
-            switch route {
-            case let .album(id, preview):
-                AlbumDetailView(albumId: id, preview: preview)
-            case let .artist(id, name):
-                ArtistDetailView(artistId: id, name: name)
-            case let .playlist(id):
-                PlaylistDetailView(playlistId: id)
-            case let .albums(query):
-                AlbumsListView(query: query)
-            case let .songs(query):
-                SongsListView(query: query)
-            case .artists:
-                ArtistsListView()
-            case .playlists:
-                PlaylistsListView()
-            case .genres:
-                GenresView()
-            case .radios:
-                RadiosView()
-            case .downloads:
-                DownloadsView()
-            case .companion:
-                CompanionView()
-            case .companionGeneral:
-                CompanionGeneralView()
-            case .companionConnection:
-                CompanionConnectionView()
-            case let .companionRun(id):
-                CompanionRunView(runId: id)
-            case let .companionFeed(provider, feed, cursor):
-                CompanionFeedView(more: CompanionSectionMore(cursor: cursor, feed: feed, provider: provider))
-            case let .companionItem(provider, kind, externalId):
-                CompanionItemView(provider: provider, kind: kind, externalId: externalId)
-            case .companionServerSettings:
-                CompanionServerSettingsView()
-            case .companionPlugins:
-                CompanionPluginsView()
-            case let .companionPlugin(id):
-                CompanionPluginDetailView(pluginId: id)
-            case let .companionWorkflow(source, file):
-                CompanionWorkflowView(source: source, file: file)
-            }
-        }
-    }
-}
-
-private struct GlobalPresentationsModifier: ViewModifier {
-    @Environment(Router.self) private var router
-    @Environment(PlayerStore.self) private var player
-    @Environment(PlaylistsStore.self) private var playlists
-    @Environment(ToastCenter.self) private var toasts
-    @Environment(Localizer.self) private var t
-    let layer: Router.Layer
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            content
-                .sheet(item: sheet) { sheet in
-                    WithPerceptionTracking {
-                        GlobalSheetView(sheet: sheet)
-                    }
-                }
-                .alert(t("queue.replacementConfirmation.title"), isPresented: isAskingReplacement) {
-                    Button(t("queue.replacementConfirmation.replace"), role: .destructive) {
-                        player.resolveReplacement(.replace)
-                    }
-                    // Companion previews only play as the list they came from.
-                    if player.pendingReplacement?.allowsPlayNext != false {
-                        Button(t("queue.replacementConfirmation.playNext")) {
-                            player.resolveReplacement(.playNext)
-                        }
-                    }
-                    Button(t("generic.cancel"), role: .cancel) {
-                        player.resolveReplacement(.cancel)
-                    }
-                } message: {
-                    Text(t("queue.replacementConfirmation.description"))
-                }
-                .alert(
-                    t("playlist.form.delete.title"),
-                    isPresented: isConfirmingDeletion,
-                    presenting: router.playlistPendingDeletion
-                ) { playlist in
-                    Button(t("options.playlist.delete"), role: .destructive) {
-                        delete(playlist)
-                    }
-                    Button(t("generic.cancel"), role: .cancel) {}
-                } message: { _ in
-                    Text(t("playlist.form.delete.description"))
-                }
-                .alert(
-                    t("playlist.form.removeSong.title", count: router.playlistSongRemoval?.indexes.count ?? 1),
-                    isPresented: isConfirmingSongRemoval,
-                    presenting: router.playlistSongRemoval
-                ) { removal in
-                    Button(t("options.playlist.removeSong"), role: .destructive) {
-                        remove(removal)
-                    }
-                    Button(t("generic.cancel"), role: .cancel) {}
-                } message: { _ in
-                    Text(t("playlist.form.removeSong.description"))
-                }
-        }
-    }
-
-    private func remove(_ removal: PlaylistSongRemoval) {
-        router.playlistSongRemoval = nil
-        let isSingle = removal.indexes.count == 1
-        Task {
-            do {
-                try await playlists.remove(indexes: removal.indexes, from: removal.playlistId)
-                toasts.success(
-                    isSingle
-                        ? "playlist.form.removeSong.toast.success_one"
-                        : "playlist.form.removeSong.toast.success_other"
-                )
-            } catch {
-                toasts.show(
-                    error: error,
-                    fallbackKey: isSingle
-                        ? "playlist.form.removeSong.toast.error_one"
-                        : "playlist.form.removeSong.toast.error_other"
-                )
-            }
-        }
-    }
-
-    private func delete(_ playlist: Playlist) {
-        router.playlistPendingDeletion = nil
-        Task {
-            do {
-                try await playlists.delete(playlist.id)
-                router.dismissRoutes { $0 == .playlist(id: playlist.id) }
-                toasts.success("playlist.form.delete.toast.success")
-            } catch {
-                toasts.show(error: error, fallbackKey: "playlist.form.delete.toast.error")
-            }
-        }
-    }
-
-    private var isTop: Bool { router.topLayer == layer }
-
-    private var sheet: Binding<GlobalSheet?> {
-        Binding(
-            get: { isTop ? router.sheet : nil },
-            set: { if isTop { router.sheet = $0 } }
-        )
-    }
-
-    private var isConfirmingDeletion: Binding<Bool> {
-        Binding(
-            get: { isTop && router.sheet == nil && router.playlistPendingDeletion != nil },
-            set: { if !$0, isTop { router.playlistPendingDeletion = nil } }
-        )
-    }
-
-    private var isConfirmingSongRemoval: Binding<Bool> {
-        Binding(
-            get: { isTop && router.sheet == nil && router.playlistSongRemoval != nil },
-            set: { if !$0, isTop { router.playlistSongRemoval = nil } }
-        )
-    }
-
-    private var isAskingReplacement: Binding<Bool> {
-        Binding(
-            get: { isTop && router.sheet == nil && player.pendingReplacement != nil },
-            // The buttons resolve the request; dismissal alone keeps it.
-            set: { _ in }
-        )
-    }
-}
-
-struct GlobalSheetView: View {
-    let sheet: GlobalSheet
-
-    var body: some View {
-        WithPerceptionTracking {
-            switch sheet {
-            case let .songInfo(song):
-                SongInfoView(song: song)
-            case let .addToPlaylist(songs):
-                AddToPlaylistView(songs: songs)
-            case let .createPlaylist(songs):
-                PlaylistEditorView(mode: .create(songs: songs))
-            case let .editPlaylist(playlist):
-                PlaylistEditorView(mode: .edit(playlist))
-            case let .radioEditor(station):
-                RadioEditorView(station: station)
-            case .devices:
-                DevicesView()
-            case .lyricsSettings:
-                LyricsSettingsView()
-            }
-        }
     }
 }
 

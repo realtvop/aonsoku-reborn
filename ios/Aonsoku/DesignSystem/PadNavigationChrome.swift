@@ -88,12 +88,17 @@ extension AppRoute {
 }
 
 extension View {
+    /// Blurs the status bar over a page that scrolls under it. In a shell
+    /// stack the stack draws the blur (`StatusBarBlurView`) and each page
+    /// takes `appStatusBarScrollEdges()`.
     func appStatusBarBlur() -> some View {
-        modifier(AppStatusBarBlurModifier())
+        modifier(AppStatusBarBlurModifier(drawsBlur: true))
     }
 
-    func padNavigationChromeHost(_ chrome: PadNavigationChromeState) -> some View {
-        modifier(PadNavigationChromeHost(chrome: chrome))
+    /// The top scroll edge of a shell page: soft under the iPad's top bar,
+    /// otherwise hidden beneath the stack's status bar blur.
+    func appStatusBarScrollEdges() -> some View {
+        modifier(AppStatusBarBlurModifier(drawsBlur: false))
     }
 
     func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View {
@@ -122,27 +127,6 @@ extension View {
 
     func padPageTitle(_ title: String?) -> some View {
         modifier(PadPageTitleModifier(title: title))
-    }
-}
-
-private struct PadNavigationChromeHost: ViewModifier {
-    let chrome: PadNavigationChromeState
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    func body(content: Content) -> some View {
-        content
-            .environment(chrome)
-            .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
-                guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-                // The UIKit tab controller publishes its own layout on iOS 26.
-                if #available(iOS 26, *) { return }
-                let isPadRegular = sizeClass == .regular
-                chrome.isPadRegular = isPadRegular
-                if !isPadRegular {
-                    if chrome.isSidebarShown { chrome.isSidebarShown = false }
-                    if chrome.homeScrollOffset != 0 { chrome.homeScrollOffset = 0 }
-                }
-            }
     }
 }
 
@@ -284,6 +268,7 @@ private struct PadTransparentNavigationChrome: ViewModifier {
 }
 
 private struct AppStatusBarBlurModifier: ViewModifier {
+    let drawsBlur: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
@@ -298,7 +283,7 @@ private struct AppStatusBarBlurModifier: ViewModifier {
                 .appHideScrollEdgeEffects(for: .top, isHidden: !usesTopBarBlur)
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: usesTopBarBlur)
                 .overlay(alignment: .top) {
-                    if !usesTopBarBlur {
+                    if drawsBlur, !usesTopBarBlur {
                         StatusBarBlur()
                     }
                 }
@@ -333,7 +318,9 @@ private struct StatusBarBlurOverlay: UIViewRepresentable {
     }
 }
 
-private final class StatusBarBlurView: UIView {
+/// A soft blur under the status bar, from `leadingInset` to the trailing
+/// edge. It covers the window's top safe area wherever it is placed.
+final class StatusBarBlurView: UIView {
     private let effectView: UIView
     private let fadeMask = UIView()
     private let gradient = CAGradientLayer()

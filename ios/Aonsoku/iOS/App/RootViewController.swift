@@ -1,4 +1,5 @@
 import AonsokuKit
+import SwiftUI
 import UIKit
 
 /// The window's content: the theme's page while the session restores, then
@@ -85,7 +86,11 @@ final class RootViewController: UIViewController {
         case .signedOut: .login
         case .signedIn: context.app.isAwaitingAccountDecision ? .login : .main
         }
-        show(next)
+        guard next != screen else { return }
+        if screen == nil { return show(next) }
+        // The new screen starts observers of its own: start them outside
+        // this one, which would otherwise follow what they read too.
+        DispatchQueue.main.async { [weak self] in self?.show(next) }
     }
 
     private func show(_ next: Screen) {
@@ -128,7 +133,7 @@ final class RootViewController: UIViewController {
         case .login:
             return hostedPage(LoginView(), context: context)
         case .main:
-            return hostedPage(MainTabView(), context: context)
+            return MainShellController(context: context)
         }
     }
 
@@ -154,8 +159,21 @@ final class RootViewController: UIViewController {
     override var childForStatusBarHidden: UIViewController? { content }
     override var childForHomeIndicatorAutoHidden: UIViewController? { content }
 
-    /// The window became active, inactive or went to the background.
-    func sceneActivationDidChange(resigning: Bool) {}
+    /// The window became active, inactive or went to the background, or is
+    /// about to stop being active (`resigning`).
+    func sceneActivationDidChange(resigning: Bool) {
+        guard let shell = content as? MainShellController else { return }
+        let phase: ScenePhase = if resigning {
+            .inactive
+        } else {
+            switch view.window?.windowScene?.activationState {
+            case .foregroundActive: .active
+            case .background: .background
+            default: .inactive
+            }
+        }
+        shell.sceneDidChange(to: phase)
+    }
 
     // MARK: Presentations
 
