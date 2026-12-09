@@ -40,7 +40,7 @@ struct CompanionDiscoverView: View {
                     results
                 }
             }
-            .padSidebarPageHeading(t("companion.title"), trailingItems: filter == nil ? 1 : 2)
+            .padSidebarPageHeading(t("companion.title"), trailingItems: filter == nil ? 1 : 2, keepsTitle: true)
             .overlay { states }
             .refreshable { await refresh() }
             // Clearing the field brings the landing back, from its cache.

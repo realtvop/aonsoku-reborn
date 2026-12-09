@@ -144,6 +144,8 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
 - Queue: opening on the current track, 44pt snapping in and out of
   history, moves and swipe deletion, the cover following the row and
   clipped to the list, the wide queue's pinned header and magnetic row.
+- Discovery on iPad: scrolling shrinks its title to a small centered one,
+  as on Songs, with the fade reaching the search field.
 - Toasts at the bottom above the mini player, iPad bar and iOS 16–18 mini
   player, with no song, following minimization and rotation, and above the
   open player's controls.

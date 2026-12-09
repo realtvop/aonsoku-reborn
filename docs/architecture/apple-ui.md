@@ -534,7 +534,10 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   is open.
 - Search uses each platform's own field (`appFilterField(onSubmit:)`): the
   navigation drawer on iPhone, the full-width bar on a regular-width iPad,
-  the toolbar search field on the Mac. Return searches, and again for the
+  the toolbar search field on the Mac. On iPad, Discovery's heading keeps
+  its title (`padSidebarPageHeading(keepsTitle:)`) as the library lists do:
+  scrolled away, a small centered title shows over a page-color fade that
+  reaches down to the search field. Return searches, and again for the
   same words searches afresh. Clearing the field (its button, Cancel or
   Esc) brings the landing back from its cache. A segmented type scope
   (tracks, albums, playlists) sits under the field only while the field has
