@@ -275,12 +275,15 @@ private struct WidgetArtwork: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
+            Colors.artworkPlaceholder
             if let image {
+                // A cover that is not square sits whole in the middle of
+                // its box, as in the app and the web player.
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
+                    .clipShape(shape)
             } else {
-                Colors.artworkPlaceholder
                 Image("AonsokuLogo")
                     .resizable()
                     .scaledToFit()

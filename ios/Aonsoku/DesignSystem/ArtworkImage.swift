@@ -52,8 +52,14 @@ struct ArtworkImage: View {
         Rectangle()
             .fill(AppStyle.tertiaryFill)
             .overlay {
-                if let image {
+                if let image, isCircular {
                     Image(platformImage: image).resizable().scaledToFill()
+                        .transition(.opacity)
+                } else if let image {
+                    // A cover that is not square sits whole in the middle
+                    // of its box, as in the web player.
+                    Image(platformImage: image).resizable().scaledToFit()
+                        .clipShape(ArtworkShape(cornerRadius: cornerRadius))
                         .transition(.opacity)
                 } else {
                     PlaceholderSymbol(name: placeholder)
