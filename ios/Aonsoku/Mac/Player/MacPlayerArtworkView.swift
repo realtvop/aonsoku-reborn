@@ -77,7 +77,6 @@ final class MacPlayerArtworkView: NSView {
         hoverMask.contentsGravity = .resizeAspect
         hoverShade.addSublayer(hoverSymbol)
         for sublayer in [placeholder, radio, image, badge, hoverShade] { clip.addSublayer(sublayer) }
-        body.filters = [Self.blur()]
         setSymbols()
         applyColors()
 
@@ -105,13 +104,6 @@ final class MacPlayerArtworkView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override func isAccessibilityElement() -> Bool { false }
     override func accessibilityChildren() -> [Any]? { [] }
-
-    private static func blur() -> CIFilter {
-        let filter = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
-        filter.name = "blur"
-        filter.setValue(0, forKey: kCIInputRadiusKey)
-        return filter
-    }
 
     // MARK: Placement
 
@@ -153,7 +145,7 @@ final class MacPlayerArtworkView: NSView {
         hoverShade.animate("opacity", to: Float(target == .artwork ? 1 : 0), timing)
         let hidden = target == .scrubber
         body.animate("opacity", to: Float(hidden ? 0 : 1), timing)
-        body.animate("filters.blur.inputRadius", to: hidden && !reduceMotion ? 3 : 0, timing)
+        body.animateBlur(to: hidden && !reduceMotion ? 3 : 0, timing)
     }
 
     /// A cover that is not square sits whole in the middle of the clip's fill.

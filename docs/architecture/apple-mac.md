@@ -212,7 +212,12 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   rises 44 points, grows from 96% and fades in and the bar recedes; closing
   reverses it, and Reduce Motion crossfades in place. A display link drives the
   opening spring, the cover's frame and the wide column's slide and stops once
-  they settle. `MacPlayerArtworkView` is the one current-track cover, above the
+  they settle. Each frame moves only layers (a mask over the surface, the
+  content's and the bar's transforms, the cover's layers): a view whose frame
+  changes every frame has the window's constraint engine lay the player out
+  again every frame. The player is hidden once it has closed, and blur filters
+  sit on the bar's song, the cover and lyric lines only while they blur, since
+  an idle Core Image filter still renders its layer offscreen. `MacPlayerArtworkView` is the one current-track cover, above the
   bar and the surface: it moves between the bar's slot and the open player's
   (cover, header or wide cover, shrinking while paused on its own spring);
   never add a second current-track image. The background is the cover's color
@@ -315,7 +320,10 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `--snapshot-appearance dark` or `light` to draw them so) signs in, walks
   `Mac/Debug/MacSnapshotScript`, writes each window as the window server draws it
   (Liquid Glass included) to a PNG with an accessibility dump plus `menus.txt`
-  and `report.txt`, signs out and quits. A relative `<dir>` lands in the sandbox
+  and `report.txt`, signs out and quits. The `player-motion` scene reports the
+  frame pacing (`MacFrameMonitor`: frames, hitches, missed frames, the worst
+  interval) of opening and closing the player, switching its pages, idling and
+  resizing, and captures a frame of opening and of closing. A relative `<dir>` lands in the sandbox
   container's `tmp`; the run keeps its credentials, the core's session and the
   coordination tokens in keychain items of its own
   (`KeychainManager.debugServiceSuffix`), since an ad-hoc signature changes

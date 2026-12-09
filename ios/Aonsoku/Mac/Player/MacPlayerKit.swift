@@ -92,6 +92,35 @@ extension CALayer {
         add(animation, forKey: keyPath)
     }
 
+    /// Blurs the layer by `radius`, animating from the blur that shows now.
+    /// The filter is there only while the layer is blurred or unblurs: an
+    /// idle Core Image filter still renders the layer offscreen every frame.
+    /// The view drawing the layer sets `layerUsesCoreImageFilters`.
+    func animateBlur(to radius: CGFloat, _ timing: MacAnimation) {
+        let current = (presentation() ?? self).value(forKeyPath: "filters.blur.inputRadius") as? CGFloat
+        if radius <= 0, (current ?? 0) <= 0 {
+            removeAnimation(forKey: "filters.blur.inputRadius")
+            if filters != nil { CALayer.performWithoutAnimation { filters = nil } }
+            return
+        }
+        if current == nil {
+            let filter = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
+            filter.name = "blur"
+            filter.setValue(0, forKey: kCIInputRadiusKey)
+            CALayer.performWithoutAnimation { filters = [filter] }
+        }
+        CATransaction.begin()
+        if radius <= 0 {
+            CATransaction.setCompletionBlock { [weak self] in
+                guard let self, animation(forKey: "filters.blur.inputRadius") == nil,
+                      (value(forKeyPath: "filters.blur.inputRadius") as? CGFloat ?? 0) <= 0 else { return }
+                CALayer.performWithoutAnimation { self.filters = nil }
+            }
+        }
+        animate("filters.blur.inputRadius", to: radius, timing)
+        CATransaction.commit()
+    }
+
     /// Sets properties without the implicit animation.
     static func performWithoutAnimation(_ changes: () -> Void) {
         CATransaction.begin()

@@ -18,6 +18,8 @@ final class MacPlayerView: NSView {
     private let barGlass = MacGlassView()
     private let bar: MacPlayerBarView
     private let surface = MacClipView()
+    /// The part of the window the surface has risen over.
+    private let surfaceMask = CALayer()
     private let fill = CALayer()
     private let nowPlaying: MacNowPlayingView
     private let artwork: MacPlayerArtworkView
@@ -25,6 +27,8 @@ final class MacPlayerView: NSView {
 
     private var link: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
+    private var laidOutSize: CGSize?
+    private var laidOutDock: CGRect?
     private var progress = MacMotion([0], spring: PlayerMotion.presentation, epsilon: 0.0005)
     private var cover = MacMotion([], spring: PlayerMotion.presentation, epsilon: 0.05)
     private var wide = MacMotion([0], spring: PlayerMotion.wideSlide, epsilon: 0.05)
@@ -61,6 +65,9 @@ final class MacPlayerView: NSView {
         bar.autoresizingMask = [.width, .height]
         barGlass.contentView.addSubview(bar)
         addSubview(surface)
+        surfaceMask.backgroundColor = NSColor.black.cgColor
+        surface.layer?.mask = surfaceMask
+        surface.isHidden = true
         surface.layer?.addSublayer(fill)
         surface.addSubview(nowPlaying)
         addSubview(artwork)
@@ -342,14 +349,17 @@ final class MacPlayerView: NSView {
         let width = bounds.width
         let height = bounds.height
         // The surface shows the part of the window it has risen over; its
-        // content stays in place inside it.
+        // content stays in place. Only layers move: a view moved every frame
+        // would have AppKit lay the window out again every frame.
         let rise = reduceMotion ? 0 : CGFloat(1 - p) * height
-        surface.setFrameOrigin(NSPoint(x: 0, y: rise))
-        nowPlaying.setFrameOrigin(NSPoint(x: 0, y: -rise))
+        // Closed, it draws nothing and takes no part in the window's events.
+        let hidden = p <= 0 && progress.isSettled
+        if surface.isHidden != hidden { surface.isHidden = hidden }
         let offset = CGFloat(wide.value.first ?? 0)
         nowPlaying.setWideOffset(offset)
         CALayer.performWithoutAnimation {
-            fill.frame = CGRect(x: 0, y: -rise, width: width, height: height)
+            surfaceMask.frame = CGRect(x: 0, y: rise, width: width, height: max(height - rise, 0))
+            fill.frame = CGRect(x: 0, y: 0, width: width, height: height)
             surface.layer?.opacity = reduceMotion ? Float(p) : 1
             let content = PlayerMotion.ExpandedContent(progress: p, reduceMotion: reduceMotion)
             if let layer = nowPlaying.layer {
@@ -375,10 +385,16 @@ final class MacPlayerView: NSView {
 
     override func layout() {
         super.layout()
+        // AppKit asks again whenever the window's layout changes; only a new
+        // size or a moved bar changes what is here.
+        let size = bounds.size
+        guard size != laidOutSize || dock?.frame != laidOutDock else { return }
+        laidOutSize = size
+        laidOutDock = dock?.frame
         presentations.frame = bounds
         artwork.frame = bounds
-        surface.setFrameSize(bounds.size)
-        nowPlaying.setFrameSize(bounds.size)
+        surface.frame = bounds
+        nowPlaying.frame = bounds
         if let dock {
             barGlass.isHidden = false
             barGlass.frame = dock.frame

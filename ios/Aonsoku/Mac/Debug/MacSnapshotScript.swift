@@ -514,6 +514,61 @@ enum MacSnapshotScript {
         .init(name: "now-playing-closed", settle: .seconds(2)) { driver in
             driver.router.isNowPlayingPresented = false
         },
+        // Frame pacing of the player: opening and closing, its pages, and a
+        // resize while it is open, plus a frame of opening and of closing.
+        .init(name: "player-motion", captures: false) { driver in
+            guard let window = driver.mainWindow, let view = window.contentView else { return }
+            let monitor = MacFrameMonitor()
+            let router = driver.router
+            let presentation = driver.presentation
+            @MainActor func measure(_ name: String, _ run: @MainActor () async -> Void) async {
+                monitor.start(in: view)
+                await run()
+                driver.note("motion \(name): \(monitor.stop())")
+            }
+            await measure("idle bar") { try? await Task.sleep(for: .seconds(1)) }
+            await measure("open and close") {
+                for _ in 0..<3 {
+                    router.presentNowPlaying()
+                    try? await Task.sleep(for: .milliseconds(900))
+                    router.isNowPlayingPresented = false
+                    try? await Task.sleep(for: .milliseconds(900))
+                }
+            }
+            // A frame of each flight, which captures as it happens.
+            router.presentNowPlaying()
+            try? await Task.sleep(for: .milliseconds(120))
+            driver.capture("now-playing-opening")
+            try? await Task.sleep(for: .seconds(1))
+            router.isNowPlayingPresented = false
+            try? await Task.sleep(for: .milliseconds(120))
+            driver.capture("now-playing-closing")
+            try? await Task.sleep(for: .seconds(1))
+            router.presentNowPlaying()
+            presentation.panel = nil
+            try? await Task.sleep(for: .seconds(1))
+            await measure("idle cover") { try? await Task.sleep(for: .seconds(1)) }
+            await measure("pages") {
+                for panel in [NowPlayingPanel.lyrics, .queue, .lyrics, nil] {
+                    presentation.panel = panel
+                    try? await Task.sleep(for: .milliseconds(900))
+                }
+            }
+            presentation.panel = .lyrics
+            try? await Task.sleep(for: .seconds(1))
+            await measure("idle lyrics") { try? await Task.sleep(for: .seconds(2)) }
+            await measure("resize") {
+                let start = driver.options.size
+                for step in 0...30 {
+                    let f = CGFloat(step <= 15 ? step : 30 - step) / 15
+                    driver.resizeMainWindow(to: CGSize(width: start.width - 420 * f, height: start.height - 260 * f))
+                    try? await Task.sleep(for: .milliseconds(33))
+                }
+            }
+            presentation.panel = nil
+            router.isNowPlayingPresented = false
+            try? await Task.sleep(for: .seconds(1))
+        },
         // Keys: Space and Command-arrows play, pause and skip, except while
         // a text field is being edited.
         .init(name: "keys", captures: false) { driver in

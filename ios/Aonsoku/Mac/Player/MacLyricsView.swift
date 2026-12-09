@@ -743,7 +743,6 @@ private final class MacLyricLineLayer: CALayer {
     private let original = CALayer()
     private let translation = CALayer()
     private var appearance: LyricsLineAppearance?
-    private var blurFilter: CIFilter?
 
     init(line: LyricLine) {
         self.line = line
@@ -846,15 +845,7 @@ private final class MacLyricLineLayer: CALayer {
             )
         }
         if old?.blur != new.blur {
-            if blurFilter == nil, new.blur > 0 {
-                let filter = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
-                filter.name = "blur"
-                filter.setValue(0, forKey: kCIInputRadiusKey)
-                CALayer.performWithoutAnimation { filters = [filter] }
-                blurFilter = filter
-            }
-            guard blurFilter != nil else { return }
-            animate("filters.blur.inputRadius", to: new.blur, animated && !reduceMotion ? .easeOut(0.2) : .none)
+            animateBlur(to: CGFloat(new.blur), animated && !reduceMotion ? .easeOut(0.2) : .none)
         }
     }
 }

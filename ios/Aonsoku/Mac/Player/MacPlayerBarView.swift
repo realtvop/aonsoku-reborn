@@ -81,7 +81,6 @@ final class MacPlayerBarView: NSView {
         wantsLayer = true
         trackControls.wantsLayer = true
         trackControls.layerUsesCoreImageFilters = true
-        trackControls.layer?.filters = [Self.blur()]
         play.feedback = .dim(scale: 0.9)
         for mode in [shuffle, repeatButton] { mode.offColor = .secondaryLabelColor }
         for view in [shuffle, previous, play, next, repeatButton] { addSubview(view) }
@@ -102,13 +101,6 @@ final class MacPlayerBarView: NSView {
     }
 
     override var isFlipped: Bool { true }
-
-    private static func blur() -> CIFilter {
-        let filter = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
-        filter.name = "blur"
-        filter.setValue(0, forKey: kCIInputRadiusKey)
-        return filter
-    }
 
     // MARK: Actions
 
@@ -359,7 +351,7 @@ final class MacPlayerBarView: NSView {
             ? .easeInOut(PlayerBarHoverTarget.duration(reduceMotion: reduceMotion))
             : .none
         trackControls.layer?.animate("opacity", to: Float(showsScrubber ? 0 : 1), timing)
-        trackControls.layer?.animate("filters.blur.inputRadius", to: showsScrubber && !reduceMotion ? 3 : 0, timing)
+        trackControls.layer?.animateBlur(to: showsScrubber && !reduceMotion ? 3 : 0, timing)
         progress.setExpanded(showsScrubber, animated: animated)
         songArea.isInteractive = !showsScrubber
         onHoverChange?(target)
