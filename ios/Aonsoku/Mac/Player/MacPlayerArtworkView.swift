@@ -48,7 +48,6 @@ final class MacPlayerArtworkView: NSView {
         layer?.masksToBounds = false
         body.masksToBounds = false
         body.shadowColor = NSColor.black.cgColor
-        body.shadowOpacity = 0.35
         layer?.addSublayer(body)
         clip.masksToBounds = true
         clip.cornerCurve = .continuous
@@ -118,6 +117,10 @@ final class MacPlayerArtworkView: NSView {
         CALayer.performWithoutAnimation {
             body.frame = frame
             body.shadowRadius = max(shadowRadius, 0)
+            // None at all without a radius (in the bar): a shadow there is
+            // unseen, yet it has Core Animation draw the cover offscreen
+            // while the scrubber's hover blurs it, a pixel lower.
+            body.shadowOpacity = shadowRadius > 0 ? 0.35 : 0
             let down: CGFloat = body.contentsAreFlipped() ? 1 : -1
             body.shadowOffset = CGSize(width: 0, height: down * max(shadowRadius, 0) / 2)
             body.shadowPath = shadowRadius > 0

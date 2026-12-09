@@ -212,8 +212,9 @@ Phases 2–4 are compiled, not run. Try on a Mac:
 - Player bar: glass on macOS 26 and the material on 15; buttons dropping as the
   column narrows; the mode dots; marquees; Favorite, More (sleep timer),
   Lyrics, Queue and Devices; the progress line turning into a scrubber on
-  hover (times, seek on release, the song blurring away) and the expansion
-  icon over the cover; swiping songs; a Companion preview's badge and missing
+  hover (times, seek on release, the song and the cover blurring away, the
+  cover not moving by a pixel on the way in or out) and the expansion icon
+  over the cover; swiping songs; a Companion preview's badge and missing
   library actions; nothing loaded (transport disabled).
 - Now Playing: the slide up with the bar receding and back down, the Reduce
   Motion crossfade, interrupting either; the one cover moving between the bar,
