@@ -16,6 +16,8 @@ final class MacPlayerArtworkView: NSView {
     private let image = CALayer()
     private let placeholder = CALayer()
     private let placeholderMask = CALayer()
+    private var placeholderSymbolSize = CGSize.zero
+    private var radioSymbolSize = CGSize.zero
     private let radio = CAGradientLayer()
     private let radioSymbol = CALayer()
     private let radioMask = CALayer()
@@ -161,10 +163,12 @@ final class MacPlayerArtworkView: NSView {
         let side = min(bounds.width, bounds.height)
         layoutImage()
         placeholder.frame = bounds
-        placeholderMask.frame = Self.centered(max(side * 0.3, 10), in: bounds)
+        // The symbols at a font size, as SwiftUI draws them; the note comes
+        // out as large as the SwiftUI bar's.
+        placeholderMask.frame = Self.symbolFrame(placeholderSymbolSize, pointSize: max(side * 0.4, 10), in: bounds)
         radio.frame = bounds
         radioSymbol.frame = bounds
-        radioMask.frame = Self.centered(side * 0.32, in: bounds)
+        radioMask.frame = Self.symbolFrame(radioSymbolSize, pointSize: side * 0.32, in: bounds)
         hoverShade.frame = bounds
         hoverSymbol.frame = bounds
         // Rotated: placed by its center rather than its frame.
@@ -186,6 +190,14 @@ final class MacPlayerArtworkView: NSView {
 
     /// A square of `side` centered in `bounds`; the symbol in it keeps its
     /// aspect.
+    /// Where a symbol mask drawn at `symbolSize` shows at `pointSize`.
+    private static func symbolFrame(_ size: CGSize, pointSize: CGFloat, in bounds: CGRect) -> CGRect {
+        let scale = pointSize / symbolSize
+        let width = size.width * scale
+        let height = size.height * scale
+        return CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
+    }
+
     private static func centered(_ side: CGFloat, in bounds: CGRect) -> CGRect {
         CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
     }
@@ -254,17 +266,27 @@ final class MacPlayerArtworkView: NSView {
     }
 
     private func setSymbols() {
-        placeholderMask.contents = Self.symbol("music.note", weight: .medium)
-        radioMask.contents = Self.symbol("dot.radiowaves.left.and.right", weight: .semibold)
+        let note = Self.symbol("music.note", weight: .medium)
+        let radio = Self.symbol("dot.radiowaves.left.and.right", weight: .semibold)
+        placeholderMask.contents = note
+        radioMask.contents = radio
+        placeholderSymbolSize = note?.size ?? CGSize(width: Self.symbolSize, height: Self.symbolSize)
+        radioSymbolSize = radio?.size ?? CGSize(width: Self.symbolSize, height: Self.symbolSize)
+        // Drawn far smaller than made, thin strokes need the mipmaps.
+        for mask in [placeholderMask, radioMask, badgeMask, hoverMask] {
+            mask.minificationFilter = .trilinear
+        }
         badgeMask.contents = Self.symbol(CompanionSymbols.discovery, weight: .semibold)
         hoverMask.contents = Self.symbol("arrow.up.left.and.arrow.down.right", weight: .semibold)
         // The diagonal arrows turned a quarter, as on iPadOS.
         hoverMask.setAffineTransform(CGAffineTransform(rotationAngle: .pi / 2))
     }
 
+    private static let symbolSize: CGFloat = 128
+
     /// A symbol drawn large once, as a mask the layers scale.
     private static func symbol(_ name: String, weight: NSFont.Weight) -> NSImage? {
-        MacSymbol.image(name, size: 128, weight: weight)
+        MacSymbol.image(name, size: symbolSize, weight: weight)
     }
 
     private func applyColors() {

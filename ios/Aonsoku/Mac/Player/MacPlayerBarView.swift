@@ -696,7 +696,9 @@ final class MacBarTitles: NSView {
     override func layout() {
         super.layout()
         let titleHeight = title.lineHeight
-        let subtitleHeight = subtitle.lineHeight
+        // Without a subtitle, as when nothing is loaded, the title centers.
+        let hasSubtitle = !subtitle.text.isEmpty || showsMoon || showsSpeaker
+        let subtitleHeight = hasSubtitle ? subtitle.lineHeight : 0
         let spacing = 2 * scale
         let top = (bounds.height - titleHeight - spacing - subtitleHeight) / 2
         title.frame = CGRect(x: 0, y: top, width: bounds.width, height: titleHeight)
