@@ -331,6 +331,7 @@ struct CompanionPluginDetailView: View {
     @State private var isShowingVersions = false
     @State private var isConfirmingRemove = false
     @State private var isWorking = false
+    @State private var asking: CompanionPluginActionStep?
 
     @Environment(CompanionStore.self) private var companion
     @Environment(Router.self) private var router
@@ -387,6 +388,9 @@ struct CompanionPluginDetailView: View {
             }
             .sheet(isPresented: $isShowingVersions) {
                 if let plugin { CompanionPluginVersionsSheet(plugin: plugin) }
+            }
+            .sheet(item: $asking) { step in
+                CompanionPluginActionSheet(pluginId: pluginId, initial: step)
             }
             .alert(
                 t("companion.plugins.removeTitle", ["name": plugin?.rpcName ?? pluginId]),
@@ -490,15 +494,24 @@ struct CompanionPluginDetailView: View {
     }
 
     private func run(_ action: CompanionPluginAction, plugin: CompanionPlugin) {
+        // An action with fields asks for them first.
+        if !action.inputs.isEmpty {
+            asking = .first(action)
+            return
+        }
         isWorking = true
         Task {
             defer { isWorking = false }
             do {
                 let result = try await companion.runPluginAction(plugin.id, actionId: action.id)
-                toasts.show(
-                    .text(result.message.isEmpty ? t("companion.plugins.actionDone") : result.message),
-                    style: result.ok ? .success : .error
-                )
+                if let next = CompanionPluginActionStep.next(action, result) {
+                    asking = next
+                } else {
+                    toasts.show(
+                        .text(result.message.isEmpty ? t("companion.plugins.actionDone") : result.message),
+                        style: result.ok ? .success : .error
+                    )
+                }
             } catch {
                 toasts.show(companion: error, t)
             }
@@ -1228,6 +1241,227 @@ private struct CompanionGitHubInstallSheet: View {
                 return true
             }
             isInstalling = false
+        }
+    }
+}
+
+/// What the action sheet asks for: the action's own fields, or the
+/// follow-up a result asked for (a two-step code).
+struct CompanionPluginActionStep: Identifiable {
+    let id = UUID()
+    let action: CompanionPluginAction
+    /// The follow-up being answered; nil for the action's own fields.
+    let step: String?
+    let inputs: [CompanionPluginInput]
+    let message: String?
+
+    static func first(_ action: CompanionPluginAction) -> Self {
+        .init(action: action, step: nil, inputs: action.inputs, message: nil)
+    }
+
+    static func next(_ action: CompanionPluginAction, _ result: CompanionActionResult) -> Self? {
+        guard let next = result.next else { return nil }
+        let message = [result.message, next.message].filter { !$0.isEmpty }.joined(separator: "\n")
+        return .init(action: action, step: next.step, inputs: next.inputs, message: message.isEmpty ? nil : message)
+    }
+}
+
+/// Asks for an action's fields, runs it, and keeps asking while the plugin
+/// answers with a follow-up. The values live only in this sheet: they go to
+/// the server once and are dropped when it closes. A failed answer keeps it
+/// open with the plugin's message, so a mistyped password can be fixed.
+struct CompanionPluginActionSheet: View {
+    let pluginId: String
+
+    @State private var current: CompanionPluginActionStep
+    @State private var text: [String: String] = [:]
+    @State private var flags: [String: Bool] = [:]
+    @State private var failure: String?
+    @State private var isRunning = false
+
+    @Environment(CompanionStore.self) private var companion
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(Localizer.self) private var t
+    @Environment(\.dismiss) private var dismiss
+
+    init(pluginId: String, initial: CompanionPluginActionStep) {
+        self.pluginId = pluginId
+        _current = State(initialValue: initial)
+    }
+
+    var body: some View {
+        WithPerceptionTracking {
+            AppEditorStack {
+                WithPerceptionTracking {
+                    form
+                        .navigationTitle(current.action.label)
+                        .appTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                WithPerceptionTracking { AppCancelButton { dismiss() } }
+                            }
+                            ToolbarItem(placement: .confirmationAction) {
+                                WithPerceptionTracking {
+                                    if isRunning {
+                                        ProgressView()
+                                    } else {
+                                        AppSaveButton(
+                                            title: current.step == nil
+                                                ? current.action.label : t("companion.plugins.actionContinue"),
+                                            action: submit
+                                        )
+                                        .disabled(isMissing)
+                                    }
+                                }
+                            }
+                        }
+                }
+            }
+            .interactiveDismissDisabled(isRunning)
+            .onAppear(perform: fill)
+            .appOnChange(of: current.id) { fill() }
+        }
+    }
+
+    private var form: some View {
+        ThemedForm {
+            WithPerceptionTracking {
+                Section {
+                    ForEach(current.inputs, id: \.key) { input in
+                        WithPerceptionTracking { field(input) }
+                    }
+                } header: {
+                    if let message = current.message ?? current.action.rpcDescription {
+                        Text(message).textCase(nil)
+                    }
+                } footer: {
+                    if let failure {
+                        Text(failure).foregroundStyle(.red)
+                    }
+                }
+            }
+        }
+        .disabled(isRunning)
+    }
+
+    @ViewBuilder
+    private func field(_ input: CompanionPluginInput) -> some View {
+        let label = input.required ? "\(input.label) *" : input.label
+        VStack(alignment: .leading, spacing: 4) {
+            switch input.type {
+            case .boolean:
+                Toggle(label, isOn: Binding(get: { flags[input.key] ?? false }, set: { flags[input.key] = $0 }))
+            case .select:
+                Picker(label, selection: binding(input.key)) {
+                    if !input.required { Text(verbatim: "—").tag("") }
+                    ForEach(input.options, id: \.self) { Text($0).tag($0) }
+                }
+            case .text:
+                Text(label)
+                TextEditor(text: binding(input.key))
+                    .font(.callout.monospaced())
+                    .frame(minHeight: 100)
+            case .secret:
+                LabeledContent(label) {
+                    SecureField(label, text: binding(input.key), prompt: Text(input.placeholder ?? ""))
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .onSubmit(submit)
+                }
+            case .number:
+                LabeledContent(label) {
+                    TextField(label, text: binding(input.key), prompt: Text(input.placeholder ?? ""))
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .appNumberField()
+                        .onSubmit(submit)
+                }
+            case .string:
+                LabeledContent(label) {
+                    TextField(label, text: binding(input.key), prompt: Text(input.placeholder ?? ""))
+                        .labelsHidden()
+                        .multilineTextAlignment(.trailing)
+                        .appAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onSubmit(submit)
+                }
+            }
+            if let description = input.rpcDescription {
+                Text(description)
+                    .font(.caption)
+                    .themeForeground(.mutedForeground)
+            }
+        }
+    }
+
+    private func binding(_ key: String) -> Binding<String> {
+        Binding(get: { text[key] ?? "" }, set: { text[key] = $0 })
+    }
+
+    private var isMissing: Bool {
+        current.inputs.contains { input in
+            input.required && input.type != .boolean
+                && (text[input.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    /// Each field's default; secrets never have one.
+    private func fill() {
+        text = [:]
+        flags = [:]
+        failure = nil
+        for input in current.inputs {
+            if input.type == .boolean {
+                flags[input.key] = CompanionJSON.bool(input.defaultJson) ?? false
+            } else if let value = CompanionJSON.string(input.defaultJson) {
+                text[input.key] = value
+            }
+        }
+    }
+
+    /// Only the fields with a value: the server gives the rest their default.
+    private var values: [String: Any?] {
+        var values: [String: Any?] = [:]
+        for input in current.inputs {
+            if input.type == .boolean {
+                values[input.key] = flags[input.key] ?? false
+                continue
+            }
+            let raw = text[input.key] ?? ""
+            // Keep a password exactly as typed.
+            let value = input.type == .secret ? raw : raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { continue }
+            values[input.key] = input.type == .number ? Double(value).map { $0 as Any } ?? value : value
+        }
+        return values
+    }
+
+    private func submit() {
+        guard !isRunning, !isMissing else { return }
+        let step = current
+        let inputs = values
+        isRunning = true
+        failure = nil
+        Task {
+            defer { isRunning = false }
+            do {
+                let result = try await companion.runPluginAction(
+                    pluginId, actionId: step.action.id, inputs: inputs, step: step.step
+                )
+                if let next = CompanionPluginActionStep.next(step.action, result) {
+                    current = next
+                } else if result.ok {
+                    toasts.show(
+                        .text(result.message.isEmpty ? t("companion.plugins.actionDone") : result.message),
+                        style: .success
+                    )
+                    dismiss()
+                } else {
+                    failure = result.message.isEmpty ? t("companion.plugins.actionFailed") : result.message
+                }
+            } catch {
+                failure = CompanionFailure(error).message(t)
+            }
         }
     }
 }

@@ -536,7 +536,11 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   New workflow. While the server is checked or cannot be reached, Server
   settings and the plugin and workflow rows are disabled. Plugins: list,
   on/off, every setting type with
-  `fileImporter` for `file` settings, which sends the text content, actions,
+  `fileImporter` for `file` settings, which sends the text content, actions
+  (one with `inputs`, or whose answer carries `next`, opens
+  `CompanionPluginActionSheet`: the fields as a form, follow-ups such as a
+  two-step code in the same sheet, a failed answer kept open with the
+  plugin's message, values dropped on close),
   restart, remove, GitHub installs with releases and notes, archive upload
   through `fileImporter`, updates, versions, rollback and pin). A change the
   server refuses while the plugin downloads for runs asks before retrying

@@ -648,8 +648,18 @@ public final class CompanionStore {
         replace(try await call { try await $0.restartPlugin(.init(id: id)) })
     }
 
-    public func runPluginAction(_ id: String, actionId: String) async throws -> CompanionActionResult {
-        let result = try await call { try await $0.runPluginAction(.init(actionId: actionId, id: id)) }
+    /// Runs an action with the values of its fields (nil values become
+    /// `null`), or answers the follow-up `step` an earlier result asked for.
+    public func runPluginAction(
+        _ id: String,
+        actionId: String,
+        inputs: [String: Any?]? = nil,
+        step: String? = nil
+    ) async throws -> CompanionActionResult {
+        let inputsJson = inputs.map { CompanionJSON.object($0) }
+        let result = try await call {
+            try await $0.runPluginAction(.init(actionId: actionId, id: id, inputsJson: inputsJson, step: step))
+        }
         await loadPlugins()
         return result
     }
