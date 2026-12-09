@@ -95,10 +95,14 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   `PadTabBarController` in UIKit `.tabSidebar` mode with
   `sidebar.preferredLayout = .overlap`, so tab content renders full-bleed
   underneath the translucent Liquid Glass sidebar. In landscape, a view pinned
-  to UIKit's `contentLayoutGuide` reports its onscreen frame during the sidebar
-  transition. The selected SwiftUI host uses that frame for its horizontal safe
-  area on both open and close. A portrait window keeps the full content width
-  while the sidebar floats over it.
+  to UIKit's `contentLayoutGuide` is laid out inside the sidebar's animation
+  (`animator.addAnimations`) and a continuous `UIUpdateLink` reports its
+  onscreen frame every frame of the transition; the completion lays the
+  guide out and resamples it. Every tab's stack, not only the selected one,
+  takes that frame as its horizontal safe area on both open and close, so a
+  stack a selection or a move between tabs brings on screen already makes
+  room. A portrait window keeps the full content width while the sidebar
+  floats over it.
   Before scene deactivation, the tab controller captures the selected page's
   vertical scroll position. It corrects UIKit's inset-driven offset changes
   synchronously through reactivation so the app switcher snapshot and the live

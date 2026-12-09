@@ -948,22 +948,33 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     }
 
     func applyContentColumn(_ column: CGRect?, in controller: UITabBarController) {
+        guard let window = controller.view.window else { return }
         let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
-        guard let page, let host = hosts[page]?.content, let container = host.parent?.view,
-              let window = controller.view.window, container.window === window else { return }
-        observeNavigationBar(in: host, controller: controller)
-        let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
-        // Keep the stack full-bleed and adjust only the content column's
-        // horizontal safe area. Each page of the stack owns its player
-        // bar clearance via `padPlayerBarInset()`, while the stack's slot
-        // stays anchored at the window's bottom safe area.
-        var insets = host.additionalSafeAreaInsets
-        let left = column.map { max(0, $0.minX - native.minX) } ?? 0
-        let right = column.map { max(0, native.maxX - $0.maxX) } ?? 0
-        guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
-        insets.left = left
-        insets.right = right
-        host.additionalSafeAreaInsets = insets
+        if let page, let host = hosts[page]?.content, host.viewIfLoaded?.window === window {
+            observeNavigationBar(in: host, controller: controller)
+        }
+        // Every stack takes the column, so the one a selection or a move
+        // between tabs brings on screen already makes room for the sidebar.
+        let shell = controller.view.convert(controller.view.safeAreaLayoutGuide.layoutFrame, to: window)
+        for host in hosts.values {
+            let content = host.content
+            let native = if let container = content.parent?.view, container.window === window {
+                container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
+            } else {
+                shell
+            }
+            // Keep the stack full-bleed and adjust only the content column's
+            // horizontal safe area. Each page of the stack owns its player
+            // bar clearance via `padPlayerBarInset()`, while the stack's slot
+            // stays anchored at the window's bottom safe area.
+            var insets = content.additionalSafeAreaInsets
+            let left = column.map { max(0, $0.minX - native.minX) } ?? 0
+            let right = column.map { max(0, native.maxX - $0.maxX) } ?? 0
+            guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { continue }
+            insets.left = left
+            insets.right = right
+            content.additionalSafeAreaInsets = insets
+        }
     }
 
     private func observeNavigationBar(in host: UIViewController, controller: UITabBarController) {
@@ -1717,13 +1728,21 @@ private final class AdaptivePadTabBarController: UITabBarController {
             let updateLink = UIUpdateLink(view: contentColumnMarker) { [weak self] _, _ in
                 self?.updateContentColumn()
             }
+            // The sidebar animates in the render server: a passive link
+            // would wait for some other update before it fires.
+            updateLink.requiresContinuousUpdates = true
             updateLink.isEnabled = true
             contentColumnLink = updateLink
         }
+        // Lay the marker out inside the sidebar's animation, so its
+        // presentation moves with the guide instead of jumping at the end.
+        animator.addAnimations { [weak self] in self?.view.layoutIfNeeded() }
         animator.addCompletion { [weak self] in
             guard let self, sidebarTransition == transition else { return }
             contentColumnLink?.isEnabled = false
             contentColumnLink = nil
+            // The guide's final frame, laid out before it is read.
+            view.layoutIfNeeded()
             updateContentColumn()
             scheduleContentColumnUpdate()
             // A floating sidebar may leave the slot's own geometry unchanged.
