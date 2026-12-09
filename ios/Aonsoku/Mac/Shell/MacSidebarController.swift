@@ -617,7 +617,8 @@ final class MacSidebarCell: NSTableCellView {
     func setArtwork(_ image: NSImage) {
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.contentTintColor = nil
-        icon.image = image
+        icon.image = image === MacSidebarArtwork.favorites || image === MacSidebarArtwork.placeholder
+            ? image : MacSidebarArtwork.boxed(image)
         icon.layer?.cornerRadius = Layout.artworkRadius(side: Layout.sidebarArtworkSize)
         icon.layer?.masksToBounds = true
     }
@@ -796,6 +797,22 @@ private final class MacSidebarFooter: NSView {
 /// The favorites tile and the placeholder of a playlist without a cover.
 @MainActor
 enum MacSidebarArtwork {
+    /// A playlist's cover in its square box: whole and centered with its own
+    /// corners, the box's fill around a cover that is not square.
+    static func boxed(_ image: NSImage) -> NSImage {
+        let side = Layout.sidebarArtworkSize
+        let radius = Layout.artworkRadius(side: side)
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.tertiarySystemFill.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            let frame = ArtworkFit.frame(of: image.size, in: rect)
+            let corner = ArtworkFit.cornerRadius(radius, for: frame)
+            NSBezierPath(roundedRect: frame, xRadius: corner, yRadius: corner).addClip()
+            image.draw(in: frame)
+            return true
+        }
+    }
+
     static let favorites: NSImage = {
         let side = Layout.sidebarArtworkSize
         return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in

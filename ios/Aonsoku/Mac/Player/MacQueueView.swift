@@ -1003,6 +1003,7 @@ final class MacSongArtworkView: NSView {
     private let badgeMask = CALayer()
     private var request: ArtworkRequest?
     private var coverId: String?
+    private var imageSize: CGSize?
 
     init(context: AppContext) {
         self.context = context
@@ -1012,6 +1013,8 @@ final class MacSongArtworkView: NSView {
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 0.5
         image.contentsGravity = .resizeAspect
+        image.masksToBounds = true
+        image.cornerCurve = .continuous
         layer?.addSublayer(image)
         placeholder.imageScaling = .scaleNone
         addSubview(placeholder)
@@ -1047,6 +1050,8 @@ final class MacSongArtworkView: NSView {
         CALayer.performWithoutAnimation {
             image.contents = platformImage.map { $0.layerContents(forContentsScale: $0.recommendedLayerContentsScale(scale)) }
         }
+        imageSize = platformImage?.size
+        needsLayout = true
         placeholder.isHidden = platformImage != nil
     }
 
@@ -1059,7 +1064,11 @@ final class MacSongArtworkView: NSView {
         let diameter = min(max(side * 0.24, 14), 32)
         let padding = min(max(side * 0.04, 2), 10)
         CALayer.performWithoutAnimation {
-            image.frame = layer?.bounds ?? bounds
+            // A cover that is not square sits whole in the middle of the fill.
+            let box = layer?.bounds ?? bounds
+            let frame = ArtworkFit.frame(of: imageSize ?? box.size, in: box)
+            image.frame = frame
+            image.cornerRadius = ArtworkFit.cornerRadius(layer?.cornerRadius ?? 0, for: frame)
             badge.frame = CGRect(
                 x: bounds.maxX - padding - diameter, y: bounds.maxY - padding - diameter,
                 width: diameter, height: diameter

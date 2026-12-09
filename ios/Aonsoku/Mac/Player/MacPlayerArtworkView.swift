@@ -29,6 +29,7 @@ final class MacPlayerArtworkView: NSView {
     private var loadedId: String?
     private var content: Content = .placeholder
     private var placement = CGRect.zero
+    private var imageSize: CGSize?
     private var hover: PlayerBarHoverTarget = .none
 
     private enum Content: Equatable {
@@ -52,6 +53,8 @@ final class MacPlayerArtworkView: NSView {
         clip.borderWidth = 0.5
         body.addSublayer(clip)
         image.contentsGravity = .resizeAspect
+        image.masksToBounds = true
+        image.cornerCurve = .continuous
         image.opacity = 0
         placeholder.mask = placeholderMask
         placeholderMask.contentsGravity = .resizeAspect
@@ -129,6 +132,7 @@ final class MacPlayerArtworkView: NSView {
             clip.frame = body.bounds
             clip.cornerRadius = max(cornerRadius, 0)
             if sizeChanged { layoutContent() }
+            layoutImage()
         }
     }
 
@@ -152,10 +156,18 @@ final class MacPlayerArtworkView: NSView {
         body.animate("filters.blur.inputRadius", to: hidden && !reduceMotion ? 3 : 0, timing)
     }
 
+    /// A cover that is not square sits whole in the middle of the clip's fill.
+    private func layoutImage() {
+        let bounds = clip.bounds
+        let frame = ArtworkFit.frame(of: imageSize ?? bounds.size, in: bounds)
+        image.frame = frame
+        image.cornerRadius = ArtworkFit.cornerRadius(clip.cornerRadius, for: frame)
+    }
+
     private func layoutContent() {
         let bounds = clip.bounds
         let side = min(bounds.width, bounds.height)
-        image.frame = bounds
+        layoutImage()
         placeholder.frame = bounds
         placeholderMask.frame = Self.centered(max(side * 0.3, 10), in: bounds)
         radio.frame = bounds
@@ -241,6 +253,8 @@ final class MacPlayerArtworkView: NSView {
             } else {
                 image.contents = nil
             }
+            imageSize = platformImage?.size
+            layoutImage()
             // The note shows while the cover loads or when there is none.
             if case .song = content { placeholder.isHidden = platformImage != nil }
         }

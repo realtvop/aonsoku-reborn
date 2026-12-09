@@ -66,8 +66,12 @@ final class PlayerCoverView: UIView {
         let bounds = bounds
         let side = min(bounds.width, bounds.height)
         fill.frame = bounds
-        imageView.frame = bounds
-        imageView.layer.cornerRadius = PlayerArtworkGeometry.cornerRadius(side: side)
+        // A cover that is not square sits whole in the middle of the fill.
+        let imageFrame = ArtworkFit.frame(of: imageView.image?.size ?? bounds.size, in: bounds)
+        imageView.frame = imageFrame
+        imageView.layer.cornerRadius = ArtworkFit.cornerRadius(
+            PlayerArtworkGeometry.cornerRadius(side: side), for: imageFrame
+        )
         imageView.layer.cornerCurve = .continuous
         let symbolSide = max(side * 0.3, 10)
         placeholder.frame = CGRect(
@@ -113,6 +117,7 @@ final class PlayerCoverView: UIView {
     }
 
     private func show(image: UIImage?, animated: Bool) {
+        if image?.size != imageView.image?.size { setNeedsLayout() }
         let apply = {
             self.imageView.image = image
             self.imageView.alpha = image == nil ? 0 : 1
