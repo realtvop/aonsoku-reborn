@@ -220,7 +220,11 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   Motion crossfade, interrupting either; the one cover moving between the bar,
   the cover, the header and the wide column, shrinking while paused; the
   background color following covers and the intensity setting; compact and
-  wide (≥900pt landscape) layouts and switching between them while open; page
+  wide (≥900pt landscape) layouts and switching between them while open (the
+  narrow queue stays hidden behind the cover after a wide window narrows);
+  the cover, song and controls where the SwiftUI player put them in the
+  smallest, a tall narrow and a large window, with no handle under the
+  toolbar; page
   reveals and the wide column's slide; the saved landscape page on the first
   opening; the remote and sleep-timer capsules; scrubber with the quality
   badge, transport, volume, AirPlay, Devices; closing when playback ends and

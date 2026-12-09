@@ -14,8 +14,11 @@ import QuartzCore
 /// playback column while it slides aside. There is no handle: the toolbar's
 /// chevron, Esc and ⌃⌘I close it.
 final class MacNowPlayingView: NSView {
-    /// The band under the toolbar where the iPad draws its handle, left empty.
-    private static let topSpace = NowPlayingMetrics.grabberHeight
+    /// The space between the toolbar and the content: what is left of the
+    /// iPad handle's 44 points under the SwiftUI player's 32-point title bar
+    /// once the 52-point toolbar takes its place, so everything sits where
+    /// the SwiftUI player put it.
+    private static let topSpace: CGFloat = 24
 
     private let context: AppContext
     private let state: NowPlayingState
@@ -265,6 +268,9 @@ final class MacNowPlayingView: NSView {
             usesWideLayout = wide
             lyricsControlsHidden = false
             queue.showsCurrentTrack = !wide
+            // The wide queue always shows its list; the compact one only
+            // while it is the page.
+            queue.setActive(panel == .queue && isPresented, animated: false)
             revealPages(animated: false)
         }
         if state.usesWideLayout != wide {

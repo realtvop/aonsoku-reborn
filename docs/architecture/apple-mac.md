@@ -262,7 +262,10 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   toolbar stays above it with only a light chevron that closes it, the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
   player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
-  the band the iPad's handle takes stays empty.
+  the content starts 24 points under the 52-point toolbar, 76 from the
+  window's top, where the SwiftUI player's started under its 32-point title
+  bar and the iPad's 44-point handle, so the covers and controls keep its
+  places and sizes in every window.
   The player view also hosts the global sheets and alerts (`globalPresentations`
   for the window and for Now Playing) without taking clicks.
   Synced lyrics (`MacLyricsView`) are Core Animation layers moved with AMLL's
