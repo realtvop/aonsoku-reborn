@@ -76,6 +76,7 @@ extension AppRoute {
         case .radios: t("sidebar.radios")
         case .downloads: t("offline.badge.downloaded")
         case .companion: t("companion.title")
+        case let .companionPage(page): t("companion.tabs.\(page.rawValue)")
         case .companionGeneral: t("companion.settings.sections.general")
         case .companionConnection: t("companion.settings.sections.connection")
         case .companionRun: t("companion.tabs.runs")

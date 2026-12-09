@@ -62,6 +62,8 @@ struct RouteView: View {
                 DownloadsView()
             case .companion:
                 CompanionView()
+            case let .companionPage(page):
+                CompanionToolPage(page: page)
             case .companionGeneral:
                 CompanionGeneralView()
             case .companionConnection:

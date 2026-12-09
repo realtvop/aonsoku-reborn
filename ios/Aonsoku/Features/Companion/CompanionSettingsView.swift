@@ -4,11 +4,11 @@ import Perception
 import SwiftUI
 
 /// The Companion Server this device uses, as Discovery's Settings page. Until
-/// one is set up it is only the form that connects one; then it lists the
-/// settings' pages: General, Connection, Server settings, the workflow files
-/// and the plugins installed on the server. The connection belongs to the
-/// device, not to an account. The page has no title of its own: Discovery's
-/// stays.
+/// one is set up it is only the form that connects one, which is then
+/// Discovery itself; then it lists the settings' pages: General, Connection,
+/// Server settings, the workflow files and the plugins installed on the
+/// server. The connection belongs to the device, not to an account. The page
+/// has no title of its own: the page around it gives one.
 struct CompanionSettingsView: View {
     @Environment(CompanionStore.self) private var companion
 

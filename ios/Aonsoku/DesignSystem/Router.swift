@@ -115,9 +115,12 @@ enum AppRoute: Hashable {
     case genres
     case radios
     case downloads
-    /// The Companion Server: search, runs, library files and its settings,
-    /// at `Router.companionPage`.
+    /// Discovery: the Companion Server's browse and search page, or the form
+    /// that connects one while none is set up.
     case companion
+    /// Discovery's Runs, Files or Settings page, opened from its toolbar
+    /// (never `.discover`, which is `.companion` itself).
+    case companionPage(CompanionPage)
     /// Discovery's settings pages once a server is set up: whether it answers
     /// and what it offers, and the address and token that reach it.
     case companionGeneral
@@ -163,18 +166,19 @@ enum AppRoute: Hashable {
 
     /// Pages of the Companion Server this device uses, its connection
     /// included, which close when the device leaves it. Discovery itself
-    /// stays: its Settings page is then the form that connects one again.
+    /// stays: it is then the form that connects one again.
     var needsCompanionServer: Bool {
         switch self {
-        case .companionGeneral, .companionConnection, .companionRun, .companionServerSettings, .companionPlugins,
-             .companionPlugin, .companionWorkflow, .companionFeed, .companionItem:
+        case .companionPage, .companionGeneral, .companionConnection, .companionRun, .companionServerSettings,
+             .companionPlugins, .companionPlugin, .companionWorkflow, .companionFeed, .companionItem:
             true
         default: false
         }
     }
 }
 
-/// The pages of Discovery, the Companion Server's hub.
+/// The pages of Discovery, the Companion Server's hub: its browse and
+/// search root, and the pages its toolbar opens.
 enum CompanionPage: String, CaseIterable, Identifiable {
     case discover
     case runs
@@ -183,6 +187,11 @@ enum CompanionPage: String, CaseIterable, Identifiable {
     case settings
 
     var id: String { rawValue }
+
+    /// The route of a toolbar page; nil for Discover, the root itself.
+    var route: AppRoute? {
+        self == .discover ? nil : .companionPage(self)
+    }
 }
 
 /// Sheets any screen can present. They appear over whatever is on top,
@@ -276,8 +285,9 @@ final class Router {
     /// Counts requests to put the cursor in the search field (Find).
     private(set) var searchFocusRequests = 0
     @PerceptionIgnored private var takenSearchFocusRequests = 0
-    /// The page Discovery shows, here so that a link can open it at one.
-    var companionPage = CompanionPage.discover
+    /// Counts requests to put the cursor in the toolbar's field of the page
+    /// on top (Find on Discovery, macOS).
+    private(set) var filterFocusRequests = 0
 
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
@@ -341,35 +351,51 @@ final class Router {
         }
     }
 
-    /// Opens Discovery at `page`, closing what is presented over it: its
-    /// sidebar tab or section at its root where the sidebar lists it,
-    /// otherwise its page on the selected tab or section, uncovered when
-    /// that stack already holds it. This is how a device that has no
-    /// Companion Server yet reaches the form that connects one.
+    /// The Discovery page on top of the current stack: Discover unless one
+    /// of the pages its toolbar opens is there. Setting it opens Discovery at
+    /// that page, as `openCompanion(_:)` does.
+    var companionPage: CompanionPage {
+        get {
+            let path = style == .sidebar ? sectionPaths[section] ?? [] : currentPath
+            if case let .companionPage(page) = path.last { return page }
+            return .discover
+        }
+        set { openCompanion(newValue) }
+    }
+
+    /// Opens Discovery with `page` pushed on its root (nothing for
+    /// Discover), closing what is presented over it: its sidebar tab or
+    /// section where the sidebar lists it, otherwise its page on the
+    /// selected tab or section, uncovered when that stack already holds it.
+    /// This is how a device that has no Companion Server yet reaches the
+    /// form that connects one, which is then Discovery's root: such a
+    /// device opens `.discover`.
     func openCompanion(_ page: CompanionPage) {
-        companionPage = page
+        let pages = page.route.map { [$0] } ?? []
         sheet = nil
         isAccountPresented = false
         isNowPlayingPresented = false
         switch style {
         case .tabs:
             if sidebarDestinations.contains(.discovery) {
-                if selectedTab == .discovery {
-                    setPath([], for: .discovery)
-                } else {
+                if selectedTab != .discovery {
                     _ = openSidebarDestination(.discovery, from: selectedTab)
                 }
+                setPath(pages, for: .discovery)
             } else if let index = currentPath.lastIndex(of: .companion) {
-                setPath(Array(currentPath[...index]), for: selectedTab)
+                setPath(Array(currentPath[...index]) + pages, for: selectedTab)
             } else {
-                navigate(to: .companion)
+                setPath(currentPath + [.companion] + pages, for: selectedTab)
             }
         case .sidebar:
             let path = sectionPaths[section] ?? []
             if showsDiscoverySection {
                 // Selecting the selected section returns it to its root.
                 select(section: .discovery)
+                setSectionPath(pages, for: .discovery)
             } else if let index = path.lastIndex(of: .companion) {
+                // The sidebar lists Discovery while a server is set up, so
+                // without it the root is the form that connects one.
                 setSectionPath(Array(path[...index]), for: section)
             } else {
                 navigate(to: .companion)
@@ -470,10 +496,15 @@ final class Router {
         searchSubmissions += 1
     }
 
-    /// Opens Search and asks for the cursor in its field (Find).
+    /// Opens Search and asks for the cursor in its field (Find). On
+    /// Discovery's root the cursor goes to its own search field instead.
     func focusSearch() {
         sheet = nil
         isNowPlayingPresented = false
+        if style == .sidebar, section == .discovery, (sectionPaths[.discovery] ?? []).isEmpty {
+            filterFocusRequests += 1
+            return
+        }
         select(section: .search)
         searchFocusRequests += 1
     }
@@ -599,7 +630,6 @@ final class Router {
         lastLibraryTab = .albums
         searchText = ""
         lastSearch = nil
-        companionPage = .discover
         sectionPaths.removeAll()
         sectionForwardPaths.removeAll()
         section = .home

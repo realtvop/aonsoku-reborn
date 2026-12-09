@@ -3,74 +3,143 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// The Companion Server's pages, as the web Discovery page: search across
-/// its providers, the runs of its workflows, the music folder's files and
-/// the server's settings. Until a server is set up it is only the form that
-/// connects one.
+/// Discovery, the Companion Server's hub: browse and search across its
+/// providers, with Runs, Files and Settings one page away in its toolbar.
+/// Until a server is set up it is only the form that connects one.
 struct CompanionView: View {
-    // Kept here so switching pages keeps the search and the folder.
     @State private var search = CompanionDiscoverView.Search()
-    @State private var folder = CompanionFilesView.Folder()
 
     @Environment(CompanionStore.self) private var companion
-    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            let page = companion.isConfigured ? router.companionPage : .settings
             Group {
-                switch page {
-                case .settings:
+                if !companion.isConfigured {
                     CompanionSettingsView()
-                case .discover where companion.isConnected:
+                        .themedBackground(grouped: true)
+                } else if companion.isConnected {
                     CompanionDiscoverView(state: $search)
-                case .runs where companion.isConnected:
-                    CompanionRunsView()
-                case .files where companion.isConnected:
-                    CompanionFilesView(folder: $folder)
-                case .discover, .runs, .files:
+                        .themedBackground()
+                        .companionPagesToolbar()
+                } else {
                     CompanionUnavailableView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .themedBackground()
+                        .companionPagesToolbar()
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if companion.isConfigured {
-                    picker
-                        // The band continues the page under it: the settings
-                        // form is grouped.
-                        .themedBackground(grouped: page == .settings)
-                }
-            }
-            .themedBackground()
             .padListNavigationChrome(t("companion.title"))
             .task {
                 if case .failed = companion.status { await companion.refresh() }
             }
         }
     }
+}
 
-    private var picker: some View {
-        Picker(t("companion.title"), selection: pageSelection) {
-            ForEach(CompanionPage.allCases) { page in
-                Text(t("companion.tabs.\(page.rawValue)")).tag(page)
+/// Runs, Files or Settings, as a page Discovery's toolbar pushes. Without a
+/// reachable server Runs and Files say so, with Settings one tap away.
+struct CompanionToolPage: View {
+    let page: CompanionPage
+
+    @State private var folder = CompanionFilesView.Folder()
+
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            Group {
+                switch page {
+                case .settings, .discover:
+                    CompanionSettingsView()
+                case .runs where companion.isConnected:
+                    CompanionRunsView()
+                case .files where companion.isConnected:
+                    CompanionFilesView(folder: $folder)
+                case .runs, .files:
+                    CompanionUnavailableView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .themedBackground(grouped: page == .settings)
+            .padListNavigationChrome(t("companion.tabs.\(page.rawValue)"))
+            .task {
+                if case .failed = companion.status { await companion.refresh() }
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        // Settings is the last segment, so the picker's corner is its own.
-        .overlay(alignment: .topTrailing) {
-            CompanionUpdateBadge(count: companion.pluginUpdateCount, isSmall: true)
-                .alignmentGuide(.top) { $0.height * 0.45 }
-                .alignmentGuide(.trailing) { $0.width * 0.6 }
-                .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    /// Discovery's toolbar: Runs, with how many are under way, Files, and
+    /// Settings, with how many plugin updates wait.
+    func companionPagesToolbar() -> some View {
+        modifier(CompanionPagesToolbar())
+    }
+}
+
+private struct CompanionPagesToolbar: ViewModifier {
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Localizer.self) private var t
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            content
+                .appPageToolbar {
+                    ToolbarItemGroup(placement: .appTrailing) {
+                        links
+                    }
+                } macItems: {
+                    HStack(spacing: 8) { links }
+                }
+                .task {
+                    // The badge counts the runs the store knows.
+                    if companion.isConnected, companion.capabilities?.modules.workflow.enabled == true,
+                       companion.runs.value == nil {
+                        await companion.loadRuns()
+                    }
+                }
         }
-        .pageMargins()
-        .padding(.vertical, 8)
     }
 
-    private var pageSelection: Binding<CompanionPage> {
-        Binding(get: { router.companionPage }, set: { router.companionPage = $0 })
+    @ViewBuilder
+    private var links: some View {
+        if companion.isConnected {
+            link(.runs, systemImage: "list.bullet.rectangle", count: activeRuns)
+            link(.files, systemImage: "folder", count: 0)
+        }
+        link(.settings, systemImage: "gearshape", count: companion.pluginUpdateCount)
+    }
+
+    private func link(_ page: CompanionPage, systemImage: String, count: Int) -> some View {
+        WithPerceptionTracking {
+            let title = t("companion.tabs.\(page.rawValue)")
+            AppNavigationLink(route: .companionPage(page)) {
+                Label {
+                    Text(title)
+                } icon: {
+                    Image(systemName: systemImage)
+                        .overlay(alignment: .topTrailing) {
+                            CompanionCountBadge(count: count, isSmall: true)
+                                .alignmentGuide(.top) { $0.height * 0.55 }
+                                .alignmentGuide(.trailing) { $0.width * 0.45 }
+                                .allowsHitTesting(false)
+                        }
+                }
+            }
+            .help(title)
+            .accessibilityValue(count > 0 ? String(count) : "")
+        }
+    }
+
+    /// Runs under way, as far as the store knows: its list, updated by the
+    /// runs it follows.
+    private var activeRuns: Int {
+        var runs = [String: CompanionRun]()
+        for run in companion.runs.value ?? [] { runs[run.id] = run }
+        runs.merge(companion.liveRuns) { _, live in live }
+        return runs.values.filter(\.status.isActive).count
     }
 }
 

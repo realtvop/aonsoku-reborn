@@ -106,12 +106,21 @@ struct CompanionArtwork: View {
 }
 
 /// The previews a Companion page lists, which the main player plays as its
-/// queue: a search's results, a run's staged tracks or a folder's audio
-/// files, as `CompanionPreviewSong` songs.
+/// queue: a search's results, a section's items, a run's staged tracks or a
+/// folder's audio files, as `CompanionPreviewSong` songs.
 struct CompanionPreviewList: Equatable {
     var songs: [Song] = []
-    /// The queue's source name: the search, the workflow or the folder.
+    /// The queue's source name: the search, the section, the workflow or the
+    /// folder.
     var sourceName: String?
+
+    /// Plays the list from `song`, with the standard replacement
+    /// confirmation; on the song already current it pauses or resumes.
+    @MainActor
+    func play(_ song: Song, with player: PlayerStore) {
+        guard let index = songs.firstIndex(where: { $0.id == song.id }) else { return }
+        player.playCompanionPreviews(songs, startingAt: index, sourceName: sourceName)
+    }
 }
 
 /// Plays a preview through the main player, with the standard replacement
@@ -129,8 +138,7 @@ struct CompanionPreviewButton: View {
         WithPerceptionTracking {
             let isPlaying = player.currentSong?.id == song.id && player.isPlaying
             Button {
-                guard let index = list.songs.firstIndex(where: { $0.id == song.id }) else { return }
-                player.playCompanionPreviews(list.songs, startingAt: index, sourceName: list.sourceName)
+                list.play(song, with: player)
             } label: {
                 ZStack {
                     if isPlaying, player.isBuffering {
@@ -178,13 +186,11 @@ struct CompanionPreviewBadge: View {
     }
 }
 
-/// How many plugin updates wait, as a count in a capsule. Nothing while
-/// there are none.
-struct CompanionUpdateBadge: View {
+/// A count in a capsule, such as the plugin updates that wait. Nothing
+/// while it is zero.
+struct CompanionCountBadge: View {
     let count: Int
     var isSmall = false
-
-    @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
@@ -197,16 +203,32 @@ struct CompanionUpdateBadge: View {
                     .frame(minWidth: isSmall ? 18 : 22)
                     .background(Color.accentColor, in: Capsule())
                     .fixedSize()
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(t("companion.plugins.updatesFound", count: count))
             }
         }
     }
 }
 
+/// How many plugin updates wait, as a count in a capsule. Nothing while
+/// there are none.
+struct CompanionUpdateBadge: View {
+    let count: Int
+    var isSmall = false
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            CompanionCountBadge(count: count, isSmall: isSmall)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(t("companion.plugins.updatesFound", count: count))
+        }
+    }
+}
+
 /// The Companion Server row of the app's settings: it opens Discovery's
-/// Settings page, where the server is set up and managed, with how many
-/// plugin updates wait.
+/// Settings page, where the server is managed, with how many plugin updates
+/// wait; without a server, Discovery itself, which is then the form that
+/// connects one.
 struct CompanionSettingsRow: View {
     @Environment(CompanionStore.self) private var companion
     @Environment(Router.self) private var router
@@ -215,7 +237,7 @@ struct CompanionSettingsRow: View {
     var body: some View {
         WithPerceptionTracking {
             Button {
-                router.openCompanion(.settings)
+                router.openCompanion(companion.isConfigured ? .settings : .discover)
             } label: {
                 HStack(spacing: 8) {
                     Label {
@@ -238,8 +260,9 @@ struct CompanionSettingsRow: View {
     }
 }
 
-/// Shown in place of Discovery's Search, Runs and Files while the server is
-/// being checked or cannot be reached. Its settings are one page away.
+/// Shown in place of Discovery's browse and search, Runs and Files while the
+/// server is being checked or cannot be reached. Its settings are one page
+/// away.
 struct CompanionUnavailableView: View {
     @Environment(CompanionStore.self) private var companion
     @Environment(Router.self) private var router
@@ -253,7 +276,7 @@ struct CompanionUnavailableView: View {
                     title: t("companion.notConfigured.title"), systemImage: CompanionSymbols.discovery,
                     description: t("companion.notConfigured.description")
                 ) {
-                    Button(t("companion.notConfigured.action")) { router.companionPage = .settings }
+                    Button(t("companion.notConfigured.action")) { router.openCompanion(.discover) }
                         .appGlassButtonStyle(prominent: true)
                 }
             case .checking:
@@ -266,7 +289,7 @@ struct CompanionUnavailableView: View {
                     HStack {
                         Button(t("native.generic.retry")) { Task { await companion.refresh() } }
                             .appGlassButtonStyle(prominent: true)
-                        Button(t("companion.notConfigured.action")) { router.companionPage = .settings }
+                        Button(t("companion.notConfigured.action")) { router.openCompanion(.settings) }
                             .appGlassButtonStyle()
                     }
                 }
