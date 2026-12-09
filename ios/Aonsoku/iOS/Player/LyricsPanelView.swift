@@ -343,6 +343,8 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     private var tracker = LyricsFooterTracker()
     private var isInBackground = UIApplication.shared.applicationState == .background
     private var observers: [NSObjectProtocol] = []
+    /// The line under the pointer or the Apple Pencil, which shows the box.
+    private weak var hoveredLine: LyricLineView?
 
     var onControlsHidden: ((Bool) -> Void)?
 
@@ -351,7 +353,11 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     }
 
     var isActive = false {
-        didSet { if isActive != oldValue { updateRunning() } }
+        didSet {
+            guard isActive != oldValue else { return }
+            updateRunning()
+            if !isActive { setHoveredLine(nil) }
+        }
     }
 
     init(context: AppContext, lyrics: SongLyrics, showsTranslation: Bool) {
@@ -392,6 +398,16 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         credit.numberOfLines = 0
         canvas.addSubview(credit)
         fade.apply(to: self)
+        if AppDevice.isPad {
+            // The pointer and, from iPadOS 16.1, the Apple Pencil hover.
+            let hover = UIHoverGestureRecognizer(target: self, action: #selector(hoverChanged(_:)))
+            hover.allowedTouchTypes = [
+                NSNumber(value: UITouch.TouchType.indirectPointer.rawValue),
+                NSNumber(value: UITouch.TouchType.pencil.rawValue),
+            ]
+            hover.cancelsTouchesInView = false
+            addGestureRecognizer(hover)
+        }
 
         link = makeLink()
         let center = NotificationCenter.default
@@ -428,6 +444,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         if window == nil {
             link?.invalidate()
             link = nil
+            setHoveredLine(nil)
         } else if link == nil {
             // Back in a window: follow again.
             link = makeLink()
@@ -550,8 +567,28 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if let hidden = tracker.scrolled(scrollView, isActive: isActive) { onControlsHidden?(hidden) }
+        // The lines move away from a pointer that stays put.
+        setHoveredLine(nil)
         // A layout pass may have made room for an offset the engine asked for.
         follower.applyPendingOffset()
+    }
+
+    // MARK: Hover
+
+    /// The web player's box behind the line under the pointer: it follows
+    /// the pointer and the Apple Pencil, and goes when they leave or the
+    /// lyrics scroll, until the next move.
+    @objc private func hoverChanged(_ gesture: UIHoverGestureRecognizer) {
+        let hovers = (gesture.state == .began || gesture.state == .changed) && isActive
+        // A line's labels and box take no touches: the hit is the line.
+        setHoveredLine(hovers ? scroll.hitTest(gesture.location(in: scroll), with: nil) as? LyricLineView : nil)
+    }
+
+    private func setHoveredLine(_ line: LyricLineView?) {
+        guard line !== hoveredLine else { return }
+        hoveredLine?.isHovered = false
+        hoveredLine = line
+        line?.isHovered = true
     }
 
     // MARK: Seeking
@@ -575,11 +612,17 @@ private final class LyricsScrollView: UIScrollView {
 /// One line: the romanization above the original above the translation, as
 /// the web player stacks them. Emphasis belongs to the original alone. The
 /// labels sit in a SwiftUI host whose gaussian blur is the line's blur, the
-/// only per-view blur iOS offers.
+/// only per-view blur iOS offers. Under the pointer or the Apple Pencil, the
+/// web's hover box fills the padded line behind the host, outside its blur
+/// and press dimming.
 private final class LyricLineView: UIControl {
     private let host = UIView()
     private let blur: UIHostingController<LyricBlurView>
     private var blurRadius: CGFloat = 0
+    /// Made the first time the line is hovered.
+    private var box: UIView?
+    private var boxCorner: CGFloat = 0
+    private var boxState = LyricsHoverBox.State.hidden
     private let romanization = UILabel()
     private let original = UILabel()
     private let translation = UILabel()
@@ -631,13 +674,27 @@ private final class LyricLineView: UIControl {
     private var pressedAt: CFTimeInterval = 0
     private var isEndingTouch = false
     private var pressRelease: DispatchWorkItem?
+    /// The press comes from a pointer's button, not a finger or the Pencil.
+    private var pressIsPointer = false
+    private var isPointerPressed = false
+
+    /// The pointer or the Apple Pencil hovers over the line.
+    var isHovered = false {
+        didSet { if isHovered != oldValue { updateBox() } }
+    }
 
     /// Pressed, the whole line (its romanization, original and translation,
     /// blur included) dims to 0.6 at once, as the SwiftUI player's
-    /// touch-feedback button did. A drag that scrolls, or the finger leaving,
-    /// cancels the press at once and does not seek.
+    /// touch-feedback button did; a pointer's click lightens the hover box
+    /// instead, as the web's `:active`. A drag that scrolls, or the finger
+    /// leaving, cancels the press at once and does not seek.
     override var isHighlighted: Bool {
         didSet { if isHighlighted != oldValue { pressChanged() } }
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        pressIsPointer = touches.first?.type == .indirectPointer
+        super.touchesBegan(touches, with: event)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -648,7 +705,10 @@ private final class LyricLineView: UIControl {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { isHighlighted = false }
+        if window == nil {
+            isHighlighted = false
+            isHovered = false
+        }
     }
 
     private func pressChanged() {
@@ -676,7 +736,45 @@ private final class LyricLineView: UIControl {
     }
 
     private func setPressed(_ pressed: Bool) {
-        UIView.performWithoutAnimation { alpha = pressed ? 0.6 : 1 }
+        let byPointer = pressed && pressIsPointer
+        // The host holds everything the line draws but the box.
+        UIView.performWithoutAnimation { blur.view.alpha = pressed && !byPointer ? 0.6 : 1 }
+        if byPointer != isPointerPressed {
+            isPointerPressed = byPointer
+            updateBox()
+        }
+    }
+
+    /// Fades the box to the hover or press white over 0.25s, as the web's
+    /// `background-color` transition, from whatever shows now.
+    private func updateBox() {
+        let state: LyricsHoverBox.State = isPointerPressed ? .pressed : isHovered ? .hovered : .hidden
+        guard state != boxState else { return }
+        boxState = state
+        let box = box ?? makeBox()
+        let color = UIColor(white: 1, alpha: LyricsHoverBox.alpha(state))
+        let shown = box.layer.presentation()?.backgroundColor ?? box.layer.backgroundColor
+        UIView.performWithoutAnimation { box.backgroundColor = color }
+        box.layer.removeAnimation(forKey: "hover")
+        guard window != nil else { return }
+        let fade = CABasicAnimation(keyPath: "backgroundColor")
+        fade.fromValue = shown
+        fade.toValue = color.cgColor
+        fade.duration = LyricsHoverBox.fadeDuration
+        let curve = LyricsHoverBox.fadeCurve
+        fade.timingFunction = CAMediaTimingFunction(controlPoints: curve.x1, curve.y1, curve.x2, curve.y2)
+        box.layer.add(fade, forKey: "hover")
+    }
+
+    private func makeBox() -> UIView {
+        let box = UIView(frame: bounds)
+        box.isUserInteractionEnabled = false
+        box.backgroundColor = UIColor(white: 1, alpha: 0)
+        box.layer.cornerRadius = boxCorner
+        box.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        insertSubview(box, at: 0)
+        self.box = box
+        return box
     }
 
     override func accessibilityActivate() -> Bool {
@@ -713,6 +811,11 @@ private final class LyricLineView: UIControl {
         size = CGSize(width: width, height: y + metrics.vertical)
         bounds = CGRect(origin: .zero, size: size)
         blur.view.frame = bounds
+        boxCorner = LyricsHoverBox.cornerRadius(base: metrics.base)
+        if let box {
+            box.frame = bounds
+            box.layer.cornerRadius = boxCorner
+        }
         updateBlur(animated: false)
         center = CGPoint(x: 0, y: top + size.height / 2)
         return size.height

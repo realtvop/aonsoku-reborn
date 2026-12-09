@@ -145,6 +145,12 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
   the compact and wide layouts; the artist line under the title on the
   cover, lyrics and queue pages; a tap on a synced line seeks there and a
   drag starting on a line scrolls.
+- iPad lyrics hover: the trackpad or mouse pointer and Apple Pencil hover
+  light a rounded box behind the synced line under them, fading in and out,
+  riding the line's springs and never blurred; a pointer click lightens it
+  and seeks without dimming the text, a finger still dims the line to 0.6;
+  it goes on leaving, scrolling and closing the player; plain lyrics have
+  none.
 - Queue: opening on the current track, 44pt snapping in and out of
   history, moves and swipe deletion, the cover following the row and
   clipped to the list, the wide queue's pinned header and magnetic row.
