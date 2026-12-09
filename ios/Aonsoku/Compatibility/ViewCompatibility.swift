@@ -217,9 +217,7 @@ private struct AppChangeObserver<Value: Equatable>: ViewModifier {
     }
 }
 
-enum AppFeedback {
-    case selection, lightImpact, success, error
-
+extension AppFeedback {
     @available(iOS 17, *)
     var sensory: SensoryFeedback {
         switch self {
@@ -228,25 +226,6 @@ enum AppFeedback {
         case .success: .success
         case .error: .error
         }
-    }
-
-    @MainActor func play() {
-        #if canImport(UIKit)
-        switch self {
-        case .selection: UISelectionFeedbackGenerator().selectionChanged()
-        case .lightImpact: UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
-        case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
-        }
-        #else
-        // The trackpad's Taptic Engine; other pointing devices ignore it.
-        let pattern: NSHapticFeedbackManager.FeedbackPattern = switch self {
-        case .selection: .alignment
-        case .lightImpact: .generic
-        case .success, .error: .levelChange
-        }
-        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .default)
-        #endif
     }
 }
 

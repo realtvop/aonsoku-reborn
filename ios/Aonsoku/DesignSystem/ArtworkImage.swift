@@ -181,8 +181,7 @@ struct ArtworkReader<Content: View>: View {
     private var currentImage: PlatformImage? {
         guard let key, let id else { return nil }
         if let loaded, loaded.key == key { return loaded.image }
-        return app.artwork.cachedImage(for: id, size: size)
-            ?? app.artwork.previewImage(for: id, size: size)
+        return ArtworkLoader(artwork: app.artwork).cachedImage(id: id, size: size)
     }
 
     private func load() async {

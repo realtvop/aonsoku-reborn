@@ -11,8 +11,8 @@ over (see "Not carried over").
 - **Always shippable.** Every commit builds both targets
   (`Aonsoku`, `AonsokuMac`) and the app keeps working. A page not yet
   rewritten is shown by a hosting controller of its existing SwiftUI view
-  (`HostedPage` on iOS, `MacHostedPage` on the Mac) until its own commit
-  replaces it.
+  (`hostedPage(_:context:)`: `HostedPage` on iOS, `MacHostedPage` on the
+  Mac) until its own commit replaces it.
 - **Atomic commits.** One step (a shell, a screen, a component family) per
   commit, `<type>(ios|mac): …`, pushed right away.
 - **Services untouched.** `AonsokuKit` keeps its stores and services; only
@@ -37,7 +37,10 @@ over (see "Not carried over").
 - **Observation.** UI code reads stores inside `observe { [weak self] in … }`
   (`Shared/Observation/`), which re-runs on the main actor when a
   `@Perceptible` property it read changes, and stops when its token is
-  released. No polling, no Combine over stores.
+  cancelled or released; inside an `NSObject` the token lives as long as
+  the object. Start observers outside another observer's closure, which
+  would track their reads too. One-off reads in actions that may run during
+  a SwiftUI update go through `peek {}`. No polling, no Combine over stores.
 - **Context.** View controllers take an `AppContext` (the `AppModel` and the
   `Router`, with accessors for every store and the `Localizer`) in their
   initializer instead of reading the SwiftUI environment.
@@ -45,9 +48,16 @@ over (see "Not carried over").
   sidebar section, presented layers). Each stack's controller follows its
   path and reports user pops (back button, swipe, menu) back to the router
   through `UINavigationControllerDelegate` / the Mac stack controller.
-- **Theme.** Theme tokens resolve to dynamic `UIColor`/`NSColor` that follow
-  the selected light/dark theme and the window's appearance; theme changes
-  propagate without each view re-reading settings.
+- **Theme.** Theme tokens resolve to dynamic `UIColor`/`NSColor`
+  (`.theme(_:)`) that follow the selected light/dark theme and the window's
+  appearance; theme changes propagate without each view re-reading
+  settings. `ThemeRuntime` follows the settings and keeps the windows given
+  to `apply(to:)` on the theme: on iOS 17+ through the `ThemeTrait` trait
+  override, on iOS 16 by switching the window's style and back, on the Mac
+  by redrawing every view. Colors kept in layers are resolved again in
+  `registerForTraitChanges(ThemeRuntime.colorTraits)` /
+  `traitCollectionDidChange(_:)` on iOS and `updateLayer()` /
+  `viewDidChangeEffectiveAppearance()` on the Mac.
 - **Platform split.** iOS and Mac screens are separate UIKit and AppKit
   implementations over the same view models; the "screens never branch on
   platform" rule becomes "view models never import UIKit or AppKit".
@@ -59,7 +69,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | # | Step | iOS (UIKit) | Mac (AppKit) |
 |---|---|---|---|
 | 0 | Plan (this document) | ☑ | ☑ |
-| 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☐ | ☐ |
+| 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
 | 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☐ | ☐ |
 | 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☐ | ☐ |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☐ |
