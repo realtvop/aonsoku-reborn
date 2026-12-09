@@ -53,6 +53,30 @@ describe("search ranking", () => {
     ]);
   });
 
+  test("no provider fills the top while another has matches", () => {
+    // Every YouTube result matches better than Apple Music's.
+    const youtube = wrap(
+      item("Lemon", "Kenshi Yonezu"),
+      item("Lemon (cover)", "Kenshi Yonezu"),
+      item("Lemon live", "Kenshi Yonezu"),
+      item("Lemon piano", "Kenshi Yonezu"),
+    );
+    const apple = wrap(item("Lemon Tree"), item("Lemonade"));
+    expect(titles(rankResults("lemon kenshi", [youtube, apple]))).toEqual([
+      "Lemon",
+      "Lemon (cover)",
+      "Lemon Tree",
+      "Lemon live",
+      "Lemon piano",
+      "Lemonade",
+    ]);
+    // Results that match nothing still wait for the ones that do.
+    const other = wrap(item("Unrelated"));
+    expect(titles(rankResults("lemon kenshi", [youtube, other])).at(-1)).toBe(
+      "Unrelated",
+    );
+  });
+
   test("takes turns on a link or when nothing matches", () => {
     const a = wrap(item("a1"), item("a2"));
     const b = wrap(item("b1"));

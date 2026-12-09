@@ -5,8 +5,10 @@ import type { SearchItem } from "../providers/types";
  * Search results from several providers in one list. Each provider already
  * sorts its own answer by relevance, so that order is kept; the lists are
  * merged by how well each one's next result matches the query, so the best
- * matches lead whichever provider they come from. A link or a query that
- * matches nothing keeps the providers in turn.
+ * matches lead whichever provider they come from, and no provider takes
+ * more than two places in a row while another still has a match, so every
+ * provider shows near the top. A link or a query that matches nothing keeps
+ * the providers in turn.
  */
 
 // Traditional Chinese (Taiwan and Hong Kong forms) as Simplified, so a
@@ -50,12 +52,17 @@ export function matchScore(query: string, item: SearchItem): number {
   return Math.min(score, 0.95);
 }
 
+/** Places one provider may take in a row while another has a match. */
+const MAX_RUN = 2;
+
 const isLink = (query: string) => /^[a-z][a-z0-9+.-]*:\/\//i.test(query);
 
 /**
  * Merges each provider's results, taking at each step the next result that
  * matches the query best; on a tie the providers take turns, starting with
- * the first listed. Each provider's own order is never changed.
+ * the first listed. After `MAX_RUN` places in a row from one provider, the
+ * best next result of another that matches at all comes first. Each
+ * provider's own order is never changed.
  */
 export function rankResults<T extends { item: SearchItem }>(
   query: string,
@@ -70,18 +77,31 @@ export function rankResults<T extends { item: SearchItem }>(
   const heads = scored.map(() => 0);
   const merged: T[] = [];
   let turn = 0;
-  for (;;) {
+  let last = -1;
+  let run = 0;
+  // The provider whose next result matches best, skipping `skip`; equal
+  // scores (a link, or nothing matching) take the providers in turn.
+  const pick = (skip: number) => {
     let best = -1;
-    // Equal scores (a link, or nothing matching) take the providers in turn.
     for (let step = 0; step < scored.length; step++) {
       const index = (turn + step) % scored.length;
       const next = scored[index][heads[index]];
-      if (!next) continue;
+      if (!next || index === skip) continue;
       if (best === -1 || next.score > scored[best][heads[best]].score) {
         best = index;
       }
     }
+    return best;
+  };
+  for (;;) {
+    let best = pick(-1);
     if (best === -1) return merged;
+    if (best === last && run >= MAX_RUN) {
+      const other = pick(best);
+      if (other !== -1 && scored[other][heads[other]].score > 0) best = other;
+    }
+    run = best === last ? run + 1 : 1;
+    last = best;
     merged.push(scored[best][heads[best]].entry);
     heads[best]++;
     turn = (best + 1) % scored.length;
