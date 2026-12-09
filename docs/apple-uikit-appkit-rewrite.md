@@ -72,7 +72,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
 | 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☑ |
 | 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ |
-| 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☐ |
+| 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☑ |
 | 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
 | 5b | Library: songs, albums, artists, genres, playlists, radios, downloads | ☐ | ☐ |
 | 5c | Details: album, playlist (+ editor, add to playlist), artist; artwork zoom on iOS | ☐ | ☐ |
@@ -104,7 +104,7 @@ Phases 2–3 are compiled, not run. Try on a device or simulator:
 
 ## Check by hand (Mac)
 
-Phases 2–3 are compiled, not run. Try on a Mac:
+Phases 2–4 are compiled, not run. Try on a Mac:
 
 - Launch order, sign-in with the language menu in the toolbar, the
   account-switch alert (keep, erase, cancel, coming back after an error),
@@ -119,7 +119,11 @@ Phases 2–3 are compiled, not run. Try on a Mac:
   buttons of sheets and panels.
 - Settings (⌘,): tabs and their visibility signed out, the last tab coming
   back, pages opening a pane (Cache Manager); About; Native Player Debug.
-- Toasts above the window in front and its sheets.
+- Toasts at the bottom of the window in front: above the player bar over the
+  detail column, following the window, the sidebar and the bar; above the
+  open player's controls; 16 points above the bottom of a sheet, Settings and
+  the sign-in window; sliding in from below and leaving downward, fading under
+  Reduce Motion.
 - Sidebar: rows and their gray selection, clicking the selected row returns
   to its root, Library reorder by dragging and Edit/Done hiding, a hidden
   selected category leaving, Discovery coming and going with its server,
@@ -134,6 +138,30 @@ Phases 2–3 are compiled, not run. Try on a Mac:
   bar and the pages under the rest, drops on the sidebar, Now Playing open
   and close (chevron, Esc, ⌃⌘I), the keyboard returning to the covered page,
   auto-open on play, global sheets and alerts.
+- Player bar: glass on macOS 26 and the material on 15; buttons dropping as the
+  column narrows; the mode dots; marquees; Favorite, More (sleep timer),
+  Lyrics, Queue and Devices; the progress line turning into a scrubber on
+  hover (times, seek on release, the song blurring away) and the expansion
+  icon over the cover; swiping songs; a Companion preview's badge and missing
+  library actions; nothing loaded (transport disabled).
+- Now Playing: the slide up with the bar receding and back down, the Reduce
+  Motion crossfade, interrupting either; the one cover moving between the bar,
+  the cover, the header and the wide column, shrinking while paused; the
+  background color following covers and the intensity setting; compact and
+  wide (≥900pt landscape) layouts and switching between them while open; page
+  reveals and the wide column's slide; the saved landscape page on the first
+  opening; the remote and sleep-timer capsules; scrubber with the quality
+  badge, transport, volume, AirPlay, Devices; closing when playback ends and
+  the cover page for radio; VoiceOver seeing only the player while it is open.
+- Lyrics: synced lines on their springs, click to seek, scrolling away and
+  coming back, the footer giving way in a narrow window, plain lyrics, the
+  lyrics settings, translations; the display link stopping while hidden.
+- Queue: history, user queue and source with Clear; opening at what plays
+  next and following songs unless scrolled or selected; double-click and
+  Return, Delete, drag within a section, the menus for one and several rows;
+  the playing song and mode buttons above it in a narrow window; queue
+  changes while a menu or a drag is open.
+- Sleep timer from More, the full player's capsule and the Playback menu.
 
 ## Not carried over
 
