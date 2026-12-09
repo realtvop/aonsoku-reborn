@@ -24,6 +24,7 @@ struct CompanionFilesView: View {
     @State private var target = ""
     @State private var deleting: CompanionLibraryEntry?
     @State private var isScanning = false
+    @FocusState private var isFilterFocused: Bool
 
     @Environment(CompanionStore.self) private var companion
     @Environment(ToastCenter.self) private var toasts
@@ -43,6 +44,7 @@ struct CompanionFilesView: View {
                     }
                 }
                 .listRowSeparator(.hidden)
+                .themedRow(plain: true)
                 let previews = previewList
                 ForEach(entries, id: \.path) { entry in
                     WithPerceptionTracking { row(entry, previews: previews) }
@@ -113,10 +115,14 @@ struct CompanionFilesView: View {
     }
 
     private var filterField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "line.3.horizontal.decrease").themeForeground(.mutedForeground)
+        // The full-width search bar's glass capsule, in the list's row.
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.body.weight(.medium))
+                .themeForeground(.mutedForeground)
             TextField(t("companion.files.search"), text: $folder.draft)
                 .textFieldStyle(.plain)
+                .focused($isFilterFocused)
                 .appAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -132,9 +138,12 @@ struct CompanionFilesView: View {
                 .accessibilityLabel(t("generic.cancel"))
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.capsule)
+        .onTapGesture { isFilterFocused = true }
+        .appInteractiveGlass(in: .capsule)
     }
 
     @ViewBuilder
