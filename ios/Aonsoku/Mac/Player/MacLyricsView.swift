@@ -563,6 +563,10 @@ final class MacSyncedLyricsView: NSView {
     override func layout() {
         super.layout()
         fadeView.frame = bounds
+        // A parent lays out before its subviews: size the scroll view now,
+        // or the first layout measures an empty viewport and nothing lays
+        // the lines out until the next resize.
+        fadeView.layoutSubtreeIfNeeded()
         remeasure(force: false)
     }
 
@@ -1026,6 +1030,8 @@ final class MacPlainLyricsView: NSView {
     override func layout() {
         super.layout()
         fadeView.frame = bounds
+        // Sizes the scroll view before reading its width (see the synced view).
+        fadeView.layoutSubtreeIfNeeded()
         let width = scrollView.contentView.bounds.width
         if textView.frame.width != width {
             textView.setFrameSize(NSSize(width: width, height: textView.frame.height))
