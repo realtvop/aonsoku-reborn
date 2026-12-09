@@ -694,8 +694,12 @@ geometry. Keep original text semibold to preserve wrapping. A line's labels
 sit in a small `UIHostingController` whose SwiftUI `.blur` is the line's
 blur (easing over 0.2s), since iOS has no other public per-view gaussian
 blur; never draw them as a layer shadow of offscreen text, which Core
-Animation does not render once the text is clipped. Plain lyrics scroll and
-select in a text view. The playback column above the panels passes touches
+Animation does not render once the text is clipped. Each line is a bare
+`UIControl` that seeks on `.touchUpInside` (only `UIButton` and other system
+controls send `.primaryActionTriggered`) and dims to 0.6 while pressed; the
+scroll view cancels a line's touch as soon as a drag starts, so a drag
+from a line still scrolls. Plain lyrics scroll and select in a text view
+and do not seek. The playback column above the panels passes touches
 through, so the lyrics and the queue scroll and take taps under it.
 
 On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt

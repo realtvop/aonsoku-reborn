@@ -143,7 +143,8 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
   31.2pt/40pt sizes, the footer collapsing on scroll down, background and
   foreground; synced lines visible and blurred away from the current one in
   the compact and wide layouts; the artist line under the title on the
-  cover, lyrics and queue pages.
+  cover, lyrics and queue pages; a tap on a synced line seeks there and a
+  drag starting on a line scrolls.
 - Queue: opening on the current track, 44pt snapping in and out of
   history, moves and swipe deletion, the cover following the row and
   clipped to the list, the wide queue's pinned header and magnetic row.

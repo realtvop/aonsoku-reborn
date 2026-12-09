@@ -330,7 +330,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     private let context: AppContext
     private let lyrics: SongLyrics
     private let showsTranslation: Bool
-    private let scroll = UIScrollView()
+    private let scroll = LyricsScrollView()
     private let canvas = UIView()
     private let fade = EdgeFadeMask()
     private var lines: [LyricLineView] = []
@@ -380,7 +380,8 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         scroll.addSubview(canvas)
         for (index, line) in lyrics.lines.enumerated() {
             let view = LyricLineView(line: line, showsTranslation: showsTranslation)
-            view.addAction(UIAction { [weak self] _ in self?.seek(to: index) }, for: .primaryActionTriggered)
+            // A bare control never sends `.primaryActionTriggered`: a tap ends inside.
+            view.addAction(UIAction { [weak self] _ in self?.seek(to: index) }, for: .touchUpInside)
             canvas.addSubview(view)
             lines.append(view)
         }
@@ -565,6 +566,12 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     }
 }
 
+/// The synced lyrics' scroll view: a drag that starts on a line scrolls even
+/// after the line took the touch, as a SwiftUI button in a scroll view does.
+private final class LyricsScrollView: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
+}
+
 /// One line: the romanization above the original above the translation, as
 /// the web player stacks them. Emphasis belongs to the original alone. The
 /// labels sit in a SwiftUI host whose gaussian blur is the line's blur, the
@@ -620,6 +627,11 @@ private final class LyricLineView: UIControl {
 
     override var isHighlighted: Bool {
         didSet { host.alpha = isHighlighted ? 0.6 : 1 }
+    }
+
+    override func accessibilityActivate() -> Bool {
+        sendActions(for: .touchUpInside)
+        return true
     }
 
     /// Lays the text out at `width` and returns the line's height, padding
