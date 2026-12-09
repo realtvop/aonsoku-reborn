@@ -81,6 +81,8 @@ struct MacTopBarActions: Identifiable {
 struct MacTopBarFilter {
     var text: Binding<String>
     var prompt: String
+    /// What Return does, for a field that searches on it.
+    var onSubmit: (() -> Void)?
 }
 
 extension EnvironmentValues {
@@ -176,12 +178,13 @@ struct MacPageToolbar<Items: View>: ViewModifier {
 struct MacFilterField: ViewModifier {
     @Binding var text: String
     let prompt: String
+    var onSubmit: (() -> Void)?
 
     @Environment(\.macTopBar) private var topBar
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        let filter = MacTopBarFilter(text: $text, prompt: prompt)
+        let filter = MacTopBarFilter(text: $text, prompt: prompt, onSubmit: onSubmit)
         return content.background {
             MacTopBarPublisher(topBar: topBar, id: id) { topBar, _ in
                 topBar.filter = filter

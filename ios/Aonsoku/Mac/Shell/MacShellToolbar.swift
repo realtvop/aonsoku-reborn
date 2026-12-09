@@ -16,7 +16,7 @@ final class MacShellState {
 /// Back while the section has a previous page, the page's inline title,
 /// and at the trailing end the page's actions and its filter field. The
 /// page's items step aside while Now Playing covers it.
-final class MacShellToolbar: NSObject, NSToolbarDelegate {
+final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate {
     private enum ID {
         static let windowControls = NSToolbarItem.Identifier("github.realtvop.aonsoku.windowControls")
         static let closeNowPlaying = NSToolbarItem.Identifier("github.realtvop.aonsoku.closeNowPlaying")
@@ -41,6 +41,7 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate {
     private var actionsItem: NSToolbarItem?
     private var filterItem: NSSearchToolbarItem?
     private var filter: MacTopBarFilter?
+    private var filterFocusRequests = 0
     private var titleIsVisible: Bool?
     private let windowControls = MacFullScreenWindowControls()
 
@@ -77,6 +78,14 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate {
                 filter: topBar?.filter
             )
             self.retitle(t)
+        }
+        filterFocusRequests = peek { router.filterFocusRequests }
+        observe { [weak self] in
+            let requests = router.filterFocusRequests
+            guard let self, requests != self.filterFocusRequests else { return }
+            self.filterFocusRequests = requests
+            // After Now Playing, which Find closes, gives the field back.
+            DispatchQueue.main.async { [weak self] in self?.focusFilter() }
         }
     }
 
@@ -187,6 +196,7 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate {
             search.searchField.sendsSearchStringImmediately = true
             search.searchField.target = self
             search.searchField.action = #selector(filterChanged(_:))
+            search.searchField.delegate = self
             filterItem = search
             item = search
         default:
@@ -242,6 +252,20 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate {
     @objc private func filterChanged(_ sender: NSSearchField) {
         guard let filter, filter.text.wrappedValue != sender.stringValue else { return }
         filter.text.wrappedValue = sender.stringValue
+    }
+
+    /// Return in a field that searches on it.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard selector == #selector(NSResponder.insertNewline(_:)), let onSubmit = filter?.onSubmit else {
+            return false
+        }
+        onSubmit()
+        return true
+    }
+
+    private func focusFilter() {
+        guard let filterItem, filter != nil, !filterItem.isHidden else { return }
+        filterItem.beginSearchInteraction()
     }
 }
 

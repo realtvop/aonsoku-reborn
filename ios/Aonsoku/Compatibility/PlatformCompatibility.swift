@@ -379,14 +379,18 @@ extension View {
     /// A field that narrows what the page lists: a navigation drawer that
     /// collapses on scroll, a full-width field pinned in a regular-width iPad
     /// window, or a capsule at the trailing end of the Mac window's top bar.
-    /// Apply it outside the page's toolbar so actions leave room for the field.
+    /// `onSubmit` runs on Return, for a field that searches rather than
+    /// filters as it is typed in. Apply it outside the page's toolbar so
+    /// actions leave room for the field.
     @ViewBuilder
-    func appFilterField(_ isEnabled: Bool = true, text: Binding<String>, prompt: String) -> some View {
+    func appFilterField(
+        _ isEnabled: Bool = true, text: Binding<String>, prompt: String, onSubmit: (() -> Void)? = nil
+    ) -> some View {
         if isEnabled {
             #if os(macOS)
-            modifier(MacFilterField(text: text, prompt: prompt))
+            modifier(MacFilterField(text: text, prompt: prompt, onSubmit: onSubmit))
             #else
-            modifier(FilterField(text: text, prompt: prompt))
+            modifier(FilterField(text: text, prompt: prompt, onSubmit: onSubmit))
             #endif
         } else {
             self
@@ -398,6 +402,7 @@ extension View {
 private struct FilterField: ViewModifier {
     @Binding var text: String
     let prompt: String
+    let onSubmit: (() -> Void)?
 
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
@@ -407,14 +412,16 @@ private struct FilterField: ViewModifier {
                 content
                     .scrollDismissesKeyboard(.immediately)
                     .appPinnedTopBar {
-                        FullWidthSearchBar(text: $text, prompt: prompt)
+                        FullWidthSearchBar(text: $text, prompt: prompt, onSubmit: onSubmit ?? {})
                     }
             } else {
-                content.searchable(
-                    text: $text,
-                    placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: Text(prompt)
-                )
+                content
+                    .searchable(
+                        text: $text,
+                        placement: .navigationBarDrawer(displayMode: .automatic),
+                        prompt: Text(prompt)
+                    )
+                    .onSubmit(of: .search) { onSubmit?() }
             }
         }
     }
@@ -794,6 +801,16 @@ extension View {
     func appShelfPaging() -> some View {
         #if os(macOS)
         modifier(ShelfPaging())
+        #else
+        self
+        #endif
+    }
+
+    /// The pointing hand over a link in text, such as a See All title
+    /// (macOS). An iPad pointer takes the link's hover effect instead.
+    func appLinkPointer() -> some View {
+        #if os(macOS)
+        pointerStyle(.link)
         #else
         self
         #endif
