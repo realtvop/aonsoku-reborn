@@ -169,6 +169,11 @@
 			path = Mac;
 			sourceTree = "<group>";
 		};
+		4E5A00000000000000001307 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		4E5A00000000000000002301 /* AonsokuWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -245,6 +250,7 @@
 				4E5A00000000000000001304 /* Features */,
 				4E5A00000000000000001306 /* Mac */,
 				4E5A00000000000000001305 /* Resources */,
+				4E5A00000000000000001307 /* Shared */,
 			);
 			path = Aonsoku;
 			sourceTree = "<group>";
@@ -272,6 +278,7 @@
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
 				4E5A00000000000000001305 /* Resources */,
+				4E5A00000000000000001307 /* Shared */,
 				4E5A00000000000000002302 /* AonsokuWidgetShared */,
 			);
 			name = Aonsoku;
@@ -303,6 +310,7 @@
 				4E5A00000000000000001304 /* Features */,
 				4E5A00000000000000001305 /* Resources */,
 				4E5A00000000000000001306 /* Mac */,
+				4E5A00000000000000001307 /* Shared */,
 			);
 			name = AonsokuMac;
 			packageProductDependencies = (
