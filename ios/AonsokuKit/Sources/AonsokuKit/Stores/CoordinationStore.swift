@@ -114,6 +114,9 @@ public final class CoordinationStore: RemotePlaybackSource {
 
 
     @PerceptionIgnored private var songCache: [String: Song] = [:]
+    /// Song ids being fetched, so that a snapshot arriving meanwhile does not
+    /// ask for them again.
+    @PerceptionIgnored private var resolvingSongIds: Set<String> = []
     @PerceptionIgnored private var rebuildGeneration = 0
     @PerceptionIgnored private var observationGeneration = 0
 
@@ -158,6 +161,7 @@ public final class CoordinationStore: RemotePlaybackSource {
         coreInput = nil
         rebuildGeneration += 1
         songCache.removeAll()
+        resolvingSongIds.removeAll()
         state = CoordinationState()
         groups = DeviceGroups()
         handoffStatus = .idle
@@ -325,19 +329,36 @@ public final class CoordinationStore: RemotePlaybackSource {
         state = newState
         rebuildGeneration += 1
         let generation = rebuildGeneration
-        let ids = Set(newState.deviceSnapshots.values.map(\.snapshot.songId))
-            .union(newState.deviceSnapshots.values.flatMap(\.snapshot.contextQueue))
-            .union(newState.deviceSnapshots.values.flatMap(\.snapshot.userQueue))
         rebuildGroups(state: newState, generation: generation)
 
-        let unresolved = ids.filter { songCache[$0] == nil }
+        // What each device plays first, so that its card fills in at once,
+        // then the queues, which only the remote queue shows.
+        let snapshots = newState.deviceSnapshots.values
+        let current = Set(snapshots.map(\.snapshot.songId)).subtracting([""])
+        let queued = Set(snapshots.flatMap { $0.snapshot.contextQueue + $0.snapshot.userQueue })
+            .subtracting(current)
+        resolveSongs(current)
+        resolveSongs(queued)
+    }
+
+    /// Fetches the songs not known yet and rebuilds the groups from the
+    /// latest state. A fetch is kept whatever arrives meanwhile: snapshots
+    /// come every few seconds, and dropping the songs fetched for an older
+    /// one left the cards waiting until the snapshots paused.
+    private func resolveSongs(_ ids: Set<String>) {
+        let unresolved = ids.filter { songCache[$0] == nil && !resolvingSongIds.contains($0) }
         guard !unresolved.isEmpty else { return }
+        resolvingSongIds.formUnion(unresolved)
+        let session = observationGeneration
         Task { @MainActor [weak self] in
             guard let self else { return }
             let songs = (try? await repository.songs(ids: Array(unresolved))) ?? []
-            guard rebuildGeneration == generation else { return }
+            // Signed out or restarted meanwhile: these belong to another session.
+            guard observationGeneration == session else { return }
+            resolvingSongIds.subtract(unresolved)
+            guard !songs.isEmpty else { return }
             for song in songs { songCache[song.id] = song }
-            rebuildGroups(state: state, generation: generation)
+            rebuildGroups(state: state, generation: rebuildGeneration)
         }
     }
 

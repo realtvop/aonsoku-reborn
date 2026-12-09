@@ -60,7 +60,10 @@ local playback begins; fullscreen owns its own drawer while open.
   handoff protocol; the store executes remote commands and handoff
   transactions through the Playback RPCs and `PlayerStore`, and while it
   controls another device it owns the system media session and sends the
-  lock-screen commands there. The former native runtime
+  lock-screen commands there. Snapshots carry song ids only: the store
+  looks up each device's current song first and the queues after, from the
+  library and then the server a few requests at a time, and keeps what it
+  fetched even when newer snapshots arrive meanwhile. The former native runtime
   (`CoordinationService` and its HTTP/WebSocket clients) is gone; only
   `Coordination/LegacyCoordinationRegistration.swift` remains, to import an
   old registration into the core once.
