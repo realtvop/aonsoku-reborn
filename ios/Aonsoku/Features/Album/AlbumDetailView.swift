@@ -598,6 +598,7 @@ private struct AlbumBackButton: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
+                            NavigationSignposts.beginTransition("Pop")
                             // The page is on top of the selected tab's stack.
                             router.popPath(of: router.selectedTab, toDepth: router.currentPath.count - 1)
                             router.followPathsNow()

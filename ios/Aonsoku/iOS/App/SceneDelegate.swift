@@ -65,6 +65,7 @@ final class AppWindow: UIWindow {
     override func sendEvent(_ event: UIEvent) {
         if #available(iOS 18, *), event.type == .touches, let touches = event.allTouches {
             for touch in touches where touch.phase == .began || touch.phase == .ended {
+                NavigationSignposts.event(touch.phase == .began ? "Touch down" : "Touch up")
                 DetailZoomTransitions.shared.noteTouch(at: touch.location(in: self), in: self)
             }
         }

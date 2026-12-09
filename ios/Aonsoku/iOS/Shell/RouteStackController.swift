@@ -120,10 +120,12 @@ final class RouteStackController: UINavigationController, UINavigationController
         let animated = animated && viewIfLoaded?.window != nil
         let common = zip(current, path).prefix { $0 == $1 }.count
         if common == current.count, path.count == current.count + 1, let route = path.last {
-            push(makePage(for: route), animated: animated)
+            push(NavigationSignposts.measure("Make page") { makePage(for: route) }, animated: animated)
         } else if common == path.count {
             isFollowing = true
-            super.popToViewController(viewControllers[path.count], animated: animated)
+            NavigationSignposts.measure("Pop call") {
+                _ = super.popToViewController(viewControllers[path.count], animated: animated)
+            }
             isFollowing = false
         } else {
             let kept = Array(viewControllers.prefix(common + 1))
@@ -147,14 +149,17 @@ final class RouteStackController: UINavigationController, UINavigationController
     private func push(_ page: UIViewController, animated: Bool) {
         if #available(iOS 18, *) {
             // A link to an album or playlist zooms the page out of its artwork.
-            DetailZoomTransitions.shared.prepareZoom(for: page, pushedOnto: self, animated: animated)
+            NavigationSignposts.measure("Prepare zoom") {
+                DetailZoomTransitions.shared.prepareZoom(for: page, pushedOnto: self, animated: animated)
+            }
         }
-        super.pushViewController(page, animated: animated)
+        NavigationSignposts.measure("Push call") { super.pushViewController(page, animated: animated) }
     }
 
     // MARK: Pops the stack makes itself
 
     override func popViewController(animated: Bool) -> UIViewController? {
+        if !isFollowing { NavigationSignposts.beginTransition("Pop") }
         if !isFollowing, viewControllers.count > 1,
            shell?.stack(self, shouldTakeOverPopTo: viewControllers.count - 2) == true {
             return nil
@@ -186,6 +191,8 @@ final class RouteStackController: UINavigationController, UINavigationController
         if viewControllers.count < settledCount {
             shell?.stackDidStartPop(self)
         }
+        NavigationSignposts.event("Transition begins")
+        NavigationSignposts.markNextFrame("First frame")
         guard let coordinator = transitionCoordinator else { return }
         // A cancelled swipe back shows no page, and the stack stays.
         coordinator.animate(alongsideTransition: nil) { [weak self] context in
@@ -198,6 +205,7 @@ final class RouteStackController: UINavigationController, UINavigationController
     func navigationController(
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
+        NavigationSignposts.endTransition()
         let didPop = viewControllers.count < settledCount
         settledCount = viewControllers.count
         let shown = Set(viewControllers.map(ObjectIdentifier.init))

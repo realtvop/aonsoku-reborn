@@ -354,7 +354,8 @@ final class Router {
     /// Opens `route` on the selected tab or section, closing what is presented
     /// over it.
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
-        sheet = nil
+        // A sheet is not Equatable: writing nil again would wake its observers.
+        if sheet != nil { sheet = nil }
         isAccountPresented = false
         isNowPlayingPresented = false
         switch style {

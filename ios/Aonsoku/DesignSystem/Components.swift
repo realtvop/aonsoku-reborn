@@ -213,6 +213,7 @@ struct AppNavigationLink<Label: View>: View {
 
     private func open() {
         #if os(iOS)
+        NavigationSignposts.beginTransition("Push")
         DetailZoom.noteLinkPush(route)
         #endif
         router.navigate(to: route)

@@ -26,6 +26,11 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   cached pin metadata is shown before its server refresh. Other refreshes do not
   extend carousel expiry. Untimed snapshots/local seeds are adopted and persisted
   without an initial reroll. Erasing account data removes the Home snapshot too.
+  While Home shows it reloads Recently Played every two minutes. Coming back
+  to it (a page pushed over it closing) reloads a second later, after that
+  page has gone: only Recently Played within two minutes of its last full
+  reload, everything otherwise. Pins refresh when they change and on a full
+  reload, not on every return.
   `ios/Aonsoku/Compatibility` owns shared fallbacks for older-system materials,
   buttons, haptics and scroll observation. On iOS 16/17, scroll observation uses
   the existing UIScrollView's KVO and pan targets without replacing its delegate;
@@ -73,6 +78,12 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   turn: `Router.navigate(to:)` and that button call `followPathsNow()`,
   which has each registered shell (`addPathFollower`, the iOS main shell)
   update its stacks at once instead of waiting for its `observe {}` run.
+  Debug builds time each push and pop with signposts in Instruments' Points
+  of Interest (`NavigationSignposts`, subsystem `github.realtvop.aonsoku`):
+  the touch, the Push or Pop interval from the tap to the shown page, the
+  shell's updates (from the tap and from its observers), making the page,
+  preparing the zoom, the push or pop call, the page's layout for the zoom,
+  the zoom's source lookup, the transition beginning and its first frame.
   ThemeColor tokens resolve through environment-reading foreground/fill/background
   modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`

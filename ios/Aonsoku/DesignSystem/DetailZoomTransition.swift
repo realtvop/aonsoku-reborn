@@ -361,7 +361,8 @@ final class DetailZoomTransitions {
                 if self?.runningPop?.navigation === navigation { self?.runningPop = nil }
             }
         }
-        guard let source = returningSource(for: zoom, in: container) else { return nil }
+        let returning = NavigationSignposts.measure("Zoom source lookup") { returningSource(for: zoom, in: container) }
+        guard let source = returning else { return nil }
         if source.artwork != nil {
             coordinator.animate(alongsideTransition: nil) { [weak container] context in
                 guard !context.isCancelled else { return }
@@ -432,7 +433,7 @@ final class DetailZoomTransitions {
     /// with the artwork. Without it, the whole page grows from the artwork.
     private func coverFrame(for zoom: Zoom, in page: UIViewController) -> CGRect? {
         guard let view = page.viewIfLoaded else { return nil }
-        view.layoutIfNeeded()
+        NavigationSignposts.measure("Page layout for the zoom") { view.layoutIfNeeded() }
         guard let cover = anchors(.destination, for: zoom.key, in: view).first else { return nil }
         let frame = cover.convert(cover.bounds, to: view)
         let visible = frame.intersection(view.bounds)

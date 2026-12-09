@@ -150,7 +150,10 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
   clipped to the list, the wide queue's pinned header and magnetic row.
 - Album zoom from Home: the push and the Back button's pop start with the
   tap; a tap on Home while the album shrinks back reaches Home (another
-  album opens once the pop ends) and never lands on the old album.
+  album opens once the pop ends) and never lands on the old album. To time
+  them, profile a Debug build with Time Profiler and read the Points of
+  Interest track (Push, Pop and their steps). Back on Home, nothing
+  reloads until a second after the album has gone.
 - iPad sidebar in landscape: opening and closing it, the first time after
   launch too, from Home, a Library list and a pushed page; the page makes
   room while the sidebar moves and right after.

@@ -84,7 +84,7 @@ final class MainShellController: UIViewController {
         // A link's push and a Back button's pop start with the tap.
         router.addPathFollower { [weak self] in
             guard let self else { return false }
-            updateShell()
+            NavigationSignposts.measure("Shell follows the tap") { self.updateShell() }
             return true
         }
     }
@@ -221,7 +221,7 @@ final class MainShellController: UIViewController {
             shell?.view.accessibilityElementsHidden = presented
             setNeedsStatusBarAppearanceUpdate()
         }
-        updateShell()
+        NavigationSignposts.measure("Shell follows the stores") { updateShell() }
     }
 
     /// Library categories a link opens as their sidebar tab. Playlist links
