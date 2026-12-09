@@ -82,6 +82,18 @@ export function useDiscoverySearch(params: {
   });
 }
 
+/** Every provider's stations, for Explore's Stations shelf. */
+export function useCompanionStations(enabled = true) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "stations"],
+    queryFn: ({ signal }) =>
+      companionFetch(companionApi.stations(), { signal }),
+    enabled: Boolean(url) && enabled,
+    staleTime: 15 * 60_000,
+  });
+}
+
 /** Explore's landing, kept a while so clearing a search shows it at once. */
 export function useCompanionExplore(enabled = true) {
   const { url, base } = useCompanionKey();

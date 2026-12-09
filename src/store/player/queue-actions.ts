@@ -731,6 +731,23 @@ export function createQueueActions(shared: SharedDeps) {
       });
     },
 
+    appendToContextQueue: (list: ISong[]) => {
+      if (isRemoteActive() || list.length === 0) return;
+      set((state) => {
+        const songlist = state.songlist;
+        if (songlist.contextQueue.songs.length === 0) return;
+        // The source order, the unshuffled list and the playing order all
+        // end with the new songs, so shuffle and repeat keep them.
+        songlist.sourceQueue.songs = [...songlist.sourceQueue.songs, ...list];
+        songlist.originalContextSongs = [
+          ...songlist.originalContextSongs,
+          ...list,
+        ];
+        songlist.contextQueue.songs = [...songlist.contextQueue.songs, ...list];
+      });
+      getNativeQueueController()?.pushContextQueue();
+    },
+
     removeSongFromQueue: (id: string, tier?: QueueTier) => {
       if (isRemoteActive()) return;
 

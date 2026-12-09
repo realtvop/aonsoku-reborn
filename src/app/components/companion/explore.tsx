@@ -2,17 +2,21 @@ import {
   type CompanionLookupKind,
   companionPaths,
 } from "@aonsoku/core/companion-shared";
+import type { TFunction } from "i18next";
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
   Download,
+  Loader2,
   Pause,
   Play,
+  RadioTower,
 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -23,9 +27,14 @@ import {
   useCompanionPreviewPlaying,
 } from "@/companion/preview-playback";
 import { companionPreviewSong } from "@/companion/preview-song";
+import {
+  librarySeeds,
+  startCompanionStation,
+  useCompanionStation,
+} from "@/companion/station-playback";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
-import { useCompanionExplore } from "@/queries/companion";
+import { useCompanionExplore, useCompanionStations } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import type { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
@@ -473,8 +482,8 @@ export function ProviderErrors({
 }
 
 /**
- * Explore with no search: every provider's feeds as sections. Without a
- * provider that has feeds, the search hint instead.
+ * Explore with no search: Discovery Station, every provider's feeds as
+ * sections, then their stations. Without any of them, the search hint.
  */
 export function ExploreLanding({
   capabilities,
@@ -484,49 +493,165 @@ export function ExploreLanding({
   onDownload: (result: DiscoveryResult) => void;
 }) {
   const { t } = useTranslation();
-  const hasFeeds = capabilities.providers.some(
-    (provider) => (provider.feeds?.length ?? 0) > 0,
-  );
+  const has = (
+    offers: (p: CompanionCapabilities["providers"][number]) => boolean,
+  ) =>
+    capabilities.providers.some(
+      (provider) => provider.status !== "unavailable" && offers(provider),
+    );
+  const hasFeeds = has((p) => (p.feeds?.length ?? 0) > 0);
+  const hasRecommend = has((p) => p.recommend === true);
+  const hasStations = has((p) => p.stations === true);
   const explore = useCompanionExplore(hasFeeds);
+  const stations = useCompanionStations(hasStations);
   const sections = explore.data?.sections ?? [];
+  const stationItems = stations.data?.stations ?? [];
+  const errors = [
+    ...(explore.data?.providerErrors ?? []),
+    ...(stations.data?.providerErrors ?? []),
+  ];
 
-  if (!hasFeeds || (explore.data && sections.length === 0)) {
+  const nothing =
+    !hasRecommend &&
+    (!hasFeeds || (explore.data && sections.length === 0)) &&
+    (!hasStations || (stations.data && stationItems.length === 0));
+  if (nothing) {
     return (
       <>
-        {explore.data && (
-          <ProviderErrors
-            errors={explore.data.providerErrors}
-            capabilities={capabilities}
-          />
-        )}
+        <ProviderErrors errors={errors} capabilities={capabilities} />
         <p className="py-16 text-center text-sm text-muted-foreground">
           {t("companion.discover.empty")}
         </p>
       </>
     );
   }
-  if (explore.error) {
-    return (
-      <p className="py-16 text-center text-sm text-destructive">
-        {companionErrorMessage(explore.error, t)}
-      </p>
-    );
-  }
-  if (explore.isPending) return <CompanionListSkeleton thumbnail="artwork" />;
   return (
     <div className="flex flex-col gap-8">
-      <ProviderErrors
-        errors={explore.data?.providerErrors ?? []}
-        capabilities={capabilities}
-      />
-      {sections.map((section) => (
-        <SectionView
-          key={`${section.provider}:${section.feed}:${section.id}`}
-          section={section}
-          capabilities={capabilities}
-          onDownload={onDownload}
-        />
-      ))}
+      <ProviderErrors errors={errors} capabilities={capabilities} />
+      {hasRecommend && <DiscoveryStationCard />}
+      {explore.error ? (
+        <p className="py-8 text-center text-sm text-destructive">
+          {companionErrorMessage(explore.error, t)}
+        </p>
+      ) : hasFeeds && explore.isPending ? (
+        <CompanionListSkeleton thumbnail="artwork" />
+      ) : (
+        sections.map((section) => (
+          <SectionView
+            key={`${section.provider}:${section.feed}:${section.id}`}
+            section={section}
+            capabilities={capabilities}
+            onDownload={onDownload}
+          />
+        ))
+      )}
+      {stationItems.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">
+            {t("companion.explore.stations")}
+          </h2>
+          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+            {stationItems.map((station) => (
+              <StationTile
+                key={`${station.provider}:${station.externalId}`}
+                station={station}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
+  );
+}
+
+function stationError(error: unknown, t: TFunction) {
+  if (error instanceof Error && error.message === "NOTHING_TO_PLAY") {
+    toast.info(t("companion.explore.discoveryStation.nothing"));
+    return;
+  }
+  toast.error(
+    t("companion.explore.stationFailed", {
+      message: companionErrorMessage(error, t),
+    }),
+  );
+}
+
+/** Starts Discovery Station from this device's library. */
+function DiscoveryStationCard() {
+  const { t } = useTranslation();
+  const { name, starting } = useCompanionStation();
+  const title = t("companion.explore.discoveryStation.title");
+  const start = async () => {
+    try {
+      const { seeds, exclude } = await librarySeeds();
+      if (seeds.artists.length === 0 && seeds.tracks.length === 0) {
+        throw new Error("NOTHING_TO_PLAY");
+      }
+      await startCompanionStation({ seeds }, title, exclude);
+    } catch (error) {
+      stationError(error, t);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border bg-gradient-to-br from-primary/20 via-primary/5 to-transparent p-5 sm:flex-row sm:items-center">
+      <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+        <RadioTower className="size-7" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">
+          {t("companion.explore.discoveryStation.description")}
+        </p>
+      </div>
+      <Button onClick={start} disabled={starting} className="shrink-0">
+        {starting ? (
+          <Loader2 className="mr-2 size-4 animate-spin" />
+        ) : (
+          <Play className="mr-2 size-4 fill-current" />
+        )}
+        {name === title
+          ? t("companion.explore.play")
+          : t("companion.explore.discoveryStation.start")}
+      </Button>
+    </section>
+  );
+}
+
+/** A provider station: plays when pressed. */
+function StationTile({ station }: { station: DiscoveryResult }) {
+  const { t } = useTranslation();
+  const { starting } = useCompanionStation();
+  const start = async () => {
+    try {
+      await startCompanionStation(
+        {
+          station: {
+            provider: station.provider,
+            externalId: station.externalId,
+          },
+        },
+        station.title,
+      );
+    } catch (error) {
+      stationError(error, t);
+    }
+  };
+  return (
+    <button
+      type="button"
+      disabled={starting}
+      onClick={start}
+      className="w-36 shrink-0 text-left transition-transform active:scale-[0.97] disabled:opacity-60"
+    >
+      <div className="relative">
+        <Artwork result={station} className="aspect-square w-full" />
+        <span className="absolute bottom-2 right-2 flex size-9 items-center justify-center rounded-full bg-background/80 shadow backdrop-blur">
+          <Play className="size-4 fill-current" />
+        </span>
+      </div>
+      <p className="mt-2 truncate text-sm font-medium" title={station.title}>
+        {station.title}
+      </p>
+    </button>
   );
 }

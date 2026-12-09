@@ -155,6 +155,15 @@ export class NativeQueueController implements QueueController {
       });
   }
 
+  /** Sends the renderer's playing list to libmpv, keeping the current song. */
+  pushContextQueue(): void {
+    this.#updateContextQueueOnNative();
+  }
+
+  appendToContext(songs: ISong[]): void {
+    usePlayerStore.getState().actions.appendToContextQueue(songs);
+  }
+
   constructor() {
     const availability = getNativeAudioPluginAvailability();
     if (!availability.available) {

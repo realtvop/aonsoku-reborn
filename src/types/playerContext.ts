@@ -1,4 +1,8 @@
-import { RendererLoopState as LoopState, type RendererContextQueue, type RendererQueueSource } from "@aonsoku/core/queue";
+import {
+  RendererLoopState as LoopState,
+  type RendererContextQueue,
+  type RendererQueueSource,
+} from "@aonsoku/core/queue";
 import { LanControlMessageType, RemoteDeviceInfo } from "./lanControl";
 import { Radio } from "./responses/radios";
 import { ISong } from "./responses/song";
@@ -259,6 +263,12 @@ export interface IPlayerActions {
     sourceId?: QueueSourceId | { albumId: string } | { playlistId: string },
     sourceName?: string,
   ) => void;
+  /**
+   * Adds songs to the end of the playing list, keeping the current song:
+   * a Companion station refilling itself. Ignored while controlling another
+   * device.
+   */
+  appendToContextQueue: (songs: ISong[]) => void;
   removeSongFromQueue: (id: string, tier?: QueueTier) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   setMainDrawerState: (state: boolean) => void;

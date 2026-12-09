@@ -121,6 +121,13 @@ Key files:
   song IDs) are never tracked, scrobbled, downloaded or stream-cached by the
   desktop service, and its source resolution skips the audio-file cache for
   them.
+  A Companion station adds songs to the end of the playing list as it goes
+  (`appendToContextQueue` in `queue-actions.ts`, `appendToContext` on both
+  queue controllers): the renderer's source list, unshuffled list and
+  playing order all grow, and on Electron the native controller then sends
+  the list to libmpv with `updateContextQueue`, which keeps the current song.
+  Native Apple does the same through `Queue.updateContextQueue` in
+  `PlayerStore`; Android has no Companion screens, so it starts no station.
   Special desktop volume behavior: the
   Electron bridge keeps the mobile `setSystemVolume` method name for contract
   parity, but it controls only the embedded player/libmpv volume and must not
