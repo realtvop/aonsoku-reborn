@@ -57,6 +57,11 @@ const FEED_CACHE_ENTRIES = 200;
 /** For You follows the listener; charts and the rest change slowly. */
 const feedTtlMs = (feed: string) =>
   feed === "for-you" ? 15 * 60_000 : 30 * 60_000;
+/**
+ * An empty answer is kept only this long: it may be a plugin that hid a
+ * failure (an account token not ready yet), not a provider with nothing.
+ */
+const EMPTY_TTL_MS = 60_000;
 
 /** Tracks a station answer holds unless the client asks for another count. */
 const STATION_TRACKS = 8;
@@ -194,7 +199,8 @@ export function discoveryRoutes(ctx: AppContext) {
     if (hit && hit.expires > now && !refresh) return hit.page;
     const page = await source.feed(feed, { cursor, limit, signal });
     feedCache.delete(key);
-    feedCache.set(key, { expires: now + feedTtlMs(feed), page });
+    const ttl = page.sections.length > 0 ? feedTtlMs(feed) : EMPTY_TTL_MS;
+    feedCache.set(key, { expires: now + ttl, page });
     while (feedCache.size > FEED_CACHE_ENTRIES) {
       const oldest = feedCache.keys().next().value;
       if (oldest === undefined) break;
@@ -385,7 +391,8 @@ export function discoveryRoutes(ctx: AppContext) {
           if (hit && hit.expires > Date.now() && !refresh) return hit.items;
           const items = await source.stations(signal);
           stationsCache.set(key, {
-            expires: Date.now() + STATIONS_TTL_MS,
+            expires:
+              Date.now() + (items.length > 0 ? STATIONS_TTL_MS : EMPTY_TTL_MS),
             items,
           });
           return items;
