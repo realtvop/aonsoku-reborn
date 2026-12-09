@@ -673,9 +673,14 @@ extension View {
     }
 
     /// Presents the global sheet and the confirmation dialogs when `layer`
-    /// is the topmost one.
+    /// is the topmost one. On iOS, UIKit presents them (`GlobalPresenter`).
+    @ViewBuilder
     func globalPresentations(_ layer: Router.Layer) -> some View {
+        #if os(iOS)
+        self
+        #else
         modifier(GlobalPresentationsModifier(layer: layer))
+        #endif
     }
 }
 
@@ -856,7 +861,7 @@ private struct GlobalPresentationsModifier: ViewModifier {
     }
 }
 
-private struct GlobalSheetView: View {
+struct GlobalSheetView: View {
     let sheet: GlobalSheet
 
     var body: some View {

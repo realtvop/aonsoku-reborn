@@ -15,6 +15,8 @@ final class RootViewController: UIViewController {
     private weak var accountAlert: UIAlertController?
     private var accountAlertRequest: AccountSwitchRequest?
     private weak var debugPanel: UIViewController?
+    /// Presents the account sheet, global sheets and alerts while signed in.
+    private var presenter: GlobalPresenter?
     private var debugObserver: NSObjectProtocol?
 
     private enum Screen: Equatable {
@@ -99,6 +101,8 @@ final class RootViewController: UIViewController {
         view.insertSubview(controller.view, belowSubview: volumeHost)
         controller.didMove(toParent: self)
         setNeedsStatusBarAppearanceUpdate()
+        presenter?.stop()
+        presenter = next == .main ? GlobalPresenter(context: context, host: self) : nil
         guard let previous else { return }
         previous.willMove(toParent: nil)
         let finish = {

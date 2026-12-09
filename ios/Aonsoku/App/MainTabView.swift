@@ -22,7 +22,6 @@ struct MainTabView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            @Perception.Bindable var router = router
             Group {
                 if #available(iOS 26, *) {
                     if isPad {
@@ -69,9 +68,6 @@ struct MainTabView: View {
                     if padChrome.homeScrollOffset != 0 { padChrome.homeScrollOffset = 0 }
                     router.adaptSelectionForCompact(preferences: app.services.preferences)
                 }
-            }
-            .sheet(isPresented: $router.isAccountPresented) {
-                WithPerceptionTracking { AccountView() }
             }
             .appOnChange(of: player.playbackStarts) {
                 if settings.settings.playback.autoOpenNowPlaying, router.topLayer == .root {
