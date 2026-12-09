@@ -437,8 +437,23 @@ export function useCompanionAdminMutations() {
   });
 
   const runPluginAction = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: string }) =>
-      companionFetch(companionApi.runPluginAction(id, action)),
+    mutationFn: ({
+      id,
+      action,
+      inputs,
+      step,
+    }: {
+      id: string;
+      action: string;
+      inputs?: Record<string, string | number | boolean | null>;
+      step?: string | null;
+    }) =>
+      companionFetch(
+        companionApi.runPluginAction(id, action, {
+          ...(inputs ? { inputs } : {}),
+          ...(step ? { step } : {}),
+        }),
+      ),
     onSuccess: pluginsChanged,
   });
 

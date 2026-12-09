@@ -1606,7 +1606,9 @@
         "rollback": "回滚",
         "rollbackPins": "回滚后插件会被固定，自动更新不会再把新版本装回来。"
       },
-      "manage": "管理插件"
+      "manage": "管理插件",
+      "actionContinue": "继续",
+      "actionFailed": "未成功"
     },
     "notify": {
       "review": "{{name}} 已可审阅",

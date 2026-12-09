@@ -1623,7 +1623,9 @@
         "rollback": "Roll back",
         "rollbackPins": "Rolling back pins the plugin, so automatic updates don't bring the newer version back."
       },
-      "manage": "Manage plugins"
+      "manage": "Manage plugins",
+      "actionContinue": "Continue",
+      "actionFailed": "It did not work"
     },
     "notify": {
       "review": "{{name}} is ready for review",

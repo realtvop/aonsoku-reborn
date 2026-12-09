@@ -12,6 +12,13 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import {
+  announceAction,
+  firstStep,
+  nextStep,
+  PluginActionDialog,
+  type PluginActionStep,
+} from "@/app/components/companion/settings/plugin-action-dialog";
 import { PluginSettingsForm } from "@/app/components/companion/settings/plugin-settings-form";
 import {
   PluginSourceBadge,
@@ -55,6 +62,7 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
   const [updating, setUpdating] = useState(false);
   const [versions, setVersions] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
+  const [asking, setAsking] = useState<PluginActionStep | null>(null);
   const busyRuns = plugin.busy.runs.length;
   const update =
     plugin.update && canUpdatePlugin(plugin) ? plugin.update : null;
@@ -71,16 +79,21 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
     }
   };
 
-  async function action(id: string) {
-    setRunning(id);
+  async function action(item: CompanionPlugin["actions"][number]) {
+    // An action with fields asks for them first.
+    if (item.inputs.length > 0) {
+      setAsking(firstStep(item));
+      return;
+    }
+    setRunning(item.id);
     try {
       const result = await runPluginAction.mutateAsync({
         id: plugin.id,
-        action: id,
+        action: item.id,
       });
-      const message = result.message || t("companion.plugins.actionDone");
-      if (result.ok) toast.success(message);
-      else toast.error(message);
+      const next = nextStep(item, result);
+      if (next) setAsking(next);
+      else announceAction(result, t("companion.plugins.actionDone"));
     } catch (error) {
       toast.error(companionErrorMessage(error, t));
     } finally {
@@ -292,7 +305,7 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
                   variant="secondary"
                   title={item.description ?? undefined}
                   disabled={!plugin.enabled || running !== null}
-                  onClick={() => action(item.id)}
+                  onClick={() => action(item)}
                 >
                   {running === item.id && (
                     <Loader2 className="mr-2 size-4 animate-spin" />
@@ -311,6 +324,11 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
         </section>
       )}
 
+      <PluginActionDialog
+        plugin={plugin}
+        current={asking}
+        onChange={setAsking}
+      />
       <PluginUpdateDialog
         plugin={plugin}
         open={updating}
