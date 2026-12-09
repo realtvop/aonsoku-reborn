@@ -14,6 +14,8 @@ final class PlayerPresentationState {
     }
 
     var dragOffset: CGFloat = 0
+    /// Points the collapsed player grows while pressed (`PlayerAccessoryPress`).
+    var accessoryGrowth: CGFloat = 0
     var isExpanded = false
     var panel: PlayerPanel?
     var usesWideLayout = false
@@ -293,6 +295,11 @@ private struct NowPlayingPresentation: ViewModifier {
                     .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
             }
         }
+        // Press growth scales the glass, controls and cover about the pill.
+        .scaleEffect(
+            isExpanded ? 1 : 1 + presentation.accessoryGrowth / max(pill.width, 1),
+            anchor: UnitPoint(x: pill.midX / max(full.width, 1), y: pill.midY / max(full.height, 1))
+        )
         .modifier(PlayerSurfaceMenu(
             frame: surface, viewportSize: full.size, cornerRadius: radius,
             menu: surfaceMenu(for: accessory), app: app, router: router
@@ -379,18 +386,28 @@ private struct NowPlayingPresentation: ViewModifier {
         .opacity(isExpanded ? 0 : 1)
         #endif
 
-        if usesBar {
-            // The More button has its own menu and keeps the capsule in place.
-            backdrop
-                .appGlass(in: shape)
-                .allowsHitTesting(false)
-                .overlay(alignment: .top) { controls }
-        } else {
-            // The mini player's foreground adapts to its interactive glass.
-            backdrop
-                .overlay(alignment: .top) { controls }
-                .appInteractiveGlass(in: shape)
+        Group {
+            if usesBar {
+                // The More button has its own menu and keeps the capsule in place.
+                backdrop
+                    .appGlass(in: shape)
+                    .allowsHitTesting(false)
+                    .overlay(alignment: .top) { controls }
+            } else {
+                // The mini player's foreground adapts to its interactive glass.
+                backdrop
+                    .overlay(alignment: .top) { controls }
+                    .appInteractiveGlass(in: shape)
+            }
         }
+        #if os(iOS)
+        // A press anywhere on the glass grows it; pulling it up opens Now Playing.
+        .contentShape(shape)
+        .playerAccessoryPress {
+            guard player.hasMedia, !router.isNowPlayingPresented else { return }
+            router.presentNowPlaying()
+        }
+        #endif
     }
 
     private func transition(to expanded: Bool, in proxy: GeometryProxy) {

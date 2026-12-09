@@ -258,6 +258,11 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   on that page. `PlayerTrackSwipe` drives horizontal song paging for the
   mini player and for the artwork and metadata area of the iPad bar. Drag
   left for the next queued song or right for the previous song in history.
+  On iOS, `PlayerAccessoryPress` grows the collapsed glass (mini player or
+  iPad bar) by a few points while a finger is down anywhere on it, slightly
+  more as it is pulled upward, and an upward pull released past 40pt (or
+  flicked) opens Now Playing. The host applies that growth as one scale
+  about the pill to the glass, controls and the shared artwork.
   The iOS song context menu uses the whole collapsed capsule as its source,
   including the glass, shared artwork, and playback controls. Its preview is a
   compact artwork and metadata card. The separately hosted card receives the
