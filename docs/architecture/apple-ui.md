@@ -549,8 +549,10 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   `AppRoute.companion` on the current stack, which is how a device without a
   server reaches the connect form. There is no `SettingsPage.companion`.
 - Navigation: `AppTab.discovery` / `SidebarSection.discovery` follow Home in
-  the iPad sidebar (a UIKit tab hidden while no server is set up, or a row
-  in the pre-iOS 26 sidebar) and the Mac sidebar, opening `AppRoute.companion`.
+  the iPad sidebar and the Mac sidebar, opening `AppRoute.companion`. On the
+  iOS 26 iPad it is a fixed UIKit tab (not sidebar-only) between Home and
+  Library, in the top tab bar and the compact one too, hidden while no
+  server is set up; the pre-iOS 26 sidebar lists it as a row.
   On iPhone it is a row after the Library categories, as on the web's phone
   layout. When the server is removed while Discovery is selected, Home is
   selected instead.

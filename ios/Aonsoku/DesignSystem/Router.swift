@@ -13,12 +13,13 @@ enum AppTab: Hashable {
     case genres
     case radios
     case downloads
-    /// The Companion Server's pages, after Home while one is set up.
+    /// The Companion Server's pages, a tab between Home and Library while
+    /// one is set up.
     case discovery
     case playlist(id: String)
 
     var isSidebarOnly: Bool {
-        self != .home && self != .library && self != .search
+        self != .home && self != .library && self != .search && self != .discovery
     }
 
     func sidebarRoute(preferences: PreferencesService) -> AppRoute? {
@@ -56,7 +57,8 @@ enum SidebarSection: Hashable {
     case genres
     case radios
     case downloads
-    /// The Companion Server's pages, after Home while one is set up.
+    /// The Companion Server's pages, a tab between Home and Library while
+    /// one is set up.
     case discovery
     /// The page of every playlist, first in the sidebar's playlist list.
     case playlists

@@ -20,7 +20,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
     /// Edit changes.
     let libraryLayout: ContentSettings
     let playlists: [Playlist]
-    /// A Companion Server is set up, so Discovery follows Home.
+    /// A Companion Server is set up, so Discovery is a tab between Home and
+    /// Library.
     let showsDiscovery: Bool
     let language: AppLanguage
 
@@ -207,7 +208,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 search.title = t("sidebar.miniSearch")
                 search.userInfo = AppTab.search
                 tabs[.search] = search
-                controller.compactTabIdentifiers = [home.identifier, library.identifier, search.identifier]
+                controller.compactTabIdentifiers = [
+                    home.identifier, discovery.identifier, library.identifier, search.identifier,
+                ]
                 controller.tabs = [search, home, discovery, library, libraryGroup, playlistsGroup, currentPageTab]
 
                 let accountHost = makeHost(SidebarAccountBar())
