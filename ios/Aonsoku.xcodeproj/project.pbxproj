@@ -101,11 +101,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		4E5A00000000000000001301 /* App */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = App;
-			sourceTree = "<group>";
-		};
 		4E5A00000000000000001302 /* Compatibility */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Compatibility;
@@ -224,7 +219,6 @@
 		4E5A00000000000000000301 /* Aonsoku */ = {
 			isa = PBXGroup;
 			children = (
-				4E5A00000000000000001301 /* App */,
 				4E5A00000000000000001302 /* Compatibility */,
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
@@ -254,7 +248,6 @@
 				4E5A00000000000000002602 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				4E5A00000000000000001301 /* App */,
 				4E5A00000000000000001302 /* Compatibility */,
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
@@ -286,7 +279,6 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				4E5A00000000000000001301 /* App */,
 				4E5A00000000000000001302 /* Compatibility */,
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,

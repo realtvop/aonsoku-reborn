@@ -323,38 +323,36 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   unsigned build is unsandboxed and keeps its data in
   `~/Library/Application Support/github.realtvop.aonsoku`, and either build reads
   the Electron app's real folder unless the variables say otherwise.
-  `App/`, `Compatibility/`, `DesignSystem/`, `Features/` and `Resources/` are
-  synchronized groups shared by both targets, so a file added to one compiles
-  for both. What must stay iOS-only is excluded from the Mac target by a
-  per-target `membershipExceptions` set in `project.pbxproj`: in `App/`,
-  `AonsokuApp`, `AppCommands`, `AppDelegate`, `MainTabView`,
-  `PadTabBarController`, `ShakeToDebug`, `NowPlayingWidgetPublisher` and
-  `SiriMediaIntentHandler`; in `DesignSystem/`, `DetailZoomTransition`,
-  `Marquee` and `PadNavigationChrome`; in `Features/Player/`, the SwiftUI
-  player the AppKit one replaced (all but `LyricsMotion`, `LyricsSettingsView`
-  and `SleepTimer`); and in `Resources/`,
-  `CarPlaySceneDelegate`, the iOS `Info.plist`, entitlements and
-  `Assets.xcassets`. CarPlay, Siri media intents and the lock-screen artwork are
-  iOS-only.
+  `Compatibility/`, `DesignSystem/`, `Features/`, `Resources/` and `Shared/`
+  are synchronized groups shared by both targets, so a file added to one
+  compiles for both; `iOS/` (the UIKit shell and player) is in the iOS target
+  only and `Mac/` in the Mac target only. What must stay iOS-only in a shared
+  folder is excluded from the Mac target by a per-target `membershipExceptions`
+  set in `project.pbxproj`: in `DesignSystem/`, `DetailZoomTransition` and
+  `PadNavigationChrome`; in `Resources/`, `CarPlaySceneDelegate`, the iOS
+  `Info.plist`, `MediaSuggestions.intentdefinition` and `Assets.xcassets`.
+  CarPlay, Siri media intents and the lock-screen artwork are iOS-only.
   A new iOS-only file in a shared folder breaks the Mac build until it gets
   the same exception and, when shared code uses it, a Mac counterpart with the
   same name; the player's platform-neutral pieces stay shared in
   `Shared/Player/`. `Mac/Shell/MacSharedChrome.swift` provides page headings and soft
   scroll edges. Shared artwork zoom and iPad pointer highlights are iOS-only.
-  Mac-only files live in `ios/Aonsoku/Mac/`, which only the Mac target
-  includes: `AonsokuMacApp` (entry point, `NSApplicationDelegateAdaptor`),
-  `Shell/` (window shell, sidebar, menu commands, desktop migration),
-  `Settings/` (toolbar-tabbed Settings tabs, Cache Manager sheet, and
-  `MacAboutView`), `Player/`
-  (the AppKit player), `Debug/` (the
-  Native Player Debug window, and the DEBUG-only snapshot mode), its own
-  `Info.plist` and `Aonsoku.entitlements` (app sandbox, outgoing network, and
-  read-only access to the Electron app's data folder and to a folder the user
-  picks), and an `Assets.xcassets` with the macOS app icon. The bundled Poppins is registered
-  at launch by `BrandFont.registerBundledFonts()`; iOS lists the fonts in
-  `UIAppFonts`. `RootView` is generic over the signed-in shell
-  (`RootView { MainTabView() }` on iOS, `RootView { MacMainView() }` on macOS), so
-  session, sign-in and account-switch handling stay shared.
+  Mac-only files live in `ios/Aonsoku/Mac/`: `App/` (`MacAppDelegate`, the entry
+  point; the main, Settings, About and Debug window controllers; the main menu;
+  `MacRootViewController`, which crossfades restoring, sign-in and the shell
+  and asks about account switches; toasts), `Bridge/` (`MacHostedPage`),
+  `Shell/` (split view, sidebar, stacks, toolbar, desktop migration),
+  `Settings/` (the Settings panes, Cache Manager sheet and `MacAboutView`),
+  `Library/` (song table and playlist columns), `Player/` (the AppKit player),
+  `Debug/` (the Native Player Debug window, and the DEBUG-only snapshot mode),
+  its own `Info.plist` and `Aonsoku.entitlements` (app sandbox, outgoing
+  network, and read-only access to the Electron app's data folder and to a
+  folder the user picks), and an `Assets.xcassets` with the macOS app icon. The
+  bundled Poppins is registered at launch by `BrandFont.registerBundledFonts()`;
+  iOS lists the fonts in `UIAppFonts`. Each platform has its own root
+  controller (`RootViewController` on iOS, `MacRootViewController` on macOS)
+  over the same `SessionStore` and `AppModel` rules, so session, sign-in and
+  account-switch handling behave alike.
   Screens do not branch on the platform. API gaps are closed by `app`-prefixed
   modifiers in `Compatibility/` (`ViewCompatibility`, `PlatformCompatibility`,
   `ScrollCompatibility`): `AppBindable` (SwiftUI's `Bindable`, because

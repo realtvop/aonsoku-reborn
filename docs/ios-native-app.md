@@ -130,8 +130,9 @@ back into the same account resumes its preserved coordination registration.
 That removal never happens without the user's say-so. When a sign-in or a
 launch restore finds a library recorded for another username, for the same
 username at another server address, or with no recorded owner, `AppModel`
-holds a pending `AccountSwitchRequest` instead of activating. `RootView` keeps
-the sign-in screen up and `AccountSwitchAlert` asks the user to erase the old
+holds a pending `AccountSwitchRequest` instead of activating. The root
+controller (`RootViewController`, `MacRootViewController` on the Mac) keeps
+the sign-in screen up and its account-switch alert asks the user to erase the old
 library, keep it (offered only when it may be the same account, as after a
 server address change), or cancel the sign-in. The request survives a
 relaunch, and changing the server address in Settings → Server goes through
@@ -288,23 +289,19 @@ once, when it has none itself, and never changes Electron's:
 
 | Folder | Target membership |
 | --- | --- |
-| `App/`, `Compatibility/`, `DesignSystem/`, `Features/`, `Resources/` | Synchronized groups shared by both targets. A new file compiles for both. |
-| `Mac/` | Mac only: `AonsokuMacApp`, `Shell/`, `Player/`, `Debug/`, its own `Info.plist`, `Aonsoku.entitlements` and `Assets.xcassets` (macOS app icon). |
+| `Compatibility/`, `DesignSystem/`, `Features/`, `Resources/`, `Shared/` | Synchronized groups shared by both targets. A new file compiles for both. |
+| `iOS/` | iOS only: the UIKit lifecycle, shell, player and hosting bridge. |
+| `Mac/` | Mac only: the AppKit lifecycle, windows, menus, shell, player, hosting bridge, Settings panes, `Debug/`, its own `Info.plist`, `Aonsoku.entitlements` and `Assets.xcassets` (macOS app icon). |
 
-What stays iOS-only is excluded from the Mac target with per-target
-`membershipExceptions` in `project.pbxproj`: in `App/`, `AonsokuApp`,
-`AppCommands`, `AppDelegate`, `MainTabView`, `PadTabBarController`,
-`ShakeToDebug`, `NowPlayingWidgetPublisher` and `SiriMediaIntentHandler`; in
-`DesignSystem/`,
-`DetailZoomTransition` and `PadNavigationChrome`; in `Features/Player/`,
-`LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`, `PlayerAccessorySlot`,
-`PlayerDismissGesture`, `PlayerViewportCornerReader`, `QueueHeaderTrackingReader`
-and `QueuePanel`; and in `Resources/`, `CarPlaySceneDelegate` and the iOS
-`Info.plist`, entitlements and `Assets.xcassets`. A new iOS-only file in a shared
-folder needs the same exception, or the Mac build fails, and a Mac counterpart
-with the same name when shared code uses it. CarPlay, Siri media intents and the
-lock-screen artwork are iOS-only. `RootView` takes the signed-in shell as a
-closure, so session, sign-in and account-switch handling are shared.
+What stays iOS-only in a shared folder is excluded from the Mac target with
+per-target `membershipExceptions` in `project.pbxproj`: in `DesignSystem/`,
+`DetailZoomTransition` and `PadNavigationChrome`; in `Resources/`,
+`CarPlaySceneDelegate`, `MediaSuggestions.intentdefinition` and the iOS
+`Info.plist` and `Assets.xcassets`. A new iOS-only file in a shared folder
+needs the same exception, or the Mac build fails, and a Mac counterpart with
+the same name when shared code uses it. CarPlay, Siri media intents and the
+lock-screen artwork are iOS-only. Each platform's root controller follows the
+same session rules, so sign-in and account-switch handling behave alike.
 `Mac/Shell/MacSharedChrome.swift` provides page headings and soft scroll edges.
 Shared artwork zoom and iPad pointer highlights are iOS-only.
 
