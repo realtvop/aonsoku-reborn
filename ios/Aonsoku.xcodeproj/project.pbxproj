@@ -59,41 +59,9 @@
 			);
 			target = 4E5A00000000000000000501 /* Aonsoku */;
 		};
-		4E5A00000000000000000304 /* Exceptions for "Features" folder in "Aonsoku" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Player/LyricsPanel.swift,
-				Player/MiniPlayer.swift,
-				Player/NowPlayingPresentation.swift,
-				Player/NowPlayingView.swift,
-				Player/PadPlayerBar.swift,
-				Player/PadPlayerMoreMenu.swift,
-				Player/PlaybackControls.swift,
-				Player/PlayerShared.swift,
-				Player/PlayerSliderRegion.swift,
-				Player/PlayerTrackSwipe.swift,
-				Player/QueuePieces.swift,
-				Player/SyncedLyricsView.swift,
-				Player/WideNowPlayingLayout.swift,
-			);
-			target = 4E5A00000000000000000501 /* Aonsoku */;
-		};
 		4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Player/LyricsPanel.swift,
-				Player/MiniPlayer.swift,
-				Player/NowPlayingPresentation.swift,
-				Player/NowPlayingView.swift,
-				Player/PadPlayerBar.swift,
-				Player/PadPlayerMoreMenu.swift,
-				Player/PlaybackControls.swift,
-				Player/PlayerShared.swift,
-				Player/PlayerSliderRegion.swift,
-				Player/PlayerTrackSwipe.swift,
-				Player/QueuePieces.swift,
-				Player/SyncedLyricsView.swift,
-				Player/WideNowPlayingLayout.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
 		};
@@ -118,7 +86,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				DetailZoomTransition.swift,
-				Marquee.swift,
 				PadNavigationChrome.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
@@ -155,7 +122,6 @@
 		4E5A00000000000000001304 /* Features */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				4E5A00000000000000000304 /* Exceptions for "Features" folder in "Aonsoku" target */,
 				4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */,
 			);
 			path = Features;
