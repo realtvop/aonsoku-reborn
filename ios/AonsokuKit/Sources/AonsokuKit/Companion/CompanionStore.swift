@@ -12,6 +12,21 @@ public struct CompanionLoad<Value: Sendable & Equatable>: Equatable, Sendable {
     public init() {}
 }
 
+/// A folder of the Companion Server's music folder, or with `query` the
+/// entries below it whose names contain it.
+public struct CompanionFolderQuery: Hashable, Sendable {
+    /// Relative to the music folder, without a leading or trailing slash;
+    /// empty for the music folder itself.
+    public let path: String
+    public let query: String?
+
+    public init(path: String, query: String? = nil) {
+        self.path = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let text = query?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.query = text.isEmpty ? nil : text
+    }
+}
+
 /// One line a run step printed.
 public struct CompanionLogLine: Identifiable, Equatable, Sendable {
     public let id: Int
@@ -58,6 +73,9 @@ public final class CompanionStore {
     public private(set) var runFailures: [String: CompanionFailure] = [:]
     public private(set) var runLogs: [String: [CompanionLogLine]] = [:]
     public private(set) var files = CompanionLoad<CompanionLibraryListing>()
+    /// The music folder's listings by folder and search, kept for the
+    /// session (`loadFolder`).
+    public private(set) var folders: [CompanionFolderQuery: CompanionLoad<CompanionLibraryListing>] = [:]
     public private(set) var services = CompanionLoad<[CompanionServiceInfo]>()
     public private(set) var adminSettings = CompanionLoad<CompanionAdminSettings>()
     public private(set) var plugins = CompanionLoad<CompanionPluginList>()
@@ -82,6 +100,9 @@ public final class CompanionStore {
     @PerceptionIgnored private var watchers: [String: Task<Void, Never>] = [:]
     @PerceptionIgnored private var nextLogID = 0
     @PerceptionIgnored private let artwork = NSCache<NSString, NSData>()
+    /// File rows' tags and format by path, with the version they describe.
+    @PerceptionIgnored private var fileSummaries: [String: (modifiedAt: String, metadata: CompanionFileMetadata?)] = [:]
+    @PerceptionIgnored private var summarySlots = 3
 
     init(
         client: @escaping @Sendable () async throws -> CompanionClient,
@@ -183,6 +204,8 @@ public final class CompanionStore {
         runFailures = [:]
         runLogs = [:]
         files = .init()
+        folders = [:]
+        fileSummaries = [:]
         services = .init()
         adminSettings = .init()
         plugins = .init()
@@ -496,21 +519,123 @@ public final class CompanionStore {
         }
     }
 
+    /// A folder's listing, as last loaded; empty before its first load.
+    public func folder(_ query: CompanionFolderQuery) -> CompanionLoad<CompanionLibraryListing> {
+        folders[query] ?? .init()
+    }
+
+    /// Loads a folder, or a name search below it. The last listing stays
+    /// while it reloads, so a folder opened again shows at once.
+    public func loadFolder(_ query: CompanionFolderQuery) async {
+        let current = generation
+        folders[query, default: .init()].isLoading = true
+        let limit = Int64(Self.folderLimit)
+        do {
+            let listing = try await call {
+                try await $0.libraryFiles(.init(limit: limit, path: query.path, query: query.query))
+            }
+            guard current == generation else { return }
+            folders[query, default: .init()].value = listing
+            folders[query]?.failure = nil
+        } catch {
+            guard current == generation else { return }
+            let failure = CompanionFailure(error)
+            if !failure.isCancellation { folders[query, default: .init()].failure = failure }
+        }
+        folders[query]?.isLoading = false
+        trimFolders(keeping: query)
+    }
+
+    /// The most entries one listing holds; the core cannot ask for more.
+    public nonisolated static let folderLimit = 500
+
+    /// Keeps the listings to a few dozen, searches going first.
+    private func trimFolders(keeping query: CompanionFolderQuery) {
+        let limit = 40
+        guard folders.count > limit else { return }
+        let searches = folders.keys.filter { $0.query != nil && $0 != query }
+        for key in searches.prefix(folders.count - limit) { folders[key] = nil }
+        let others = folders.keys.filter { $0 != query }
+        for key in others.prefix(max(0, folders.count - limit)) { folders[key] = nil }
+    }
+
+    /// Takes entries out of every listing at once, before the server is
+    /// asked again.
+    private func dropEntries(_ paths: Set<String>) {
+        for (key, load) in folders {
+            guard let listing = load.value, listing.rpcEntries.contains(where: { paths.contains($0.path) }) else {
+                continue
+            }
+            let entries = listing.rpcEntries.filter { !paths.contains($0.path) }
+            let removed = Int64(listing.rpcEntries.count - entries.count)
+            folders[key]?.value = CompanionLibraryListing(
+                rpcEntries: entries, path: listing.path, total: max(0, listing.total - removed)
+            )
+        }
+    }
+
     public func fileMetadata(_ path: String) async throws -> CompanionFileMetadata {
         try await call { try await $0.fileMetadata(.init(path: path)) }
     }
 
-    /// Saves tags (and `lyrics`/`lrc` text) for a file.
-    public func updateFile(_ path: String, changes: [String: Any?]) async throws -> CompanionFileUpdateResult {
-        try await call { try await $0.updateFile(.init(changesJson: CompanionJSON.object(changes), path: path)) }
+    /// A file's tags and format as a row last read them, while the file is
+    /// unchanged (`modifiedAt`).
+    public func cachedFileSummary(_ path: String, modifiedAt: String) -> CompanionFileMetadata? {
+        guard let cached = fileSummaries[path], cached.modifiedAt == modifiedAt else { return nil }
+        return cached.metadata
     }
 
+    /// Reads a file's tags and format for its row, once for each version of
+    /// the file and a few files at a time: the server starts a process for
+    /// each. Nil when they cannot be read or the row went away first.
+    public func fileSummary(_ path: String, modifiedAt: String) async -> CompanionFileMetadata? {
+        if let cached = fileSummaries[path], cached.modifiedAt == modifiedAt { return cached.metadata }
+        do {
+            while summarySlots == 0 { try await Task.sleep(for: .milliseconds(60)) }
+        } catch {
+            return nil
+        }
+        if let cached = fileSummaries[path], cached.modifiedAt == modifiedAt { return cached.metadata }
+        summarySlots -= 1
+        defer { summarySlots += 1 }
+        let current = generation
+        do {
+            let metadata = try await call { try await $0.fileMetadata(.init(path: path)) }
+            guard current == generation else { return nil }
+            fileSummaries[path] = (modifiedAt, metadata)
+            return metadata
+        } catch {
+            // The server's answer stands until the file changes; a failure
+            // on the way there may pass.
+            let failure = CompanionFailure(error)
+            if current == generation, failure.status >= 400 { fileSummaries[path] = (modifiedAt, nil) }
+            return nil
+        }
+    }
+
+    /// Saves tags (and `lyrics`/`lrc` text) for a file.
+    public func updateFile(_ path: String, changes: [String: Any?]) async throws -> CompanionFileUpdateResult {
+        let result = try await call {
+            try await $0.updateFile(.init(changesJson: CompanionJSON.object(changes), path: path))
+        }
+        fileSummaries[path] = nil
+        return result
+    }
+
+    /// Moves or renames a file or folder; the server makes the folders on
+    /// the way to `to`.
     public func moveFile(from: String, to: String) async throws -> CompanionMoveResult {
-        try await call { try await $0.moveFile(.init(from: from, to: to)) }
+        let result = try await call { try await $0.moveFile(.init(from: from, to: to)) }
+        dropEntries([from])
+        fileSummaries[from] = nil
+        return result
     }
 
     public func trashFile(_ path: String) async throws -> CompanionTrashResult {
-        try await call { try await $0.trashFile(.init(path: path)) }
+        let result = try await call { try await $0.trashFile(.init(path: path)) }
+        dropEntries([path])
+        fileSummaries[path] = nil
+        return result
     }
 
     public func scanLibrary() async throws -> CompanionScanResult {

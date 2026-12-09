@@ -14,10 +14,10 @@ import QuartzCore
 /// playback column while it slides aside. There is no handle: the toolbar's
 /// chevron, Esc and ⌃⌘I close it.
 final class MacNowPlayingView: NSView {
-    /// The space between the toolbar and the content: what is left of the
-    /// iPad handle's 44 points under the SwiftUI player's 32-point title bar
-    /// once the 52-point toolbar takes its place, so everything sits where
-    /// the SwiftUI player put it.
+    /// The space between the toolbar and the status capsules, the lyrics,
+    /// the queue and the compact header: what is left of the iPad handle's
+    /// 44 points under the SwiftUI player's 32-point title bar once the
+    /// 52-point toolbar takes its place.
     private static let topSpace: CGFloat = 24
 
     private let context: AppContext
@@ -53,7 +53,12 @@ final class MacNowPlayingView: NSView {
     private var lyricsControlsHidden = false
     private var panelsEnteringFromCover = false
     private var compact: NowPlayingCompactLayout?
+    /// The compact cover page's cover, in the web player's group.
+    private var compactCover: CGRect?
     private var wideCover: CGRect?
+    /// The page the compact controls were last laid out for, to move them
+    /// between the cover page's group and the foot of the other pages.
+    private var compactControlsPanel: NowPlayingPanel??
     private var lyricsTask: Task<Void, Never>?
     private var loadedLyricsSong: String??
 
@@ -299,6 +304,7 @@ final class MacNowPlayingView: NSView {
             capsules.frame = CGRect(x: left, y: y + 4, width: width, height: capsulesSize.height)
             y += 4 + capsulesSize.height
         }
+        let groupTop = capsules.isHidden ? top : y
 
         // The footer, from the bottom up; it collapses while lyrics scroll.
         let hidesFooter = panel == .lyrics && lyricsControlsHidden
@@ -308,9 +314,13 @@ final class MacNowPlayingView: NSView {
         coverTitle.isHidden = hidesFooter || panel != nil
         // Remote playback has no local output to pick; its place stays.
         routePicker.isHidden = hidesFooter || isRemote
+        let controlsWidth = width - inset * 2
+        transport.showsModeButtons = false
+        let shownBefore = [scrubber, transport, volume].map(\.frame.minY)
+        var barY = bounds.height
         if !hidesFooter {
             bottom -= 10
-            let barY = bottom - 44
+            barY = bottom - 44
             let barLeft = left + 44
             let barWidth = width - 88
             let buttons: [NSView] = [lyricsButton, routePicker, devicesButton, queueButton]
@@ -318,11 +328,10 @@ final class MacNowPlayingView: NSView {
             for (index, button) in buttons.enumerated() {
                 button.frame = CGRect(x: barLeft + CGFloat(index) * (44 + spacing), y: barY, width: 44, height: 44)
             }
+            // The lyrics and queue pages keep the controls above the footer.
             bottom = barY - 18
-            let controlsWidth = width - inset * 2
             volume.frame = CGRect(x: left + inset, y: bottom - MacCapsuleSlider.height, width: controlsWidth, height: MacCapsuleSlider.height)
             bottom = volume.frame.minY
-            transport.showsModeButtons = false
             let transportHeight = transport.height + NowPlayingMetrics.transportPadding * 2
             transport.frame = CGRect(
                 x: left + inset, y: bottom - transportHeight + NowPlayingMetrics.transportPadding,
@@ -332,12 +341,24 @@ final class MacNowPlayingView: NSView {
             scrubber.frame = CGRect(x: left + inset, y: bottom - MacScrubberView.height, width: controlsWidth, height: MacScrubberView.height)
             bottom = scrubber.frame.minY
             if panel == nil {
-                bottom -= 8
-                let titleHeight = coverTitle.height
-                coverTitle.frame = CGRect(x: left + inset, y: bottom - 6 - titleHeight, width: controlsWidth, height: titleHeight)
-                bottom = coverTitle.frame.minY
+                bottom -= 8 + 6 + coverTitle.height
             }
         }
+
+        // The cover page groups the cover, the song and the controls as the
+        // web player does, in the middle of the space over the footer.
+        let group = MacCoverGroup(
+            area: CGRect(x: left + inset, y: groupTop, width: controlsWidth, height: max(barY - groupTop, 0)),
+            titleHeight: coverTitle.height, transportHeight: transport.height
+        )
+        compactCover = group.cover
+        if panel == nil {
+            coverTitle.frame = group.title
+            scrubber.frame = group.scrubber
+            transport.frame = group.transport
+            volume.frame = group.volume
+        }
+        moveCompactControls(from: shownBefore)
 
         // The content between them.
         content.frame = CGRect(x: left, y: y, width: width, height: max(bottom - y, 0))
@@ -358,11 +379,41 @@ final class MacNowPlayingView: NSView {
         queue.frame = queueReveal.bounds
     }
 
+    /// The compact controls go between the cover page's group and the foot of
+    /// the lyrics and queue pages on the presentation spring, as the cover
+    /// flies; their frames are already where they land, so clicks reach them.
+    private func moveCompactControls(from shownBefore: [CGFloat]) {
+        let views = [scrubber, transport, volume]
+        let previous = compactControlsPanel
+        compactControlsPanel = .some(panel)
+        let animates = previous.map { $0 != panel } == true && isPresented && isExpanded
+            && window?.inLiveResize != true && !MacAnimation.reduceMotion
+        for (view, before) in zip(views, shownBefore) {
+            // Another layout pass that leaves the frame alone lets a move run on.
+            guard let layer = view.layer, abs(before - view.frame.minY) > 0.5 else { continue }
+            guard animates else {
+                layer.removeAnimation(forKey: "compactControls")
+                continue
+            }
+            let shownOffset = layer.presentation()?.value(forKeyPath: "transform.translation.y") as? CGFloat ?? 0
+            let distance = before + shownOffset - view.frame.minY
+            let spring = PlayerMotion.presentation
+            let animation = CASpringAnimation(perceptualDuration: spring.duration, bounce: spring.bounce)
+            animation.keyPath = "transform.translation.y"
+            animation.fromValue = distance
+            animation.toValue = 0
+            animation.duration = animation.settlingDuration
+            layer.add(animation, forKey: "compactControls")
+        }
+    }
+
     private func layoutWide(top: CGFloat, size: CGSize) {
         compact = nil
+        compactCover = nil
+        compactControlsPanel = nil
         let columns = NowPlayingColumns(width: size.width)
         let inset = NowPlayingMetrics.playbackInset
-        let columnTop = top + Self.topSpace
+        let panelTop = top + Self.topSpace
         let columnBottom = bounds.height - NowPlayingMetrics.wideFooterHeight
         for view in [coverTitle, scrubber, transport, volume, lyricsButton, routePicker, devicesButton, queueButton] as [NSView] {
             view.isHidden = false
@@ -370,42 +421,34 @@ final class MacNowPlayingView: NSView {
         routePicker.isHidden = isRemote
         headerButton.isHidden = true
         let column = CGRect(
-            x: columns.centeredPlaybackLeading, y: columnTop,
-            width: columns.playbackWidth, height: max(columnBottom - columnTop, 0)
+            x: columns.centeredPlaybackLeading, y: top,
+            width: columns.playbackWidth, height: max(columnBottom - top, 0)
         )
         playback.frame = column
         let width = column.width
-        var y: CGFloat = 0
+        var groupTop: CGFloat = 0
         let capsulesSize = capsules.fittingSize
         capsules.isHidden = capsulesSize.height == 0
         if capsulesSize.height > 0 {
-            capsules.frame = CGRect(x: 0, y: 4, width: width, height: capsulesSize.height)
-            y += 4 + capsulesSize.height
+            capsules.frame = CGRect(x: 0, y: Self.topSpace + 4, width: width, height: capsulesSize.height)
+            groupTop = capsules.frame.maxY
         }
-        // The controls from the bottom of the column.
-        var bottom = column.height
-        let controlsWidth = width - inset * 2
-        volume.frame = CGRect(x: inset, y: bottom - MacCapsuleSlider.height, width: controlsWidth, height: MacCapsuleSlider.height)
-        bottom = volume.frame.minY
+        // The cover, the song and the controls as one group, as the web
+        // player has them, in the middle of the column.
         transport.showsModeButtons = true
-        let transportHeight = transport.height + NowPlayingMetrics.transportPadding * 2
-        transport.frame = CGRect(x: inset, y: bottom - transportHeight + NowPlayingMetrics.transportPadding, width: controlsWidth, height: transport.height)
-        bottom -= transportHeight
-        scrubber.frame = CGRect(x: inset, y: bottom - MacScrubberView.height, width: controlsWidth, height: MacScrubberView.height)
-        bottom = scrubber.frame.minY - 8
-        let titleHeight = coverTitle.height
         coverTitle.isHidden = false
-        coverTitle.frame = CGRect(x: inset, y: bottom - 6 - titleHeight, width: controlsWidth, height: titleHeight)
-        bottom = coverTitle.frame.minY
-        // The cover fills what is left, square.
-        let area = CGRect(x: inset, y: y + 12, width: max(width - inset * 2, 0), height: max(bottom - y - 24, 0))
-        let side = max(min(area.width, area.height), 0)
-        wideCover = CGRect(
-            x: column.minX + area.midX - side / 2, y: column.minY + area.midY - side / 2, width: side, height: side
+        let group = MacCoverGroup(
+            area: CGRect(x: inset, y: groupTop, width: max(width - inset * 2, 0), height: max(column.height - groupTop, 0)),
+            titleHeight: coverTitle.height, transportHeight: transport.height
         )
+        coverTitle.frame = group.title
+        scrubber.frame = group.scrubber
+        transport.frame = group.transport
+        volume.frame = group.volume
+        wideCover = group.cover.offsetBy(dx: column.minX, dy: column.minY)
 
         let panelHeight = max(size.height - Self.topSpace - NowPlayingMetrics.wideFooterHeight, 0)
-        content.frame = CGRect(x: 0, y: columnTop, width: size.width, height: panelHeight)
+        content.frame = CGRect(x: 0, y: panelTop, width: size.width, height: panelHeight)
         let panelFrame = CGRect(x: columns.panelCenterX - columns.panelWidth / 2, y: 0, width: columns.panelWidth, height: panelHeight)
         lyricsReveal.frame = panelFrame
         lyrics.frame = lyricsReveal.bounds
@@ -470,7 +513,7 @@ final class MacNowPlayingView: NSView {
         case .wideCover:
             return wideCover
         case .cover:
-            return compact.map { content.convert($0.cover, to: self) }
+            return compactCover
         case .header, .queue:
             return compact.map { content.convert($0.headerArtwork, to: self) }
         }
@@ -735,6 +778,48 @@ private final class MacArtistLine: NSView {
         guard hasMenu, let event = NSApp.currentEvent else { return false }
         mouseDown(with: event)
         return true
+    }
+}
+
+// MARK: - Cover page
+
+/// The cover page grouped as the web player has it: the cover, the song 16
+/// points below, then the controls (28 above the scrubber, 20 between rows,
+/// a transport row at least 56 tall, 28 below the volume), one group in the
+/// middle of `area`. Extra height goes above and below the group, and a
+/// short window shrinks the cover, never the gaps. The cover is as wide as
+/// the controls at most, and stays 12 points clear of the area's top.
+private struct MacCoverGroup {
+    static let titleGap: CGFloat = 16
+    static let controlsGap: CGFloat = 28
+    static let rowGap: CGFloat = 20
+    static let bottomPadding: CGFloat = 28
+    static let transportRow: CGFloat = 56
+    static let topClearance: CGFloat = 12
+
+    let cover: CGRect
+    let title: CGRect
+    let scrubber: CGRect
+    let transport: CGRect
+    let volume: CGRect
+
+    init(area: CGRect, titleHeight: CGFloat, transportHeight: CGFloat) {
+        let row = max(Self.transportRow, transportHeight)
+        let controls = Self.titleGap + titleHeight + Self.controlsGap + MacScrubberView.height + Self.rowGap
+            + row + Self.rowGap + MacCapsuleSlider.height + Self.bottomPadding
+        let room = area.height - Self.topClearance
+        let side = max(min(area.width, room - controls), 0)
+        let height = side + controls
+        var y = area.minY + Self.topClearance + max((room - height) / 2, 0)
+        cover = CGRect(x: area.midX - side / 2, y: y, width: side, height: side)
+        y += side + Self.titleGap
+        title = CGRect(x: area.minX, y: y, width: area.width, height: titleHeight)
+        y += titleHeight + Self.controlsGap
+        scrubber = CGRect(x: area.minX, y: y, width: area.width, height: MacScrubberView.height)
+        y += MacScrubberView.height + Self.rowGap
+        transport = CGRect(x: area.minX, y: y + (row - transportHeight) / 2, width: area.width, height: transportHeight)
+        y += row + Self.rowGap
+        volume = CGRect(x: area.minX, y: y, width: area.width, height: MacCapsuleSlider.height)
     }
 }
 

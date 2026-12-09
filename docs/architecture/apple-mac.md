@@ -119,13 +119,17 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   leaving the toolbar. The filter item still hides, as a search item keeps
   its width while shown. An album page never puts its name in the toolbar
   (`MacTopBar.hidesTitle`, set from the `.album` route): its header's title
-  scrolls away with Back and the actions left. Once a page whose header
-  names it (artist, playlist, Companion item: `macInlinePageTitle`, which
-  marks the title `revealsOnScroll`) shows its title in the toolbar, the
-  detail column fades in `MacScrollEdgeView` behind the strip with it: a
-  `.headerView` blur tinted with the page color that fades out below the
-  strip and never takes the mouse, standing in for the scroll edge the pages
-  hide. Section pages, whose title always shows, and album pages get none.
+  scrolls away with Back and the actions left. While the toolbar shows a
+  title and the page's content has scrolled under it, the detail column
+  fades in `MacScrollEdgeView` behind the strip: a `.headerView` blur tinted
+  with the page color that fades out below the strip and never takes the
+  mouse, standing in for the scroll edge the pages hide. A page whose header
+  names it (artist, playlist, Companion item: `macInlinePageTitle` marks the
+  title `revealsOnScroll`) shows it with its title. For the others the
+  detail controller watches the bounds of the top page's own scroll view,
+  the one as tall as the page under the strip, since SwiftUI builds and
+  replaces it at will. Home and album pages show no title, so no blur;
+  Songs' table starts below the strip.
   Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and
@@ -265,10 +269,15 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   toolbar stays above it with only a light chevron that closes it, the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
   player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
-  the content starts 24 points under the 52-point toolbar, 76 from the
-  window's top, where the SwiftUI player's started under its 32-point title
-  bar and the iPad's 44-point handle, so the covers and controls keep its
-  places and sizes in every window.
+  the capsules, lyrics, queue and compact header start 24 points under the
+  52-point toolbar. At the owner's request the cover page groups like the web
+  player, in both layouts (`MacCoverGroup`): the cover, the song 16 points
+  below, then 28 to the scrubber, 20 around a transport row at least 56 tall,
+  the volume and 28 under it, centered between the toolbar and the footer
+  buttons. A short window shrinks the cover, never the gaps, and the cover is
+  never wider than the controls (440 in the wide column). In the compact
+  layout the controls move between this group and the foot of the lyrics and
+  queue pages on the presentation spring as the cover flies.
   The player view also hosts the global sheets and alerts (`globalPresentations`
   for the window and for Now Playing) without taking clicks.
   Synced lyrics (`MacLyricsView`) are Core Animation layers moved with AMLL's

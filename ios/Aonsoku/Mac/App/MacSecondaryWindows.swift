@@ -117,7 +117,8 @@ private final class MacSettingsTabsController: NSTabViewController {
         self.context = context
         super.init(nibName: nil, bundle: nil)
         tabStyle = .toolbar
-        transitionOptions = [.crossfade, .allowUserInteraction]
+        // Panes switch at once, as the SwiftUI Settings window's did.
+        transitionOptions = [.allowUserInteraction]
     }
 
     @available(*, unavailable)
