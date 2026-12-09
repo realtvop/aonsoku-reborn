@@ -1735,13 +1735,7 @@
       },
       "_station": "Stations",
       "stations": "Stations",
-      "discoveryStation": {
-        "title": "Discovery Station",
-        "description": "Music you don't have yet, picked from the artists and songs you play and love.",
-        "start": "Start",
-        "starting": "Starting…",
-        "nothing": "The station found nothing to play. Favourite or play a few songs first."
-      },
+      "stationEmpty": "The station has nothing to play right now.",
       "stationFailed": "The station could not start: {{message}}"
     }
   }

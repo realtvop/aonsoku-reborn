@@ -8,10 +8,8 @@ import {
   CheckCircle2,
   ChevronRight,
   Download,
-  Loader2,
   Pause,
   Play,
-  RadioTower,
 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +26,6 @@ import {
 } from "@/companion/preview-playback";
 import { companionPreviewSong } from "@/companion/preview-song";
 import {
-  librarySeeds,
   startCompanionStation,
   useCompanionStation,
 } from "@/companion/station-playback";
@@ -482,11 +479,8 @@ export function ProviderErrors({
 }
 
 /**
- * Explore with no search: Discovery Station, every provider's feeds as
- * sections, then their stations. Without any of them, the search hint.
- * Discovery Station (mixed here from the library) is offered only when no
- * provider lists stations of its own, which may include its own Discovery
- * Station.
+ * Explore with no search: every provider's feeds as sections, then their
+ * stations. Without any of them, the search hint.
  */
 export function ExploreLanding({
   capabilities,
@@ -503,24 +497,17 @@ export function ExploreLanding({
       (provider) => provider.status !== "unavailable" && offers(provider),
     );
   const hasFeeds = has((p) => (p.feeds?.length ?? 0) > 0);
-  const hasRecommend = has((p) => p.recommend === true);
   const hasStations = has((p) => p.stations === true);
   const explore = useCompanionExplore(hasFeeds);
   const stations = useCompanionStations(hasStations);
   const sections = explore.data?.sections ?? [];
   const stationItems = stations.data?.stations ?? [];
-  const showDiscovery =
-    hasRecommend &&
-    (!hasStations ||
-      ((stations.data !== undefined || stations.isError) &&
-        stationItems.length === 0));
   const errors = [
     ...(explore.data?.providerErrors ?? []),
     ...(stations.data?.providerErrors ?? []),
   ];
 
   const nothing =
-    !showDiscovery &&
     (!hasFeeds || (explore.data && sections.length === 0)) &&
     (!hasStations || (stations.data && stationItems.length === 0));
   if (nothing) {
@@ -536,7 +523,6 @@ export function ExploreLanding({
   return (
     <div className="flex flex-col gap-8">
       <ProviderErrors errors={errors} capabilities={capabilities} />
-      {showDiscovery && <DiscoveryStationCard />}
       {explore.error ? (
         <p className="py-8 text-center text-sm text-destructive">
           {companionErrorMessage(explore.error, t)}
@@ -574,54 +560,13 @@ export function ExploreLanding({
 
 function stationError(error: unknown, t: TFunction) {
   if (error instanceof Error && error.message === "NOTHING_TO_PLAY") {
-    toast.info(t("companion.explore.discoveryStation.nothing"));
+    toast.info(t("companion.explore.stationEmpty"));
     return;
   }
   toast.error(
     t("companion.explore.stationFailed", {
       message: companionErrorMessage(error, t),
     }),
-  );
-}
-
-/** Starts Discovery Station from this device's library. */
-function DiscoveryStationCard() {
-  const { t } = useTranslation();
-  const { name, starting } = useCompanionStation();
-  const title = t("companion.explore.discoveryStation.title");
-  const start = async () => {
-    try {
-      const { seeds, exclude } = await librarySeeds();
-      if (seeds.artists.length === 0 && seeds.tracks.length === 0) {
-        throw new Error("NOTHING_TO_PLAY");
-      }
-      await startCompanionStation({ seeds }, title, exclude);
-    } catch (error) {
-      stationError(error, t);
-    }
-  };
-  return (
-    <section className="flex flex-col gap-4 rounded-xl border bg-gradient-to-br from-primary/20 via-primary/5 to-transparent p-5 sm:flex-row sm:items-center">
-      <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-        <RadioTower className="size-7" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("companion.explore.discoveryStation.description")}
-        </p>
-      </div>
-      <Button onClick={start} disabled={starting} className="shrink-0">
-        {starting ? (
-          <Loader2 className="mr-2 size-4 animate-spin" />
-        ) : (
-          <Play className="mr-2 size-4 fill-current" />
-        )}
-        {name === title
-          ? t("companion.explore.play")
-          : t("companion.explore.discoveryStation.start")}
-      </Button>
-    </section>
   );
 }
 
@@ -632,12 +577,7 @@ function StationTile({ station }: { station: DiscoveryResult }) {
   const start = async () => {
     try {
       await startCompanionStation(
-        {
-          station: {
-            provider: station.provider,
-            externalId: station.externalId,
-          },
-        },
+        { provider: station.provider, externalId: station.externalId },
         station.title,
       );
     } catch (error) {

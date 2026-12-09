@@ -2,8 +2,6 @@ import {
   type CompanionDiscoveryResult,
   type CompanionStationFeedback,
   type CompanionStationRef,
-  type CompanionStationRequest,
-  type CompanionStationSeeds,
   companionApi,
   companionPaths,
 } from "@aonsoku/core/companion-shared";
@@ -11,14 +9,12 @@ import { create } from "zustand";
 import { companionFetch } from "@/companion/client";
 import { playCompanionPreviews } from "@/companion/preview-playback";
 import { companionPreviewSong } from "@/companion/preview-song";
-import { libraryDb } from "@/store/library-db";
 import { usePlayerStore } from "@/store/player.store";
 import type { ISong } from "@/types/responses/song";
 import { logger } from "@/utils/logger";
 
 /**
- * A Companion station playing on this device: a provider station or
- * Discovery Station. Its tracks are previews in the playing list; when three
+ * A Companion station playing on this device. Its tracks are previews in the playing list; when three
  * or fewer of them are left after the current song, the next ones are
  * fetched and appended, with what was played and skipped since the last
  * call. Playing anything else ends it. It lives in memory only: after a
@@ -30,17 +26,13 @@ const STATION_PAGE = 8;
 /** Leaving a track before this much of it counts as a skip. */
 const SKIP_SECONDS = 30;
 
-export type StationSpec =
-  | { readonly station: CompanionStationRef }
-  | { readonly seeds: CompanionStationSeeds };
-
 interface Track {
   provider: string;
   externalId: string;
 }
 
 interface ActiveStation {
-  spec: StationSpec;
+  station: CompanionStationRef;
   name: string;
   sessionId: string | null;
   tracks: Map<string, Track>;
@@ -76,33 +68,25 @@ export function resultPreviewSong(
   });
 }
 
-function request(station: ActiveStation | { spec: StationSpec }) {
-  return "station" in station.spec
-    ? { station: station.spec.station }
-    : { seeds: station.spec.seeds };
-}
-
 /**
  * Starts a station: fetches its first tracks and plays them as a new queue
  * (with the usual replacement confirmation). Fails when the server sends
  * nothing playable.
  */
 export async function startCompanionStation(
-  spec: StationSpec,
+  ref: CompanionStationRef,
   name: string,
-  exclude: CompanionStationRequest["exclude"] = [],
 ) {
   useCompanionStation.setState({ starting: true });
   try {
     const next = await companionFetch(
       companionApi.stationNext({
-        ...request({ spec }),
-        exclude,
+        station: ref,
         limit: STATION_PAGE,
       }),
     );
     const station: ActiveStation = {
-      spec,
+      station: ref,
       name,
       sessionId: next.sessionId,
       tracks: new Map(),
@@ -190,7 +174,7 @@ async function refill(station: ActiveStation) {
   try {
     const next = await companionFetch(
       companionApi.stationNext({
-        ...request(station),
+        station: station.station,
         sessionId: station.sessionId,
         history,
         feedback,
@@ -225,53 +209,4 @@ export function followCompanionStation() {
     }
     previous = { song, progress: state.playerProgress.progress };
   });
-}
-
-/**
- * Discovery Station's seeds from this device's library: the artists of the
- * favourite and most played songs, some favourite songs and the current
- * one, and those songs as what the listener already has.
- */
-export async function librarySeeds(): Promise<{
-  seeds: CompanionStationSeeds;
-  exclude: { title: string; artist: string | null }[];
-}> {
-  const [starred, played] = await Promise.all([
-    libraryDb.songs.where("starredAt").above(0).toArray(),
-    libraryDb.songs.orderBy("playCount").reverse().limit(200).toArray(),
-  ]).catch(() => [[], []] as const);
-  const counts = new Map<string, number>();
-  for (const song of [...starred, ...played]) {
-    if (song.artist)
-      counts.set(song.artist, (counts.get(song.artist) ?? 0) + 1);
-  }
-  const artists = shuffle(
-    [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 30)
-      .map(([name]) => name),
-  ).slice(0, 12);
-  const current = usePlayerStore.getState().songlist.currentSong;
-  const tracks = [
-    ...(current && !current.id.startsWith("companion-preview:")
-      ? [current]
-      : []),
-    ...shuffle(starred).slice(0, 4),
-  ].map((song) => ({ title: song.title, artist: song.artist || null }));
-  const exclude = [...starred, ...played]
-    .slice(0, 500)
-    .map((song) => ({ title: song.title, artist: song.artist || null }));
-  return {
-    seeds: { artists: artists.map((name) => ({ name })), tracks },
-    exclude,
-  };
-}
-
-function shuffle<T>(items: readonly T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
 }

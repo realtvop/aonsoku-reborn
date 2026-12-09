@@ -1718,13 +1718,7 @@
       },
       "_station": "电台",
       "stations": "电台",
-      "discoveryStation": {
-        "title": "发现电台",
-        "description": "根据你常听和收藏的艺人与歌曲，挑选你还没有的音乐。",
-        "start": "开始",
-        "starting": "正在开始…",
-        "nothing": "电台没有找到可播放的内容。请先收藏或播放几首歌曲。"
-      },
+      "stationEmpty": "这个电台暂时没有可播放的歌曲。",
       "stationFailed": "电台无法开始：{{message}}"
     }
   }
