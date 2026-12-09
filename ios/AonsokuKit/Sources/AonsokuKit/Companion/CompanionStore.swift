@@ -47,6 +47,8 @@ public final class CompanionStore {
     public private(set) var search = CompanionLoad<CompanionSearch>()
     /// Explore's landing: every provider's feeds as sections.
     public private(set) var explore = CompanionLoad<CompanionExplore>()
+    /// Every provider's stations, for Explore's Stations shelf.
+    public private(set) var stations = CompanionLoad<CompanionStations>()
     @PerceptionIgnored private var exploreLoadedAt: Date?
     public private(set) var workflows = CompanionLoad<CompanionWorkflowList>()
     public private(set) var runs = CompanionLoad<[CompanionRun]>()
@@ -173,6 +175,7 @@ public final class CompanionStore {
         search = .init()
         explore = .init()
         exploreLoadedAt = nil
+        stations = .init()
         workflows = .init()
         runs = .init()
         runsCursor = nil
@@ -260,6 +263,17 @@ public final class CompanionStore {
         }
         await load(\.explore) { try await $0.explore(.init(refresh: refresh)) }
         if explore.failure == nil, explore.value != nil { exploreLoadedAt = Date() }
+    }
+
+    /// Loads the stations unless they are loaded, or again with `refresh`.
+    public func loadStations(refresh: Bool = false) async {
+        if !refresh, stations.value != nil { return }
+        await load(\.stations) { try await $0.stations(.init(refresh: refresh)) }
+    }
+
+    /// The next tracks of a station; `CompanionStationStore` plays them.
+    public func stationNext(_ payload: CompanionStationNextPayload) async throws -> CompanionStationNext {
+        try await call { try await $0.stationNext(payload) }
     }
 
     /// A page of a section's See all, from its `more` or a later cursor.

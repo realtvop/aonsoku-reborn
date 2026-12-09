@@ -45,6 +45,8 @@ public final class AppModel {
     @PerceptionIgnored public let desktopMigration: DesktopMigrationStore
     /// The optional Companion Server; its connection belongs to the device.
     @PerceptionIgnored public let companion: CompanionStore
+    /// A Companion station playing on this device.
+    @PerceptionIgnored public let companionStation: CompanionStationStore
 
     @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
     @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
@@ -161,6 +163,7 @@ public final class AppModel {
             storage: services.coreSecureStorage,
             toasts: toasts
         )
+        companionStation = CompanionStationStore(companion: companion, player: player)
         // Preview covers load with the device's own Companion connection.
         CompanionPreviewArtwork.shared.register { [weak companion] path in
             await companion?.artworkData(path)
@@ -194,6 +197,14 @@ public final class AppModel {
         }
         coordination.toasts = toasts
         player.favorites = favorites
+        companionStation.librarySeeds = { [weak favorites, weak player, repository] in
+            // Discovery Station starts from favourite songs and the current one.
+            let ids = Array((favorites?.songIds ?? []).shuffled().prefix(80))
+            let songs = ids.isEmpty ? [] : ((try? await repository.songs(ids: ids)) ?? [])
+            var current: [Song] = []
+            if let song = player?.localSong, !song.isCompanionPreview { current = [song] }
+            return CompanionStationStore.seeds(favorites: songs, current: current)
+        }
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
         lyrics.coreLyrics = services.coreLyrics
@@ -412,6 +423,7 @@ public final class AppModel {
         sync.stop()
         coordination.stop()
         companion.reset()
+        companionStation.stop()
         resetAccountStores()
     }
 

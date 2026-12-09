@@ -190,6 +190,9 @@ public final class PlayerStore {
     @PerceptionIgnored private var corePlaybackState: PlaybackState?
     @PerceptionIgnored private var coreQueueRevision = 0
     @PerceptionIgnored private var coreQueueState: QueueAddToUserQueueSuccessState?
+    /// Called after each change of the core queue; a Companion station
+    /// follows it to refill itself.
+    @PerceptionIgnored public var onQueueChange: (@MainActor () -> Void)?
     @PerceptionIgnored var displayPreferences: PreferencesService?
     @PerceptionIgnored private(set) var displayAccountKey: String?
     @PerceptionIgnored private var displaySnapshot: PlaybackDisplaySnapshot?
@@ -396,6 +399,33 @@ public final class PlayerStore {
             return
         }
         play(songs, startingAt: index, sourceName: sourceName)
+    }
+
+    /// The local queue as a Companion station reads it: the current song
+    /// and the IDs of the playing list after it (none while a user-queued
+    /// song plays). Nil before the core has a queue.
+    public var localQueueOutlook: (currentSongId: String?, upcomingIds: [String])? {
+        guard let state = coreQueueState else { return nil }
+        let context = state.contextQueue
+        let upcoming = state.isInUserQueue
+            ? []
+            : context.songs.dropFirst(Int(context.currentIndex) + 1).map(\.id)
+        return (state.currentSongId, upcoming)
+    }
+
+    /// Adds Companion previews to the end of the playing list, keeping the
+    /// current song: a station refilling itself. Only on this device.
+    public func appendCompanionPreviews(_ songs: [Song]) {
+        guard !target.isRemote, radio == nil, songs.allSatisfy(\.isCompanionPreview) else { return }
+        let converted = queueSongs(from: songs)
+        guard !converted.isEmpty else { return }
+        runCore { _, queue in
+            let context = try await queue.getState().contextQueue
+            guard !context.songs.isEmpty else { return }
+            _ = try await queue.updateContextQueue(
+                .init(currentIndex: context.currentIndex, songs: context.songs + converted.map(\.coreSong))
+            )
+        }
     }
 
     /// Whether the local queue holds a Companion preview, which keeps this
@@ -1301,6 +1331,7 @@ extension PlayerStore {
                             NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: audio)
                         }
                         projectCorePlayback()
+                        onQueueChange?()
                     }
                 } catch {
                     if !Task.isCancelled { self?.errorMessage = error.localizedDescription }

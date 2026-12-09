@@ -532,7 +532,10 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   previews, under the page's title) and Download, then its sections (an
   album's tracks numbered, without covers). Rows offer Go to artist in
   their context menu. Both pages close with the server
-  (`needsCompanionServer`).
+  (`needsCompanionServer`). When a provider recommends, the landing starts
+  with `CompanionDiscoveryStationCard` (Discovery Station); when one has
+  stations, it ends with `CompanionStationsShelf`, whose tiles play their
+  station (`CompanionStationStore`, in `AppModel.companionStation`).
 - Settings (`CompanionSettingsView`, no title of its own): without a
   server only the connection form; with one, a list of pages pushed with
   `AppFormLink` (through the router on the Mac, like `AppNavigationLink`):
