@@ -242,7 +242,9 @@ so a page can pause work only its visible state needs, such as polling.
 
 The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
 routes, except the run detail page (`companion-run`), which is in `exclude` so
-that its SSE stream closes when the user leaves it. Their client is a thin
+that its SSE stream closes when the user leaves it, and Explore's See all
+(`companion-feed`) and provider pages (`companion-item`), which read their
+route params and always remount. Their client is a thin
 wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs

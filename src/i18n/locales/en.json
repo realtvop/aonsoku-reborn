@@ -1256,7 +1256,7 @@
   "companion": {
     "title": "Discovery",
     "tabs": {
-      "discover": "Search",
+      "discover": "Explore",
       "runs": "Runs",
       "files": "Files",
       "settings": "Settings"
@@ -1327,7 +1327,8 @@
       "type": {
         "track": "Tracks",
         "album": "Albums",
-        "playlist": "Playlists"
+        "playlist": "Playlists",
+        "artist": "Artists"
       }
     },
     "runs": {
@@ -1716,6 +1717,21 @@
       "idInvalid": "Use lowercase letters, digits, dashes or underscores, starting with a letter or digit.",
       "fileExists": "A workflow file with this name already exists.",
       "saveAnyway": "Save anyway"
+    },
+    "explore": {
+      "seeAll": "See All",
+      "loadMore": "Load more",
+      "back": "Back",
+      "play": "Play",
+      "songs_one": "{{count}} song",
+      "songs_other": "{{count}} songs",
+      "notFound": "This page is not there any more.",
+      "nothing": "Nothing here yet.",
+      "feeds": {
+        "for-you": "For You",
+        "new-releases": "New Releases",
+        "charts": "Charts"
+      }
     }
   }
 }

@@ -1247,7 +1247,7 @@
   "companion": {
     "title": "发现",
     "tabs": {
-      "discover": "搜索",
+      "discover": "探索",
       "runs": "任务",
       "files": "文件",
       "settings": "设置"
@@ -1318,7 +1318,8 @@
       "type": {
         "track": "单曲",
         "album": "专辑",
-        "playlist": "歌单"
+        "playlist": "歌单",
+        "artist": "艺人"
       }
     },
     "runs": {
@@ -1699,6 +1700,21 @@
       "idInvalid": "只能使用小写字母、数字、短横线或下划线，并以字母或数字开头。",
       "fileExists": "已存在同名的工作流文件。",
       "saveAnyway": "仍然保存"
+    },
+    "explore": {
+      "seeAll": "查看全部",
+      "loadMore": "加载更多",
+      "back": "返回",
+      "play": "播放",
+      "songs_one": "{{count}} 首歌曲",
+      "songs_other": "{{count}} 首歌曲",
+      "notFound": "这个页面已经不存在了。",
+      "nothing": "这里还没有内容。",
+      "feeds": {
+        "for-you": "为你推荐",
+        "new-releases": "新发行",
+        "charts": "排行榜"
+      }
     }
   }
 }

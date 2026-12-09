@@ -2,7 +2,9 @@ import {
   type CompanionDuplicatePolicy,
   type CompanionFileUpdate,
   type CompanionGitHubInstall,
+  type CompanionLookupKind,
   type CompanionScalar,
+  type CompanionSectionMore,
   type CompanionTrackMetadata,
   type CompanionWorkflowContent,
   type CompanionWorkflowDocument,
@@ -13,6 +15,7 @@ import {
 } from "@aonsoku/core/companion-shared";
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -76,6 +79,51 @@ export function useDiscoverySearch(params: {
     enabled: Boolean(url) && params.query.trim().length > 0,
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Explore's landing, kept a while so clearing a search shows it at once. */
+export function useCompanionExplore(enabled = true) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "explore"],
+    queryFn: ({ signal }) => companionFetch(companionApi.explore(), { signal }),
+    enabled: Boolean(url) && enabled,
+    staleTime: 15 * 60_000,
+  });
+}
+
+/** A section's See all, page by page from its `more`. */
+export function useCompanionFeed(more: CompanionSectionMore) {
+  const { url, base } = useCompanionKey();
+  return useInfiniteQuery({
+    queryKey: [...base, "feed", more],
+    initialPageParam: more.cursor,
+    queryFn: ({ pageParam, signal }) =>
+      companionFetch(companionApi.feed({ ...more, cursor: pageParam }), {
+        signal,
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: Boolean(url),
+    staleTime: 15 * 60_000,
+  });
+}
+
+/** A provider's album, artist or playlist page. */
+export function useCompanionItem(
+  provider: string,
+  kind: CompanionLookupKind,
+  externalId: string,
+) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "item", provider, kind, externalId],
+    queryFn: ({ signal }) =>
+      companionFetch(companionApi.item(provider, kind, externalId), {
+        signal,
+      }),
+    enabled: Boolean(url),
+    staleTime: 15 * 60_000,
   });
 }
 

@@ -31,7 +31,15 @@ export function MainRoutes() {
       )}
     >
       <div className="w-full">
-        <KeepAliveOutlet exclude={["error", "companion-run"]} pin={["home"]} />
+        <KeepAliveOutlet
+          exclude={[
+            "error",
+            "companion-run",
+            "companion-feed",
+            "companion-item",
+          ]}
+          pin={["home"]}
+        />
       </div>
     </main>
   );

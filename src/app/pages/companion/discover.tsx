@@ -1,28 +1,19 @@
-import { companionPaths } from "@aonsoku/core/companion-shared";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  Loader2,
-  Pause,
-  Play,
-  SearchIcon,
-} from "lucide-react";
+import { Loader2, SearchIcon } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  ExploreLanding,
+  ProviderErrors,
+  ResultRow,
+  resultKey,
+  usePreviews,
+} from "@/app/components/companion/explore";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
-import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { CompanionShell } from "@/app/pages/companion/shell";
-import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
-import {
-  playCompanionPreviews,
-  useCompanionPreviewPlaying,
-} from "@/companion/preview-playback";
-import { companionPreviewSong } from "@/companion/preview-song";
 import type {
   CompanionCapabilities,
   DiscoveryResult,
@@ -30,8 +21,6 @@ import type {
 } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import { useDiscoverySearch } from "@/queries/companion";
-import type { ISong } from "@/types/responses/song";
-import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 
 const TYPES: DiscoveryType[] = ["track", "album", "playlist"];
 
@@ -56,39 +45,20 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
     [query, providers, type],
   );
   const search = useDiscoverySearch(params);
-  const results = search.data?.results;
-  // The results that play, by result: Play queues all of them.
-  const previews = useMemo(
-    () =>
-      new Map(
-        (results ?? [])
-          .filter((result) => result.supportsInstantPreview)
-          .map((result) => [
-            resultKey(result),
-            companionPreviewSong({
-              mediaPath: companionPaths.preview(
-                result.provider,
-                result.externalId,
-              ),
-              title: result.title,
-              artist: result.artist,
-              album: result.album,
-              artworkPath: result.artworkUrl,
-              duration: result.durationSec,
-            }),
-          ]),
-      ),
-    [results],
+  const { previews, play: playPreview } = usePreviews(
+    search.data?.results,
+    query,
   );
-
-  function playPreview(song: ISong) {
-    const songs = [...previews.values()];
-    playCompanionPreviews(songs, songs.indexOf(song), query);
-  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setQuery(draft.trim());
+  }
+
+  function change(value: string) {
+    setDraft(value);
+    // Clearing the field brings Explore back, from its cache.
+    if (!value.trim()) setQuery("");
   }
 
   function toggleProvider(id: string) {
@@ -106,7 +76,8 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => change(event.target.value)}
+            type="search"
             placeholder={t("companion.discover.placeholder")}
             className="pl-9"
             autoCorrect="off"
@@ -152,25 +123,15 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
         )}
       </div>
 
-      {search.data?.providerErrors.map((error) => (
-        <p
-          key={error.provider}
-          className="flex items-center gap-2 text-xs text-muted-foreground"
-        >
-          <AlertTriangle className="size-3.5 text-amber-500" />
-          {t("companion.discover.providerError", {
-            provider:
-              capabilities.providers.find((p) => p.id === error.provider)
-                ?.name ?? error.provider,
-            message: error.message,
-          })}
-        </p>
-      ))}
+      {query && search.data && (
+        <ProviderErrors
+          errors={search.data.providerErrors}
+          capabilities={capabilities}
+        />
+      )}
 
       {!query ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">
-          {t("companion.discover.empty")}
-        </p>
+        <ExploreLanding capabilities={capabilities} onDownload={setDownload} />
       ) : search.error ? (
         <p className="py-16 text-center text-sm text-destructive">
           {companionErrorMessage(search.error, t)}
@@ -192,19 +153,10 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
             <ResultRow
               key={resultKey(result)}
               result={result}
+              capabilities={capabilities}
               preview={previews.get(resultKey(result))}
               onPreview={playPreview}
-              providerName={
-                capabilities.providers.find((p) => p.id === result.provider)
-                  ?.name ?? result.provider
-              }
-              canDownload={
-                capabilities.modules.workflow.enabled &&
-                (result.downloadWorkflowIds
-                  ? result.downloadWorkflowIds.length > 0
-                  : Boolean(result.sourceUrl))
-              }
-              onDownload={() => setDownload(result)}
+              onDownload={setDownload}
             />
           ))}
         </ul>
@@ -217,10 +169,6 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
       />
     </div>
   );
-}
-
-function resultKey(result: DiscoveryResult) {
-  return `${result.provider}:${result.externalId}`;
 }
 
 function Chip({
@@ -248,104 +196,5 @@ function Chip({
     >
       {children}
     </button>
-  );
-}
-
-function ResultRow({
-  result,
-  preview,
-  onPreview,
-  providerName,
-  canDownload,
-  onDownload,
-}: {
-  result: DiscoveryResult;
-  /** The queue song when the result supports instant preview. */
-  preview: ISong | undefined;
-  onPreview: (song: ISong) => void;
-  providerName: string;
-  canDownload: boolean;
-  onDownload: () => void;
-}) {
-  const { t } = useTranslation();
-  const playing = useCompanionPreviewPlaying(preview?.id ?? "");
-  const artwork = result.artworkUrl
-    ? companionMediaUrl(result.artworkUrl)
-    : null;
-  const subtitle = [result.artist, result.album].filter(Boolean).join(" · ");
-
-  return (
-    <li className="flex items-center gap-3 px-3 py-2">
-      <div className="size-12 shrink-0 overflow-hidden rounded-md bg-muted">
-        {artwork && (
-          <img
-            src={artwork}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover"
-          />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" title={result.title}>
-          {result.title}
-        </p>
-        <p
-          className="truncate text-xs text-muted-foreground"
-          title={subtitle || result.sourceUrl || undefined}
-        >
-          {subtitle || result.sourceUrl}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-            {providerName}
-          </Badge>
-          {result.qualityHint && (
-            <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-              {result.qualityHint}
-            </Badge>
-          )}
-          {result.durationSec !== null && (
-            <span className="text-[11px] tabular-nums text-muted-foreground">
-              {convertSecondsToTime(result.durationSec)}
-            </span>
-          )}
-          {result.inLibrary && (
-            <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="size-3" />
-              {t("companion.discover.inLibrary")}
-            </span>
-          )}
-        </div>
-      </div>
-      {preview && (
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-9 shrink-0 rounded-full"
-          onClick={() => onPreview(preview)}
-          aria-label={t("companion.discover.preview")}
-          title={t("companion.discover.preview")}
-        >
-          {playing ? (
-            <Pause className="size-4 fill-current" />
-          ) : (
-            <Play className="size-4 fill-current" />
-          )}
-        </Button>
-      )}
-      {canDownload && (
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-9 shrink-0 rounded-full"
-          onClick={onDownload}
-          aria-label={t("companion.discover.download")}
-          title={t("companion.discover.download")}
-        >
-          <Download className="size-4" />
-        </Button>
-      )}
-    </li>
   );
 }

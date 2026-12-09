@@ -46,6 +46,8 @@ const MiniPlayerPage = lazy(() => import("@/app/pages/mini-player"));
 const CompanionDiscover = lazy(() => import("@/app/pages/companion/discover"));
 const CompanionRuns = lazy(() => import("@/app/pages/companion/runs"));
 const CompanionRun = lazy(() => import("@/app/pages/companion/run"));
+const CompanionFeed = lazy(() => import("@/app/pages/companion/feed"));
+const CompanionItem = lazy(() => import("@/app/pages/companion/item"));
 const CompanionFiles = lazy(() => import("@/app/pages/companion/files"));
 const CompanionSettings = lazy(() => import("@/app/pages/companion/settings"));
 
@@ -222,6 +224,26 @@ export const router = createHashRouter([
         element: (
           <Suspense>
             <CompanionRun />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-feed",
+        path: ROUTES.COMPANION.FEED.PATH,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionFeed />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-item",
+        path: ROUTES.COMPANION.ITEM.PATH,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionItem />
           </Suspense>
         ),
       },
