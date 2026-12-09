@@ -119,13 +119,17 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   leaving the toolbar. The filter item still hides, as a search item keeps
   its width while shown. An album page never puts its name in the toolbar
   (`MacTopBar.hidesTitle`, set from the `.album` route): its header's title
-  scrolls away with Back and the actions left. Once a page whose header
-  names it (artist, playlist, Companion item: `macInlinePageTitle`, which
-  marks the title `revealsOnScroll`) shows its title in the toolbar, the
-  detail column fades in `MacScrollEdgeView` behind the strip with it: a
-  `.headerView` blur tinted with the page color that fades out below the
-  strip and never takes the mouse, standing in for the scroll edge the pages
-  hide. Section pages, whose title always shows, and album pages get none.
+  scrolls away with Back and the actions left. While the toolbar shows a
+  title and the page's content has scrolled under it, the detail column
+  fades in `MacScrollEdgeView` behind the strip: a `.headerView` blur tinted
+  with the page color that fades out below the strip and never takes the
+  mouse, standing in for the scroll edge the pages hide. A page whose header
+  names it (artist, playlist, Companion item: `macInlinePageTitle` marks the
+  title `revealsOnScroll`) shows it with its title. For the others the
+  detail controller watches the bounds of the top page's own scroll view,
+  the one as tall as the page under the strip, since SwiftUI builds and
+  replaces it at will. Home and album pages show no title, so no blur;
+  Songs' table starts below the strip.
   Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and

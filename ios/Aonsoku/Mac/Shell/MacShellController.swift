@@ -251,6 +251,10 @@ final class MacDetailController: NSViewController {
     /// The page whose scroll edge shows, and the title it showed.
     private var scrollEdgePage: ObjectIdentifier?
     private var scrollEdgeTitle: MacTopBarTitle?
+    private weak var topPage: MacPage?
+    /// The top page's content has moved under the toolbar's strip.
+    private var pageIsScrolled = false
+    private var scrollObserver: NSObjectProtocol?
     private var lastMinX: CGFloat?
     /// The column moved, as the sidebar resizes.
     var onColumnMove: (() -> Void)?
@@ -291,15 +295,94 @@ final class MacDetailController: NSViewController {
             let title = topBar.map { $0.hidesTitle ? MacTopBarTitle() : $0.title } ?? MacTopBarTitle()
             self?.updateScrollEdge(page: topBar.map(ObjectIdentifier.init), title: title)
         }
+        // Any page's scroll view: the pages are SwiftUI, which builds and
+        // replaces them as it likes.
+        scrollObserver = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification, object: nil, queue: nil
+        ) { [weak self] notification in
+            guard Thread.isMainThread, let clip = notification.object as? NSClipView else { return }
+            MainActor.assumeIsolated { self?.clipDidScroll(clip) }
+        }
     }
 
-    /// Fades in with the title of a page whose header scrolled away, as
-    /// the title does, and changes at once with the page.
+    deinit {
+        MainActor.assumeIsolated {
+            if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+        }
+    }
+
+    /// Fades in behind the title once the page's content scrolls under it,
+    /// or with the title of a page whose header scrolled away, and changes
+    /// at once with the page.
     private func updateScrollEdge(page: ObjectIdentifier?, title: MacTopBarTitle) {
         let animated = page == scrollEdgePage && title.text == scrollEdgeTitle?.text
         scrollEdgePage = page
         scrollEdgeTitle = title
-        scrollEdge.setShown(title.revealsOnScroll && title.isVisible, animated: animated)
+        showScrollEdge(animated: animated)
+    }
+
+    private func showScrollEdge(animated: Bool) {
+        let title = scrollEdgeTitle ?? MacTopBarTitle()
+        let shown = !title.text.isEmpty && title.isVisible && (title.revealsOnScroll || pageIsScrolled)
+        scrollEdge.setShown(shown, animated: animated)
+    }
+
+    private func topPageChanged(_ page: MacPage) {
+        topPage = page
+        pageIsScrolled = Self.pageScrollView(in: page.view).map(Self.isScrolled) ?? false
+        state.topBar = page.topBar
+        // A page shown again may lay its list out a moment later.
+        DispatchQueue.main.async { [weak self, weak page] in
+            guard let self, let page, page === self.topPage else { return }
+            self.setPageScrolled(Self.pageScrollView(in: page.view).map(Self.isScrolled) ?? false)
+        }
+    }
+
+    private func clipDidScroll(_ clip: NSClipView) {
+        guard let page = topPage, clip.window === view.window,
+              let scrollView = clip.superview as? NSScrollView,
+              scrollView.isDescendant(of: page.view),
+              Self.isPageScroll(scrollView, in: page.view) else { return }
+        setPageScrolled(Self.isScrolled(scrollView))
+    }
+
+    private func setPageScrolled(_ scrolled: Bool) {
+        guard scrolled != pageIsScrolled else { return }
+        pageIsScrolled = scrolled
+        showScrollEdge(animated: true)
+    }
+
+    /// The page's own list: as tall as the page, under the toolbar's strip.
+    private static func isPageScroll(_ scrollView: NSScrollView, in page: NSView) -> Bool {
+        guard !scrollView.isHiddenOrHasHiddenAncestor else { return false }
+        let frame = scrollView.convert(scrollView.bounds, to: page)
+        let top = page.isFlipped ? frame.minY : page.bounds.maxY - frame.maxY
+        return top < 1 && frame.width >= page.bounds.width / 2
+    }
+
+    private static func pageScrollView(in page: NSView) -> NSScrollView? {
+        var found: NSScrollView?
+        var area: CGFloat = 0
+        func visit(_ view: NSView) {
+            if let scrollView = view as? NSScrollView, isPageScroll(scrollView, in: page) {
+                let size = scrollView.bounds.width * scrollView.bounds.height
+                if size > area {
+                    found = scrollView
+                    area = size
+                }
+            }
+            view.subviews.forEach(visit)
+        }
+        visit(page)
+        return found
+    }
+
+    /// Its content's top has moved past the top of the visible area.
+    private static func isScrolled(_ scrollView: NSScrollView) -> Bool {
+        let clip = scrollView.contentView
+        guard let document = scrollView.documentView else { return false }
+        let offset = clip.isFlipped ? clip.bounds.minY : document.frame.maxY - clip.bounds.maxY
+        return offset + scrollView.contentInsets.top > 1
     }
 
     override func viewDidLayout() {
@@ -319,7 +402,7 @@ final class MacDetailController: NSViewController {
             stack.removeFromParent()
         }
         let stack = MacStackController(section: section, shell: shell)
-        stack.onTopPageChange = { [weak self] page in self?.state.topBar = page.topBar }
+        stack.onTopPageChange = { [weak self] page in self?.topPageChanged(page) }
         addChild(stack)
         stack.view.frame = view.bounds
         stack.view.autoresizingMask = [.width, .height]
@@ -328,11 +411,10 @@ final class MacDetailController: NSViewController {
     }
 }
 
-/// The blur behind the toolbar's strip once a page's header has scrolled
-/// away and its title shows in the toolbar, as a scrolled macOS 26 toolbar
-/// blurs its edge: the pages hide the system's scroll edge, and nothing of
-/// theirs is left over the strip. Tinted with the page's color, it fades
-/// out below the strip, and never takes the mouse.
+/// The blur behind the toolbar's strip once a page's content scrolls under
+/// its title, as a scrolled macOS 26 toolbar blurs its edge: the pages hide
+/// the system's scroll edge. Tinted with the page's color, it fades out
+/// below the strip, and never takes the mouse.
 final class MacScrollEdgeView: NSVisualEffectView {
     static let height: CGFloat = MacToolbarLayout.height + 20
     private static let fadeLocations: [NSNumber] = [0, 0.5, 1]
