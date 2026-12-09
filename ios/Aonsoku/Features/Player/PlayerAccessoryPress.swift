@@ -1,26 +1,26 @@
 import SwiftUI
 
-/// Grows the collapsed player slightly while a finger is down anywhere on it,
-/// a little more as the finger pulls upward, and opens Now Playing when an
-/// upward pull is released. The presentation host applies the growth to the
-/// glass, controls and shared artwork together.
-nonisolated struct PlayerAccessoryPress: Equatable {
-    /// Growth in points while pressed, before any upward pull.
+/// Grows the collapsed player slightly from the moment a finger touches it
+/// anywhere, however it then moves, and opens Now Playing as soon as an upward
+/// pull reaches its threshold (or on release after an upward flick). The
+/// presentation host applies the growth to the glass, controls and shared
+/// artwork together.
+nonisolated enum PlayerAccessoryPress {
+    /// Growth in points while a finger is down.
     static let pressGrowth: CGFloat = 10
-    /// The most an upward pull adds on top of the press growth.
-    static let pullGrowth: CGFloat = 12
+    /// An upward pull this long opens Now Playing without waiting for release.
+    static let openDistance: CGFloat = 40
+    /// A quick tap keeps its growth this long, so the press still shows.
+    static let minimumHold: Duration = .milliseconds(180)
 
-    var pull: CGFloat = 0
-
-    var growth: CGFloat {
-        // Rubber-band the pull so it only ever adds a little.
-        Self.pressGrowth + Self.pullGrowth * pull / (pull + 80)
+    static func pull(translation: CGSize) -> CGFloat {
+        abs(translation.height) > abs(translation.width) ? max(-translation.height, 0) : 0
     }
 
-    static func commits(translation: CGSize, predicted: CGSize) -> Bool {
+    static func flicks(translation: CGSize, predicted: CGSize) -> Bool {
         let up = -translation.height
-        guard up > 0, abs(translation.height) > abs(translation.width) else { return false }
-        return up > 40 || (up > 12 && -predicted.height > 120)
+        guard up > 12, abs(translation.height) > abs(translation.width) else { return false }
+        return -predicted.height > 120
     }
 }
 
@@ -29,35 +29,71 @@ private struct PlayerAccessoryPressGesture: ViewModifier {
 
     @Environment(PlayerPresentationState.self) private var presentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState private var press: PlayerAccessoryPress?
+    /// Resets on its own when the system cancels the touch (a context menu).
+    @GestureState private var isTouching = false
+    @State private var press: Press?
+
+    private struct Press {
+        let id = UUID()
+        let start = ContinuousClock.now
+        var hasOpened = false
+    }
+
+    private static let spring = Animation.spring(duration: 0.3, bounce: 0.35)
 
     func body(content: Content) -> some View {
         content
             .simultaneousGesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .updating($press) { value, state, _ in
-                        let up = -value.translation.height
-                        let isVertical = abs(value.translation.height) > abs(value.translation.width)
-                        state = PlayerAccessoryPress(pull: isVertical ? max(up, 0) : 0)
-                    }
+                    .updating($isTouching) { _, state, _ in state = true }
+                    .onChanged { value in changed(value.translation) }
                     .onEnded { value in
-                        let commits = PlayerAccessoryPress.commits(
+                        if press?.hasOpened == false, PlayerAccessoryPress.flicks(
                             translation: value.translation, predicted: value.predictedEndTranslation
-                        )
-                        if commits { open() }
+                        ) {
+                            open()
+                        }
+                        release()
                     }
             )
-            .appOnChange(of: press) { old, new in
-                let growth = reduceMotion ? 0 : new?.growth ?? 0
-                if (old == nil) != (new == nil) {
-                    // Touch down and release spring; the pull follows the finger.
-                    withAnimation(.spring(duration: 0.3, bounce: 0.35)) {
-                        presentation.accessoryGrowth = growth
-                    }
-                } else {
-                    presentation.accessoryGrowth = growth
-                }
+            .appOnChange(of: isTouching) { _, touching in
+                if !touching { release() }
             }
+    }
+
+    private func changed(_ translation: CGSize) {
+        guard var current = press else {
+            press = Press()
+            setGrowth(PlayerAccessoryPress.pressGrowth)
+            return
+        }
+        guard !current.hasOpened,
+              PlayerAccessoryPress.pull(translation: translation) >= PlayerAccessoryPress.openDistance
+        else { return }
+        current.hasOpened = true
+        press = current
+        open()
+    }
+
+    private func release() {
+        guard let current = press else { return }
+        press = nil
+        let held = ContinuousClock.now - current.start
+        let remaining = PlayerAccessoryPress.minimumHold - held
+        guard remaining > .zero else {
+            setGrowth(0)
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: remaining)
+            // A newer press owns the growth now.
+            guard press == nil else { return }
+            setGrowth(0)
+        }
+    }
+
+    private func setGrowth(_ growth: CGFloat) {
+        withAnimation(Self.spring) { presentation.accessoryGrowth = reduceMotion ? 0 : growth }
     }
 }
 
