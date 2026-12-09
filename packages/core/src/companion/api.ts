@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 import {
+  type CompanionActionRequest,
   CompanionActionResult,
   CompanionAdminSettings,
   CompanionArtifact,
@@ -436,11 +437,15 @@ export const companionApi = {
     send("PUT", `${plugin(id)}/settings`, { values }, CompanionPlugin, 60_000),
   restartPlugin: (id: string) =>
     send("POST", `${plugin(id)}/restart`, undefined, CompanionPlugin, 60_000),
-  runPluginAction: (id: string, actionId: string) =>
+  runPluginAction: (
+    id: string,
+    actionId: string,
+    request: CompanionActionRequest = {},
+  ) =>
     send(
       "POST",
       `${plugin(id)}/actions/${enc(actionId)}`,
-      undefined,
+      request,
       CompanionActionResult,
       LONG_TIMEOUT,
     ),

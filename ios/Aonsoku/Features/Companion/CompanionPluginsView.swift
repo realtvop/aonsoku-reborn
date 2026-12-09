@@ -489,7 +489,7 @@ struct CompanionPluginDetailView: View {
         }
     }
 
-    private func run(_ action: CompanionPluginActionsItem, plugin: CompanionPlugin) {
+    private func run(_ action: CompanionPluginAction, plugin: CompanionPlugin) {
         isWorking = true
         Task {
             defer { isWorking = false }

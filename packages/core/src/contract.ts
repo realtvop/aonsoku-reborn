@@ -1,5 +1,4 @@
 import {
-  CompanionActionResult,
   CompanionArtifact,
   CompanionAudioInfo,
   CompanionCapabilities,
@@ -41,9 +40,13 @@ import {
 } from "./companion/models.ts";
 import {
   CompanionConnectionInfo,
+  CompanionNativeActionNext,
+  CompanionNativeActionResult,
   CompanionNativeAdminSettings,
   CompanionNativeInput,
   CompanionNativePlugin,
+  CompanionNativePluginAction,
+  CompanionNativePluginInput,
   CompanionNativePluginInstall,
   CompanionNativePluginList,
   CompanionNativePluginRescan,
@@ -215,7 +218,8 @@ export default {
   schemas: {
     core: {
       AccountScope,
-      CompanionActionResult,
+      CompanionActionNext: CompanionNativeActionNext,
+      CompanionActionResult: CompanionNativeActionResult,
       CompanionAdminSettings: CompanionNativeAdminSettings,
       CompanionArtifact,
       CompanionAudioInfo,
@@ -233,6 +237,8 @@ export default {
       CompanionLogStream,
       CompanionMoveResult,
       CompanionPlugin: CompanionNativePlugin,
+      CompanionPluginAction: CompanionNativePluginAction,
+      CompanionPluginInput: CompanionNativePluginInput,
       CompanionPluginInstall: CompanionNativePluginInstall,
       CompanionPluginList: CompanionNativePluginList,
       CompanionPluginRelease,

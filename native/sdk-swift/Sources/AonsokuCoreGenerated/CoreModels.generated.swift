@@ -569,30 +569,133 @@ public struct CommittedHandoffInput: Codable, Sendable, Equatable {
     }
 }
 
+public enum CompanionPluginInputType: String, Codable, Sendable, Equatable {
+    case boolean = "boolean"
+    case number = "number"
+    case secret = "secret"
+    case select = "select"
+    case string = "string"
+    case text = "text"
+}
+
+public struct CompanionPluginInput: Codable, Sendable, Equatable {
+    public let defaultJson: String
+    public let rpcDescription: String?
+    public let key: String
+    public let label: String
+    public let options: [String]
+    public let placeholder: String?
+    public let required: Bool
+    public let type: CompanionPluginInputType
+
+    public init(defaultJson: String, rpcDescription: String?, key: String, label: String, options: [String], placeholder: String?, required: Bool, type: CompanionPluginInputType) {
+        self.defaultJson = defaultJson
+        self.rpcDescription = rpcDescription
+        self.key = key
+        self.label = label
+        self.options = options
+        self.placeholder = placeholder
+        self.required = required
+        self.type = type
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "defaultJson"
+        case field1 = "description"
+        case field2 = "key"
+        case field3 = "label"
+        case field4 = "options"
+        case field5 = "placeholder"
+        case field6 = "required"
+        case field7 = "type"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.defaultJson = try container.decode(String.self, forKey: .field0)
+        self.rpcDescription = try container.decode(String?.self, forKey: .field1)
+        self.key = try container.decode(String.self, forKey: .field2)
+        self.label = try container.decode(String.self, forKey: .field3)
+        self.options = try container.decode([String].self, forKey: .field4)
+        self.placeholder = try container.decode(String?.self, forKey: .field5)
+        self.required = try container.decode(Bool.self, forKey: .field6)
+        self.type = try container.decode(CompanionPluginInputType.self, forKey: .field7)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.defaultJson, forKey: .field0)
+        try container.encode(self.rpcDescription, forKey: .field1)
+        try container.encode(self.key, forKey: .field2)
+        try container.encode(self.label, forKey: .field3)
+        try container.encode(self.options, forKey: .field4)
+        try container.encode(self.placeholder, forKey: .field5)
+        try container.encode(self.required, forKey: .field6)
+        try container.encode(self.type, forKey: .field7)
+    }
+}
+
+public struct CompanionActionNext: Codable, Sendable, Equatable {
+    public let inputs: [CompanionPluginInput]
+    public let message: String
+    public let step: String
+
+    public init(inputs: [CompanionPluginInput], message: String, step: String) {
+        self.inputs = inputs
+        self.message = message
+        self.step = step
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "inputs"
+        case field1 = "message"
+        case field2 = "step"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.inputs = try container.decode([CompanionPluginInput].self, forKey: .field0)
+        self.message = try container.decode(String.self, forKey: .field1)
+        self.step = try container.decode(String.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.inputs, forKey: .field0)
+        try container.encode(self.message, forKey: .field1)
+        try container.encode(self.step, forKey: .field2)
+    }
+}
+
 public struct CompanionActionResult: Codable, Sendable, Equatable {
     public let message: String
+    public let next: CompanionActionNext?
     public let ok: Bool
 
-    public init(message: String, ok: Bool) {
+    public init(message: String, next: CompanionActionNext?, ok: Bool) {
         self.message = message
+        self.next = next
         self.ok = ok
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "message"
-        case field1 = "ok"
+        case field1 = "next"
+        case field2 = "ok"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.message = try container.decode(String.self, forKey: .field0)
-        self.ok = try container.decode(Bool.self, forKey: .field1)
+        self.next = try container.decode(CompanionActionNext?.self, forKey: .field1)
+        self.ok = try container.decode(Bool.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.message, forKey: .field0)
-        try container.encode(self.ok, forKey: .field1)
+        try container.encode(self.next, forKey: .field1)
+        try container.encode(self.ok, forKey: .field2)
     }
 }
 
@@ -1926,35 +2029,40 @@ public struct CompanionMoveResult: Codable, Sendable, Equatable {
     }
 }
 
-public struct CompanionPluginActionsItem: Codable, Sendable, Equatable {
+public struct CompanionPluginAction: Codable, Sendable, Equatable {
     public let rpcDescription: String?
     public let id: String
+    public let inputs: [CompanionPluginInput]
     public let label: String
 
-    public init(rpcDescription: String?, id: String, label: String) {
+    public init(rpcDescription: String?, id: String, inputs: [CompanionPluginInput], label: String) {
         self.rpcDescription = rpcDescription
         self.id = id
+        self.inputs = inputs
         self.label = label
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "description"
         case field1 = "id"
-        case field2 = "label"
+        case field2 = "inputs"
+        case field3 = "label"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.rpcDescription = try container.decode(String?.self, forKey: .field0)
         self.id = try container.decode(String.self, forKey: .field1)
-        self.label = try container.decode(String.self, forKey: .field2)
+        self.inputs = try container.decode([CompanionPluginInput].self, forKey: .field2)
+        self.label = try container.decode(String.self, forKey: .field3)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.rpcDescription, forKey: .field0)
         try container.encode(self.id, forKey: .field1)
-        try container.encode(self.label, forKey: .field2)
+        try container.encode(self.inputs, forKey: .field2)
+        try container.encode(self.label, forKey: .field3)
     }
 }
 
@@ -2279,7 +2387,7 @@ public struct CompanionPluginValue: Codable, Sendable, Equatable {
 }
 
 public struct CompanionPlugin: Codable, Sendable, Equatable {
-    public let actions: [CompanionPluginActionsItem]
+    public let actions: [CompanionPluginAction]
     public let busy: CompanionPluginBusy
     public let capabilities: CompanionPluginCapabilities
     public let rpcDescription: String?
@@ -2307,7 +2415,7 @@ public struct CompanionPlugin: Codable, Sendable, Equatable {
     public let values: [CompanionPluginValue]
     public let version: String?
 
-    public init(actions: [CompanionPluginActionsItem], busy: CompanionPluginBusy, capabilities: CompanionPluginCapabilities, rpcDescription: String?, enabled: Bool, engines: CompanionPluginEngines, homepage: String?, id: String, installedAt: String?, installedTag: String?, location: CompanionPluginLocation, message: String?, rpcName: String, overridesBundled: Bool, pinned: Bool, previousVersions: [CompanionPluginPreviousVersionsItem], removable: Bool, repository: String?, requiresServices: [String], settings: [CompanionPluginSetting], sha256: String?, source: CompanionPluginSource, status: CompanionProviderStatus?, update: CompanionPluginUpdate?, updateError: String?, values: [CompanionPluginValue], version: String?) {
+    public init(actions: [CompanionPluginAction], busy: CompanionPluginBusy, capabilities: CompanionPluginCapabilities, rpcDescription: String?, enabled: Bool, engines: CompanionPluginEngines, homepage: String?, id: String, installedAt: String?, installedTag: String?, location: CompanionPluginLocation, message: String?, rpcName: String, overridesBundled: Bool, pinned: Bool, previousVersions: [CompanionPluginPreviousVersionsItem], removable: Bool, repository: String?, requiresServices: [String], settings: [CompanionPluginSetting], sha256: String?, source: CompanionPluginSource, status: CompanionProviderStatus?, update: CompanionPluginUpdate?, updateError: String?, values: [CompanionPluginValue], version: String?) {
         self.actions = actions
         self.busy = busy
         self.capabilities = capabilities
@@ -2369,7 +2477,7 @@ public struct CompanionPlugin: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.actions = try container.decode([CompanionPluginActionsItem].self, forKey: .field0)
+        self.actions = try container.decode([CompanionPluginAction].self, forKey: .field0)
         self.busy = try container.decode(CompanionPluginBusy.self, forKey: .field1)
         self.capabilities = try container.decode(CompanionPluginCapabilities.self, forKey: .field2)
         self.rpcDescription = try container.decode(String?.self, forKey: .field3)
@@ -2431,7 +2539,7 @@ public struct CompanionPlugin: Codable, Sendable, Equatable {
 }
 
 public struct CompanionPluginInstall: Codable, Sendable, Equatable {
-    public let actions: [CompanionPluginActionsItem]
+    public let actions: [CompanionPluginAction]
     public let busy: CompanionPluginBusy
     public let capabilities: CompanionPluginCapabilities
     public let rpcDescription: String?
@@ -2460,7 +2568,7 @@ public struct CompanionPluginInstall: Codable, Sendable, Equatable {
     public let version: String?
     public let warnings: [String]
 
-    public init(actions: [CompanionPluginActionsItem], busy: CompanionPluginBusy, capabilities: CompanionPluginCapabilities, rpcDescription: String?, enabled: Bool, engines: CompanionPluginEngines, homepage: String?, id: String, installedAt: String?, installedTag: String?, location: CompanionPluginLocation, message: String?, rpcName: String, overridesBundled: Bool, pinned: Bool, previousVersions: [CompanionPluginPreviousVersionsItem], removable: Bool, repository: String?, requiresServices: [String], settings: [CompanionPluginSetting], sha256: String?, source: CompanionPluginSource, status: CompanionProviderStatus?, update: CompanionPluginUpdate?, updateError: String?, values: [CompanionPluginValue], version: String?, warnings: [String]) {
+    public init(actions: [CompanionPluginAction], busy: CompanionPluginBusy, capabilities: CompanionPluginCapabilities, rpcDescription: String?, enabled: Bool, engines: CompanionPluginEngines, homepage: String?, id: String, installedAt: String?, installedTag: String?, location: CompanionPluginLocation, message: String?, rpcName: String, overridesBundled: Bool, pinned: Bool, previousVersions: [CompanionPluginPreviousVersionsItem], removable: Bool, repository: String?, requiresServices: [String], settings: [CompanionPluginSetting], sha256: String?, source: CompanionPluginSource, status: CompanionProviderStatus?, update: CompanionPluginUpdate?, updateError: String?, values: [CompanionPluginValue], version: String?, warnings: [String]) {
         self.actions = actions
         self.busy = busy
         self.capabilities = capabilities
@@ -2524,7 +2632,7 @@ public struct CompanionPluginInstall: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.actions = try container.decode([CompanionPluginActionsItem].self, forKey: .field0)
+        self.actions = try container.decode([CompanionPluginAction].self, forKey: .field0)
         self.busy = try container.decode(CompanionPluginBusy.self, forKey: .field1)
         self.capabilities = try container.decode(CompanionPluginCapabilities.self, forKey: .field2)
         self.rpcDescription = try container.decode(String?.self, forKey: .field3)
@@ -9043,27 +9151,37 @@ public enum CompanionRunError: Error, Codable, Sendable, Equatable {
 public struct CompanionRunPluginActionPayload: Codable, Sendable, Equatable {
     public let actionId: String
     public let id: String
+    public let inputsJson: String?
+    public let step: String?
 
-    public init(actionId: String, id: String) {
+    public init(actionId: String, id: String, inputsJson: String? = nil, step: String? = nil) {
         self.actionId = actionId
         self.id = id
+        self.inputsJson = inputsJson
+        self.step = step
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "actionId"
         case field1 = "id"
+        case field2 = "inputsJson"
+        case field3 = "step"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.actionId = try container.decode(String.self, forKey: .field0)
         self.id = try container.decode(String.self, forKey: .field1)
+        self.inputsJson = try container.decodeIfPresent(String.self, forKey: .field2)
+        self.step = try container.decodeIfPresent(String.self, forKey: .field3)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.actionId, forKey: .field0)
         try container.encode(self.id, forKey: .field1)
+        try container.encodeIfPresent(self.inputsJson, forKey: .field2)
+        try container.encodeIfPresent(self.step, forKey: .field3)
     }
 }
 

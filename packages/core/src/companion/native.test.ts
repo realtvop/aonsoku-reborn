@@ -16,6 +16,7 @@ import {
   CompanionService,
 } from "./companion-service.ts";
 import {
+  CompanionActionResult,
   CompanionAdminSettings,
   CompanionPluginInstall,
   CompanionPluginList,
@@ -27,6 +28,7 @@ import {
   CompanionWorkflowValidation,
 } from "./models.ts";
 import {
+  CompanionNativeActionResult,
   CompanionNativeAdminSettings,
   CompanionNativePluginInstall,
   CompanionNativePluginList,
@@ -37,6 +39,7 @@ import {
   CompanionNativeWorkflowList,
   CompanionNativeWorkflowText,
   CompanionRunUpdate,
+  toNativeActionResult,
   toNativeAdminSettings,
   toNativePlugin,
   toNativeRun,
@@ -117,6 +120,20 @@ describe("native Companion models", () => {
       expect.objectContaining({ key: "loud", valueJson: "false" }),
       expect.objectContaining({ key: "mode", valueJson: '"a"' }),
     ]);
+    // Action fields carry their defaults as JSON text, like settings.
+    const signIn = toNativePlugin(echo).actions.find((a) => a.id === "sign_in");
+    expect(
+      signIn?.inputs.map((input) => [input.key, input.defaultJson]),
+    ).toEqual([
+      ["user", "null"],
+      ["password", "null"],
+      ["region", '"us"'],
+    ]);
+    const next = toNativeActionResult(
+      decode(CompanionActionResult, "plugin-action-next"),
+    );
+    native(CompanionNativeActionResult, next);
+    expect(next.next?.inputs[0]).toMatchObject({ key: "code", required: true });
   });
 });
 

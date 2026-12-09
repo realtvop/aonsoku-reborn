@@ -1,12 +1,14 @@
 import { Schema } from "effect";
 import { companionPaths } from "./api.ts";
 import {
+  type CompanionActionResult,
   CompanionAdminSettings,
   CompanionDiscoveryResult,
   CompanionFileError,
   CompanionInputType,
   CompanionLogStream,
   CompanionPlugin,
+  CompanionPluginInput,
   CompanionPluginList,
   CompanionPluginRescan,
   CompanionPluginSettingSpec,
@@ -266,11 +268,58 @@ export const CompanionNativePluginValue = Schema.Struct({
   updatedAt: NullStr,
 });
 
+/** An action's field; its default travels as JSON text. */
+export const CompanionNativePluginInput = Schema.Struct({
+  ...omit(CompanionPluginInput.fields, "default"),
+  defaultJson: Str,
+});
+
+export const CompanionNativePluginAction = Schema.Struct({
+  id: Str,
+  label: Str,
+  description: NullStr,
+  inputs: list(CompanionNativePluginInput),
+});
+
+/** An action's answer; `next` asks for more fields, sent back with `step`. */
+export const CompanionNativeActionNext = Schema.Struct({
+  step: Str,
+  message: Str,
+  inputs: list(CompanionNativePluginInput),
+});
+
+export const CompanionNativeActionResult = Schema.Struct({
+  ok: Schema.Boolean,
+  message: Str,
+  next: Schema.NullOr(CompanionNativeActionNext),
+});
+export type CompanionNativeActionResult =
+  typeof CompanionNativeActionResult.Type;
+
+const toNativeInputs = (inputs: readonly CompanionPluginInput[]) =>
+  inputs.map(({ default: defaultValue, ...input }) => ({
+    ...input,
+    defaultJson: json(defaultValue),
+  }));
+
+export function toNativeActionResult(
+  result: CompanionActionResult,
+): CompanionNativeActionResult {
+  return {
+    ok: result.ok,
+    message: result.message,
+    next: result.next
+      ? { ...result.next, inputs: toNativeInputs(result.next.inputs) }
+      : null,
+  };
+}
+
 export const CompanionNativePlugin = Schema.Struct({
-  ...omit(CompanionPlugin.fields, "settings", "values"),
+  ...omit(CompanionPlugin.fields, "settings", "values", "actions"),
   settings: list(CompanionNativePluginSetting),
   /** In settings order. */
   values: list(CompanionNativePluginValue),
+  actions: list(CompanionNativePluginAction),
 });
 export type CompanionNativePlugin = typeof CompanionNativePlugin.Type;
 
@@ -290,9 +339,13 @@ export const CompanionNativePluginRescan = Schema.Struct({
 });
 
 export function toNativePlugin(plugin: Plugin): CompanionNativePlugin {
-  const { settings, values, ...rest } = plugin;
+  const { settings, values, actions, ...rest } = plugin;
   return {
     ...rest,
+    actions: actions.map((action) => ({
+      ...action,
+      inputs: toNativeInputs(action.inputs),
+    })),
     settings: settings.map(({ default: defaultValue, ...spec }) => ({
       ...spec,
       defaultJson: json(defaultValue),

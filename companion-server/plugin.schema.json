@@ -92,7 +92,13 @@
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
           "label": { "type": "string" },
-          "description": { "type": "string" }
+          "description": { "type": "string" },
+          "inputs": {
+            "description": "Fields the app asks for before it runs the action; the plugin gets them as `inputs`. An action may answer `next: { message, inputs, context }` to ask for more (a two-step code); the app sends those fields back and the plugin gets its `context` again.",
+            "type": "array",
+            "maxItems": 16,
+            "items": { "$ref": "#/$defs/input" }
+          }
         },
         "additionalProperties": false
       }
@@ -100,6 +106,33 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "input": {
+      "type": "object",
+      "required": ["key", "type"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "type": {
+          "description": "Like a setting's, without file. Inputs are never stored; a secret's default is ignored.",
+          "enum": ["string", "secret", "text", "boolean", "number", "select"]
+        },
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "default": { "type": ["string", "number", "boolean"] },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "required": {
+          "description": "The app must not send it empty.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "type": { "const": "select" } } },
+      "then": { "required": ["options"] }
+    },
     "setting": {
       "type": "object",
       "required": ["key", "type"],

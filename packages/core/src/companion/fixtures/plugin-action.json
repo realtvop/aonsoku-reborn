@@ -1,4 +1,5 @@
 {
   "ok": true,
-  "message": "hello"
+  "message": "hello",
+  "next": null
 }

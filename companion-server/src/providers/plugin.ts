@@ -4,13 +4,17 @@ import type { Subprocess } from "bun";
 import { parseRepo, repoSlug } from "../admin/github";
 import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
+import { randomToken } from "../util/ids";
 import { assertInside, isInside } from "../util/paths";
 import { baseChildEnv, killProcessGroup } from "../util/process";
 import { PLUGIN_PROTOCOL_VERSION, SERVER_VERSION } from "../version";
 import {
+  checkInputs,
   type PluginActionSpec,
+  type PluginInputSpec,
   type PluginSettingSpec,
   parseActionSpecs,
+  parseInputSpecs,
   parseSettingSpecs,
 } from "./plugin-settings";
 import { isValidRange, satisfies } from "./semver";
@@ -28,6 +32,19 @@ import type {
 const log = logger("plugins");
 
 /** `plugin.json` inside `${DATA_DIR}/plugins/<dir>/`. */
+
+/** How long a follow-up waits for the app (a two-step code arrives in minutes). */
+const STEP_TTL_MS = 10 * 60_000;
+const MAX_STEPS = 20;
+const MAX_STEP_CONTEXT = 16 * 1024;
+
+/** What an action answers; `next` asks the app for more fields. */
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+  next: { step: string; message: string; inputs: PluginInputSpec[] } | null;
+}
+
 export interface PluginManifest {
   id: string;
   name: string;
@@ -348,23 +365,109 @@ export class PluginProvider implements Provider {
     return null;
   }
 
-  /** Runs one of the manifest's actions, e.g. "check sign-in". */
-  async runAction(actionId: string): Promise<{ ok: boolean; message: string }> {
-    if (!this.manifest.actions.some((action) => action.id === actionId)) {
+  /**
+   * Runs one of the manifest's actions, e.g. "check sign-in", with the
+   * values of its `inputs`. An action can answer `next` to ask for more (a
+   * two-step code): the app then calls again with that `step` and the new
+   * fields' values, and the plugin gets back the `context` it gave, which
+   * stays on the server.
+   */
+  async runAction(
+    actionId: string,
+    request: { inputs?: unknown; step?: unknown } = {},
+  ): Promise<ActionResult> {
+    const action = this.manifest.actions.find((item) => item.id === actionId);
+    if (!action) {
       throw new ApiError(404, "NOT_FOUND", `Unknown action ${actionId}`);
     }
+    let specs = action.inputs;
+    let context: unknown = null;
+    const step =
+      request.step !== undefined && request.step !== null
+        ? this.#findStep(actionId, request.step)
+        : null;
+    if (step) {
+      specs = step.inputs;
+      context = step.context;
+    }
+    const inputs = checkInputs(specs, request.inputs);
+    // One answer per step, once its fields check out: a retry starts over.
+    if (step) this.#steps.delete(request.step as string);
     const result = (await this.call(
       "action",
-      { action: actionId, services: this.options.serviceUrls() },
+      {
+        action: actionId,
+        inputs,
+        context,
+        services: this.options.serviceUrls(),
+      },
       { timeoutMs: 120_000 },
-    )) as { ok?: unknown; message?: unknown } | null;
+    )) as { ok?: unknown; message?: unknown; next?: unknown } | null;
+    const answer: ActionResult = {
+      ok: result?.ok !== false,
+      message: typeof result?.message === "string" ? result.message : "",
+      next: null,
+    };
+    if (result?.next) {
+      try {
+        answer.next = this.#saveStep(actionId, result.next);
+      } catch (error) {
+        log.warn(`${this.manifest.id}: ${errorMessage(error)}`);
+        answer.ok = false;
+        answer.message = `${this.manifest.name} asked for more in a way the app cannot show`;
+      }
+    }
     // An action can change what health reports (a sign-in, an update), and
     // the apps reload the plugin right after it.
     await this.refreshHealth();
-    return {
-      ok: result?.ok !== false,
-      message: typeof result?.message === "string" ? result.message : "",
+    return answer;
+  }
+
+  /** Follow-ups waiting for the app, by step token. */
+  #steps = new Map<
+    string,
+    { action: string; inputs: PluginInputSpec[]; context: unknown; at: number }
+  >();
+
+  #saveStep(action: string, raw: unknown): NonNullable<ActionResult["next"]> {
+    const next = raw as {
+      message?: unknown;
+      inputs?: unknown;
+      context?: unknown;
     };
+    const inputs = parseInputSpecs(next.inputs, "next.inputs");
+    if (inputs.length === 0) throw new Error("next.inputs is empty");
+    const context = next.context ?? null;
+    if (JSON.stringify(context).length > MAX_STEP_CONTEXT) {
+      throw new Error("next.context is too large");
+    }
+    const now = Date.now();
+    for (const [key, step] of this.#steps) {
+      if (now - step.at > STEP_TTL_MS) this.#steps.delete(key);
+    }
+    while (this.#steps.size >= MAX_STEPS) {
+      this.#steps.delete(this.#steps.keys().next().value as string);
+    }
+    const step = randomToken(16);
+    this.#steps.set(step, { action, inputs, context, at: now });
+    return {
+      step,
+      message: typeof next.message === "string" ? next.message : "",
+      inputs,
+    };
+  }
+
+  #findStep(action: string, raw: unknown) {
+    const step = typeof raw === "string" ? this.#steps.get(raw) : undefined;
+    if (!step || step.action !== action || Date.now() - step.at > STEP_TTL_MS) {
+      throw new ApiError(
+        409,
+        "CONFLICT",
+        "This step has expired; run the action again",
+        { reason: "STEP_EXPIRED" },
+      );
+    }
+    return step;
   }
 
   async #send(message: unknown) {

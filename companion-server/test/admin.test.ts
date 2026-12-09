@@ -44,7 +44,24 @@ writeFileSync(
       { key: "token", type: "secret", label: "Token" },
       { key: "cookies", type: "file", label: "Cookies" },
     ],
-    actions: [{ id: "hello", label: "Say hello" }],
+    actions: [
+      { id: "hello", label: "Say hello" },
+      {
+        id: "sign_in",
+        label: "Sign in",
+        inputs: [
+          { key: "user", type: "string", label: "User", required: true },
+          { key: "password", type: "secret", label: "Password", default: "x" },
+          {
+            key: "region",
+            type: "select",
+            label: "Region",
+            options: ["us", "jp"],
+            default: "us",
+          },
+        ],
+      },
+    ],
   }),
 );
 writeFileSync(
@@ -55,7 +72,19 @@ let settings: Record<string, unknown> = {};
 await runPlugin({
   initialize: (params) => { settings = params.settings; },
   health: () => ({ status: "healthy", message: null }),
-  action: () => ({
+  action: (params) => params.action === "sign_in"
+    ? params.context
+      ? { ok: params.inputs.code === "123456", message: "signed in " + params.context.user }
+      : {
+          ok: false,
+          message: params.inputs.user + "@" + params.inputs.region + ":" + (params.inputs.password ?? "none"),
+          next: {
+            message: "Enter the code",
+            inputs: [{ key: "code", type: "string", label: "Code", required: true }],
+            context: { user: params.inputs.user },
+          },
+        }
+    : ({
     ok: true,
     message: [
       settings.greeting,
@@ -225,7 +254,58 @@ describe("plugin management", () => {
       await call("/v1/admin/plugins/echo/actions/hello", { method: "POST" })
     ).json()) as Json;
     // The plugin gets ECHO_VISIBLE but never the server token.
-    expect(action).toEqual({ ok: true, message: "hi:true:visible:hidden" });
+    expect(action).toEqual({
+      ok: true,
+      message: "hi:true:visible:hidden",
+      next: null,
+    });
+  });
+
+  test("an action takes inputs and can ask for more", async () => {
+    const run = async (body: unknown) => {
+      const response = await call(
+        "/v1/admin/plugins/echo/actions/sign_in",
+        send("POST", body),
+      );
+      return { status: response.status, body: (await response.json()) as Json };
+    };
+    const view = (await plugins()).find((p) => p.id === "echo");
+    const signIn = view.actions.find((a: Json) => a.id === "sign_in");
+    // A secret's default never reaches the apps.
+    expect(signIn.inputs.map((i: Json) => [i.key, i.default])).toEqual([
+      ["user", null],
+      ["password", null],
+      ["region", "us"],
+    ]);
+
+    expect((await run({ inputs: {} })).status).toBe(400);
+    expect((await run({ inputs: { user: "a", other: 1 } })).status).toBe(400);
+    expect((await run({ inputs: { user: "a", region: "fr" } })).status).toBe(
+      400,
+    );
+
+    const first = await run({ inputs: { user: "a", password: "pw" } });
+    expect(first.status).toBe(200);
+    expect(first.body.ok).toBe(false);
+    expect(first.body.message).toBe("a@us:pw");
+    expect(first.body.next.message).toBe("Enter the code");
+    expect(first.body.next.inputs[0].key).toBe("code");
+    // The plugin's context stays on the server.
+    expect(JSON.stringify(first.body)).not.toContain("context");
+    const step = first.body.next.step;
+
+    // Follow-up fields are checked against what the plugin asked for.
+    expect((await run({ step, inputs: { user: "b" } })).status).toBe(400);
+    const second = await run({ step, inputs: { code: "123456" } });
+    expect(second.body).toEqual({
+      ok: true,
+      message: "signed in a",
+      next: null,
+    });
+    // A step answers once.
+    const again = await run({ step, inputs: { code: "123456" } });
+    expect(again.status).toBe(409);
+    expect(again.body.error.details.reason).toBe("STEP_EXPIRED");
   });
 
   test("a disabled plugin stops providing", async () => {

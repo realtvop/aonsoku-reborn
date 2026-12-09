@@ -465,6 +465,13 @@ helpers, and the preview song ID scheme.
   maps whose order matters become lists. Edits that must say "clear" send a
   JSON object (`changesJson`, `metadataJson`, `valuesJson`) because generated
   optionals cannot encode an explicit null.
+- **Plugin actions.** `companionApi.runPluginAction(id, actionId, { inputs,
+  step })` runs an action with the values of its `inputs` and answers
+  `{ ok, message, next }`; a `next` asks for more fields, sent back with its
+  `step` (companion-server.md §5.7). The HTTP schemas default `inputs` to
+  `[]` and `next` to null for older servers. Natively an input's default is
+  `defaultJson`, and `Companion.runPluginAction` takes `inputsJson` (a JSON
+  object) and `step`.
 - **Workflow files.** `companionApi.adminWorkflows`, `adminWorkflow`,
   `validateWorkflow`, `saveWorkflow` and `deleteWorkflow` cover
   `/v1/admin/workflows` (companion-server.md §5.7). The web sends YAML or

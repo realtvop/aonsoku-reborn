@@ -95,7 +95,27 @@ function packEcho(version: string): Uint8Array {
           default: "a",
         },
       ],
-      actions: [{ id: "hello", label: "Hello", description: "Greets" }],
+      actions: [
+        { id: "hello", label: "Hello", description: "Greets" },
+        {
+          id: "sign_in",
+          label: "Sign in",
+          description: "Signs in",
+          inputs: [
+            { key: "user", type: "string", label: "User", required: true },
+            { key: "password", type: "secret", label: "Password" },
+            {
+              key: "region",
+              type: "select",
+              label: "Region",
+              options: ["us", "jp"],
+              default: "us",
+              placeholder: "us",
+              description: "Where",
+            },
+          ],
+        },
+      ],
     }),
   );
   cpSync(protocolSource, path.join(dir, "protocol.ts"));
@@ -105,7 +125,18 @@ function packEcho(version: string): Uint8Array {
 await runPlugin({
   health: () => ({ status: "healthy", message: "ok" }),
   search: () => ({ items: [] }),
-  action: () => ({ ok: true, message: "hello" }),
+  action: (params) =>
+    params.action === "sign_in"
+      ? {
+          ok: false,
+          message: "Enter the code",
+          next: {
+            message: "Sent to your phone",
+            inputs: [{ key: "code", type: "string", label: "Code", required: true }],
+            context: { id: 1 },
+          },
+        }
+      : { ok: true, message: "hello" },
 });
 `,
   );
@@ -391,6 +422,12 @@ describe("client contract fixtures", () => {
     check(
       "plugin-action",
       await post("/v1/admin/plugins/gh-echo/actions/hello"),
+    );
+    check(
+      "plugin-action-next",
+      await post("/v1/admin/plugins/gh-echo/actions/sign_in", {
+        inputs: { user: "a", password: "b" },
+      }),
     );
     check("plugin-rescan", await post("/v1/admin/plugins/rescan"));
     check("plugin-update-all", await post("/v1/admin/plugins/updates"));

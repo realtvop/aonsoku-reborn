@@ -26,11 +26,30 @@ export interface PluginSettingSpec {
   maxBytes: number;
 }
 
+/**
+ * A field the app asks for before it runs an action (a sign-in's Apple ID
+ * and password, a two-step code). Like a setting, but never stored, and
+ * never a file.
+ */
+export interface PluginInputSpec {
+  key: string;
+  type: Exclude<PluginSettingType, "file">;
+  label: string;
+  description: string | null;
+  default: string | number | boolean | null;
+  options: string[];
+  placeholder: string | null;
+  /** The app must not send it empty. */
+  required: boolean;
+}
+
 /** One entry of `plugin.json` → `actions`: a button in the app. */
 export interface PluginActionSpec {
   id: string;
   label: string;
   description: string | null;
+  /** Fields the app asks for first; empty for a plain button. */
+  inputs: PluginInputSpec[];
 }
 
 const KEY = /^[a-z][a-z0-9_]{0,63}$/;
@@ -90,6 +109,62 @@ export function parseSettingSpecs(raw: unknown): PluginSettingSpec[] {
   });
 }
 
+const MAX_INPUTS = 16;
+
+/**
+ * Input fields, from a manifest action or from a plugin's follow-up (`where`
+ * names them in errors). Throws on anything the apps could not draw.
+ */
+export function parseInputSpecs(
+  raw: unknown,
+  where: string,
+): PluginInputSpec[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) throw new Error(`${where} must be an array`);
+  if (raw.length > MAX_INPUTS) {
+    throw new Error(`${where} has more than ${MAX_INPUTS} fields`);
+  }
+  const seen = new Set<string>();
+  return raw.map((entry, index) => {
+    const value = (entry ?? {}) as Record<string, unknown>;
+    const key = value.key;
+    if (typeof key !== "string" || !KEY.test(key) || seen.has(key)) {
+      throw new Error(`${where}[${index}].key is invalid or repeated`);
+    }
+    seen.add(key);
+    const type = value.type as PluginSettingType;
+    if (!TYPES.includes(type) || type === "file") {
+      throw new Error(`${where}[${index}].type is not supported`);
+    }
+    const options = Array.isArray(value.options)
+      ? value.options.filter((o): o is string => typeof o === "string")
+      : [];
+    if (type === "select" && options.length === 0) {
+      throw new Error(`${where}[${index}] needs options`);
+    }
+    const def = value.default;
+    return {
+      key,
+      type,
+      label: typeof value.label === "string" ? value.label : key,
+      description:
+        typeof value.description === "string" ? value.description : null,
+      // A secret's default would be sent back to every app.
+      default:
+        type !== "secret" &&
+        (typeof def === "string" ||
+          typeof def === "number" ||
+          typeof def === "boolean")
+          ? def
+          : null,
+      options,
+      placeholder:
+        typeof value.placeholder === "string" ? value.placeholder : null,
+      required: value.required === true,
+    };
+  });
+}
+
 export function parseActionSpecs(raw: unknown): PluginActionSpec[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw new Error("manifest.actions must be an array");
@@ -103,8 +178,51 @@ export function parseActionSpecs(raw: unknown): PluginActionSpec[] {
       label: typeof value.label === "string" ? value.label : value.id,
       description:
         typeof value.description === "string" ? value.description : null,
+      inputs: parseInputSpecs(
+        value.inputs,
+        `manifest.actions[${index}].inputs`,
+      ),
     };
   });
+}
+
+/**
+ * The values an app sent for `specs`: every key known, required ones
+ * present and not empty, each of its type. Missing optional fields take
+ * their default.
+ */
+export function checkInputs(
+  specs: PluginInputSpec[],
+  raw: unknown,
+): Record<string, string | number | boolean | null> {
+  if (
+    raw !== undefined &&
+    raw !== null &&
+    (typeof raw !== "object" || Array.isArray(raw))
+  ) {
+    throw invalidInput("inputs must be an object");
+  }
+  const given = (raw ?? {}) as Record<string, unknown>;
+  for (const key of Object.keys(given)) {
+    if (!specs.some((spec) => spec.key === key)) {
+      throw invalidInput(`Unknown input ${key}`);
+    }
+  }
+  const out: Record<string, string | number | boolean | null> = {};
+  for (const spec of specs) {
+    const value = given[spec.key];
+    const empty = value === undefined || value === null || value === "";
+    if (empty) {
+      if (spec.required) throw invalidInput(`${spec.label} is required`);
+      out[spec.key] = spec.default;
+      continue;
+    }
+    out[spec.key] = checkValue({ ...spec, maxBytes: 0 }, value) as
+      | string
+      | number
+      | boolean;
+  }
+  return out;
 }
 
 /** What the app sees for a stored value; secrets and files stay hidden. */

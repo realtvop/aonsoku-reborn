@@ -271,9 +271,57 @@ data class CommittedHandoffInput(
 )
 
 @Serializable
+enum class CompanionPluginInputType {
+    @SerialName("boolean")
+    Boolean,
+    @SerialName("number")
+    Number,
+    @SerialName("secret")
+    Secret,
+    @SerialName("select")
+    Select,
+    @SerialName("string")
+    String,
+    @SerialName("text")
+    Text,
+}
+
+@Serializable
+data class CompanionPluginInput(
+    @SerialName("defaultJson")
+    val defaultJson: kotlin.String,
+    @SerialName("description")
+    val rpcDescription: kotlin.String?,
+    @SerialName("key")
+    val key: kotlin.String,
+    @SerialName("label")
+    val label: kotlin.String,
+    @SerialName("options")
+    val options: kotlin.collections.List<kotlin.String>,
+    @SerialName("placeholder")
+    val placeholder: kotlin.String?,
+    @SerialName("required")
+    val required: kotlin.Boolean,
+    @SerialName("type")
+    val type: github.realtvop.aonsoku.sdk.generated.CompanionPluginInputType,
+)
+
+@Serializable
+data class CompanionActionNext(
+    @SerialName("inputs")
+    val inputs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginInput>,
+    @SerialName("message")
+    val message: kotlin.String,
+    @SerialName("step")
+    val step: kotlin.String,
+)
+
+@Serializable
 data class CompanionActionResult(
     @SerialName("message")
     val message: kotlin.String,
+    @SerialName("next")
+    val next: github.realtvop.aonsoku.sdk.generated.CompanionActionNext?,
     @SerialName("ok")
     val ok: kotlin.Boolean,
 )
@@ -797,11 +845,13 @@ data class CompanionMoveResult(
 )
 
 @Serializable
-data class CompanionPluginActionsItem(
+data class CompanionPluginAction(
     @SerialName("description")
     val rpcDescription: kotlin.String?,
     @SerialName("id")
     val id: kotlin.String,
+    @SerialName("inputs")
+    val inputs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginInput>,
     @SerialName("label")
     val label: kotlin.String,
 )
@@ -953,7 +1003,7 @@ data class CompanionPluginValue(
 @Serializable
 data class CompanionPlugin(
     @SerialName("actions")
-    val actions: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginActionsItem>,
+    val actions: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginAction>,
     @SerialName("busy")
     val busy: github.realtvop.aonsoku.sdk.generated.CompanionPluginBusy,
     @SerialName("capabilities")
@@ -1011,7 +1061,7 @@ data class CompanionPlugin(
 @Serializable
 data class CompanionPluginInstall(
     @SerialName("actions")
-    val actions: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginActionsItem>,
+    val actions: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginAction>,
     @SerialName("busy")
     val busy: github.realtvop.aonsoku.sdk.generated.CompanionPluginBusy,
     @SerialName("capabilities")
@@ -3752,6 +3802,10 @@ data class CompanionRunPluginActionPayload(
     val actionId: kotlin.String,
     @SerialName("id")
     val id: kotlin.String,
+    @SerialName("inputsJson")
+    val inputsJson: kotlin.String? = null,
+    @SerialName("step")
+    val step: kotlin.String? = null,
 )
 
 @Serializable

@@ -7,7 +7,6 @@ import {
 } from "./api.ts";
 import { CompanionService, companionError } from "./companion-service.ts";
 import {
-  CompanionActionResult,
   CompanionArtifact,
   CompanionCapabilities,
   CompanionCommitResult,
@@ -32,6 +31,7 @@ import {
 import {
   CompanionConnectionInfo,
   CompanionError,
+  CompanionNativeActionResult,
   CompanionNativeAdminSettings,
   CompanionNativePlugin,
   CompanionNativePluginInstall,
@@ -45,6 +45,7 @@ import {
   CompanionNativeWorkflowText,
   CompanionRunUpdate,
   parseJsonObject,
+  toNativeActionResult,
   toNativeAdminSettings,
   toNativePlugin,
   toNativeRun,
@@ -309,8 +310,17 @@ export const CompanionRpcs = RpcGroup.make(
     error,
   }),
   Rpc.make("Companion.runPluginAction", {
-    payload: { id: Str, actionId: Str },
-    success: CompanionActionResult,
+    /**
+     * `inputsJson`: a JSON object of the action's (or the follow-up's)
+     * fields; `step`: the follow-up being answered.
+     */
+    payload: {
+      id: Str,
+      actionId: Str,
+      inputsJson: Schema.optional(NullStr),
+      step: Schema.optional(NullStr),
+    },
+    success: CompanionNativeActionResult,
     error,
   }),
   Rpc.make("Companion.removePlugin", { payload: pluginId, error }),
@@ -509,8 +519,21 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
         ),
       "Companion.restartPlugin": ({ id }) =>
         Effect.map(call(companionApi.restartPlugin(id)), toNativePlugin),
-      "Companion.runPluginAction": ({ id, actionId }) =>
-        call(companionApi.runPluginAction(id, actionId)),
+      "Companion.runPluginAction": ({ id, actionId, inputsJson, step }) =>
+        (inputsJson
+          ? object(inputsJson, "inputsJson")
+          : Effect.succeed({} as Record<string, unknown>)
+        ).pipe(
+          Effect.flatMap((inputs) =>
+            call(
+              companionApi.runPluginAction(id, actionId, {
+                inputs: inputs as Record<string, CompanionScalar>,
+                ...(step ? { step } : {}),
+              }),
+            ),
+          ),
+          Effect.map(toNativeActionResult),
+        ),
       "Companion.removePlugin": ({ id }) =>
         Effect.asVoid(call(companionApi.removePlugin(id))),
     };

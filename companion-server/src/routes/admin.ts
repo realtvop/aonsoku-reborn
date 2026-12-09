@@ -334,7 +334,17 @@ export function adminRoutes(ctx: AppContext) {
         `${record.manifest.name} is turned off`,
       );
     }
-    return c.json(await record.provider.runAction(c.req.param("actionId")));
+    // Body (optional): { inputs?, step? }. Older apps send none.
+    const body = (await c.req.json().catch(() => ({}))) as {
+      inputs?: unknown;
+      step?: unknown;
+    } | null;
+    return c.json(
+      await record.provider.runAction(c.req.param("actionId"), {
+        inputs: body?.inputs,
+        step: body?.step,
+      }),
+    );
   });
 
   app.delete("/plugins/:id", async (c) => {

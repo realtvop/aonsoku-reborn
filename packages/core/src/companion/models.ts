@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 /**
  * The Companion Server API (`/v1/*`, docs/architecture/companion-server.md)
@@ -626,11 +626,43 @@ export const CompanionPluginSource = Schema.Literals([
 ]);
 export type CompanionPluginSource = typeof CompanionPluginSource.Type;
 
+export const CompanionPluginInputType = Schema.Literals([
+  "string",
+  "secret",
+  "text",
+  "boolean",
+  "number",
+  "select",
+]);
+export type CompanionPluginInputType = typeof CompanionPluginInputType.Type;
+
+/** A field an action asks for (never stored, never a file). */
+export const CompanionPluginInput = Schema.Struct({
+  key: Str,
+  type: CompanionPluginInputType,
+  label: Str,
+  description: NullStr,
+  default: CompanionScalar,
+  options: list(Str),
+  placeholder: NullStr,
+  /** Must not be sent empty. */
+  required: Bool,
+});
+export type CompanionPluginInput = typeof CompanionPluginInput.Type;
+
+/** Older servers send neither action inputs nor follow-ups. */
+const noInputs = list(CompanionPluginInput).pipe(
+  Schema.withDecodingDefaultKey(Effect.succeed([])),
+);
+
 export const CompanionPluginAction = Schema.Struct({
   id: Str,
   label: Str,
   description: NullStr,
+  /** Fields to ask for before running it; empty for a plain button. */
+  inputs: noInputs,
 });
+export type CompanionPluginAction = typeof CompanionPluginAction.Type;
 
 export const CompanionPluginCapabilities = Schema.Struct({
   search: Bool,
@@ -782,7 +814,27 @@ export const CompanionUpdateAll = Schema.Struct({
 });
 export type CompanionUpdateAll = typeof CompanionUpdateAll.Type;
 
-export const CompanionActionResult = Schema.Struct({ ok: Bool, message: Str });
+/** More fields an action asks for; send them back with `step`. */
+export const CompanionActionNext = Schema.Struct({
+  step: Str,
+  message: Str,
+  inputs: list(CompanionPluginInput),
+});
+export type CompanionActionNext = typeof CompanionActionNext.Type;
+
+export const CompanionActionResult = Schema.Struct({
+  ok: Bool,
+  message: Str,
+  next: Schema.NullOr(CompanionActionNext).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
+});
 export type CompanionActionResult = typeof CompanionActionResult.Type;
+
+/** What an app sends to run an action: its fields, and a follow-up's step. */
+export interface CompanionActionRequest {
+  inputs?: Record<string, CompanionScalar>;
+  step?: string;
+}
 
 export const CompanionRemoved = Schema.Struct({ removed: Bool });

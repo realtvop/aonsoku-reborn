@@ -13,6 +13,7 @@ import {
   CompanionFileUpdateResult,
   CompanionGitHubReleases,
   CompanionLibraryListing,
+  CompanionPlugin,
   CompanionPluginInstall,
   CompanionPluginList,
   CompanionPluginRescan,
@@ -81,6 +82,7 @@ describe("the server's responses decode", () => {
     ["plugin-github-releases", CompanionGitHubReleases],
     ["library-update", CompanionFileUpdateResult],
     ["plugin-action", CompanionActionResult],
+    ["plugin-action-next", CompanionActionResult],
     ["plugin-rescan", CompanionPluginRescan],
     ["run-events", Schema.Array(CompanionRunEvent)],
     ["workflow-files", CompanionWorkflowFileList],
@@ -108,6 +110,34 @@ describe("the server's responses decode", () => {
     expect(settings.settings.find((s) => s.type === "select")?.options).toEqual(
       ["off", "patch", "minor"],
     );
+  });
+
+  it("reads action inputs, and older servers that send none", () => {
+    const list = decode(CompanionPluginList, "plugins");
+    const echo = list.plugins.find((plugin) => plugin.id === "gh-echo");
+    const signIn = echo?.actions.find((action) => action.id === "sign_in");
+    expect(signIn?.inputs.map((input) => [input.key, input.required])).toEqual([
+      ["user", true],
+      ["password", false],
+      ["region", false],
+    ]);
+    expect(
+      decode(CompanionActionResult, "plugin-action-next").next,
+    ).toMatchObject({
+      message: "Sent to your phone",
+      inputs: [{ key: "code" }],
+    });
+    const old = Schema.decodeUnknownSync(CompanionActionResult)({
+      ok: true,
+      message: "hi",
+    });
+    expect(old.next).toBeNull();
+    const plugin = list.plugins[0] as unknown as Record<string, unknown>;
+    const oldPlugin = Schema.decodeUnknownSync(CompanionPlugin)({
+      ...plugin,
+      actions: [{ id: "a", label: "A", description: null }],
+    });
+    expect(oldPlugin.actions[0]?.inputs).toEqual([]);
   });
 
   it("refuses a response that changed shape", () => {

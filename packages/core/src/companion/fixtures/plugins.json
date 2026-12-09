@@ -16,7 +16,7 @@
       "overridesBundled": false,
       "removable": true,
       "enabled": true,
-      "status": "healthy",
+      "status": "degraded",
       "message": "Not started",
       "capabilities": {
         "search": true,
@@ -48,8 +48,8 @@
       "location": "installed",
       "repository": "acme/gh-echo",
       "installedTag": "v1.1.0",
-      "sha256": "5506b359f11b224ad0464f277b2dc717451d2755b08b4fccaddbf4835a05feda",
-      "installedAt": "2026-12-08T15:22:57.350Z",
+      "sha256": "dbef36b9b35b27a725c3b8d0d1b407988ebe1651eb7fcd9cd32fcd0537e8fb33",
+      "installedAt": "2026-12-09T07:57:38.738Z",
       "pinned": false,
       "overridesBundled": false,
       "removable": true,
@@ -119,7 +119,45 @@
         {
           "id": "hello",
           "label": "Hello",
-          "description": "Greets"
+          "description": "Greets",
+          "inputs": []
+        },
+        {
+          "id": "sign_in",
+          "label": "Sign in",
+          "description": "Signs in",
+          "inputs": [
+            {
+              "key": "user",
+              "type": "string",
+              "label": "User",
+              "description": null,
+              "default": null,
+              "options": [],
+              "placeholder": null,
+              "required": true
+            },
+            {
+              "key": "password",
+              "type": "secret",
+              "label": "Password",
+              "description": null,
+              "default": null,
+              "options": [],
+              "placeholder": null,
+              "required": false
+            },
+            {
+              "key": "region",
+              "type": "select",
+              "label": "Region",
+              "description": "Where",
+              "default": "us",
+              "options": ["us", "jp"],
+              "placeholder": "us",
+              "required": false
+            }
+          ]
         }
       ],
       "update": {
@@ -136,7 +174,7 @@
       "previousVersions": [
         {
           "version": "1.0.0",
-          "savedAt": "2026-12-08T15:22:57.350Z"
+          "savedAt": "2026-12-09T07:57:38.740Z"
         }
       ],
       "busy": {
@@ -238,17 +276,20 @@
         {
           "id": "check_sign_in",
           "label": "Check YouTube sign-in",
-          "description": "Asks YouTube for your watch history, which only works when the cookies are valid."
+          "description": "Asks YouTube for your watch history, which only works when the cookies are valid.",
+          "inputs": []
         },
         {
           "id": "update_yt_dlp",
           "label": "Update yt-dlp",
-          "description": null
+          "description": null,
+          "inputs": []
         },
         {
           "id": "reinstall_yt_dlp",
           "label": "Reinstall yt-dlp",
-          "description": null
+          "description": null,
+          "inputs": []
         }
       ],
       "update": null,
@@ -263,7 +304,7 @@
   "errors": [],
   "installAllowed": true,
   "maxArchiveBytes": 104857600,
-  "updatesCheckedAt": "2026-12-08T15:22:57.366Z",
+  "updatesCheckedAt": "2026-12-09T07:57:38.824Z",
   "autoUpdate": "off",
   "githubToken": false
 }
