@@ -247,6 +247,10 @@ final class MacDetailController: NSViewController {
     private let shell: MacShellEnvironment
     private let state: MacShellState
     private var stack: MacStackController?
+    private let scrollEdge = MacScrollEdgeView()
+    /// The page whose scroll edge shows, and the title it showed.
+    private var scrollEdgePage: ObjectIdentifier?
+    private var scrollEdgeTitle: MacTopBarTitle?
     private var lastMinX: CGFloat?
     /// The column moved, as the sidebar resizes.
     var onColumnMove: (() -> Void)?
@@ -265,6 +269,12 @@ final class MacDetailController: NSViewController {
     override func loadView() {
         let view = MacThemeColorView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
         view.color = .theme(.page)
+        scrollEdge.frame = CGRect(
+            x: 0, y: view.bounds.height - MacScrollEdgeView.height,
+            width: view.bounds.width, height: MacScrollEdgeView.height
+        )
+        scrollEdge.autoresizingMask = [.width, .minYMargin]
+        view.addSubview(scrollEdge)
         self.view = view
     }
 
@@ -275,6 +285,21 @@ final class MacDetailController: NSViewController {
             let section = router.section
             DispatchQueue.main.async { [weak self] in self?.show(section) }
         }
+        let state = state
+        observe { [weak self] in
+            let topBar = state.topBar
+            let title = topBar.map { $0.hidesTitle ? MacTopBarTitle() : $0.title } ?? MacTopBarTitle()
+            self?.updateScrollEdge(page: topBar.map(ObjectIdentifier.init), title: title)
+        }
+    }
+
+    /// Fades in with the title of a page whose header scrolled away, as
+    /// the title does, and changes at once with the page.
+    private func updateScrollEdge(page: ObjectIdentifier?, title: MacTopBarTitle) {
+        let animated = page == scrollEdgePage && title.text == scrollEdgeTitle?.text
+        scrollEdgePage = page
+        scrollEdgeTitle = title
+        scrollEdge.setShown(title.revealsOnScroll && title.isVisible, animated: animated)
     }
 
     override func viewDidLayout() {
@@ -298,9 +323,92 @@ final class MacDetailController: NSViewController {
         addChild(stack)
         stack.view.frame = view.bounds
         stack.view.autoresizingMask = [.width, .height]
-        view.addSubview(stack.view)
+        view.addSubview(stack.view, positioned: .below, relativeTo: scrollEdge)
         self.stack = stack
     }
+}
+
+/// The blur behind the toolbar's strip once a page's header has scrolled
+/// away and its title shows in the toolbar, as a scrolled macOS 26 toolbar
+/// blurs its edge: the pages hide the system's scroll edge, and nothing of
+/// theirs is left over the strip. Tinted with the page's color, it fades
+/// out below the strip, and never takes the mouse.
+final class MacScrollEdgeView: NSVisualEffectView {
+    static let height: CGFloat = MacToolbarLayout.height + 20
+    private static let fadeLocations: [NSNumber] = [0, 0.5, 1]
+    private let tint = MacThemeColorView()
+    private let tintMask = CAGradientLayer()
+    private var isShown = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        material = .headerView
+        blendingMode = .withinWindow
+        state = .active
+        maskImage = Self.fade
+        tint.color = .theme(.page)
+        tint.alphaValue = 0.6
+        tintMask.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor]
+        tintMask.locations = Self.fadeLocations
+        tintMask.startPoint = CGPoint(x: 0.5, y: 0)
+        tintMask.endPoint = CGPoint(x: 0.5, y: 1)
+        tint.layer?.mask = tintMask
+        addSubview(tint)
+        alphaValue = 0
+        isHidden = true
+    }
+
+    override func layout() {
+        super.layout()
+        tint.frame = bounds
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        tintMask.frame = tint.bounds
+        CATransaction.commit()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Opaque over the strip's top, clear at the bottom of the view.
+    private static let fade: NSImage = {
+        let image = NSImage(size: NSSize(width: 1, height: height), flipped: false) { rect in
+            let gradient = NSGradient(
+                colors: [.clear, .black, .black],
+                atLocations: fadeLocations.map { CGFloat($0.doubleValue) },
+                colorSpace: .deviceRGB
+            )
+            gradient?.draw(in: rect, angle: 90)
+            return true
+        }
+        image.resizingMode = .stretch
+        return image
+    }()
+
+    func setShown(_ shown: Bool, animated: Bool) {
+        guard shown != isShown else { return }
+        isShown = shown
+        let alpha: CGFloat = shown ? 1 : 0
+        guard animated else {
+            layer?.removeAllAnimations()
+            alphaValue = alpha
+            isHidden = !shown
+            return
+        }
+        // Hidden while clear, so the window does not blur behind it.
+        isHidden = false
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            animator().alphaValue = alpha
+        } completionHandler: { [weak self] in
+            guard let self, !self.isShown else { return }
+            self.isHidden = true
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 // MARK: - Root view

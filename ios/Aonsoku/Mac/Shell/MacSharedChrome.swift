@@ -34,6 +34,8 @@ enum MacToolbarLayout {
 nonisolated struct MacTopBarTitle: Equatable, Sendable {
     var text = ""
     var isVisible = false
+    /// Shown once the page's own title scrolls under the toolbar.
+    var revealsOnScroll = false
 }
 
 nonisolated private struct MacTopBarTitleKey: PreferenceKey {
@@ -368,8 +370,13 @@ extension View {
         modifier(MacPageHeading(title: title))
     }
 
-    func macInlinePageTitle(_ title: String, isVisible: Bool = true) -> some View {
-        preference(key: MacTopBarTitleKey.self, value: MacTopBarTitle(text: title, isVisible: isVisible))
+    /// The title of a page whose header names it, shown once that scrolls
+    /// under the toolbar.
+    func macInlinePageTitle(_ title: String, isVisible: Bool) -> some View {
+        preference(
+            key: MacTopBarTitleKey.self,
+            value: MacTopBarTitle(text: title, isVisible: isVisible, revealsOnScroll: true)
+        )
     }
 
     func padPageTitle(_ title: String?) -> some View { self }
@@ -387,7 +394,7 @@ private struct MacPageHeading: ViewModifier {
             if router.section == .home, destination == nil {
                 content
             } else {
-                content.macInlinePageTitle(title, isVisible: true)
+                content.preference(key: MacTopBarTitleKey.self, value: MacTopBarTitle(text: title, isVisible: true))
             }
         }
     }

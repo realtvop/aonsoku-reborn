@@ -119,7 +119,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   leaving the toolbar. The filter item still hides, as a search item keeps
   its width while shown. An album page never puts its name in the toolbar
   (`MacTopBar.hidesTitle`, set from the `.album` route): its header's title
-  scrolls away with Back and the actions left. Only Home shows a large heading
+  scrolls away with Back and the actions left. Once a page whose header
+  names it (artist, playlist, Companion item: `macInlinePageTitle`, which
+  marks the title `revealsOnScroll`) shows its title in the toolbar, the
+  detail column fades in `MacScrollEdgeView` behind the strip with it: a
+  `.headerView` blur tinted with the page color that fades out below the
+  strip and never takes the mouse, standing in for the scroll edge the pages
+  hide. Section pages, whose title always shows, and album pages get none.
+  Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and
   scroll-revealed detail headers show left-aligned small titles beside Back (or
