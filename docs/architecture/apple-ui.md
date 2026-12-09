@@ -261,10 +261,12 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   On iOS, `PlayerAccessoryPress` grows the collapsed glass (mini player or
   iPad bar) by 10pt from the moment a finger touches it anywhere, whatever
   the finger then does, and keeps a quick tap's growth for at least 180ms.
+  While pressed it follows the finger directly, damped toward at most 14pt
+  (`PlayerAccessoryPress.follow`), and springs back on release.
   An upward pull opens Now Playing as soon as it reaches 40pt, without
   waiting for release; a shorter upward flick opens it on release. The host
-  applies that growth as one scale about the pill to the glass, controls and
-  the shared artwork.
+  applies that growth and offset to the glass, controls and the shared
+  artwork together.
   The iOS song context menu uses the whole collapsed capsule as its source,
   including the glass, shared artwork, and playback controls. Its preview is a
   compact artwork and metadata card. The separately hosted card receives the

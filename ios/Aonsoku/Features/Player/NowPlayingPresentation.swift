@@ -16,6 +16,8 @@ final class PlayerPresentationState {
     var dragOffset: CGFloat = 0
     /// Points the collapsed player grows while pressed (`PlayerAccessoryPress`).
     var accessoryGrowth: CGFloat = 0
+    /// How far the pressed collapsed player follows the finger.
+    var accessoryOffset: CGSize = .zero
     var isExpanded = false
     var panel: PlayerPanel?
     var usesWideLayout = false
@@ -295,11 +297,13 @@ private struct NowPlayingPresentation: ViewModifier {
                     .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
             }
         }
-        // Press growth scales the glass, controls and cover about the pill.
+        // A press grows the glass, controls and cover about the pill and
+        // lets them follow the finger.
         .scaleEffect(
             isExpanded ? 1 : 1 + presentation.accessoryGrowth / max(pill.width, 1),
             anchor: UnitPoint(x: pill.midX / max(full.width, 1), y: pill.midY / max(full.height, 1))
         )
+        .offset(isExpanded ? .zero : presentation.accessoryOffset)
         .modifier(PlayerSurfaceMenu(
             frame: surface, viewportSize: full.size, cornerRadius: radius,
             menu: surfaceMenu(for: accessory), app: app, router: router

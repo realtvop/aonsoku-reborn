@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// Grows the collapsed player slightly from the moment a finger touches it
-/// anywhere, however it then moves, and opens Now Playing as soon as an upward
-/// pull reaches its threshold (or on release after an upward flick). The
-/// presentation host applies the growth to the glass, controls and shared
-/// artwork together.
+/// anywhere, by the same amount however it then moves, and lets it follow the
+/// finger with damping, as interactive Liquid Glass does. Opens Now Playing as
+/// soon as an upward pull reaches its threshold (or on release after an upward
+/// flick). The presentation host applies the growth and offset to the glass,
+/// controls and shared artwork together.
 nonisolated enum PlayerAccessoryPress {
     /// Growth in points while a finger is down.
     static let pressGrowth: CGFloat = 10
@@ -12,6 +13,16 @@ nonisolated enum PlayerAccessoryPress {
     static let openDistance: CGFloat = 40
     /// A quick tap keeps its growth this long, so the press still shows.
     static let minimumHold: Duration = .milliseconds(180)
+    /// The farthest the glass follows the finger, approached asymptotically.
+    static let followLimit: CGFloat = 14
+
+    /// The glass follows the finger, damped so it only ever moves a little.
+    static func follow(_ translation: CGSize) -> CGSize {
+        func damp(_ value: CGFloat) -> CGFloat {
+            followLimit * value / (abs(value) + followLimit * 4)
+        }
+        return CGSize(width: damp(translation.width), height: damp(translation.height))
+    }
 
     static func pull(translation: CGSize) -> CGFloat {
         abs(translation.height) > abs(translation.width) ? max(-translation.height, 0) : 0
@@ -34,12 +45,11 @@ private struct PlayerAccessoryPressGesture: ViewModifier {
     @State private var press: Press?
 
     private struct Press {
-        let id = UUID()
         let start = ContinuousClock.now
         var hasOpened = false
     }
 
-    private static let spring = Animation.spring(duration: 0.3, bounce: 0.35)
+    private static let spring = Animation.spring(duration: 0.25, bounce: 0.3)
 
     func body(content: Content) -> some View {
         content
@@ -67,8 +77,12 @@ private struct PlayerAccessoryPressGesture: ViewModifier {
             setGrowth(PlayerAccessoryPress.pressGrowth)
             return
         }
-        guard !current.hasOpened,
-              PlayerAccessoryPress.pull(translation: translation) >= PlayerAccessoryPress.openDistance
+        guard !current.hasOpened else { return }
+        if !reduceMotion {
+            // Direct manipulation: no animation between finger samples.
+            presentation.accessoryOffset = PlayerAccessoryPress.follow(translation)
+        }
+        guard PlayerAccessoryPress.pull(translation: translation) >= PlayerAccessoryPress.openDistance
         else { return }
         current.hasOpened = true
         press = current
@@ -78,6 +92,7 @@ private struct PlayerAccessoryPressGesture: ViewModifier {
     private func release() {
         guard let current = press else { return }
         press = nil
+        withAnimation(Self.spring) { presentation.accessoryOffset = .zero }
         let held = ContinuousClock.now - current.start
         let remaining = PlayerAccessoryPress.minimumHold - held
         guard remaining > .zero else {
