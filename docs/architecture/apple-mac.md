@@ -100,10 +100,15 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   SwiftUI controls interactive outside the traffic lights in both modes. The
   sidebar drag strip and Now Playing close button reserve `92pt` in both modes.
   Login keeps its native toolbar, including the language menu.
-  `MacStackPage`, `MacPageToolbar`, and `MacFilterField` share a single unified
-  SwiftUI transparent top bar (`MacTopBarOverlay` + `MacWindowDragStrip`)
-  across windowed and full-screen modes, using `PreferenceKey` for leading
-  inline title and trailing width coordination. Only Home shows a large heading
+  `MacStackPage`, `MacPageToolbar`, and `MacFilterField` publish the page's
+  inline title, actions and filter to the window's `NSToolbar`
+  (`MacShellToolbar`) through `MacTopBarPublisher`, which changes them after
+  the page's update, never inside it: a change there updates the page again,
+  forever. A publisher takes down only what it put up itself, since a page
+  that rebuilds its content drops the old publisher after the new one has
+  published. The toolbar sets the title where the SwiftUI top bar did, at the
+  page margin or past Back, and closes Now Playing with a round glass
+  chevron. Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and
   scroll-revealed detail headers show left-aligned small titles beside Back (or
@@ -193,7 +198,12 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the song with its marquee (a click opens Now Playing, a horizontal drag pages
   songs), Favorite, More (with the sleep timer), Lyrics, Queue and Devices;
   narrow bars drop the mode buttons, then Favorite and Devices. A Companion
-  preview shows its badge and hides the library-only actions.
+  preview shows its badge and hides the library-only actions. The player's
+  labels (`MacTextLabel`) draw their text edge to edge, as SwiftUI's `Text`
+  does, since `NSTextField` leaves its 2pt padding out of its intrinsic width,
+  and symbols (`MacSymbolView`) keep their own size. AppKit draws the system
+  label colors on glass with less contrast than SwiftUI, so the bar's titles
+  take fixed colors that come out as SwiftUI's did.
   `MacPlayerBarPlacement` places the bar from the window's bounds and the detail
   column's leading edge: centered in the column, 16 points above the window's
   bottom edge, in 85% of `PlayerBarLayout`'s docked-sidebar width and height,

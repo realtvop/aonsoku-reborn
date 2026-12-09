@@ -56,18 +56,37 @@ nonisolated private struct MacTopBarTitleKey: PreferenceKey {
 final class MacTopBar {
     var title = MacTopBarTitle()
     private(set) var actions: [MacTopBarActions] = []
-    var filter: MacTopBarFilter?
+    private(set) var filter: MacTopBarFilter?
+    /// Each publisher's filter, the latest last. When a page rebuilds its
+    /// content, the old publisher may still publish, and goes after the new
+    /// one has: the field stays the newest one's.
+    @PerceptionIgnored private var filters: [(owner: UUID, filter: MacTopBarFilter)] = []
 
-    func setActions(_ view: AnyView, for id: UUID) {
+    func setFilter(_ filter: MacTopBarFilter, owner: UUID) {
+        if let index = filters.firstIndex(where: { $0.owner == owner }) {
+            filters[index].filter = filter
+        } else {
+            filters.append((owner, filter))
+        }
+        self.filter = filters.last?.filter
+    }
+
+    func removeFilter(owner: UUID) {
+        filters.removeAll { $0.owner == owner }
+        filter = filters.last?.filter
+    }
+
+    func setActions(_ view: AnyView, for id: UUID, owner: UUID) {
         if let index = actions.firstIndex(where: { $0.id == id }) {
             actions[index].view = view
+            actions[index].owner = owner
         } else {
-            actions.append(MacTopBarActions(id: id, view: view))
+            actions.append(MacTopBarActions(id: id, owner: owner, view: view))
         }
     }
 
-    func removeActions(for id: UUID) {
-        actions.removeAll { $0.id == id }
+    func removeActions(for id: UUID, owner: UUID) {
+        actions.removeAll { $0.id == id && $0.owner == owner }
     }
 }
 
@@ -75,6 +94,8 @@ final class MacTopBar {
 /// date as it updates, and drawn in the toolbar.
 struct MacTopBarActions: Identifiable {
     let id: UUID
+    /// The publisher that put them up (`MacTopBar.setActions`).
+    var owner: UUID
     var view: AnyView
 }
 
@@ -167,10 +188,10 @@ struct MacPageToolbar<Items: View>: ViewModifier {
     func body(content: Content) -> some View {
         // Built here, so a change to what they show rebuilds them.
         content.background {
-            MacTopBarPublisher(topBar: topBar, id: id) { topBar, id in
-                topBar.setActions(AnyView(items().macTopBarControlStyle()), for: id)
-            } remove: { topBar, id in
-                topBar.removeActions(for: id)
+            MacTopBarPublisher(topBar: topBar) { [id] topBar, owner in
+                topBar.setActions(AnyView(items().macTopBarControlStyle()), for: id, owner: owner)
+            } remove: { [id] topBar, owner in
+                topBar.removeActions(for: id, owner: owner)
             }
         }
     }
@@ -184,15 +205,14 @@ struct MacFilterField: ViewModifier {
     var onSubmit: (() -> Void)?
 
     @Environment(\.macTopBar) private var topBar
-    @State private var id = UUID()
 
     func body(content: Content) -> some View {
         let filter = MacTopBarFilter(text: $text, prompt: prompt, onSubmit: onSubmit)
         return content.background {
-            MacTopBarPublisher(topBar: topBar, id: id) { topBar, _ in
-                topBar.filter = filter
-            } remove: { topBar, _ in
-                topBar.filter = nil
+            MacTopBarPublisher(topBar: topBar) { topBar, owner in
+                topBar.setFilter(filter, owner: owner)
+            } remove: { topBar, owner in
+                topBar.removeFilter(owner: owner)
             }
         }
     }
@@ -207,13 +227,13 @@ struct MacFilterField: ViewModifier {
 /// update it again, forever.
 private struct MacTopBarPublisher: NSViewRepresentable {
     let topBar: MacTopBar?
-    let id: UUID
+    /// Called with the publisher's own token, which says what it put up.
     let publish: @MainActor (MacTopBar, UUID) -> Void
     let remove: @MainActor (MacTopBar, UUID) -> Void
 
     final class Coordinator {
+        let owner = UUID()
         weak var topBar: MacTopBar?
-        var id = UUID()
         var remove: (@MainActor (MacTopBar, UUID) -> Void)?
     }
 
@@ -224,24 +244,22 @@ private struct MacTopBarPublisher: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         let coordinator = context.coordinator
         let previous = coordinator.topBar
-        let previousId = coordinator.id
+        let owner = coordinator.owner
         let topBar = topBar
-        let id = id
         let publish = publish
         let remove = remove
         coordinator.topBar = topBar
-        coordinator.id = id
         coordinator.remove = remove
         DispatchQueue.main.async {
-            if let previous, previous !== topBar { remove(previous, previousId) }
-            if let topBar { publish(topBar, id) }
+            if let previous, previous !== topBar { remove(previous, owner) }
+            if let topBar { publish(topBar, owner) }
         }
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         guard let topBar = coordinator.topBar, let remove = coordinator.remove else { return }
-        let id = coordinator.id
-        DispatchQueue.main.async { remove(topBar, id) }
+        let owner = coordinator.owner
+        DispatchQueue.main.async { remove(topBar, owner) }
     }
 }
 

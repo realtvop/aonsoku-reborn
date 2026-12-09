@@ -38,7 +38,10 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
     private var backItem: NSToolbarItem?
     private var titleItem: NSToolbarItem?
     private let titleLabel = NSTextField(labelWithString: "")
+    private lazy var titleView = MacToolbarTitleView(label: titleLabel)
     private var actionsItem: NSToolbarItem?
+    private var actionsHost: NSView?
+    private var actionsWidth: NSLayoutConstraint?
     private var filterItem: NSSearchToolbarItem?
     private var filter: MacTopBarFilter?
     private var filterFocusRequests = 0
@@ -96,8 +99,16 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
     private func update(isCovered: Bool, canGoBack: Bool, title: MacTopBarTitle, hasActions: Bool, filter: MacTopBarFilter?) {
         closeItem?.isHidden = !isCovered
         backItem?.isHidden = isCovered || !canGoBack
+        // Where the SwiftUI top bar set the title: at the page's margin, or
+        // 11pt past Back. The toolbar sets its own items 7pt past the sidebar
+        // and 6pt past Back.
+        titleView.leadingInset = canGoBack ? 10 : 25
         titleItem?.isHidden = isCovered || title.text.isEmpty
-        titleLabel.stringValue = title.text
+        if titleLabel.stringValue != title.text {
+            titleLabel.stringValue = title.text
+            titleView.invalidateIntrinsicContentSize()
+            titleView.needsLayout = true
+        }
         titleLabel.setAccessibilityElement(title.isVisible)
         if titleIsVisible != title.isVisible {
             let animate = titleIsVisible != nil
@@ -113,6 +124,8 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
             }
         }
         actionsItem?.isHidden = isCovered || !hasActions
+        // Once the actions have drawn: the toolbar keeps an item's first size.
+        DispatchQueue.main.async { [weak self] in self?.fitActions() }
         self.filter = filter
         if let filterItem {
             filterItem.isHidden = isCovered || filter == nil
@@ -177,7 +190,7 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
             backItem = item
         case ID.title:
             item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.view = titleLabel
+            item.view = titleView
             item.isBordered = false
             item.visibilityPriority = .low
             titleItem = item
@@ -185,6 +198,10 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
             item = NSToolbarItem(itemIdentifier: itemIdentifier)
             let host = NSHostingView(rootView: shell.hosted(MacTopBarActionsView(state: state)))
             host.sceneBridgingOptions = []
+            let width = host.widthAnchor.constraint(equalToConstant: 0)
+            width.isActive = true
+            actionsHost = host
+            actionsWidth = width
             item.view = host
             item.isBordered = false
             item.visibilityPriority = .high
@@ -192,6 +209,8 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
         case ID.filter:
             let search = NSSearchToolbarItem(itemIdentifier: itemIdentifier)
             search.preferredWidthForSearchField = MacToolbarLayout.filterWidth
+            // As wide as the SwiftUI bar's capsule, which did not grow.
+            search.searchField.widthAnchor.constraint(equalToConstant: MacToolbarLayout.filterWidth).isActive = true
             search.resignsFirstResponderWithCancel = true
             search.searchField.sendsSearchStringImmediately = true
             search.searchField.target = self
@@ -205,6 +224,12 @@ final class MacShellToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate 
         // What the page and the router say now.
         DispatchQueue.main.async { [weak self] in self?.refresh() }
         return item
+    }
+
+    private func fitActions() {
+        guard let actionsHost, let actionsWidth else { return }
+        let width = max(actionsHost.intrinsicContentSize.width, 0)
+        if abs(actionsWidth.constant - width) > 0.5 { actionsWidth.constant = width }
     }
 
     private func refresh() {
@@ -350,5 +375,44 @@ final class MacFullScreenWindowControls: NSView {
         } else if action == .miniaturizeButton {
             window.performMiniaturize(nil)
         }
+    }
+}
+
+/// The toolbar's title, set in by `leadingInset`.
+private final class MacToolbarTitleView: NSView {
+    private let label: NSTextField
+
+    var leadingInset: CGFloat = 0 {
+        didSet {
+            guard leadingInset != oldValue else { return }
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
+
+    init(label: NSTextField) {
+        self.label = label
+        super.init(frame: .zero)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        addSubview(label)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var intrinsicContentSize: NSSize {
+        let size = label.intrinsicContentSize
+        return NSSize(width: leadingInset + size.width, height: size.height)
+    }
+
+    override func layout() {
+        super.layout()
+        let height = label.intrinsicContentSize.height
+        label.frame = CGRect(
+            x: leadingInset, y: (bounds.height - height) / 2,
+            width: max(bounds.width - leadingInset, 0), height: height
+        )
     }
 }

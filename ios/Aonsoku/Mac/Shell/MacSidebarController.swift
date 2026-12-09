@@ -588,7 +588,7 @@ final class MacSidebarCell: NSTableCellView {
         textField = label
         let side = Layout.sidebarArtworkSize
         NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: side),
             icon.heightAnchor.constraint(equalToConstant: side),
@@ -608,8 +608,9 @@ final class MacSidebarCell: NSTableCellView {
         icon.layer?.cornerRadius = 0
         if let symbol {
             icon.imageScaling = .scaleNone
+            // As a SwiftUI sidebar draws a label's symbol.
             icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-                .withSymbolConfiguration(.init(textStyle: .body, scale: .medium))
+                .withSymbolConfiguration(.init(textStyle: .body, scale: .large))
             icon.contentTintColor = .theme(.primary)
         }
     }
@@ -713,7 +714,8 @@ private final class MacSidebarEditCell: NSTableCellView {
     func configure(_ node: MacSidebarNode, onToggle: @escaping () -> Void) {
         self.onToggle = onToggle
         label.stringValue = node.title
-        icon.image = node.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        icon.image = node.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }?
+            .withSymbolConfiguration(.init(textStyle: .body, scale: .large))
         let config = NSImage.SymbolConfiguration(textStyle: .title3)
         check.image = NSImage(
             systemSymbolName: node.isShown ? "checkmark.circle.fill" : "circle",
