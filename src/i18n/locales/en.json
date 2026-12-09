@@ -1299,8 +1299,7 @@
     "module": {
       "discovery": "Discovery",
       "workflow": "Workflows",
-      "library": "Library files",
-      "coordination": "Coordination"
+      "library": "Library files"
     },
     "status": {
       "healthy": "Healthy",

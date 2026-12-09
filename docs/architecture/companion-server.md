@@ -14,7 +14,6 @@ The **Aonsoku Companion Server** is an optional, modular sidecar service built w
 | `discovery` | Yes | Multi-provider public music search, instant stream preview proxy, and provider registry (every provider is a plugin, §8) |
 | `workflow` | Yes | GitHub Actions-style declarative YAML workflow engine, run workspace, live SSE logs, staged artifact preview, and commit-to-library pipeline |
 | `library` | Yes | Local music directory browsing, tag/cover/lyrics editing, safe soft-delete (`.trash/`), and debounced Navidrome `startScan` |
-| `coordination` | Yes | Optional drop-in replacement for `coordination-server` / `coordination-worker` implementing the exact `/v1/*` HTTP + WebSocket v1 protocol. **Not implemented yet**: `/v1/capabilities` always reports `modules.coordination.enabled = false`, and clients keep using their configured coordination server. |
 
 In addition, a core **Managed Services Pool** (`services/`) manages long-lived, warm-up-required daemons or companion containers (such as an Apple Music decryption wrapper or headless browser) shared across multiple concurrent workflow runs.
 
@@ -30,7 +29,6 @@ In addition, a core **Managed Services Pool** (`services/`) manages long-lived, 
    - Every `/v1/*` route except `GET /v1/capabilities` (and `/health`) requires authentication: `Authorization: Bearer <token>`, or the same token as a `?token=` query parameter, which `<audio>`, `<img>` and `EventSource` need for media, artwork and SSE URLs. Request logs redact `token`, `t`, `s`, `p` and `password` query values and bearer headers. Tokens come from `COMPANION_TOKEN` / `auth.tokens`; without one the server generates `${DATA_DIR}/token` (mode 0600) on first start, so the API is never open. Optional Navidrome mode: `X-Navidrome-Origin` + `X-Navidrome-Auth: u=…&t=…&s=…` is accepted when the origin is in `ALLOWED_IDENTITY_ORIGINS` and `getUser` reports `adminRole` (cached 5 min). CORS allows any origin by default (token auth, no cookies); `CORS_ORIGINS` narrows it.
    - All filesystem paths MUST be resolved via `realpath` and verified to stay strictly within `MUSIC_DIR` or `RUNS_DIR` (`util/paths.ts`: absolute paths, NUL bytes, `..` and symlink escapes are rejected). Files a provider or plugin returns must lie in that step's work directory, and local preview paths in the plugin's own directory. Library file names come from the naming template with every token sanitized, so tags cannot add path separators.
    - Workflow parameter interpolation (`${{ inputs.* }}`) MUST NEVER be interpolated into raw shell strings; pass inputs via environment variables or `Bun.spawn` argument arrays. A `run:` command containing `${{` is rejected when the workflow loads. Expressions are evaluated by a small parser (`workflow/expr.ts`: paths, literals, `==`, `!=`, `&&`, `||`, `!`), never `eval`, and only reach own properties. Child processes get a minimal environment (no server secrets) and their own process group, which cancellation kills.
-   - `coordination` MUST use its own dedicated SQLite database (`/data/coordination.db`) separate from `/data/companion.db` to prevent write-lock contention.
 
 ---
 
@@ -54,7 +52,7 @@ Certain platforms (e.g., Apple Music wrapper, browser-based extractors) require 
 Workflow definitions live in `${DATA_DIR}/workflows/*.yml` / `*.yaml`. The server ships `provider-download`, `yt-dlp-standard` and `yt-dlp-playlist` in `companion-server/presets/`. A custom file with a preset's id replaces the preset; of two custom files with the same id the later one by name is used and the other is reported. A broken file is skipped and listed in `GET /v1/workflows` → `errors` as `file: message (line n)`. Other keys per step: `if`, `continue_on_error`, `timeout_minutes`.
 
 - **Loading.** `schema.ts` (`loadWorkflows`, `readWorkflowText`, `parseWorkflow`) reads the files; the engine (`RunManager.load`) reads them at start, after every change through the admin API and whenever the apps list them (`GET /v1/admin/workflows`), so a file edited by hand shows up there; the admin reload rebuilds everything as before. Reads and changes run one at a time. A parsed file is copied into plain JSON with at most 20,000 nodes (aliases expanded) and 64 levels, so an alias bomb is a broken file, not a hung server.
-- **Editing from the apps** (§5.7 Workflows): the web has a YAML editor and a form editor, the Apple app a YAML editor. Presets are read-only (a custom file with the same id replaces one). A file saved as YAML keeps its text exactly, comments included; one saved from the form is written as canonical YAML (`Bun.YAML.stringify`, block style, two spaces). Writes go to a hidden temporary file in the folder, which is created if missing, and are renamed over the target. Bun's YAML parser reports no position, so the server finds the line of a syntax error itself (the shortest run of leading lines that already fails), and the line of a validation error from the step id, input name or top-level key it names; `column` is always null for now.
+- **Editing from the apps** (§5.6 Workflows): the web has a YAML editor and a form editor, the Apple app a YAML editor. Presets are read-only (a custom file with the same id replaces one). A file saved as YAML keeps its text exactly, comments included; one saved from the form is written as canonical YAML (`Bun.YAML.stringify`, block style, two spaces). Writes go to a hidden temporary file in the folder, which is created if missing, and are renamed over the target. Bun's YAML parser reports no position, so the server finds the line of a syntax error itself (the shortest run of leading lines that already fails), and the line of a validation error from the step id, input name or top-level key it names; `column` is always null for now.
 - **Runs and changed workflows.** A running run keeps the definition it started with, and a queued run the one it was created with (kept in memory; a restart fails queued runs anyway). A retry uses the workflow as it is now: it resumes from the first step that did not succeed while the step ids are the same, and otherwise starts over with the new steps (`RunStore.replaceSteps`, which also takes the new name). A retry of a run whose workflow is gone answers 404.
 
 ```yaml
@@ -147,7 +145,7 @@ Standard error envelope:
 ### 5.1 Health & Capability Discovery
 
 #### `GET /v1/capabilities` *(Public or lightweight auth)*
-Returns enabled modules, providers, and UI feature flags. Without valid credentials it still answers, with `auth.authenticated: false` and an empty `providers` list, so clients can check a token. Implementation extras: `auth.authenticated`, `modules.library.tagEditing` (Python + mutagen present), `navidrome.scanConfigured`, `admin.pluginUpdates` (how many installed plugins have an update, from the last check; authenticated callers only), and per provider `kind` (`bundled` | `plugin`; `builtin` for providers registered in code, which only tests do), `message` and `recommendedWorkflowId`. `modules.coordination.enabled` is always `false` in this release.
+Returns enabled modules, providers, and UI feature flags. Without valid credentials it still answers, with `auth.authenticated: false` and an empty `providers` list, so clients can check a token. Implementation extras: `auth.authenticated`, `modules.library.tagEditing` (Python + mutagen present), `navidrome.scanConfigured`, `admin.pluginUpdates` (how many installed plugins have an update, from the last check; authenticated callers only), and per provider `kind` (`bundled` | `plugin`; `builtin` for providers registered in code, which only tests do), `message` and `recommendedWorkflowId`.
 ```json
 {
   "serverVersion": "0.1.0",
@@ -158,8 +156,7 @@ Returns enabled modules, providers, and UI feature flags. Without valid credenti
   "modules": {
     "discovery": { "enabled": true },
     "workflow": { "enabled": true, "allowShellSteps": false },
-    "library": { "enabled": true, "readOnly": false },
-    "coordination": { "enabled": true, "protocolVersion": 1 }
+    "library": { "enabled": true, "readOnly": false }
   },
   "providers": [
     {
@@ -383,10 +380,7 @@ Discards a staged/completed run and deletes its temporary workspace immediately.
 - `POST /v1/library/scan` — manually trigger Navidrome `startScan`.
 - Implementation extras: `GET /v1/library/files/stream?path=` (Range) and `GET /v1/library/files/cover?path=` (embedded cover). Bodies: `PATCH …/metadata` `{ path, tags, lyrics?, lrc? }` (`lrc` writes or, when empty, removes the sidecar); `move` `{ from, to }` (no overwrite, sidecar follows); `DELETE` takes `?path=` or `{ path }`. `.trash/` and hidden entries are never listed. `library.read_only` returns 403 `READ_ONLY` on writes.
 
-### 5.6 Optional Coordination Module (`coordination` module)
-When enabled, mounts the exact existing `/v1/*` HTTP and WebSocket v1 endpoints defined in `coordination-worker/src/protocol.ts` and `docs/architecture/coordination.md` so existing Aonsoku clients (Web, Electron, Android, iOS/macOS) work without protocol changes.
-
-### 5.7 Admin (`/v1/admin/*`)
+### 5.6 Admin (`/v1/admin/*`)
 
 Server settings, workflow files and plugin management for the apps (`src/routes/admin.ts`). Same authentication as the rest of the API. What could widen access stays in `config.toml` or the environment and is only reported: tokens, shell steps, plugin install itself, CORS, identity origins and the GitHub token. Plugin changes run one at a time through the registry's lock.
 
@@ -421,7 +415,7 @@ A save or removal that changes the definition in effect for a workflow id (the f
 
 A change that would restart a plugin while it downloads for runs answers 409 `PLUGIN_BUSY` with `details.runs: [{ id, workflowName }]`; the same request with `force` stops those downloads. An install whose plugin id is already taken by another source answers 409 `CONFLICT` with `details.id` unless `replace`.
 
-### 5.8 Errors
+### 5.7 Errors
 
 Every error is `{ "error": { "code", "message", "details"? } }` (`src/http/errors.ts`). Codes: `INVALID_INPUT`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `MODULE_DISABLED`, `READ_ONLY`, `PROVIDER_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `SHELL_STEPS_DISABLED`, `TAGS_UNAVAILABLE`, `UPSTREAM_ERROR`, `RANGE_NOT_SATISFIABLE`, `TIMEOUT`, `RATE_LIMITED` (GitHub; `details.resetAt`), `PAYLOAD_TOO_LARGE`, `INCOMPATIBLE_PLUGIN`, `INTEGRITY_MISMATCH`, `PLUGIN_BUSY`, `INSTALL_DISABLED`, `INVALID_WORKFLOW` (422; `details.line`, `details.column`), `WORKFLOW_ID_TAKEN` (409; `details.id`, `details.file`), `WORKFLOW_BUSY` (409; `details.runs`), `SHUTTING_DOWN` (a reload or stop is in progress) and `INTERNAL`. Clients translate the codes a person can act on and show the server's message otherwise.
 

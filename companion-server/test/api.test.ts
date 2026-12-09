@@ -76,7 +76,6 @@ describe("capabilities and auth", () => {
   test("capabilities are public but hide providers without a token", async () => {
     const open = (await (await call("/v1/capabilities")).json()) as Json;
     expect(open.auth).toMatchObject({ required: true, authenticated: false });
-    expect(open.modules.coordination.enabled).toBe(false);
     expect(open.providers).toEqual([]);
     const authed = (await (
       await call("/v1/capabilities", { headers: auth })

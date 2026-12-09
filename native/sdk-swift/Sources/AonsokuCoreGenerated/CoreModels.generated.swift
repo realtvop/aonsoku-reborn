@@ -1200,33 +1200,6 @@ public struct CompanionCapabilitiesAuth: Codable, Sendable, Equatable {
     }
 }
 
-public struct CompanionCapabilitiesModulesCoordination: Codable, Sendable, Equatable {
-    public let enabled: Bool
-    public let protocolVersion: Int64?
-
-    public init(enabled: Bool, protocolVersion: Int64? = nil) {
-        self.enabled = enabled
-        self.protocolVersion = protocolVersion
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case field0 = "enabled"
-        case field1 = "protocolVersion"
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.enabled = try container.decode(Bool.self, forKey: .field0)
-        self.protocolVersion = try container.decodeIfPresent(Int64.self, forKey: .field1)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.enabled, forKey: .field0)
-        try container.encodeIfPresent(self.protocolVersion, forKey: .field1)
-    }
-}
-
 public struct CompanionCapabilitiesModulesDiscovery: Codable, Sendable, Equatable {
     public let enabled: Bool
 
@@ -1309,39 +1282,34 @@ public struct CompanionCapabilitiesModulesWorkflow: Codable, Sendable, Equatable
 }
 
 public struct CompanionCapabilitiesModules: Codable, Sendable, Equatable {
-    public let coordination: CompanionCapabilitiesModulesCoordination
     public let discovery: CompanionCapabilitiesModulesDiscovery
     public let library: CompanionCapabilitiesModulesLibrary
     public let workflow: CompanionCapabilitiesModulesWorkflow
 
-    public init(coordination: CompanionCapabilitiesModulesCoordination, discovery: CompanionCapabilitiesModulesDiscovery, library: CompanionCapabilitiesModulesLibrary, workflow: CompanionCapabilitiesModulesWorkflow) {
-        self.coordination = coordination
+    public init(discovery: CompanionCapabilitiesModulesDiscovery, library: CompanionCapabilitiesModulesLibrary, workflow: CompanionCapabilitiesModulesWorkflow) {
         self.discovery = discovery
         self.library = library
         self.workflow = workflow
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "coordination"
-        case field1 = "discovery"
-        case field2 = "library"
-        case field3 = "workflow"
+        case field0 = "discovery"
+        case field1 = "library"
+        case field2 = "workflow"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.coordination = try container.decode(CompanionCapabilitiesModulesCoordination.self, forKey: .field0)
-        self.discovery = try container.decode(CompanionCapabilitiesModulesDiscovery.self, forKey: .field1)
-        self.library = try container.decode(CompanionCapabilitiesModulesLibrary.self, forKey: .field2)
-        self.workflow = try container.decode(CompanionCapabilitiesModulesWorkflow.self, forKey: .field3)
+        self.discovery = try container.decode(CompanionCapabilitiesModulesDiscovery.self, forKey: .field0)
+        self.library = try container.decode(CompanionCapabilitiesModulesLibrary.self, forKey: .field1)
+        self.workflow = try container.decode(CompanionCapabilitiesModulesWorkflow.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.coordination, forKey: .field0)
-        try container.encode(self.discovery, forKey: .field1)
-        try container.encode(self.library, forKey: .field2)
-        try container.encode(self.workflow, forKey: .field3)
+        try container.encode(self.discovery, forKey: .field0)
+        try container.encode(self.library, forKey: .field1)
+        try container.encode(self.workflow, forKey: .field2)
     }
 }
 

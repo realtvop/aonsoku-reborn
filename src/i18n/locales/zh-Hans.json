@@ -1290,8 +1290,7 @@
     "module": {
       "discovery": "发现",
       "workflow": "工作流",
-      "library": "音乐文件",
-      "coordination": "跨设备协同"
+      "library": "音乐文件"
     },
     "status": {
       "healthy": "正常",

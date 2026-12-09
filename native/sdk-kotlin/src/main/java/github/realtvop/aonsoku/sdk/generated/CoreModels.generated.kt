@@ -521,14 +521,6 @@ data class CompanionCapabilitiesAuth(
 )
 
 @Serializable
-data class CompanionCapabilitiesModulesCoordination(
-    @SerialName("enabled")
-    val enabled: kotlin.Boolean,
-    @SerialName("protocolVersion")
-    val protocolVersion: kotlin.Long? = null,
-)
-
-@Serializable
 data class CompanionCapabilitiesModulesDiscovery(
     @SerialName("enabled")
     val enabled: kotlin.Boolean,
@@ -554,8 +546,6 @@ data class CompanionCapabilitiesModulesWorkflow(
 
 @Serializable
 data class CompanionCapabilitiesModules(
-    @SerialName("coordination")
-    val coordination: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesCoordination,
     @SerialName("discovery")
     val discovery: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesDiscovery,
     @SerialName("library")

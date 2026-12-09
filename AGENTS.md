@@ -72,7 +72,7 @@ Android and Apple, and is imported directly by Web and Electron.
 | `AonsokuMac` target, `ios/Aonsoku/Mac/`, Mac storage, Electron→Mac migration, sleep/wake | `docs/architecture/apple-mac.md` |
 | `ios/AonsokuKit` services (network, Tailscale, AudioService, library, lifecycle, `Platform/`, CarPlay, Siri, lock-screen artwork) | `docs/architecture/apple-services.md` |
 | Coordination servers, remote control, handoff | `docs/architecture/coordination.md` |
-| Companion server (Discovery, Workflows, Managed Services, Library Manager, plugins, admin API, optional Coordination) and its clients | `docs/architecture/companion-server.md` |
+| Companion server (Discovery, Workflows, Managed Services, Library Manager, plugins, admin API) and its clients | `docs/architecture/companion-server.md` |
 
 ## Everyday commands
 
