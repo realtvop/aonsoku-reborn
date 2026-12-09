@@ -146,7 +146,7 @@ export function adminRoutes(ctx: AppContext) {
       installedAt: record.provenance?.installedAt ?? null,
       pinned: record.pinned,
       overridesBundled: record.overridesBundled,
-      removable: record.location === "installed",
+      removable: record.location === "installed" && !record.linked,
       enabled: record.enabled,
       status: info?.status ?? null,
       message: info?.message ?? null,

@@ -110,6 +110,11 @@ async function markExecutable(dir: string, command: string) {
   }
 }
 
+/** Why a plugin linked in from another folder is not replaced or removed. */
+function linkedMessage(id: string) {
+  return `Plugin ${id} is linked from a folder outside plugins/; change or remove the link by hand`;
+}
+
 function versionDirName(version: string | null) {
   if (!version) return `unversioned-${Date.now()}`;
   return version.replace(/[^0-9A-Za-z._+-]/g, "_").slice(0, 100);
@@ -406,8 +411,8 @@ export class PluginManager {
     const warnings: string[] = [];
     const existing = this.registry.find(id);
     if (existing?.location === "installed") {
-      if (!isInside(this.config.pluginsDir, existing.dir)) {
-        throw conflict(`Plugin ${id} lives outside the plugins folder`);
+      if (existing.linked || !isInside(this.config.pluginsDir, existing.dir)) {
+        throw conflict(linkedMessage(id));
       }
       await this.#waitIdle(id, options.force);
     }
@@ -874,8 +879,8 @@ export class PluginManager {
       if (record.location !== "installed") {
         throw invalidInput("Bundled plugins can be turned off but not removed");
       }
-      if (!isInside(this.config.pluginsDir, record.dir)) {
-        throw conflict(`Plugin ${id} lives outside the plugins folder`);
+      if (record.linked || !isInside(this.config.pluginsDir, record.dir)) {
+        throw conflict(linkedMessage(id));
       }
       record.provider?.dispose();
       const trash = path.join(

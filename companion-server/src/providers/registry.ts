@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
 import type { ServicePool } from "../services/pool";
 import { randomToken } from "../util/ids";
+import { isInside } from "../util/paths";
 import {
   type PluginEntry,
   type PluginManifest,
@@ -33,6 +34,12 @@ export interface PluginRecord {
   pinned: boolean;
   /** An installed plugin that replaces a bundled one with the same id. */
   overridesBundled: boolean;
+  /**
+   * An installed plugin whose folder is a link to one outside
+   * `${DATA_DIR}/plugins`: it runs from there, and the server never moves
+   * or deletes it (no update, rollback or remove).
+   */
+  linked: boolean;
   enabled: boolean;
   provider: PluginProvider | null;
   fingerprint: string;
@@ -183,6 +190,9 @@ export class ProviderRegistry {
           entry.manifest.repository,
         pinned: source?.pinned === true,
         overridesBundled: overrides,
+        linked:
+          location === "installed" &&
+          !isInside(this.config.pluginsDir, entry.dir),
       };
       if (
         current &&

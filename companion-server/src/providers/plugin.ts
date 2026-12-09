@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, realpath } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Subprocess } from "bun";
 import { parseRepo, repoSlug } from "../admin/github";
@@ -793,7 +793,9 @@ export async function readPluginDir(dir: string): Promise<PluginManifest> {
  * Reads every `${pluginsDir}/<dir>/plugin.json`. A broken or incompatible
  * manifest skips that folder only; a repeated id keeps the first folder
  * (sorted by name). Hidden folders (staging) and folders starting with `_`
- * (such as `_template`) are not plugins.
+ * (such as `_template`) are not plugins. A link to a folder loads as that
+ * folder (the entry's `dir` is the folder it points at); a broken link is
+ * reported, a link to a file ignored.
  */
 export async function scanPlugins(pluginsDir: string): Promise<{
   entries: PluginEntry[];
@@ -802,14 +804,18 @@ export async function scanPlugins(pluginsDir: string): Promise<{
   const entries: PluginEntry[] = [];
   const errors: { dir: string; error: string }[] = [];
   let names: string[] = [];
+  const links = new Set<string>();
   try {
     names = (await readdir(pluginsDir, { withFileTypes: true }))
-      .filter(
-        (entry) =>
-          entry.isDirectory() &&
-          !entry.name.startsWith(".") &&
-          !entry.name.startsWith("_"),
-      )
+      .filter((entry) => {
+        if (entry.name.startsWith(".") || entry.name.startsWith("_")) {
+          return false;
+        }
+        // A link to a folder (a plugin being developed elsewhere) loads
+        // like a folder; whether it points at one is checked below.
+        if (entry.isSymbolicLink()) links.add(entry.name);
+        return entry.isDirectory() || entry.isSymbolicLink();
+      })
       .map((entry) => entry.name)
       .sort();
   } catch {
@@ -819,6 +825,11 @@ export async function scanPlugins(pluginsDir: string): Promise<{
   for (const name of names) {
     const dir = path.join(pluginsDir, name);
     try {
+      if (links.has(name)) {
+        const target = await stat(dir).catch(() => null);
+        if (!target) throw new Error("the link points at nothing");
+        if (!target.isDirectory()) continue;
+      }
       const manifest = await readPluginDir(dir);
       if (seen.has(manifest.id))
         throw new Error(`duplicate provider id ${manifest.id}`);

@@ -7,6 +7,8 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import os from "node:os";
@@ -243,6 +245,47 @@ describe("plugin management", () => {
       false,
     );
     expect((await plugins()).some((p) => p.id === "echo")).toBe(false);
+  });
+
+  test("a folder linked in loads, and is never moved or deleted", async () => {
+    const link = path.join(dataDir, "plugins", "echo");
+    symlinkSync(source, link, "dir");
+    symlinkSync(
+      path.join(root, "missing"),
+      path.join(dataDir, "plugins", "gone"),
+    );
+    try {
+      const rescanned = (await (
+        await call("/v1/admin/plugins/rescan", { method: "POST" })
+      ).json()) as Json;
+      expect(rescanned.errors).toContainEqual({
+        dir: "gone",
+        error: "the link points at nothing",
+      });
+      const echo = (await plugins()).find((p) => p.id === "echo");
+      expect(echo).toMatchObject({
+        source: "manual",
+        location: "installed",
+        removable: false,
+      });
+      expect(ctx.providers.has("echo")).toBe(true);
+
+      const removed = await call("/v1/admin/plugins/echo", {
+        method: "DELETE",
+      });
+      expect(removed.status).toBe(409);
+      const replaced = await call("/v1/admin/plugins?replace=true", {
+        method: "POST",
+        body: archive(source),
+      });
+      expect(replaced.status).toBe(409);
+      expect(existsSync(path.join(source, "plugin.json"))).toBe(true);
+      expect(existsSync(path.join(source, "main.ts"))).toBe(true);
+    } finally {
+      unlinkSync(link);
+      unlinkSync(path.join(dataDir, "plugins", "gone"));
+      await call("/v1/admin/plugins/rescan", { method: "POST" });
+    }
   });
 });
 
