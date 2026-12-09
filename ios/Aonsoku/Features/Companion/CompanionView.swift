@@ -120,11 +120,6 @@ struct CompanionDiscoverView: View {
                 .listRowSeparator(.hidden)
                 .themedRow(plain: true)
                 if query.text.isEmpty {
-                    if showsDiscoveryStation {
-                        CompanionDiscoveryStationCard()
-                            .listRowSeparator(.hidden)
-                            .themedRow(plain: true)
-                    }
                     ForEach(companion.explore.value?.sections ?? [], id: \.rowId) { section in
                         CompanionSectionRows(section: section) {
                             download = CompanionTriggerRequest(discoveryResult: $0)
@@ -239,9 +234,7 @@ struct CompanionDiscoverView: View {
         if query.text.isEmpty {
             let explore = companion.explore
             let noStations = !hasStations || companion.stations.value?.stations.isEmpty == true
-            if showsDiscoveryStation {
-                EmptyView()
-            } else if (!hasFeeds || explore.value?.sections.isEmpty == true) && noStations {
+            if (!hasFeeds || explore.value?.sections.isEmpty == true) && noStations {
                 EmptyStateView(title: t("companion.discover.empty"), systemImage: "magnifyingglass")
             } else if !hasFeeds {
                 EmptyView()
@@ -276,19 +269,6 @@ struct CompanionDiscoverView: View {
     /// Whether a provider fills Explore's landing.
     private var hasFeeds: Bool {
         companion.capabilities?.providers.contains { !($0.feeds ?? []).isEmpty } == true
-    }
-
-    /// Discovery Station (mixed from the library) shows when a provider
-    /// recommends and none lists stations of its own, which may include
-    /// its own Discovery Station.
-    private var showsDiscoveryStation: Bool {
-        let recommends = companion.capabilities?.providers.contains {
-            $0.recommend == true && $0.status != .unavailable
-        } == true
-        guard recommends else { return false }
-        guard hasStations else { return true }
-        let loads = companion.stations
-        return loads.value?.stations.isEmpty ?? (loads.failure != nil)
     }
 
     private var hasStations: Bool {
@@ -919,54 +899,10 @@ private func startStation(
         do {
             try await start(station)
         } catch CompanionStationStore.StartError.nothingToPlay {
-            toasts.show(.key("companion.explore.discoveryStation.nothing"))
+            toasts.show(.key("companion.explore.stationEmpty"))
         } catch {
             let message = (error as? CompanionFailure)?.message(t) ?? error.localizedDescription
             toasts.show(.key("companion.explore.stationFailed", ["message": message]), style: .error)
-        }
-    }
-}
-
-/// Explore's first row when a provider recommends: starts Discovery
-/// Station from the favourite songs and the one playing.
-private struct CompanionDiscoveryStationCard: View {
-    @Environment(CompanionStationStore.self) private var station
-    @Environment(ToastCenter.self) private var toasts
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            let title = t("companion.explore.discoveryStation.title")
-            HStack(spacing: 14) {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
-                    .background(Color.accentColor, in: Circle())
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.headline)
-                    Text(t("companion.explore.discoveryStation.description"))
-                        .font(.subheadline)
-                        .themeForeground(.mutedForeground)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Button {
-                    startStation(station, toasts: toasts, t: t) { try await $0.startDiscovery(name: title) }
-                } label: {
-                    if station.isStarting {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label(t("companion.explore.discoveryStation.start"), systemImage: "play.fill")
-                    }
-                }
-                .appGlassButtonStyle(prominent: true)
-                .disabled(station.isStarting)
-            }
-            .padding(16)
-            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-            .padding(.top, 8)
         }
     }
 }
@@ -993,7 +929,7 @@ private struct CompanionStationsShelf: View {
                             Button {
                                 let ref = CompanionStationRef(externalId: item.externalId, provider: item.provider)
                                 startStation(station, toasts: toasts, t: t) {
-                                    try await $0.start(.station(ref), name: item.title)
+                                    try await $0.start(ref, name: item.title)
                                 }
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {

@@ -2,8 +2,8 @@ import AonsokuCoreGenerated
 import Foundation
 import Perception
 
-/// A Companion station playing on this device: a provider station or
-/// Discovery Station, as on the web (`src/companion/station-playback.ts`).
+/// A Companion station playing on this device, as on the web
+/// (`src/companion/station-playback.ts`).
 /// Its tracks are previews in the playing list; when three or fewer of them
 /// are left after the current song, the next ones are fetched with what was
 /// played and skipped since the last call, and appended. Playing anything
@@ -11,11 +11,6 @@ import Perception
 @MainActor
 @Perceptible
 public final class CompanionStationStore {
-    public enum Spec: Equatable, Sendable {
-        case station(CompanionStationRef)
-        case discovery(CompanionStationSeeds)
-    }
-
     public enum StartError: Error, Equatable {
         /// The server sent nothing that plays.
         case nothingToPlay
@@ -31,7 +26,7 @@ public final class CompanionStationStore {
     private static let skipSeconds: TimeInterval = 30
 
     private struct Active {
-        let spec: Spec
+        let ref: CompanionStationRef
         let name: String
         var sessionId: String?
         var tracks: [String: CompanionStationRef] = [:]
@@ -58,45 +53,17 @@ public final class CompanionStationStore {
 
     /// Fetches a station's first tracks and plays them as a new queue, with
     /// the usual replacement confirmation.
-    public func start(_ spec: Spec, name: String, exclude: [CompanionSongRef] = []) async throws {
+    public func start(_ ref: CompanionStationRef, name: String) async throws {
         isStarting = true
         defer { isStarting = false }
-        let next = try await companion.stationNext(payload(for: spec, exclude: exclude))
-        var station = Active(spec: spec, name: name, sessionId: next.sessionId)
+        let next = try await companion.stationNext(payload(for: ref))
+        var station = Active(ref: ref, name: name, sessionId: next.sessionId)
         let songs = Self.songs(of: next.tracks, into: &station)
         guard !songs.isEmpty else { throw StartError.nothingToPlay }
         generation += 1
         active = station
         self.name = name
         player.playCompanionPreviews(songs, startingAt: 0, sourceName: name)
-    }
-
-    /// Discovery Station's seeds and the songs the listener has, from this
-    /// device's library; set by `AppModel`.
-    @PerceptionIgnored public var librarySeeds: (@MainActor () async -> (CompanionStationSeeds, [CompanionSongRef]))?
-
-    /// Starts Discovery Station from the library's seeds.
-    public func startDiscovery(name: String) async throws {
-        guard let (seeds, exclude) = await librarySeeds?(),
-              !seeds.artists.isEmpty || !seeds.tracks.isEmpty else {
-            throw StartError.nothingToPlay
-        }
-        try await start(.discovery(seeds), name: name, exclude: exclude)
-    }
-
-    /// Seeds from favourite songs: their most frequent artists (twelve of
-    /// the thirty most frequent, at random), four of them and the current
-    /// song as track seeds, and all of them as what the listener has.
-    public static func seeds(favorites: [Song], current: [Song]) -> (CompanionStationSeeds, [CompanionSongRef]) {
-        var counts: [String: Int] = [:]
-        for song in favorites where !song.artist.isEmpty { counts[song.artist, default: 0] += 1 }
-        let artists = counts.sorted { $0.value > $1.value }.prefix(30).map(\.key).shuffled().prefix(12)
-        let ref = { (song: Song) in CompanionSongRef(artist: song.artist.isEmpty ? nil : song.artist, title: song.title) }
-        let tracks = (current + favorites.shuffled().prefix(4)).map(ref)
-        return (
-            CompanionStationSeeds(artists: artists.map { CompanionStationArtist(rpcName: $0) }, tracks: tracks),
-            favorites.prefix(500).map(ref)
-        )
     }
 
     public func stop() {
@@ -106,21 +73,14 @@ public final class CompanionStationStore {
     }
 
     private func payload(
-        for spec: Spec,
+        for ref: CompanionStationRef,
         sessionId: String? = nil,
         history: [CompanionStationRef] = [],
-        feedback: [CompanionStationFeedback] = [],
-        exclude: [CompanionSongRef] = []
+        feedback: [CompanionStationFeedback] = []
     ) -> CompanionStationNextPayload {
-        let station: CompanionStationRef?
-        let seeds: CompanionStationSeeds?
-        switch spec {
-        case let .station(ref): (station, seeds) = (ref, nil)
-        case let .discovery(value): (station, seeds) = (nil, value)
-        }
-        return CompanionStationNextPayload(
-            exclude: exclude, feedback: feedback, history: history, limit: Self.page,
-            seeds: seeds, sessionId: sessionId, station: station
+        CompanionStationNextPayload(
+            exclude: [], feedback: feedback, history: history, limit: Self.page,
+            seeds: nil, sessionId: sessionId, station: ref
         )
     }
 
@@ -183,7 +143,7 @@ public final class CompanionStationStore {
         active = station
         do {
             let next = try await companion.stationNext(
-                payload(for: station.spec, sessionId: station.sessionId, history: history, feedback: feedback)
+                payload(for: station.ref, sessionId: station.sessionId, history: history, feedback: feedback)
             )
             guard generation == self.generation, var current = active else { return }
             current.sessionId = next.sessionId

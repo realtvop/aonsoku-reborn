@@ -197,14 +197,6 @@ public final class AppModel {
         }
         coordination.toasts = toasts
         player.favorites = favorites
-        companionStation.librarySeeds = { [weak favorites, weak player, repository] in
-            // Discovery Station starts from favourite songs and the current one.
-            let ids = Array((favorites?.songIds ?? []).shuffled().prefix(80))
-            let songs = ids.isEmpty ? [] : ((try? await repository.songs(ids: ids)) ?? [])
-            var current: [Song] = []
-            if let song = player?.localSong, !song.isCompanionPreview { current = [song] }
-            return CompanionStationStore.seeds(favorites: songs, current: current)
-        }
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
         lyrics.coreLyrics = services.coreLyrics
