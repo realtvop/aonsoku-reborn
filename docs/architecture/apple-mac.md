@@ -59,11 +59,23 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the counterpart of the account sheet's row: one row whose Open in
   Discovery button calls `Router.openCompanion(.settings)`, saves the
   section for a main window that reopens, and brings the main window
-  forward (`MacAppDelegate.openMainWindow`). The server is set up and
-  managed on Discovery's Settings page in the main window.
+  forward (`MacAppDelegate.openMainWindow`). The server is set up on
+  Discovery's root, which is the connect form without one, and managed on
+  its Settings page in the main window.
   `Router.showsDiscoverySection`, kept by `MacSidebar`, tells
-  `openCompanion` whether to select the Discovery section or push
-  `AppRoute.companion` on the current one.
+  `openCompanion` whether to select the Discovery section and push the
+  page asked for, or to push `AppRoute.companion` on the current one.
+  Discovery's top bar holds the providers filter menu, Runs, Files and
+  Settings (`AppRoute.companionPage`, with their counts) and the search
+  field. Return in the field searches: `MacTopBarFilter.onSubmit`, through
+  `MacShellToolbar` as the field's delegate. Esc or the field's button
+  clears it, which brings the landing back. On Discovery's root ⌘F puts the
+  cursor in that field (`Router.filterFocusRequests`, which
+  `MacShellToolbar` observes) instead of opening Search. Discovery's rows
+  show their "…" menu under the pointer, right-click opens the same menu,
+  and tiles highlight under the pointer. The See All titles and the item
+  page's artist link take the pointing hand (`appLinkPointer`). Shelves and
+  charts page with `appShelfPaging`.
   `MacSidebar` has the iPad's rows: Search, Home and Discovery (when
   configured), the Library categories
   (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by

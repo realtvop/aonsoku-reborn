@@ -503,50 +503,109 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
 ## Companion Server screens
 
 - `Features/Companion/` holds the screens over `CompanionStore`, shared by
-  iOS and the Mac. `CompanionView` is the Discovery page: a segmented
-  Search / Runs / Files / Settings picker (the page is `Router.companionPage`,
-  so links can open it at one; it returns to Search on sign-out) that keeps
-  each page's search and folder while switching, with the plugin update
-  count on the picker's Settings corner. With no server set up the page is
-  only the connect form; while the server is checked or unreachable, Search,
-  Runs and Files show `CompanionUnavailableView`, whose button switches to
-  Settings.
-- Previews play in the main player. Each page builds a
-  `CompanionPreviewList` of `CompanionPreviewSong` songs (Search: the
-  results that preview at once, named after the query; a run: its tracks,
-  under the workflow's name; Files: the folder's audio files, under the
-  folder's name or Discovery's at the root), and `CompanionPreviewButton`
-  hands it to `PlayerStore.playCompanionPreviews` from its item. The button
-  shows the main player's state (pause while that song plays, a spinner
-  while it buffers); there is no preview bar, and leaving the page keeps
-  the music playing.
-- Search: type and provider chips (shown once the field has text, since
-  they only narrow a search), results with artwork, previews and a
-  download that opens `CompanionTriggerSheet` (the workflow's inputs as a
-  form, the result's link prefilled; the new run's page opens on success).
-  Runs: newest first with paging; `CompanionRunView` (`AppRoute.companionRun`)
-  follows the run live with its steps, logs and staged tracks to select, tag
-  (`CompanionTagEditor`), preview and import with a duplicate policy, plus
-  cancel, retry and delete. Files: breadcrumbs, a name filter, previews, tags
-  with lyrics and the `.lrc` sidecar, move or rename, move to trash, and a
-  Navidrome scan; writes hide when the folder is read-only.
-- Explore (the first segment, `companion.tabs.discover`): with an empty
-  search field the list shows Explore's sections below the field
-  (`CompanionStore.loadExplore`, reused for 15 minutes, pull to refresh
-  skips both caches), each as `CompanionSectionRows`: its title and See all,
-  then a sideways shelf or a grid of `CompanionTile`s (artists round) or
-  rows (charts numbered). Clearing the field brings them back. See all is
-  `CompanionFeedView` (`AppRoute.companionFeed`), which appends Load more's
-  items to the sections with the same id. A result whose provider has pages
-  for its kind opens `CompanionItemView` (`AppRoute.companionItem`): cover,
-  type, title, the artist as a link when the provider has artist pages,
-  year, song count, quality and note, Play (the first track list's
-  previews, under the page's title) and Download, then its sections (an
-  album's tracks numbered, without covers). Rows offer Go to artist in
-  their context menu. Both pages close with the server
-  (`needsCompanionServer`). When a provider has stations, the landing
-  ends with `CompanionStationsShelf`, whose tiles play
-  their station (`CompanionStationStore`, in `AppModel.companionStation`).
+  iOS and the Mac and hosted like every other page. `CompanionView`
+  (`AppRoute.companion`) is Discovery's root, which only browses and
+  searches (`CompanionDiscoverView`). With no server set up the root is the
+  connect form; while the server is checked or unreachable it shows
+  `CompanionUnavailableView`, whose button opens Settings.
+- Runs, Files and Settings are pages its toolbar pushes
+  (`AppRoute.companionPage(CompanionPage)`, built by `CompanionToolPage`,
+  never `.discover`). Runs carries a count of the runs under way that the
+  store knows (`runs` overlaid with `liveRuns`; the root loads the list once
+  while workflows are on) and Settings the plugin update count, both
+  `CompanionCountBadge`. On the Mac they are top bar items.
+  `Router.companionPage` is the Discovery page on top of the current stack.
+  `Router.openCompanion(_:)` opens Discovery: it selects the Discovery tab or
+  section where the sidebar lists it, otherwise it uncovers or pushes
+  `.companion` on the current stack, then pushes the page asked for (nothing
+  for `.discover`). Without a server the root is the connect form, so the
+  account row opens `.discover`. Files keeps its folder only while its page
+  is open.
+- Search uses each platform's own field (`appFilterField(onSubmit:)`): the
+  navigation drawer on iPhone, the full-width bar on a regular-width iPad,
+  the toolbar search field on the Mac. Return searches, and again for the
+  same words searches afresh. Clearing the field (its button, Cancel or
+  Esc) brings the landing back from its cache. A segmented type scope
+  (tracks, albums, playlists) sits under the field only while the field has
+  text. The providers filter is a toolbar menu with checks (All providers,
+  then each provider that searches, suggests or plays stations; unavailable
+  ones disabled), shown when there is more than one provider. Its symbol
+  fills while it narrows. It applies to searches and to the landing's
+  sections and stations. Providers that failed to answer are named in one
+  capsule (`CompanionProviderNotice`), which expands to their messages.
+- The landing is a page scroll with Home's margins and section spacing,
+  pull to refresh (which skips both caches), and skeleton shelves while
+  Explore loads (`CompanionStore.loadExplore`, reused for 15 minutes).
+  `CompanionSectionView` renders a section by its layout:
+  - a header with a title, a subtitle and a chevron link to its feed, where
+    only the label takes the tap;
+  - shelf: a snapping `Shelf` of `CompanionTile`s at Home's width;
+  - grid: `TileGrid`;
+  - chart: sideways columns of four ranked rows, which snap by column;
+  - list: rows, at most `listLimit` while the feed has the rest.
+
+  Stations end the landing (`CompanionStationsSection`): large cards with
+  the artwork or a gradient and a play glyph, the equalizer on the one on
+  air and a spinner while one starts (`CompanionStationStore`, in
+  `AppModel.companionStation`).
+- Results (`CompanionResultViews.swift`) have one primary action: open the
+  item's page when its provider has one (`CompanionResultAction`),
+  otherwise play its preview.
+  - `CompanionResultArtwork` shows the preview's state on the cover: the
+    equalizer while it is the current song, a spinner while it buffers.
+  - The other actions are `CompanionResultMenuItems`: Preview (or Pause),
+    Download (`CompanionTriggerSheet`, through the page's
+    `companionDownloads()` and the `companionDownload` environment action),
+    Go to artist and the source link. Both a trailing "…" menu
+    (`AppMetrics.iconButton`; on the Mac only under the pointer) and the
+    context menu show them.
+  - `CompanionResultRow` in a `List` adds a trailing swipe to download on
+    iOS.
+  - `CompanionTile` uses Home's tile with pressable feedback. Artists are
+    round and centered. On the Mac a tile has a hover highlight, and
+    `appHoverPlayButton` plays the preview of a tile that opens a page.
+  - Rows and tiles never nest a button in a link on iOS.
+- Search results are a `List`. Songs are rows, and other kinds a tile grid.
+  Results of several kinds start with `CompanionTopResultCard`, then the
+  songs as rows, then a shelf for each other kind.
+- Previews play in the main player through `CompanionPreviewList` and
+  `PlayerStore.playCompanionPreviews` (on the current song it pauses or
+  resumes). Which list each surface uses:
+  - a search: all its results that preview at once, named after the query;
+  - a section: its items, under its title;
+  - an item page: its first track list, under the item's title;
+  - a run: its tracks, under the workflow's name;
+  - Files: the folder's audio files, under the folder's name.
+
+  Runs and Files keep `CompanionPreviewButton`. There is no preview bar,
+  and leaving the page keeps the music playing.
+- `CompanionItemView` (`AppRoute.companionItem`) is laid out as an album
+  page:
+  - a `DetailHeader` over the cover's color band (`detailBand`);
+  - the kind, the title, and the artist as a link when the provider has
+    artist pages;
+  - year, song count, quality and In library as metadata;
+  - Play (the track list's previews) and Download as glass capsules;
+  - the note in an `AboutCard`;
+  - the tracks as rows: numbered without covers for an album, ranked for a
+    chart;
+  - its other sections, rendered as on the landing.
+
+  `CompanionFeedView` (`AppRoute.companionFeed`, See all) shows tile grids
+  for shelves and grids, and rows (charts ranked) for lists. It loads the
+  next page as one of the last items comes into view and appends its items
+  to the section with the same id. Both pages close with the server
+  (`needsCompanionServer`).
+- Runs: newest first with paging. `CompanionRunView`
+  (`AppRoute.companionRun`) follows the run live, with:
+  - its steps and logs;
+  - staged tracks to select, tag (`CompanionTagEditor`), preview and import
+    with a duplicate policy;
+  - cancel, retry and delete.
+
+  Files: breadcrumbs, a name filter, previews, tags with lyrics and the
+  `.lrc` sidecar, move or rename, move to trash, and a Navidrome scan.
+  Writes are hidden when the folder is read-only.
 - Settings (`CompanionSettingsView`, no title of its own): without a
   server only the connection form; with one, a list of pages pushed with
   `AppFormLink` (through the router on the Mac, like `AppNavigationLink`):
@@ -574,14 +633,16 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   restart, remove, GitHub installs with releases and notes, archive upload
   through `fileImporter`, updates, versions, rollback and pin). A change the
   server refuses while the plugin downloads for runs asks before retrying
-  with force (`companionGuard`). Disconnecting closes the settings, run and
-  plugin pages on every stack (`AppRoute.needsCompanionServer`), so the
-  Settings page is the connection form again.
+  with force (`companionGuard`). Disconnecting closes the Runs, Files,
+  Settings, run and plugin pages on every stack
+  (`AppRoute.needsCompanionServer`), so Discovery's root is the connection
+  form again.
 - The account sheet keeps one Companion Server row (with the update count)
-  that calls `Router.openCompanion(.settings)`: it closes the sheet and
-  selects Discovery where the sidebar lists it, otherwise uncovers or pushes
-  `AppRoute.companion` on the current stack, which is how a device without a
-  server reaches the connect form. There is no `SettingsPage.companion`.
+  that calls `Router.openCompanion(.settings)`, or `.discover` without a
+  server. It closes the sheet and selects Discovery where the sidebar lists
+  it, otherwise it uncovers or pushes `AppRoute.companion` on the current
+  stack. That is how a device without a server reaches the connect form.
+  There is no `SettingsPage.companion`.
 - Navigation: `AppTab.discovery` / `SidebarSection.discovery` follow Home in
   the iPad sidebar and the Mac sidebar, opening `AppRoute.companion`. On the
   iOS 26 iPad it is a fixed UIKit tab (not sidebar-only) between Home and
