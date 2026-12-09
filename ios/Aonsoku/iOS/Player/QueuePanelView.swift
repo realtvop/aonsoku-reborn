@@ -837,8 +837,11 @@ private final class QueueCurrentCell: UITableViewCell {
         let top = (bounds.height - height) / 2
         coverButton.frame = CGRect(x: 0, y: top + (height - 64) / 2, width: 64, height: 64)
         for view in contentView.subviews where view !== coverButton {
+            // Bounds and center only: the metadata's reveal owns its transform.
             let x = coverButton.frame.maxX + 14
-            view.frame = CGRect(x: x, y: top, width: max(bounds.width - x, 0), height: height)
+            let frame = CGRect(x: x, y: top, width: max(bounds.width - x, 0), height: height)
+            view.bounds = CGRect(origin: .zero, size: frame.size)
+            view.center = CGPoint(x: frame.midX, y: frame.midY)
         }
     }
 }

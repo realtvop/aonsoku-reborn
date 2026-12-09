@@ -37,8 +37,8 @@ final class RouteStackController: UINavigationController, UINavigationController
 
     private enum PlayerSlot {
         case none
-        case padBar(PadPlayerBarSlotView, bottom: NSLayoutConstraint)
-        case legacyMini(LegacyPlayerAccessoryMarkerView)
+        case padBar(PlayerBarDockSlot, bottom: NSLayoutConstraint)
+        case legacyMini(LegacyMiniPlayerDockMarker)
     }
 
     /// Where a stack keeps the player's place.
@@ -229,7 +229,7 @@ final class RouteStackController: UINavigationController, UINavigationController
         loadViewIfNeeded()
         switch (kind, playerSlot) {
         case let (.padBar, .padBar(slot, bottom)):
-            let padding = PadPlayerBarLayout.bottomPadding(hasBottomInset: hasBottomInset)
+            let padding = PlayerBarLayout.bottomPadding(hasBottomInset: hasBottomInset)
             if bottom.constant != -padding { bottom.constant = -padding }
             slot.update(
                 isActive: isActive, isSidebarShown: isSidebarShown, sidebarLayoutRevision: sidebarLayoutRevision
@@ -264,38 +264,38 @@ final class RouteStackController: UINavigationController, UINavigationController
     }
 
     private func installPlayerSlot(_ kind: PlayerSlotKind) {
-        let presentation = environment.presentation
+        let state = environment.nowPlaying
         switch kind {
         case .none:
             playerSlot = .none
         case .padBar:
             // The bar floats over the pages, each of which keeps room for it.
-            let slot = PadPlayerBarSlotView(presentation: presentation)
+            let slot = PlayerBarDockSlot(state: state)
             slot.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(slot)
             let bottom = slot.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
             NSLayoutConstraint.activate([
                 slot.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 slot.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                slot.heightAnchor.constraint(equalToConstant: PadPlayerBarLayout.height),
+                slot.heightAnchor.constraint(equalToConstant: PlayerBarLayout.height),
                 bottom,
             ])
             playerSlot = .padBar(slot, bottom: bottom)
         case .legacyMini:
             // The pages and the bottom toolbar end above the mini player.
-            let room = LegacyPlayerAccessoryMarkerView.height + LegacyPlayerAccessoryMarkerView.verticalInset * 2
+            let room = LegacyMiniPlayerDockMarker.height + LegacyMiniPlayerDockMarker.verticalInset * 2
             additionalSafeAreaInsets.bottom = room
-            let marker = LegacyPlayerAccessoryMarkerView(presentation: presentation)
+            let marker = LegacyMiniPlayerDockMarker(state: state)
             marker.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(marker)
             let guide = view.safeAreaLayoutGuide
-            let inset = LegacyPlayerAccessoryMarkerView.horizontalInset
+            let inset = LegacyMiniPlayerDockMarker.horizontalInset
             NSLayoutConstraint.activate([
                 marker.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: inset),
                 marker.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -inset),
-                marker.heightAnchor.constraint(equalToConstant: LegacyPlayerAccessoryMarkerView.height),
+                marker.heightAnchor.constraint(equalToConstant: LegacyMiniPlayerDockMarker.height),
                 marker.bottomAnchor.constraint(
-                    equalTo: guide.bottomAnchor, constant: room - LegacyPlayerAccessoryMarkerView.verticalInset
+                    equalTo: guide.bottomAnchor, constant: room - LegacyMiniPlayerDockMarker.verticalInset
                 ),
             ])
             playerSlot = .legacyMini(marker)

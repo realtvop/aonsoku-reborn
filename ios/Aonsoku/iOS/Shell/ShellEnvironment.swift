@@ -12,11 +12,12 @@ final class TabWindowState {
 }
 
 /// What one signed-in window's shell shares with its stacks, pages and the
-/// player overlay.
+/// player.
 @MainActor
 final class ShellEnvironment {
     let context: AppContext
-    let presentation = PlayerPresentationState()
+    /// The player's page and where the collapsed player docks.
+    let nowPlaying = NowPlayingState()
     let padChrome = PadNavigationChromeState()
     let windowState = TabWindowState()
 
@@ -49,8 +50,8 @@ final class ShellEnvironment {
 }
 
 /// A SwiftUI page of a shell stack, until it is rewritten: the shell's
-/// player, chrome and window state, the iPad bar's clearance and the top
-/// scroll edge under the status bar.
+/// chrome and window state, the iPad bar's clearance and the top scroll
+/// edge under the status bar.
 struct ShellPage<Content: View>: View {
     let environment: ShellEnvironment
     var reservesPlayerBar = true
@@ -58,7 +59,6 @@ struct ShellPage<Content: View>: View {
 
     var body: some View {
         page
-            .environment(environment.presentation)
             .environment(environment.padChrome)
             .environment(environment.windowState)
     }

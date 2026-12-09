@@ -36,7 +36,7 @@ final class MainShellController: UIViewController {
     /// Before iOS 26.
     private var legacyShell: LegacyShell?
     private var legacyShellIsSplit = false
-    private let overlay: PlayerOverlayController
+    private let player: NowPlayingContainerController
     private var lastSizeClass: UIUserInterfaceSizeClass?
     private var lastPlaybackStarts: Int?
     private var lastCompanionConfigured: Bool?
@@ -45,7 +45,7 @@ final class MainShellController: UIViewController {
     init(context: AppContext) {
         let environment = ShellEnvironment(context: context)
         self.environment = environment
-        overlay = PlayerOverlayController(environment: environment)
+        player = NowPlayingContainerController(context: context, state: environment.nowPlaying)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -72,11 +72,11 @@ final class MainShellController: UIViewController {
         sizeClassDidChange()
         installShell()
 
-        addChild(overlay)
-        overlay.view.frame = view.bounds
-        overlay.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(overlay.view)
-        overlay.didMove(toParent: self)
+        addChild(player)
+        player.view.frame = view.bounds
+        player.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(player.view)
+        player.didMove(toParent: self)
 
         let playlists = context.playlists
         Task { await playlists.loadIfNeeded() }
@@ -112,7 +112,8 @@ final class MainShellController: UIViewController {
         windowState.hasBottomInset = hasBottomInset
     }
 
-    override var childForStatusBarStyle: UIViewController? { shell }
+    /// The open player's light status bar, otherwise the shell's.
+    override var childForStatusBarStyle: UIViewController? { isPresentingNowPlaying ? player : shell }
     override var childForStatusBarHidden: UIViewController? { shell }
     override var childForHomeIndicatorAutoHidden: UIViewController? { shell }
 
@@ -177,8 +178,8 @@ final class MainShellController: UIViewController {
         next.view.accessibilityElementsHidden = isPresentingNowPlaying
         next.view.frame = view.bounds
         next.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        if overlay.isViewLoaded, overlay.view.superview === view {
-            view.insertSubview(next.view, belowSubview: overlay.view)
+        if player.isViewLoaded, player.view.superview === view {
+            view.insertSubview(next.view, belowSubview: player.view)
         } else {
             view.addSubview(next.view)
         }
@@ -212,6 +213,7 @@ final class MainShellController: UIViewController {
             isPresentingNowPlaying = presented
             shell?.view.isUserInteractionEnabled = !presented
             shell?.view.accessibilityElementsHidden = presented
+            setNeedsStatusBarAppearanceUpdate()
         }
         updateShell()
     }

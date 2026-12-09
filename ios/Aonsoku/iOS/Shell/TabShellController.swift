@@ -70,7 +70,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         return tab
     }()
     private var accessory: UITabAccessory?
-    private var accessoryMarker: PlayerAccessoryMarkerView?
+    private var accessoryMarker: PlayerAccessoryDockMarker?
     private var sidebarBottomBarHost: UIViewController?
     private var transformedChromeViews: [WeakViewBox] = []
     private var appliedHomeScrollOffset: CGFloat = 0
@@ -485,24 +485,17 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         let behavior: UITabBarController.MinimizeBehavior = usesPadBar ? .never : .onScrollDown
         if controller.tabBarMinimizeBehavior != behavior { controller.tabBarMinimizeBehavior = behavior }
         if usesPadBar {
-            accessoryMarker?.update(isInline: nil, isEnabled: false) { _ in }
+            accessoryMarker?.update(isEnabled: false)
             if controller.bottomAccessory != nil { controller.bottomAccessory = nil }
             return
         }
-        let presentation = environment.presentation
-        let onChange: (PlayerAccessoryLayout) -> Void = { [weak presentation] layout in
-            presentation?.accessory = layout
-        }
         if let accessoryMarker, let accessory {
-            accessoryMarker.update(isInline: nil, isEnabled: true, onChange: onChange)
+            accessoryMarker.update(isEnabled: true)
             if controller.bottomAccessory !== accessory {
                 controller.bottomAccessory = accessory
             }
         } else {
-            let previous = presentation.accessory?.style == .mini ? presentation.accessory : nil
-            let marker = PlayerAccessoryMarkerView(
-                isInline: nil, isEnabled: true, previousLayout: previous, onChange: onChange
-            )
+            let marker = PlayerAccessoryDockMarker(state: environment.nowPlaying, isEnabled: true)
             marker.backgroundColor = .clear
             let accessory = UITabAccessory(contentView: marker)
             accessoryMarker = marker

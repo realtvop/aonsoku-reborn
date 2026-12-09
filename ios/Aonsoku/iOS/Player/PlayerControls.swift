@@ -312,22 +312,35 @@ final class TransportControlsView: UIView {
     private let previousButton: PlayerSymbolButton
     private let playButton: PlayerSymbolButton
     private let nextButton: PlayerSymbolButton
-    private let shuffle: PlayerModeButton?
-    private let repeatButton: PlayerModeButton?
+    private let shuffle: PlayerModeButton
+    private let repeatButton: PlayerModeButton
+
+    /// Shuffle and Repeat at the ends, as the wide layout has them.
+    var showsModeButtons: Bool {
+        didSet {
+            guard showsModeButtons != oldValue else { return }
+            shuffle.isHidden = !showsModeButtons
+            repeatButton.isHidden = !showsModeButtons
+            setNeedsLayout()
+        }
+    }
 
     init(context: AppContext, scale: CGFloat, showsModeButtons: Bool) {
         self.context = context
         self.scale = scale
+        self.showsModeButtons = showsModeButtons
         let t = context.t
         previousButton = Self.button(symbol: "backward.fill", size: 28 * scale)
         playButton = Self.button(symbol: "play.fill", size: 42 * scale)
         nextButton = Self.button(symbol: "forward.fill", size: 28 * scale)
-        shuffle = showsModeButtons ? PlayerModeButton(context: context, mode: .shuffle) : nil
-        repeatButton = showsModeButtons ? PlayerModeButton(context: context, mode: .repeat) : nil
+        shuffle = PlayerModeButton(context: context, mode: .shuffle)
+        repeatButton = PlayerModeButton(context: context, mode: .repeat)
         super.init(frame: .zero)
-        for view in [shuffle, previousButton, playButton, nextButton, repeatButton].compactMap({ $0 as UIView? }) {
+        for view: UIView in [shuffle, previousButton, playButton, nextButton, repeatButton] {
             addSubview(view)
         }
+        shuffle.isHidden = !showsModeButtons
+        repeatButton.isHidden = !showsModeButtons
         previousButton.accessibilityLabel = t("player.tooltips.previous")
         previousButton.toolTip = previousButton.accessibilityLabel
         nextButton.accessibilityLabel = t("player.tooltips.next")
@@ -367,13 +380,13 @@ final class TransportControlsView: UIView {
         super.layoutSubviews()
         // Equal space around the buttons, as SwiftUI's spacers give it.
         var items: [(UIView, CGFloat)] = []
-        if let shuffle { items.append((shuffle, 44)) }
+        if showsModeButtons { items.append((shuffle, 44)) }
         items += [(previousButton, smallSide), (playButton, largeSide), (nextButton, smallSide)]
-        if let repeatButton { items.append((repeatButton, 44)) }
+        if showsModeButtons { items.append((repeatButton, 44)) }
         let total = items.reduce(0) { $0 + $1.1 }
-        let gaps = CGFloat(shuffle == nil ? 4 : 2)
+        let gaps: CGFloat = 4
         let gap = max((bounds.width - total) / gaps, 0)
-        var x: CGFloat = shuffle == nil ? gap : 0
+        var x: CGFloat = showsModeButtons ? 0 : gap
         for (view, side) in items {
             let height = view is PlayerModeButton ? 44 : side
             view.frame = CGRect(x: x, y: bounds.midY - height / 2, width: side, height: height)
