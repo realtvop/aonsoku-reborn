@@ -70,8 +70,8 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 |---|---|---|---|
 | 0 | Plan (this document) | ☑ | ☑ |
 | 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
-| 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☐ |
-| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☐ | ☐ |
+| 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☑ |
+| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☐ | ☑ |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☐ |
 | 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
 | 5b | Library: songs, albums, artists, genres, playlists, radios, downloads | ☐ | ☐ |
@@ -80,6 +80,39 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 5e | Login, account, settings, devices, song info | ☐ | ☐ |
 | 5f | Companion (Discovery, runs, files, workflows, plugins, settings) | ☐ | ☐ |
 | 6 | Remove the SwiftUI app code, membership exceptions and `Compatibility/`; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` rules | ☐ | ☐ |
+
+## Check by hand (Mac)
+
+Phases 2–3 are compiled, not run. Try on a Mac:
+
+- Launch order, sign-in with the language menu in the toolbar, the
+  account-switch alert (keep, erase, cancel, coming back after an error),
+  the desktop migration sheet over sign-in and over the main window,
+  signing out and in again.
+- Closing the window keeps playing; the Dock icon, Window ▸ Aonsoku and the
+  Dock menu bring it back; its frame comes back at launch; full screen shows
+  the three window buttons in the toolbar, and close and minimize leave full
+  screen first.
+- Menus: titles (also after a language change), shortcuts, enablement and
+  check marks; Space and ⌘-arrows edit text in fields, Space presses the
+  buttons of sheets and panels.
+- Settings (⌘,): tabs and their visibility signed out, the last tab coming
+  back, pages opening a pane (Cache Manager); About; Native Player Debug.
+- Toasts above the window in front and its sheets.
+- Sidebar: rows and their gray selection, clicking the selected row returns
+  to its root, Library reorder by dragging and Edit/Done hiding, a hidden
+  selected category leaving, Discovery coming and going with its server,
+  playlist covers and context menu, Create Playlist, songs dropped onto
+  playlists (Favorites, owned, others refused), sync progress, the account
+  menu (ping, Sync Now, Cancel, Settings, Sign Out); its width (200–320,
+  saved) and that it never collapses.
+- Stacks: push and pop slides, Back in the toolbar, ⌘[ and ⌘], two-finger
+  swipe back (also with Reduce Motion), titles appearing as headings scroll
+  away, page actions and filter fields in the toolbar, ⌘F.
+- Player overlay: bar placement as the sidebar resizes, clicks reaching the
+  bar and the pages under the rest, drops on the sidebar, Now Playing open
+  and close (chevron, Esc, ⌃⌘I), the keyboard returning to the covered page,
+  auto-open on play, global sheets and alerts.
 
 ## Not carried over
 
@@ -100,7 +133,10 @@ need, and that must not be rebuilt:
   `MacCommandState` mirroring for stale `Commands`; `MacSidebarReclick`;
   shelves that do not snap because of the macOS 27 `List` crash; the
   carousel's hairline inset; building the queue list only while shown to
-  avoid reentrant table updates; `MacTitlebarPassThrough`.
+  avoid reentrant table updates; `MacTitlebarPassThrough`; the `MacKeyRouting`
+  key monitor; `MacSplitViewChrome` relocking SwiftUI's split view and
+  patching its safe area; the snapshot-based `MacBackSwipe` scroll monitor;
+  `SuppressedFullScreenTitlebar`.
 
 ## Risks
 
