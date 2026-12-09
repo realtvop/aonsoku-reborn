@@ -1,0 +1,101 @@
+# Apple apps: SwiftUI → UIKit / AppKit rewrite
+
+Tracking document for branch `feat/uikit-appkit-rewrite`. The iOS/iPadOS app
+moves to UIKit and the macOS app to AppKit. Every experience and animation
+described in `docs/architecture/apple-ui.md` and `apple-mac.md` is kept;
+the workarounds those documents describe for SwiftUI defects are not carried
+over (see "Not carried over").
+
+## Ground rules
+
+- **Always shippable.** Every commit builds both targets
+  (`Aonsoku`, `AonsokuMac`) and the app keeps working. A page not yet
+  rewritten is shown by a hosting controller of its existing SwiftUI view
+  (`HostedPage` on iOS, `MacHostedPage` on the Mac) until its own commit
+  replaces it.
+- **Atomic commits.** One step (a shell, a screen, a component family) per
+  commit, `<type>(ios|mac): …`, pushed right away.
+- **Services untouched.** `AonsokuKit` keeps its stores and services; only
+  the app targets change. Stores stay `@Perceptible`.
+- **Widget stays SwiftUI.** WidgetKit only renders SwiftUI views, so
+  `AonsokuWidget/` and `AonsokuWidgetShared/` are out of scope.
+- **Verification is compile-only on this machine** (no simulator runtime):
+  `xcodebuild … -skipMacroValidation build` for both schemes. Animations and
+  gestures must be checked by hand on device before merging.
+
+## Layout
+
+| Folder | Targets | Contents |
+|---|---|---|
+| `ios/Aonsoku/Shared/` | both | Platform-neutral UI support: observation (`observe {}` over Perception), platform type aliases, theme → `UIColor`/`NSColor`, fonts, artwork image loading, view models pulled out of SwiftUI screens, Core Animation pieces |
+| `ios/Aonsoku/iOS/` | iOS | UIKit app: lifecycle, shell, player, screens |
+| `ios/Aonsoku/Mac/` | Mac | AppKit app: lifecycle, windows, menus, shell, player, screens |
+| `App/`, `Compatibility/`, `DesignSystem/`, `Features/` | both | The SwiftUI app; shrinks screen by screen, deleted in the last phase |
+
+## Conventions
+
+- **Observation.** UI code reads stores inside `observe { [weak self] in … }`
+  (`Shared/Observation/`), which re-runs on the main actor when a
+  `@Perceptible` property it read changes, and stops when its token is
+  released. No polling, no Combine over stores.
+- **Context.** View controllers take an `AppContext` (the `AppModel` and the
+  `Router`, with accessors for every store and the `Localizer`) in their
+  initializer instead of reading the SwiftUI environment.
+- **Navigation.** `Router` stays the single authority (paths per tab or
+  sidebar section, presented layers). Each stack's controller follows its
+  path and reports user pops (back button, swipe, menu) back to the router
+  through `UINavigationControllerDelegate` / the Mac stack controller.
+- **Theme.** Theme tokens resolve to dynamic `UIColor`/`NSColor` that follow
+  the selected light/dark theme and the window's appearance; theme changes
+  propagate without each view re-reading settings.
+- **Platform split.** iOS and Mac screens are separate UIKit and AppKit
+  implementations over the same view models; the "screens never branch on
+  platform" rule becomes "view models never import UIKit or AppKit".
+
+## Phases
+
+Status: ☐ to do · ◐ in progress · ☑ done.
+
+| # | Step | iOS (UIKit) | Mac (AppKit) |
+|---|---|---|---|
+| 0 | Plan (this document) | ☑ | ☑ |
+| 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☐ | ☐ |
+| 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☐ | ☐ |
+| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☐ | ☐ |
+| 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☐ | ☐ |
+| 5a | Component kit: artwork view, song row cell, tiles, shelves, detail header, library toolbar, letter index, menus | ☐ | ☐ |
+| 5b | Library: songs, albums, artists, genres, playlists, radios, downloads | ☐ | ☐ |
+| 5c | Details: album, playlist (+ editor, add to playlist), artist; artwork zoom on iOS | ☐ | ☐ |
+| 5d | Home and Search | ☐ | ☐ |
+| 5e | Login, account, settings, devices, song info | ☐ | ☐ |
+| 5f | Companion (Discovery, runs, files, workflows, plugins, settings) | ☐ | ☐ |
+| 6 | Remove the SwiftUI app code, membership exceptions and `Compatibility/`; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` rules | ☐ | ☐ |
+
+## Not carried over
+
+Workarounds for SwiftUI behavior that a UIKit/AppKit implementation does not
+need, and that must not be rebuilt:
+
+- iOS: `UINavigationController` push/`setViewControllers`/`preferredTransition`
+  setter hooks for the artwork zoom (UIKit sets `preferredTransition` on the
+  pushed controller directly); the `NavigationPops` hook and
+  `Router.tabPathObserver` choreography (the stack controller owns pushes and
+  pops); `PadTabBarController` ignoring SwiftUI safe-area insets and its
+  hosting-controller sizing fixes; the hidden `UITabAccessory` content host;
+  the window-level `PlayerAccessoryPress` recognizer (UIKit controls do not
+  delay touches); the iOS 16 animatable-progress completion endpoint; the
+  explicitly injected environment of the separately hosted menu preview;
+  `.id(router.selectedTab)` rebuilds.
+- Mac: `sectionPath(for:)` guarding against SwiftUI emptying paths;
+  `MacCommandState` mirroring for stale `Commands`; `MacSidebarReclick`;
+  shelves that do not snap because of the macOS 27 `List` crash; the
+  carousel's hairline inset; building the queue list only while shown to
+  avoid reentrant table updates; `MacTitlebarPassThrough`.
+
+## Risks
+
+- No simulator runtime here: the gesture-driven player (pull to open, drag to
+  dismiss, queue snapping, lyrics springs, zoom transitions) is compiled, not
+  run. Each player and navigation commit lists what to try by hand.
+- iOS 16–18 and iOS 26 differ in tab bar, sidebar and accessory APIs; both
+  paths are kept as today.
