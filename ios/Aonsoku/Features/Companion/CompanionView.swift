@@ -117,6 +117,7 @@ struct CompanionDiscoverView: View {
                     }
                 }
                 .listRowSeparator(.hidden)
+                .themedRow(plain: true)
                 if !query.text.isEmpty, let results = companion.search.value?.results {
                     let previews = CompanionPreviewList(
                         songs: results.compactMap(\.previewSong), sourceName: query.text
@@ -204,7 +205,7 @@ struct CompanionDiscoverView: View {
     private var states: some View {
         let search = companion.search
         if query.text.isEmpty {
-            EmptyStateView(title: t("companion.discover.empty"), systemImage: CompanionSymbols.discovery)
+            EmptyView()
         } else if let failure = search.failure {
             ErrorStateView(message: failure.message(t)) {
                 Task { await companion.search(query: query.text, type: query.type, providers: Array(query.providers)) }
