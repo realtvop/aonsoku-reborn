@@ -170,8 +170,9 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   `appSafeAreaBar(edge: .top)` uses `safeAreaBar(edge: .top)` so pinned bars
   extend that blur instead of reserving unblurred space. The navigation controls
   have a transparent bar background. On iPadOS 26+, top-bar Library lists align
-  their native navigation buttons with the tab bar and reclaim that vertical
-  space on the navigation stack's top view controller (`additionalSafeAreaInsets.top`).
+  the top of their native navigation button row with the floating tab capsule.
+  The navigation bar extends below its buttons. Lists reclaim
+  that vertical space on the stack's top view controller (`additionalSafeAreaInsets.top`).
   Both follow the stack's own push or pop, not the router's path: the bar moves
   along with the transition, following a swipe back as the finger moves (the
   pop hook starts it), and only the page that comes gets the space.

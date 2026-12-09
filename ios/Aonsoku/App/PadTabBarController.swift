@@ -106,7 +106,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
         private var navigationBarObservations: [NSKeyValueObservation] = []
-        private weak var liftedLibraryBar: UINavigationBar?
+        private weak var positionedLibraryBar: UINavigationBar?
         private var liftedContentControllers: [WeakControllerBox] = []
         /// The stack and the page the Library toolbar was last placed for.
         private weak var toolbarNavigation: UINavigationController?
@@ -985,7 +985,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateLibraryToolbar(in: controller)
         }
 
-        /// Lifts a top-bar Library list's navigation bar into the tab bar's row
+        /// Aligns a top-bar Library list's navigation bar with the tab bar's row
         /// and gives the list the space below it. Both follow the stack itself:
         /// they move with its push or pop, not when the router changes the path.
         private func updateLibraryToolbar(in controller: UITabBarController, waitsForStack: Bool = true) {
@@ -1002,7 +1002,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             pendingLibraryToolbarTask?.cancel()
             pendingLibraryToolbarTask = nil
             var bar: UINavigationBar?
-            var lift: CGFloat = 0
+            var offset: CGFloat = 0
             var reclaimedTopVC: UIViewController?
             var reclaim: CGFloat = 0
             if isTopBar,
@@ -1012,31 +1012,22 @@ struct PadTabBarController: UIViewControllerRepresentable {
                !candidate.isHidden, candidate.bounds.height > 0,
                let parent = candidate.superview, candidate.window === window {
                 let safeTop = window.safeAreaLayoutGuide.layoutFrame.minY
-                let tabBar = controller.tabBar
-                let tabFrame = tabBar.convert(tabBar.bounds, to: window)
+                let tabFrame = topTabBarFrame(in: controller, window: window, safeTop: safeTop)
                 let guideTop = controller.view.convert(controller.contentLayoutGuide.layoutFrame, to: window).minY
-                // The tab bar property can refer to the bottom bar while UIKit hosts
-                // its floating top tabs in the content guide's reserved top band.
-                let tabMidY = !tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
-                    ? tabFrame.midY
-                    : guideTop > safeTop + 20 ? (safeTop + guideTop) / 2 : safeTop + 28
                 let barCenterY = parent.convert(candidate.center, to: window).y
-                lift = max(0, barCenterY - tabMidY)
-                if lift > 0 {
-                    bar = candidate
-                    let tabBandBottom = guideTop > safeTop + 20
-                        ? guideTop
-                        : (!tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
-                            ? tabFrame.maxY
-                            : safeTop + 56)
-                    let barLayoutBottom = barCenterY + candidate.bounds.height / 2
-                    reclaim = max(0, barLayoutBottom - tabBandBottom)
-                    if reclaim > 0 {
-                        reclaimedTopVC = navigationController(for: candidate, in: host)?.topViewController
-                    }
+                let barLayoutTop = barCenterY - candidate.bounds.height / 2
+                // The glass button row starts at the top of the navigation bar,
+                // whose bounds include extra height below the buttons.
+                bar = candidate
+                offset = (tabFrame?.minY ?? safeTop) - barLayoutTop
+                let tabBandBottom = guideTop > safeTop + 20 ? guideTop : tabFrame?.maxY ?? safeTop + 56
+                let barLayoutBottom = barLayoutTop + candidate.bounds.height
+                reclaim = max(0, barLayoutBottom - tabBandBottom)
+                if reclaim > 0 {
+                    reclaimedTopVC = navigationController(for: candidate, in: host)?.topViewController
                 }
             }
-            let target = (bar: bar, lift: lift, previous: liftedLibraryBar)
+            let target = (bar: bar, offset: offset, previous: positionedLibraryBar)
             let top = nav?.topViewController
             let pageChanged = nav != nil && nav === toolbarNavigation && top !== toolbarTopController
             toolbarNavigation = nav
@@ -1047,7 +1038,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 if followedToolbarTransition != transition {
                     followedToolbarTransition = transition
                     let queued = coordinator.animate(alongsideTransition: { [weak self] _ in
-                        self?.liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                        self?.positionLibraryBar(target.bar, offset: target.offset, replacing: target.previous)
                     }, completion: { [weak self, weak nav, weak controller] _ in
                         guard let self, followedToolbarTransition == transition else { return }
                         followedToolbarTransition = nil
@@ -1060,7 +1051,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     })
                     if !queued {
                         followedToolbarTransition = nil
-                        liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                        positionLibraryBar(target.bar, offset: target.offset, replacing: target.previous)
                     }
                 }
             } else if pageChanged {
@@ -1069,22 +1060,40 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 UIView.animate(
                     withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]
                 ) { [weak self] in
-                    self?.liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                    self?.positionLibraryBar(target.bar, offset: target.offset, replacing: target.previous)
                 }
             } else {
-                liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                positionLibraryBar(target.bar, offset: target.offset, replacing: target.previous)
             }
-            liftedLibraryBar = bar
+            positionedLibraryBar = bar
             reclaimLibraryToolbarSpace(for: reclaimedTopVC, reclaim: reclaim, isTopBar: isTopBar)
         }
 
-        private func liftLibraryBar(_ bar: UINavigationBar?, by lift: CGFloat, replacing previous: UINavigationBar?) {
+        private func topTabBarFrame(in controller: UITabBarController, window: UIWindow, safeTop: CGFloat) -> CGRect? {
+            // In sidebar mode UIKit can expose a bottom UITabBar and host the
+            // floating capsule separately, inside the tab controller's chrome.
+            let floatingGlasses = controller.view.subviews.lazy
+                .filter { !$0.isHidden }
+                .flatMap(\.subviews)
+                .filter { !$0.isHidden }
+                .flatMap(\.subviews)
+                .filter { $0 is UIVisualEffectView }
+            return ([controller.tabBar as UIView] + floatingGlasses).lazy
+                .filter { !$0.isHidden && $0.window === window }
+                .map { $0.convert($0.bounds, to: window) }
+                .first { frame in
+                    (32...60).contains(frame.height) && frame.width > 2 * frame.height
+                        && (safeTop...safeTop + 60).contains(frame.midY)
+                }
+        }
+
+        private func positionLibraryBar(_ bar: UINavigationBar?, offset: CGFloat, replacing previous: UINavigationBar?) {
             if let previous, previous !== bar,
                !transformedChromeViews.contains(where: { $0.view === previous }) {
                 previous.transform = .identity
             }
             if let bar {
-                let transform = CGAffineTransform(translationX: 0, y: -lift)
+                let transform = CGAffineTransform(translationX: 0, y: offset)
                 if bar.transform != transform { bar.transform = transform }
             }
         }
