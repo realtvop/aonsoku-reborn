@@ -434,10 +434,10 @@ function makeLyricsService() {
             sourceUrl,
           ]);
           const cacheEntry = { songKey: key, cacheKey };
-          // Selected lyrics live in the choice itself. Authenticated responses
-          // should not be reused from disk after the authorization value changes.
-          const persist =
-            source !== "custom" || (!selectedKey && !settings.customServerAuth);
+          // Selected lyrics live in the choice itself, and the key does not
+          // tell them from the automatic match. The authorization value is a
+          // credential, not part of the answer, so it stays out of the key.
+          const persist = !selectedKey;
           const missKey = JSON.stringify([
             key,
             cacheKey,

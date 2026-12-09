@@ -145,7 +145,7 @@ function mockHost(
     Layer.succeed(HostHttp, http),
     Layer.succeed(HostLyricsStorage, storage),
   );
-  return { requests, structured, choices, http, storage, layer };
+  return { requests, structured, text, choices, http, storage, layer };
 }
 
 function run<A, E>(
@@ -508,6 +508,36 @@ describe("LyricsService", () => {
           title: "Array",
           artist: "歌手",
         });
+      }),
+    );
+  });
+
+  it("retains an authenticated custom answer without its credential", async () => {
+    const host = mockHost(() => json([{ id: "first", lyrics: "[00:01]月" }]));
+    await run(
+      host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        const authenticated = {
+          ...settings,
+          sourcePriority: ["custom"] as const,
+          customServerAuth: "Bearer secret",
+        };
+        const found = yield* lyrics.load({ song, settings: authenticated });
+        expect(found.result._tag).toBe("synced");
+        expect(
+          yield* lyrics.load({
+            song,
+            settings: authenticated,
+            cacheOnly: true,
+          }),
+        ).toEqual(found);
+        expect(host.requests).toHaveLength(1);
+        const keys = [...host.text.values()].flatMap((entries) => [
+          ...entries.keys(),
+        ]);
+        expect(keys).toHaveLength(1);
+        expect(keys[0]).not.toContain("secret");
       }),
     );
   });
