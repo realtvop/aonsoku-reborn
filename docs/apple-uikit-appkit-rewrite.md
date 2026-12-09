@@ -138,7 +138,9 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
   hardware buttons, the route picker, the sleep timer, haptics off.
 - Lyrics: following, browsing, tap-to-seek, plain lyrics, translation,
   31.2pt/40pt sizes, the footer collapsing on scroll down, background and
-  foreground.
+  foreground; synced lines visible and blurred away from the current one in
+  the compact and wide layouts; the artist line under the title on the
+  cover, lyrics and queue pages.
 - Queue: opening on the current track, 44pt snapping in and out of
   history, moves and swipe deletion, the cover following the row and
   clipped to the list, the wide queue's pinned header and magnetic row.

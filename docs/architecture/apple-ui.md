@@ -671,8 +671,13 @@ in UIKit and Core Animation over the pure Swift `LyricsMotion.swift`
 following, browsing (scrolling by hand holds following back for a moment)
 and tap-to-seek. Each line measures and draws unlimited wrapping `UILabel`
 text at an explicit width; transforms must not feed back into line
-geometry. Keep original text semibold to preserve wrapping. Plain lyrics
-scroll and select in a text view.
+geometry. Keep original text semibold to preserve wrapping. A line's labels
+sit in a small `UIHostingController` whose SwiftUI `.blur` is the line's
+blur (easing over 0.2s), since iOS has no other public per-view gaussian
+blur; never draw them as a layer shadow of offscreen text, which Core
+Animation does not render once the text is clipped. Plain lyrics scroll and
+select in a text view. The playback column above the panels passes touches
+through, so the lyrics and the queue scroll and take taps under it.
 
 On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt
 in the stacked layout and 40pt in the wide two-column layout, before Dynamic

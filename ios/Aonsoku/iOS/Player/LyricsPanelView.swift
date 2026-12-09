@@ -1,4 +1,5 @@
 import AonsokuKit
+import SwiftUI
 import UIKit
 
 /// The playing song's lyrics. Synced lyrics follow the song with the web
@@ -336,7 +337,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     private let dots = LyricsDotsView()
     private let credit = UILabel()
     private var follower: LyricsFollower!
-    private var link: PlayerFrameLink!
+    private var link: PlayerFrameLink?
     private var metrics: LyricsLineMetrics?
     private var measuredWidth: CGFloat = 0
     private var tracker = LyricsFooterTracker()
@@ -391,7 +392,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         canvas.addSubview(credit)
         fade.apply(to: self)
 
-        link = PlayerFrameLink(view: scroll) { [weak self] in self?.follower.tick() }
+        link = makeLink()
         let center = NotificationCenter.default
         observers.append(center.addObserver(
             forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main
@@ -423,7 +424,18 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { link.invalidate() }
+        if window == nil {
+            link?.invalidate()
+            link = nil
+        } else if link == nil {
+            // Back in a window: follow again.
+            link = makeLink()
+            updateRunning()
+        }
+    }
+
+    private func makeLink() -> PlayerFrameLink {
+        PlayerFrameLink(view: scroll) { [weak self] in self?.follower.tick() }
     }
 
     private func sceneChanged(_ note: Notification, background: Bool) {
@@ -437,7 +449,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     private func updateRunning() {
         let running = isActive && !isInBackground
         follower.setActive(running)
-        link.isEnabled = running
+        link?.isEnabled = running
     }
 
     // MARK: Layout
@@ -479,7 +491,9 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         let engine = follower.engine
         if layoutChanged {
             let height = max(follower.contentHeight, bounds.height)
-            canvas.frame = CGRect(x: 0, y: 0, width: bounds.width, height: height)
+            // The canvas may be translated by the offset correction.
+            canvas.bounds = CGRect(x: 0, y: 0, width: bounds.width, height: height)
+            canvas.center = CGPoint(x: bounds.width / 2, y: height / 2)
             scroll.contentSize = CGSize(width: bounds.width, height: height)
             for index in lines.indices {
                 lines[index].place(
@@ -553,12 +567,12 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
 
 /// One line: the romanization above the original above the translation, as
 /// the web player stacks them. Emphasis belongs to the original alone. The
-/// text is drawn as a white shadow of glyphs placed outside the line, so the
-/// line's blur is the shadow's radius.
+/// labels sit in a SwiftUI host whose gaussian blur is the line's blur, the
+/// only per-view blur iOS offers.
 private final class LyricLineView: UIControl {
-    private static let glyphOffset: CGFloat = 4096
-
     private let host = UIView()
+    private let blur: UIHostingController<LyricBlurView>
+    private var blurRadius: CGFloat = 0
     private let romanization = UILabel()
     private let original = UILabel()
     private let translation = UILabel()
@@ -573,15 +587,15 @@ private final class LyricLineView: UIControl {
         originalText = line.text.isEmpty ? "♪" : line.text
         romanizationText = line.romanization.flatMap { $0.isEmpty ? nil : $0 }
         translationText = showsTranslation ? line.translation.flatMap { $0.isEmpty ? nil : $0 } : nil
+        blur = UIHostingController(rootView: LyricBlurView(content: host, size: .zero, radius: 0, animates: false))
         super.init(frame: .zero)
-        clipsToBounds = true
         layer.anchorPoint = CGPoint(x: 0, y: 0.5)
         host.isUserInteractionEnabled = false
-        host.layer.shadowColor = UIColor.white.cgColor
-        host.layer.shadowOpacity = 1
-        host.layer.shadowRadius = 0
-        host.layer.shadowOffset = CGSize(width: Self.glyphOffset, height: 0)
-        addSubview(host)
+        host.backgroundColor = .clear
+        if #available(iOS 16.4, *) { blur.safeAreaRegions = [] }
+        blur.view.backgroundColor = .clear
+        blur.view.isUserInteractionEnabled = false
+        addSubview(blur.view)
         for label in [romanization, original, translation] {
             label.numberOfLines = 0
             label.lineBreakMode = .byWordWrapping
@@ -636,7 +650,8 @@ private final class LyricLineView: UIControl {
         layout(translation, translationText, font: sub, lineSpacing: metrics.subLineSpacing)
         size = CGSize(width: width, height: y + metrics.vertical)
         bounds = CGRect(origin: .zero, size: size)
-        host.frame = CGRect(x: -Self.glyphOffset, y: 0, width: size.width, height: size.height)
+        blur.view.frame = bounds
+        updateBlur(animated: false)
         center = CGPoint(x: 0, y: top + size.height / 2)
         return size.height
     }
@@ -651,6 +666,10 @@ private final class LyricLineView: UIControl {
         transform = CGAffineTransform(translationX: 0, y: offset).scaledBy(x: scale, y: scale)
     }
 
+    private func updateBlur(animated: Bool) {
+        blur.rootView = LyricBlurView(content: host, size: size, radius: blurRadius, animates: animated)
+    }
+
     func setAppearance(_ appearance: LyricsLineAppearance) {
         guard appearance != self.appearance else { return }
         let previous = self.appearance
@@ -660,15 +679,10 @@ private final class LyricLineView: UIControl {
 
         // Blur.
         let radius = CGFloat(appearance.blur)
-        if previous != nil, !reduceMotion, host.layer.shadowRadius != radius {
-            let animation = CABasicAnimation(keyPath: "shadowRadius")
-            animation.fromValue = host.layer.presentation()?.shadowRadius ?? host.layer.shadowRadius
-            animation.toValue = radius
-            animation.duration = 0.2
-            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            host.layer.add(animation, forKey: "blur")
+        if radius != blurRadius {
+            blurRadius = radius
+            updateBlur(animated: previous != nil && !reduceMotion)
         }
-        host.layer.shadowRadius = radius
 
         // Emphasis of the original.
         guard previous?.isActive != appearance.isActive else { return }
@@ -699,6 +713,33 @@ private final class LyricLineView: UIControl {
             self.original.alpha = alpha
         }
     }
+}
+
+/// A lyric line's labels at their laid-out size, blurred: the blur eases
+/// over 0.2s, as the SwiftUI player did.
+private struct LyricBlurView: View {
+    let content: UIView
+    let size: CGSize
+    let radius: CGFloat
+    let animates: Bool
+
+    var body: some View {
+        LyricBlurContent(view: content)
+            .frame(width: size.width, height: size.height)
+            .blur(radius: radius)
+            .animation(animates ? .easeOut(duration: 0.2) : nil, value: radius)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+    }
+}
+
+private struct LyricBlurContent: UIViewRepresentable {
+    let view: UIView
+
+    func makeUIView(context: Context) -> UIView { view }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
 /// The three dots shown while a long instrumental plays.

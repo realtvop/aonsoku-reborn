@@ -28,7 +28,7 @@ final class NowPlayingContentView: UIView {
 
     private let grabber = UIButton(type: .custom)
     private let grabberCapsule = UIView()
-    private let column = UIView()
+    private let column = NowPlayingColumnView()
     private let statusRow: NowPlayingStatusRow
     private let coverTitle: NowPlayingTitleRow
     private let headerTitle: NowPlayingTitleRow
@@ -674,6 +674,15 @@ private final class GrabberPointer: NSObject, UIPointerInteractionDelegate {
 
 // MARK: - Title row
 
+/// The playback column over the whole view: only its controls take
+/// touches, so the lyrics and queue beneath it scroll and take taps.
+private final class NowPlayingColumnView: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}
+
 /// The song's title over its artist, which opens a menu to the artist or
 /// album, with Favorite and More beside them. The compact row (lyrics
 /// header, queue row) is the same row at 17/20 of its size.
@@ -804,7 +813,8 @@ final class NowPlayingTitleRow: UIView {
         texts.center = CGPoint(x: 0, y: bounds.midY)
         texts.transform = CGAffineTransform(scaleX: scale, y: scale)
         title.frame = CGRect(x: 0, y: 0, width: textWidth, height: titleHeight)
-        let artistWidth = min(ceil(artist.intrinsicContentSize.width), textWidth)
+        // The marquee has no intrinsic width: its text's width, up to the room.
+        let artistWidth = ceil(artist.sizeThatFits(CGSize(width: textWidth, height: artistHeight)).width)
         artistButton.frame = CGRect(x: 0, y: titleHeight + 2, width: max(artistWidth, 1), height: artistHeight)
         artist.frame = artistButton.bounds
     }
