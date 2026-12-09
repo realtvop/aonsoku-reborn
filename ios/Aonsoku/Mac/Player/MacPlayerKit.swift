@@ -11,14 +11,16 @@ import QuartzCore
 enum MacAnimation {
     case none
     case spring(PlayerSpring, delay: Double = 0)
-    case easeOut(Double)
+    case easeOut(Double, delay: Double = 0)
     case easeInOut(Double, delay: Double = 0)
     case linear(Double)
+    /// A cubic Bézier timing curve, as SwiftUI's `timingCurve`.
+    case curve(Float, Float, Float, Float, duration: Double)
 
     init(_ timing: PlayerRevealTiming) {
         switch timing {
         case let .spring(spring, delay): self = .spring(spring, delay: delay)
-        case let .easeOut(duration): self = .easeOut(duration)
+        case let .easeOut(duration): self = .easeOut(duration, delay: 0)
         case let .easeInOut(duration, delay): self = .easeInOut(duration, delay: delay)
         case let .linear(duration): self = .linear(duration)
         }
@@ -42,12 +44,17 @@ enum MacAnimation {
             animation.keyPath = keyPath
             animation.duration = animation.settlingDuration
             return Self.delayed(animation, by: delay)
-        case let .easeOut(duration):
-            return Self.basic(keyPath, duration, .easeOut, delay: 0)
+        case let .easeOut(duration, delay):
+            return Self.basic(keyPath, duration, .easeOut, delay: delay)
         case let .easeInOut(duration, delay):
             return Self.basic(keyPath, duration, .easeInEaseOut, delay: delay)
         case let .linear(duration):
             return Self.basic(keyPath, duration, .linear, delay: 0)
+        case let .curve(x1, y1, x2, y2, duration):
+            let animation = CABasicAnimation(keyPath: keyPath)
+            animation.duration = duration
+            animation.timingFunction = CAMediaTimingFunction(controlPoints: x1, y1, x2, y2)
+            return animation
         }
     }
 
