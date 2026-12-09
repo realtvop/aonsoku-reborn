@@ -215,6 +215,7 @@ export function incompatibility(manifest: PluginManifest): string | null {
 }
 
 interface Pending {
+  method: string;
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -238,6 +239,12 @@ export interface PluginHostOptions {
   failureThreshold?: number;
   cooldownMs?: number;
 }
+
+/**
+ * Shared by every host, so a host that replaces another (a new version)
+ * never reuses a generation answers were cached under.
+ */
+let generations = 0;
 
 /**
  * Runs an external provider plugin in its own process and talks to it with
@@ -271,9 +278,12 @@ export class PluginProvider implements Provider {
     return this.options.dataDir ?? path.join(this.dir, "data");
   }
 
-  #generation = 0;
+  #generation = ++generations;
 
-  /** Grows with every restart, so answers cached before new settings drop. */
+  /**
+   * Grows with every restart and every new host, so answers cached before
+   * new settings or a new version drop.
+   */
   get generation() {
     return this.#generation;
   }
@@ -281,6 +291,15 @@ export class PluginProvider implements Provider {
   /** Calls waiting for a reply; an update waits until this is zero. */
   get pendingCalls() {
     return this.#pending.size;
+  }
+
+  /** Downloads in flight, which a change must not cut off unasked. */
+  get pendingDownloads() {
+    let count = 0;
+    for (const pending of this.#pending.values()) {
+      if (pending.method === "download") count++;
+    }
+    return count;
   }
 
   info(): ProviderInfo {
@@ -378,7 +397,7 @@ export class PluginProvider implements Provider {
    * it again with fresh settings. Calls in flight fail.
    */
   restart() {
-    this.#generation++;
+    this.#generation = ++generations;
     this.#failures = 0;
     this.#openUntil = 0;
     this.#status = "degraded";
@@ -392,6 +411,16 @@ export class PluginProvider implements Provider {
       this.#pending.delete(id);
     }
     if (child) killProcessGroup(child.pid);
+  }
+
+  /**
+   * Stops the process once the calls in flight have finished (each has
+   * its own timeout): a replaced version is retired this way, so the
+   * search or download it is serving is not cut off.
+   */
+  async retire() {
+    while (this.#pending.size > 0 && !this.#disposed) await Bun.sleep(200);
+    this.dispose();
   }
 
   /**
@@ -711,6 +740,7 @@ export class PluginProvider implements Provider {
       };
       options.signal?.addEventListener("abort", onAbort, { once: true });
       this.#pending.set(id, {
+        method,
         resolve: (value) => {
           options.signal?.removeEventListener("abort", onAbort);
           resolve(value);
@@ -1078,6 +1108,22 @@ export interface PluginEntry {
   manifest: PluginManifest;
   /** The parsed manifest as JSON, to notice changes on a rescan. */
   fingerprint: string;
+  /**
+   * The folder and its `plugin.json` on disk: differs when the folder is
+   * replaced at the same path or `plugin.json` is written again, even with
+   * the same text, so a new version with an unchanged manifest reloads.
+   */
+  identity: string;
+}
+
+/** See `PluginEntry.identity`; follows a link to the folder it points at. */
+export async function folderIdentity(dir: string): Promise<string> {
+  const [folder, manifest] = await Promise.all([
+    stat(dir),
+    stat(path.join(dir, "plugin.json")),
+  ]);
+  // ctime as well: unpacking an archive keeps the files' mtimes.
+  return `${folder.dev}:${folder.ino}|${manifest.ino}:${manifest.mtimeMs}:${manifest.ctimeMs}:${manifest.size}`;
 }
 
 /** Reads `<dir>/plugin.json`. */
@@ -1151,6 +1197,7 @@ export async function scanPlugins(pluginsDir: string): Promise<{
         dir: await realpath(dir),
         manifest,
         fingerprint: JSON.stringify(manifest),
+        identity: await folderIdentity(dir),
       });
     } catch (error) {
       errors.push({ dir: name, error: errorMessage(error) });

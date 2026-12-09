@@ -2,12 +2,12 @@ import { existsSync } from "node:fs";
 import {
   chmod,
   mkdir,
+  open,
   readdir,
   readFile,
   rename,
   rm,
   stat,
-  writeFile,
 } from "node:fs/promises";
 import path from "node:path";
 import type { Config } from "../config";
@@ -15,14 +15,19 @@ import { ApiError, conflict, errorMessage, invalidInput } from "../http/errors";
 import { logger } from "../log";
 import type { PluginManifest } from "../providers/plugin";
 import { incompatibility, readPluginDir } from "../providers/plugin";
-import type { PluginRecord, ProviderRegistry } from "../providers/registry";
+import { PluginSettingsStore } from "../providers/plugin-settings";
+import type {
+  PluginCandidate,
+  PluginRecord,
+  ProviderRegistry,
+} from "../providers/registry";
 import {
   isSemver,
   type UpdateKind,
   updateKind,
   versionFromTag,
 } from "../providers/semver";
-import type { Provenance } from "../providers/sources";
+import { type Provenance, ProvenanceStore } from "../providers/sources";
 import { nowIso, randomToken } from "../util/ids";
 import { isInside } from "../util/paths";
 import {
@@ -120,6 +125,43 @@ function versionDirName(version: string | null) {
   return version.replace(/[^0-9A-Za-z._+-]/g, "_").slice(0, 100);
 }
 
+/**
+ * A folder name in `dir` that nothing uses yet, so keeping a version
+ * never deletes another one before the change is done.
+ */
+function freeName(dir: string, name: string, taken: string | null) {
+  let candidate = name;
+  while (
+    candidate === taken ||
+    existsSync(path.join(dir, candidate)) ||
+    existsSync(path.join(dir, `${candidate}.json`))
+  ) {
+    candidate = `${name}~${randomToken(4)}`;
+  }
+  return candidate;
+}
+
+/**
+ * Writes a file through a temporary one that is flushed to disk before it
+ * takes the name, so a reader finds the old text or the new, never half.
+ */
+async function writeDurable(file: string, text: string) {
+  const temporary = `${file}.${randomToken(6)}.tmp`;
+  try {
+    const handle = await open(temporary, "w", 0o600);
+    try {
+      await handle.writeFile(text);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
+
 /** A replaced version kept in `${DATA_DIR}/plugin-versions/<id>/`. */
 export interface SavedVersion {
   /** Folder name below `plugin-versions/<id>/`. */
@@ -166,8 +208,6 @@ export interface ReleaseView {
   archive: "asset" | "source";
 }
 
-type BusyRuns = (pluginId: string) => { id: string; workflowName: string }[];
-
 const notes = (body: string | null) =>
   body
     ? body.length > MAX_NOTES
@@ -175,26 +215,336 @@ const notes = (body: string | null) =>
       : body
     : null;
 
+// --- Change journal ----------------------------------------------------
+
+/**
+ * An install, update or rollback in progress. Undoing it puts back the
+ * folder that was active, the versions kept for rollback and the
+ * plugin's `plugin-sources.json` entry as they were before it began.
+ */
+interface SwapJournal {
+  version: 1;
+  op: "swap";
+  id: string;
+  startedAt: string;
+  /** Hidden folder in `plugins/` holding the new version until it moves in. */
+  staging: string;
+  /** Its place in `plugins/` (the id). */
+  destination: string;
+  /** The installed folder it replaces, in `plugins/`. */
+  original: string | null;
+  /** Where that folder is kept for rollback, in `plugin-versions/<id>/`. */
+  saved: SavedVersion | null;
+  /** A rollback: the kept version being brought back, returned on undo. */
+  restore: SavedVersion | null;
+  /** The plugin's `plugin-sources.json` entry before and after. */
+  before: Provenance | null;
+  after: Provenance;
+}
+
+/** A removal in progress; once its folder has moved away it is finished. */
+interface RemoveJournal {
+  version: 1;
+  op: "remove";
+  id: string;
+  startedAt: string;
+  /** The plugin's folder in `plugins/`, and the hidden one it moves to. */
+  original: string;
+  trash: string;
+  /** Settings and data go too (not when a bundled plugin takes over). */
+  purge: boolean;
+}
+
+type Journal = SwapJournal | RemoveJournal;
+
+const PLUGIN_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** Hidden folders and files the plugin changes leave in `plugins/`. */
+const SCRATCH = /^\.(install|download|removed)-/;
+
+const isName = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value !== "" &&
+  value !== "." &&
+  value !== ".." &&
+  !/[/\\\0]/.test(value);
+
+function isSaved(value: unknown): value is SavedVersion {
+  const saved = value as SavedVersion | null;
+  return (
+    !!saved &&
+    typeof saved === "object" &&
+    isName(saved.dir) &&
+    (saved.version === null || typeof saved.version === "string") &&
+    typeof saved.savedAt === "string"
+  );
+}
+
+/** Checks a journal read back from disk; null when it cannot be trusted. */
+function parseJournal(raw: unknown, id: string): Journal | null {
+  const value = raw as Record<string, unknown> | null;
+  if (!value || typeof value !== "object" || value.id !== id) return null;
+  const savedOrNull = (item: unknown) => item === null || isSaved(item);
+  if (value.op === "swap") {
+    if (
+      !isName(value.staging) ||
+      value.destination !== id ||
+      !(value.original === null || isName(value.original)) ||
+      !savedOrNull(value.saved) ||
+      !savedOrNull(value.restore) ||
+      !value.after ||
+      typeof value.after !== "object"
+    ) {
+      return null;
+    }
+    return value as unknown as SwapJournal;
+  }
+  if (value.op === "remove") {
+    if (!isName(value.original) || !isName(value.trash)) return null;
+    return value as unknown as RemoveJournal;
+  }
+  return null;
+}
+
+/**
+ * `${DATA_DIR}/plugin-journal/<id>.json`: written (and flushed) before an
+ * install, update, rollback or removal moves anything, and removed once
+ * the change is complete. When a step fails, or the server stops half-way,
+ * `resolve` brings the plugin back to a consistent state: a swap is undone
+ * (the folder that was active, its kept versions and its source record as
+ * before), a removal whose folder already moved away is finished.
+ */
+export class PluginJournal {
+  constructor(
+    private readonly config: Config,
+    private readonly sources: ProvenanceStore,
+    private readonly settings: PluginSettingsStore,
+  ) {}
+
+  get dir() {
+    return path.join(this.config.dataDir, "plugin-journal");
+  }
+
+  #file(id: string) {
+    return path.join(this.dir, `${id}.json`);
+  }
+
+  async write(journal: Journal) {
+    await mkdir(this.dir, { recursive: true });
+    await writeDurable(
+      this.#file(journal.id),
+      `${JSON.stringify(journal, null, 2)}\n`,
+    );
+  }
+
+  async clear(id: string) {
+    await rm(this.#file(id), { force: true });
+  }
+
+  /**
+   * The change to `id` that has not finished, if any. A journal that does
+   * not parse is set aside (it cannot say what to undo) and logged.
+   */
+  async read(id: string): Promise<Journal | null> {
+    let text: string;
+    try {
+      text = await readFile(this.#file(id), "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
+    }
+    let journal: Journal | null = null;
+    try {
+      journal = parseJournal(JSON.parse(text), id);
+    } catch {
+      // Handled below.
+    }
+    if (!journal) {
+      const aside = `${this.#file(id)}.damaged-${Date.now()}`;
+      await rename(this.#file(id), aside);
+      log.error(`${id}: unreadable change journal moved to ${aside}`);
+    }
+    return journal;
+  }
+
+  async ids(): Promise<string[]> {
+    const names = await readdir(this.dir).catch(() => [] as string[]);
+    return names.flatMap((name) => {
+      const id = /^(.+)\.json$/.exec(name)?.[1];
+      return id && PLUGIN_ID.test(id) ? [id] : [];
+    });
+  }
+
+  /** Undoes a swap or finishes a removal, then forgets the journal. */
+  async resolve(journal: Journal) {
+    if (journal.op === "swap") await this.#undoSwap(journal);
+    else await this.#finishRemove(journal);
+    await this.clear(journal.id);
+  }
+
+  /**
+   * Every step checks what is on disk, so running it again after it
+   * stopped half-way (or after a step of the swap never ran) is safe.
+   */
+  async #undoSwap(journal: SwapJournal) {
+    const plugins = this.config.pluginsDir;
+    const versions = path.join(this.config.pluginVersionsDir, journal.id);
+    const staging = path.join(plugins, journal.staging);
+    const destination = path.join(plugins, journal.destination);
+    const original = journal.original
+      ? path.join(plugins, journal.original)
+      : null;
+    const saved = journal.saved ? path.join(versions, journal.saved.dir) : null;
+    const restore = journal.restore
+      ? path.join(versions, journal.restore.dir)
+      : null;
+
+    // The new version: still staged, or in place once the replaced folder
+    // moved away (or when there was none at that path).
+    const oldMoved = saved !== null && existsSync(saved);
+    const newAt = existsSync(staging)
+      ? staging
+      : existsSync(destination) && (original !== destination || oldMoved)
+        ? destination
+        : null;
+    if (newAt) {
+      if (restore && !existsSync(restore)) {
+        await mkdir(versions, { recursive: true });
+        await rename(newAt, restore);
+      } else {
+        await this.#discard(newAt);
+      }
+    }
+    if (restore && journal.restore && existsSync(restore)) {
+      await writeDurable(
+        `${restore}.json`,
+        `${JSON.stringify(journal.restore, null, 2)}\n`,
+      );
+    }
+    // The replaced version back where it was.
+    if (saved && original && existsSync(saved)) {
+      await rename(saved, original);
+    }
+    if (saved) await rm(`${saved}.json`, { force: true });
+    await this.sources.set(journal.id, journal.before);
+  }
+
+  async #finishRemove(journal: RemoveJournal) {
+    const original = path.join(this.config.pluginsDir, journal.original);
+    const trash = path.join(this.config.pluginsDir, journal.trash);
+    // The folder never moved: nothing was removed yet.
+    if (existsSync(original) && !existsSync(trash)) return;
+    await rm(trash, { recursive: true, force: true });
+    await rm(path.join(this.config.pluginVersionsDir, journal.id), {
+      recursive: true,
+      force: true,
+    });
+    await this.sources.set(journal.id, null);
+    if (journal.purge) {
+      await this.settings.remove(journal.id);
+      await rm(path.join(this.config.pluginDataDir, journal.id), {
+        recursive: true,
+        force: true,
+      });
+    }
+  }
+
+  async #discard(dir: string) {
+    const trash = path.join(
+      this.config.pluginsDir,
+      `.removed-${randomToken(8)}`,
+    );
+    await rename(dir, trash);
+    await rm(trash, { recursive: true, force: true });
+  }
+
+  /**
+   * At startup, once the journals are resolved: staging folders, downloads
+   * and removed folders a stopped change left in `plugins/`, except those a
+   * journal that could not be resolved yet still needs.
+   */
+  async sweep(keep: Set<string>) {
+    const names = await readdir(this.config.pluginsDir).catch(
+      () => [] as string[],
+    );
+    for (const name of names) {
+      if (!SCRATCH.test(name) || keep.has(name)) continue;
+      await rm(path.join(this.config.pluginsDir, name), {
+        recursive: true,
+        force: true,
+      }).catch((error) =>
+        log.warn(`cannot remove plugins/${name}: ${errorMessage(error)}`),
+      );
+    }
+  }
+}
+
+/**
+ * At startup, before the plugins load: undoes installs, updates and
+ * rollbacks the last run did not finish, finishes its removals, and clears
+ * what they left in `plugins/`. Never throws: a change that cannot be
+ * resolved yet is logged and tried again at the next change or start.
+ */
+export async function recoverPluginChanges(config: Config) {
+  const journal = new PluginJournal(
+    config,
+    new ProvenanceStore(path.join(config.dataDir, "plugin-sources.json")),
+    new PluginSettingsStore(config.pluginSettingsDir),
+  );
+  const keep = new Set<string>();
+  for (const id of await journal.ids()) {
+    let pending: Journal | null = null;
+    try {
+      pending = await journal.read(id);
+      if (!pending) continue;
+      await journal.resolve(pending);
+      log.warn(
+        pending.op === "swap"
+          ? `${id}: undid an install, update or rollback that did not finish`
+          : `${id}: finished a removal that did not finish`,
+      );
+    } catch (error) {
+      if (pending?.op === "swap") keep.add(pending.staging);
+      if (pending?.op === "remove") keep.add(pending.trash);
+      log.error(
+        `${id}: cannot resolve an unfinished plugin change yet (${errorMessage(error)})`,
+      );
+    }
+  }
+  await journal.sweep(keep);
+}
+
 /**
  * Installs, updates, rolls back and removes plugins. Every change runs
- * through the registry's lock; a new version is unpacked and checked in a
- * staging folder first, and the running version is only replaced once
- * everything passed. If the new version then fails to start, the previous
- * one is put back.
+ * through the registry's lock and is written to the change journal before
+ * anything moves. A new version is unpacked and checked in a staging
+ * folder first, swapped in, and started next to the running version; it
+ * only becomes current once it answers. If it does not start, a step
+ * fails or the server stops, the journal puts the previous version, its
+ * kept versions and its source record back.
  */
 export class PluginManager {
   readonly #updates = new Map<string, UpdateState>();
+  readonly #journal: PluginJournal;
   #lastCheck: string | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #checking: Promise<void> | null = null;
+  #closing = false;
 
   constructor(
     private readonly config: Config,
     private readonly registry: ProviderRegistry,
     private readonly github: GitHubClient,
-    private readonly busyRuns: BusyRuns,
-    private readonly options: { busyWaitMs?: number } = {},
-  ) {}
+    private readonly options: {
+      /** Called between the steps of a swap (tests fail or stop one). */
+      onStep?: (step: string) => void | Promise<void>;
+    } = {},
+  ) {
+    this.#journal = new PluginJournal(
+      config,
+      registry.sources,
+      registry.settings,
+    );
+  }
 
   get installAllowed() {
     return this.config.providers.allowPluginInstall;
@@ -210,46 +560,53 @@ export class PluginManager {
     }
   }
 
-  // --- Busy plugins ------------------------------------------------------
+  // --- Busy plugins and unfinished changes --------------------------------
 
   /** What an update would interrupt. */
   busy(id: string) {
-    const record = this.registry.find(id);
-    return {
-      calls: record?.provider?.pendingCalls ?? 0,
-      runs: this.busyRuns(id),
-    };
+    return this.registry.busy(id);
   }
 
-  #busyError(id: string) {
-    const { runs } = this.busy(id);
-    return new ApiError(
-      409,
-      "PLUGIN_BUSY",
-      runs.length > 0
-        ? `${id} is downloading for ${runs.length} run${runs.length === 1 ? "" : "s"}; updating now would stop ${runs.length === 1 ? "it" : "them"}`
-        : `${id} is busy; try again in a moment`,
-      { runs },
-    );
-  }
-
-  /** Refuses at once when runs depend on the plugin, unless forced. */
-  #precheck(id: string, force: boolean) {
-    if (!force && this.busyRuns(id).length > 0) throw this.#busyError(id);
-  }
-
-  /** Waits for short calls (search, preview) to finish before a swap. */
-  async #waitIdle(id: string, force: boolean) {
-    if (force) return;
-    const deadline = Date.now() + (this.options.busyWaitMs ?? 15_000);
-    while (Date.now() < deadline) {
-      const { calls, runs } = this.busy(id);
-      if (calls === 0 && runs.length === 0) return;
-      if (runs.length > 0) break;
-      await Bun.sleep(100);
+  async #step(name: string) {
+    if (this.#closing) {
+      throw new ApiError(
+        503,
+        "SHUTTING_DOWN",
+        "The server is shutting down; try again in a moment",
+      );
     }
-    const { calls, runs } = this.busy(id);
-    if (calls > 0 || runs.length > 0) throw this.#busyError(id);
+    await this.options.onStep?.(name);
+  }
+
+  /**
+   * Resolves an earlier change to `id` that did not finish (a failed undo)
+   * before the next one starts. Callers hold the lock.
+   */
+  async #recover(id: string) {
+    const journal = await this.#journal.read(id);
+    if (!journal) return;
+    try {
+      await this.#journal.resolve(journal);
+    } catch (error) {
+      throw new ApiError(
+        500,
+        "INTERNAL",
+        `An earlier change to ${id} did not finish and cannot be undone yet (${errorMessage(error)})`,
+      );
+    }
+    log.warn(`${id}: resolved an earlier change that did not finish`);
+    await this.registry.sync();
+  }
+
+  /** Undoes a swap; a failed undo stays in the journal for the next try. */
+  async #undo(journal: SwapJournal) {
+    try {
+      await this.#journal.resolve(journal);
+    } catch (error) {
+      log.error(
+        `could not undo the change to ${journal.id} (${errorMessage(error)}); it is undone before the next change or at the next start`,
+      );
+    }
   }
 
   // --- Staging -----------------------------------------------------------
@@ -361,35 +718,19 @@ export class PluginManager {
     return out.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   }
 
-  /** Moves the running version of an installed plugin out of the way. */
-  async #save(record: PluginRecord): Promise<string> {
-    const id = record.manifest.id;
-    const dir = this.#versionsDir(id);
-    await mkdir(dir, { recursive: true });
-    const name = versionDirName(record.manifest.version);
-    const target = path.join(dir, name);
-    await rm(target, { recursive: true, force: true });
-    await rename(record.dir, target);
-    const saved: SavedVersion = {
-      dir: name,
-      version: record.manifest.version,
-      savedAt: nowIso(),
-      provenance: record.provenance,
-    };
-    await writeFile(`${target}.json`, `${JSON.stringify(saved, null, 2)}\n`);
-    return target;
-  }
-
-  /** Puts a saved version back where it came from (failed swaps). */
-  async #unsave(saved: string, original: string) {
-    await rename(saved, original);
-    await rm(`${saved}.json`, { force: true });
-  }
-
+  /**
+   * Keeps the newest `KEEP_VERSIONS` versions, one per version number (a
+   * rollback by version only ever reaches the newest copy).
+   */
   async #prune(id: string) {
-    const versions = await this.savedVersions(id);
-    for (const old of versions.slice(KEEP_VERSIONS)) {
-      const dir = path.join(this.#versionsDir(id), old.dir);
+    const kept = new Set<string>();
+    for (const saved of await this.savedVersions(id)) {
+      const key = saved.version ?? `\0${saved.dir}`;
+      if (kept.size < KEEP_VERSIONS && !kept.has(key)) {
+        kept.add(key);
+        continue;
+      }
+      const dir = path.join(this.#versionsDir(id), saved.dir);
       await rm(dir, { recursive: true, force: true });
       await rm(`${dir}.json`, { force: true });
     }
@@ -398,64 +739,123 @@ export class PluginManager {
   // --- Swapping ----------------------------------------------------------
 
   /**
-   * Replaces (or adds) a plugin with a staged folder. The replaced version
-   * is kept for rollback; if the new one does not start, it comes back.
+   * Replaces (or adds) a plugin with a new version: a staged folder, or a
+   * kept version for a rollback. The change is journaled first; the
+   * replaced folder is kept for rollback, the new one moves in and starts
+   * next to the running version, and only becomes current once it answers.
+   * If it does not start while a previous version runs, if a step fails or
+   * the server stops, everything is put back. Callers hold the lock.
    */
   async #swapIn(
-    staging: string,
+    from: { staging: string } | { restore: SavedVersion },
     manifest: PluginManifest,
     provenance: Provenance,
     options: { force: boolean },
   ): Promise<InstallResult> {
     const id = manifest.id;
-    const warnings: string[] = [];
+    await this.#recover(id);
     const existing = this.registry.find(id);
-    if (existing?.location === "installed") {
-      if (existing.linked || !isInside(this.config.pluginsDir, existing.dir)) {
-        throw conflict(linkedMessage(id));
-      }
-      await this.#waitIdle(id, options.force);
+    const replaced = existing?.location === "installed" ? existing : null;
+    if (
+      replaced &&
+      (replaced.linked || !isInside(this.config.pluginsDir, replaced.dir))
+    ) {
+      throw conflict(linkedMessage(id));
     }
     const destination = path.join(this.config.pluginsDir, id);
-    let saved: string | null = null;
-    const previousProvenance = existing?.provenance ?? null;
-    if (existing?.location === "installed") saved = await this.#save(existing);
+    if (existsSync(destination) && replaced?.dir !== destination) {
+      throw conflict(`The folder plugins/${id} already exists`);
+    }
+    if (existing?.provider) await this.registry.quiesce(id, options.force);
+
+    const versions = this.#versionsDir(id);
+    const restore = "restore" in from ? from.restore : null;
+    const staging =
+      "staging" in from
+        ? from.staging
+        : path.join(this.config.pluginsDir, `.install-${randomToken(8)}`);
+    const saved: SavedVersion | null = replaced
+      ? {
+          dir: freeName(
+            versions,
+            versionDirName(replaced.manifest.version),
+            restore?.dir ?? null,
+          ),
+          version: replaced.manifest.version,
+          savedAt: nowIso(),
+          provenance: replaced.provenance,
+        }
+      : null;
+    const journal: SwapJournal = {
+      version: 1,
+      op: "swap",
+      id,
+      startedAt: nowIso(),
+      staging: path.basename(staging),
+      destination: id,
+      original: replaced ? path.basename(replaced.dir) : null,
+      saved,
+      restore,
+      before: this.registry.sources.get(id),
+      after: provenance,
+    };
+    await this.#journal.write(journal);
+
+    let candidate: PluginCandidate | null = null;
     try {
-      if (existsSync(destination)) {
-        throw conflict(`The folder plugins/${id} already exists`);
+      if (restore) {
+        const kept = path.join(versions, restore.dir);
+        await rename(kept, staging);
+        await rm(`${kept}.json`, { force: true });
       }
+      await this.#step("staged");
+      if (replaced && saved) {
+        const target = path.join(versions, saved.dir);
+        await mkdir(versions, { recursive: true });
+        await rename(replaced.dir, target);
+        await writeDurable(
+          `${target}.json`,
+          `${JSON.stringify(saved, null, 2)}\n`,
+        );
+      }
+      await this.#step("saved");
       await rename(staging, destination);
+      await this.#step("moved");
+      await this.registry.sources.set(id, provenance);
+      await this.#step("recorded");
+      candidate = await this.registry.prepare(id);
+      await this.#step("started");
+      if (candidate.failure && existing?.provider) {
+        // The new version does not start: the one that runs stays.
+        throw new ApiError(
+          502,
+          "UPSTREAM_ERROR",
+          `${manifest.name} ${manifest.version ?? ""} did not start (${candidate.failure}); ${existing.manifest.version ?? "the previous version"} is still running`,
+          { reason: "START_FAILED" },
+        );
+      }
+      await this.#journal.clear(id);
     } catch (error) {
-      if (saved && existing) await this.#unsave(saved, existing.dir);
+      if (candidate) this.registry.discard(candidate);
+      if (candidate?.failure) {
+        log.warn(
+          `${id} ${manifest.version ?? ""} did not start: ${candidate.failure}`,
+        );
+      }
+      await this.#undo(journal);
       throw error;
     }
-    await this.registry.sources.set(id, provenance);
-    await this.registry.reloadPlugins({ restart: [id] });
-    const record = this.registry.find(id);
-    let failure: string | null = null;
-    if (record?.dir !== destination) {
-      failure =
-        this.registry.pluginErrors.find((error) => error.dir === id)?.error ??
-        "it was not loaded";
-    } else if (record.provider) {
-      failure = await record.provider.probe();
+
+    const warnings: string[] = [];
+    if (candidate.failure) {
+      warnings.push(`${manifest.name} did not start: ${candidate.failure}`);
     }
-    if (failure && saved && existing) {
-      // The new version does not start: put the old one back.
-      log.warn(`${id} ${manifest.version ?? ""} did not start: ${failure}`);
-      await rm(destination, { recursive: true, force: true });
-      await this.#unsave(saved, existing.dir);
-      await this.registry.sources.set(id, previousProvenance);
-      await this.registry.reloadPlugins({ restart: [id] });
-      throw new ApiError(
-        502,
-        "UPSTREAM_ERROR",
-        `${manifest.name} ${manifest.version ?? ""} did not start (${failure}); ${existing.manifest.version ?? "the previous version"} is running again`,
-        { reason: "START_FAILED" },
+    await this.registry.activate(candidate, { force: options.force });
+    if (saved) {
+      await this.#prune(id).catch((error) =>
+        log.warn(`${id}: cannot prune kept versions: ${errorMessage(error)}`),
       );
     }
-    if (failure) warnings.push(`${manifest.name} did not start: ${failure}`);
-    if (saved) await this.#prune(id);
     log.info(
       `installed plugin ${id}${manifest.version ? ` ${manifest.version}` : ""} (${provenance.source})`,
     );
@@ -474,6 +874,7 @@ export class PluginManager {
       const sha256 = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
       const { staging, manifest } = await this.#stage(bytes, null);
       try {
+        await this.#recover(manifest.id);
         const existing = this.registry.find(manifest.id);
         if (existing?.location === "installed" && !options.replace) {
           throw conflict(`Plugin ${manifest.id} is already installed`, {
@@ -481,9 +882,9 @@ export class PluginManager {
             installedVersion: existing.manifest.version,
           });
         }
-        this.#precheck(manifest.id, options.force === true);
+        this.registry.checkDownloads(manifest.id, options.force === true);
         return await this.#swapIn(
-          staging,
+          { staging },
           manifest,
           {
             source: "upload",
@@ -542,7 +943,9 @@ export class PluginManager {
     },
   ): Promise<InstallResult> {
     this.#assertInstallAllowed();
-    if (options.expectId) this.#precheck(options.expectId, options.force);
+    if (options.expectId) {
+      this.registry.checkDownloads(options.expectId, options.force);
+    }
     const slug = repoSlug(repo);
     const pick = async (refresh: boolean) =>
       selectRelease(
@@ -631,6 +1034,7 @@ export class PluginManager {
             `plugin.json says version ${manifest.version}, but the release is tagged ${release.tag_name}`,
           );
         }
+        await this.#recover(manifest.id);
         const existing = this.registry.find(manifest.id);
         if (
           existing?.location === "installed" &&
@@ -642,9 +1046,9 @@ export class PluginManager {
             installedVersion: existing.manifest.version,
           });
         }
-        this.#precheck(manifest.id, options.force);
+        this.registry.checkDownloads(manifest.id, options.force);
         const result = await this.#swapIn(
-          staging,
+          { staging },
           manifest,
           {
             source: "github",
@@ -784,6 +1188,7 @@ export class PluginManager {
     options: { version?: string | null; force?: boolean } = {},
   ): Promise<InstallResult> {
     return this.registry.exclusive(async () => {
+      await this.#recover(id);
       const record = this.registry.plugin(id);
       const repo = this.#linked(record);
       return this.#installRelease(repo, {
@@ -810,6 +1215,7 @@ export class PluginManager {
   ): Promise<InstallResult> {
     return this.registry.exclusive(async () => {
       this.#assertInstallAllowed();
+      await this.#recover(id);
       this.registry.plugin(id);
       const saved = (await this.savedVersions(id)).find(
         (entry) => entry.version === version || entry.dir === version,
@@ -830,40 +1236,22 @@ export class PluginManager {
       }
       const reason = incompatibility(manifest);
       if (reason) throw new ApiError(422, "INCOMPATIBLE_PLUGIN", reason);
-      this.#precheck(id, options.force === true);
-      // Take it out of the versions folder before the current version is
-      // saved there, so pruning can never delete it.
-      const staging = path.join(
-        this.config.pluginsDir,
-        `.install-${randomToken(8)}`,
+      this.registry.checkDownloads(id, options.force === true);
+      // The kept version leaves the versions folder before the running one
+      // is kept there, so pruning can never delete it; an undo returns it.
+      const result = await this.#swapIn(
+        { restore: saved },
+        manifest,
+        {
+          ...(saved.provenance ?? { source: "manual" }),
+          version: manifest.version,
+          installedAt: nowIso(),
+          pinned: true,
+        },
+        { force: options.force === true },
       );
-      await rename(source, staging);
-      await rm(`${source}.json`, { force: true });
-      try {
-        const result = await this.#swapIn(
-          staging,
-          manifest,
-          {
-            ...(saved.provenance ?? { source: "manual" }),
-            version: manifest.version,
-            installedAt: nowIso(),
-            pinned: true,
-          },
-          { force: options.force === true },
-        );
-        log.info(`rolled ${id} back to ${manifest.version ?? saved.dir}`);
-        return result;
-      } catch (error) {
-        // Keep the saved version if the swap did not happen.
-        if (existsSync(staging)) {
-          await rename(staging, source).catch(() => {});
-          await writeFile(
-            `${source}.json`,
-            `${JSON.stringify(saved, null, 2)}\n`,
-          ).catch(() => {});
-        }
-        throw error;
-      }
+      log.info(`rolled ${id} back to ${manifest.version ?? saved.dir}`);
+      return result;
     });
   }
 
@@ -871,10 +1259,14 @@ export class PluginManager {
    * `DELETE /v1/admin/plugins/:id`: removes an installed plugin with its
    * saved versions, settings and data. Bundled plugins can only be turned
    * off. When the removed plugin overrode a bundled one, the bundled plugin
-   * comes back and keeps the shared settings.
+   * comes back and keeps the shared settings. Removing stops the plugin, so
+   * it waits for calls in flight and refuses while runs download through
+   * it, unless forced. Once its folder has moved away the removal is
+   * journaled to finish, even after a restart.
    */
-  remove(id: string) {
+  remove(id: string, options: { force?: boolean } = {}) {
     return this.registry.exclusive(async () => {
+      await this.#recover(id);
       const record = this.registry.plugin(id);
       if (record.location !== "installed") {
         throw invalidInput("Bundled plugins can be turned off but not removed");
@@ -882,25 +1274,42 @@ export class PluginManager {
       if (record.linked || !isInside(this.config.pluginsDir, record.dir)) {
         throw conflict(linkedMessage(id));
       }
-      record.provider?.dispose();
-      const trash = path.join(
-        this.config.pluginsDir,
-        `.removed-${randomToken(8)}`,
-      );
-      await rename(record.dir, trash);
-      await rm(trash, { recursive: true, force: true });
-      await rm(this.#versionsDir(id), { recursive: true, force: true });
-      await this.registry.sources.set(id, null);
-      this.#updates.delete(id);
-      if (!record.overridesBundled) {
-        await this.registry.settings.remove(id);
-        await rm(path.join(this.config.pluginDataDir, id), {
-          recursive: true,
-          force: true,
-        });
+      await this.registry.quiesce(id, options.force === true);
+      const journal: RemoveJournal = {
+        version: 1,
+        op: "remove",
+        id,
+        startedAt: nowIso(),
+        original: path.basename(record.dir),
+        trash: `.removed-${randomToken(8)}`,
+        purge: !record.overridesBundled,
+      };
+      await this.#journal.write(journal);
+      this.registry.unload(id);
+      try {
+        await rename(
+          record.dir,
+          path.join(this.config.pluginsDir, journal.trash),
+        );
+      } catch (error) {
+        // Nothing was removed: it runs again.
+        await this.#journal.clear(id).catch(() => {});
+        await this.registry.reloadPlugins();
+        throw error;
       }
-      log.info(`removed plugin ${id}`);
-      await this.registry.reloadPlugins();
+      this.#updates.delete(id);
+      try {
+        await this.#step("removed");
+        await this.#journal.resolve(journal);
+        log.info(`removed plugin ${id}`);
+      } catch (error) {
+        log.error(
+          `removing ${id} did not finish (${errorMessage(error)}); it finishes before the next change or at the next start`,
+        );
+        throw error;
+      } finally {
+        await this.registry.reloadPlugins();
+      }
     });
   }
 
@@ -1101,7 +1510,9 @@ export class PluginManager {
     this.#timer = setTimeout(run, options.firstDelayMs ?? 60_000);
   }
 
+  /** Stops update checks; a change in progress stops at its next step. */
   dispose() {
+    this.#closing = true;
     if (this.#timer) clearTimeout(this.#timer);
   }
 }
