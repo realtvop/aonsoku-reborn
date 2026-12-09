@@ -15,6 +15,7 @@ import { useAudioSource } from "@/app/hooks/use-audio-source";
 import { useCoordinationReconnectOnOpen } from "@/app/hooks/use-coordination-reconnect-on-open";
 import { useNativeForegroundSync } from "@/app/hooks/use-native-foreground-sync";
 import { usePlayHistory } from "@/app/hooks/use-play-history";
+import { usePlayerBarPull } from "@/app/hooks/use-player-bar-pull";
 import { usePlayerBreakpoint } from "@/app/hooks/use-player-breakpoint";
 import { usePreloadAudio } from "@/app/hooks/use-preload-audio";
 import { useScrobble } from "@/app/hooks/use-scrobble";
@@ -112,6 +113,7 @@ export function Player() {
   }, [fullscreenPlayerOpen]);
 
   const radioLabel = t("radios.label");
+  const playerBarRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const radioRef = useRef<HTMLAudioElement>(null);
   const {
@@ -178,6 +180,10 @@ export function Player() {
     enabled: canSwipeTracks,
     onNext: playNextSong,
     onPrevious: playPrevSongNow,
+  });
+  usePlayerBarPull(playerBarRef, {
+    enabled: !!displaySong || !!radio,
+    onOpen: () => openFullscreenPlayerWithHistory("playing"),
   });
   const displayIsPlaying = remoteProjection.active
     ? remoteProjection.isPlaying
@@ -354,6 +360,8 @@ export function Player() {
   const handleFooterClick = useCallback(
     (event: React.MouseEvent) => {
       if (!isMobile || window.innerWidth >= 768) return;
+      // A pull up may already have opened it.
+      if (usePlayerStore.getState().playerState.fullscreenPlayerOpen) return;
 
       // Check if the click target is a control button or interactive element
       const target = event.target as HTMLElement;
@@ -447,8 +455,10 @@ export function Player() {
       onClick={handleFooterClick}
     >
       <div
+        ref={playerBarRef}
         className={cn(
-          "player-bar h-full w-full",
+          // Vertical drags pull the player open instead of panning the page.
+          "player-bar h-full w-full touch-pinch-zoom",
           "md:pointer-events-auto md:w-player-bar md:rounded-full md:border md:bg-background md:shadow-lg",
           !isSidebarCollapsed && "xl:w-player-bar-docked",
         )}
@@ -458,7 +468,7 @@ export function Player() {
           {/* The song: artwork, title and artists, and along the bottom of a
               wide bar the progress, as on the Mac */}
           <div
-            className="player-bar-song flex w-full min-w-0 touch-pan-y touch-pinch-zoom items-center gap-1 md:relative md:flex-1 md:gap-2 md:self-stretch"
+            className="player-bar-song flex w-full min-w-0 touch-pinch-zoom items-center gap-1 md:relative md:flex-1 md:gap-2 md:self-stretch"
             {...trackSwipeHandlers}
           >
             {(isSong || remoteProjection.active) && (

@@ -353,6 +353,11 @@ player's motion, without Liquid Glass.
   is let go. It is off for radio and while another device is controlled. Going
   back uses `playPrevSongNow`, which skips the three-second restart
   (`skipToPrevious({ restart: false })` on the native queue controller).
+- Pulling the player bar up with a touch or pen (`use-player-bar-pull.ts`)
+  opens the player as soon as the pull reaches 40px, or on release after a
+  shorter upward flick; a drag never also clicks the button it started on.
+  The bar takes vertical drags itself (`touch-action: pinch-zoom`). Unlike
+  iOS, the bar does not grow on press: the web has no Liquid Glass.
 - The cover shrinks to 80% while paused, unless it is immersive. On a phone it
   moves between the playing page and the 64px header of the queue and lyrics
   pages (`page-transition.tsx`) while the other parts fade with their page; an
