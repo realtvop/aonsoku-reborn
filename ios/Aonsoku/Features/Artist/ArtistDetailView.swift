@@ -339,7 +339,7 @@ private struct LatestReleaseCard: View {
 
     var body: some View {
         WithPerceptionTracking {
-            AppRouteLink(route: .album(album)) {
+            AppNavigationLink(route: .album(album)) {
                 HStack(spacing: 14) {
                     ArtworkImage(id: album.coverArt)
                         .detailZoomSource(.album(album.id))

@@ -90,7 +90,7 @@ struct GenreLink: View {
 
     var body: some View {
         WithPerceptionTracking {
-            AppRouteLink(route: .albums(AlbumListQuery(filter: .byGenre(genre.name)))) {
+            AppNavigationLink(route: .albums(AlbumListQuery(filter: .byGenre(genre.name)))) {
                 GenreTile(genre: genre)
             }
             .buttonStyle(.pressable)

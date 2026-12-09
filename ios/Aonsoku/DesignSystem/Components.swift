@@ -168,7 +168,7 @@ struct SectionHeader: View {
         WithPerceptionTracking {
             Group {
                 if let route {
-                    AppRouteLink(route: route) {
+                    AppNavigationLink(route: route) {
                         TitleDisclosureLabel {
                             heading
                         }
@@ -219,22 +219,18 @@ struct AppNavigationLink<Label: View>: View {
     }
 }
 
-/// A link to a page where a Mac stack pushes it with `NavigationLink`. On
-/// iOS it is an `AppNavigationLink`.
-struct AppRouteLink<Label: View>: View {
-    let route: AppRoute
-    @ViewBuilder let label: () -> Label
-
-    var body: some View {
+extension View {
+    /// The button style of a link that is a whole list row: the list's own
+    /// row on iOS, a plain row on a Mac, where a list draws buttons bordered.
+    @ViewBuilder
+    func appRowLinkStyle() -> some View {
         #if os(macOS)
-        NavigationLink(value: route, label: label)
+        buttonStyle(.plain)
         #else
-        AppNavigationLink(route: route, label: label)
+        self
         #endif
     }
-}
 
-extension View {
     /// The label of a link that is a whole list row: on iOS, in the primary
     /// color with the disclosure chevron a `NavigationLink` row has.
     @ViewBuilder
@@ -250,7 +246,8 @@ extension View {
         }
         .contentShape(Rectangle())
         #else
-        self
+        frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         #endif
     }
 }
