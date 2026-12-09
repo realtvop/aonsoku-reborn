@@ -1,11 +1,18 @@
+#if os(iOS)
 import SwiftUI
+import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
-/// Grows the collapsed player slightly from the moment a finger touches it
-/// anywhere, by the same amount however it then moves, and lets it follow the
-/// finger with damping, as interactive Liquid Glass does. Opens Now Playing as
-/// soon as an upward pull reaches its threshold (or on release after an upward
-/// flick). The presentation host applies the growth and offset to the glass,
+/// Grows the collapsed player slightly the instant a finger touches it
+/// anywhere, by the same amount however it then moves, and opens Now Playing
+/// as soon as an upward pull reaches its threshold (or on release after an
+/// upward flick). The presentation host applies the growth to the glass,
 /// controls and shared artwork together.
+///
+/// Touches are observed by a UIKit recognizer on the window rather than a
+/// SwiftUI gesture: SwiftUI only starts a gesture once the buttons, the tap
+/// and the context menu's long press have settled who owns the touch, which
+/// delays the press and lets a quick pull outrun it.
 nonisolated enum PlayerAccessoryPress {
     /// Growth in points while a finger is down.
     static let pressGrowth: CGFloat = 10
@@ -13,35 +20,25 @@ nonisolated enum PlayerAccessoryPress {
     static let openDistance: CGFloat = 40
     /// A quick tap keeps its growth this long, so the press still shows.
     static let minimumHold: Duration = .milliseconds(180)
-    /// The farthest the glass follows the finger, approached asymptotically.
-    static let followLimit: CGFloat = 14
-
-    /// The glass follows the finger, damped so it only ever moves a little.
-    static func follow(_ translation: CGSize) -> CGSize {
-        func damp(_ value: CGFloat) -> CGFloat {
-            followLimit * value / (abs(value) + followLimit * 4)
-        }
-        return CGSize(width: damp(translation.width), height: damp(translation.height))
-    }
 
     static func pull(translation: CGSize) -> CGFloat {
         abs(translation.height) > abs(translation.width) ? max(-translation.height, 0) : 0
     }
 
-    static func flicks(translation: CGSize, predicted: CGSize) -> Bool {
+    /// An upward flick, projected the way SwiftUI predicts a drag's end.
+    static func flicks(translation: CGSize, velocity: CGSize) -> Bool {
         let up = -translation.height
         guard up > 12, abs(translation.height) > abs(translation.width) else { return false }
-        return -predicted.height > 120
+        return up - velocity.height * 0.2 > 120
     }
 }
 
 private struct PlayerAccessoryPressGesture: ViewModifier {
+    let isEnabled: Bool
     let open: () -> Void
 
     @Environment(PlayerPresentationState.self) private var presentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Resets on its own when the system cancels the touch (a context menu).
-    @GestureState private var isTouching = false
     @State private var press: Press?
 
     private struct Press {
@@ -49,71 +46,215 @@ private struct PlayerAccessoryPressGesture: ViewModifier {
         var hasOpened = false
     }
 
-    private static let spring = Animation.spring(duration: 0.25, bounce: 0.3)
+    private static let pressAnimation = Animation.spring(duration: 0.18, bounce: 0.2)
+    private static let releaseAnimation = Animation.spring(duration: 0.3, bounce: 0.35)
 
     func body(content: Content) -> some View {
-        content
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .updating($isTouching) { _, state, _ in state = true }
-                    .onChanged { value in changed(value.translation) }
-                    .onEnded { value in
-                        if press?.hasOpened == false, PlayerAccessoryPress.flicks(
-                            translation: value.translation, predicted: value.predictedEndTranslation
-                        ) {
-                            open()
-                        }
-                        release()
-                    }
+        content.background {
+            PlayerAccessoryTouchObserver(
+                isEnabled: isEnabled,
+                began: began, moved: moved, ended: ended, cancelled: release
             )
-            .appOnChange(of: isTouching) { _, touching in
-                if !touching { release() }
-            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
-    private func changed(_ translation: CGSize) {
-        guard var current = press else {
-            press = Press()
-            setGrowth(PlayerAccessoryPress.pressGrowth)
-            return
-        }
-        guard !current.hasOpened else { return }
-        if !reduceMotion {
-            // Direct manipulation: no animation between finger samples.
-            presentation.accessoryOffset = PlayerAccessoryPress.follow(translation)
-        }
-        guard PlayerAccessoryPress.pull(translation: translation) >= PlayerAccessoryPress.openDistance
+    private func began() {
+        press = Press()
+        setGrowth(PlayerAccessoryPress.pressGrowth, Self.pressAnimation)
+    }
+
+    private func moved(_ translation: CGSize) {
+        guard var current = press, !current.hasOpened,
+              PlayerAccessoryPress.pull(translation: translation) >= PlayerAccessoryPress.openDistance
         else { return }
         current.hasOpened = true
         press = current
         open()
     }
 
+    private func ended(_ translation: CGSize, _ velocity: CGSize) {
+        if press?.hasOpened == false,
+           PlayerAccessoryPress.flicks(translation: translation, velocity: velocity) {
+            open()
+        }
+        release()
+    }
+
     private func release() {
         guard let current = press else { return }
         press = nil
-        withAnimation(Self.spring) { presentation.accessoryOffset = .zero }
-        let held = ContinuousClock.now - current.start
-        let remaining = PlayerAccessoryPress.minimumHold - held
+        let remaining = PlayerAccessoryPress.minimumHold - (ContinuousClock.now - current.start)
         guard remaining > .zero else {
-            setGrowth(0)
+            setGrowth(0, Self.releaseAnimation)
             return
         }
         Task { @MainActor in
             try? await Task.sleep(for: remaining)
             // A newer press owns the growth now.
             guard press == nil else { return }
-            setGrowth(0)
+            setGrowth(0, Self.releaseAnimation)
         }
     }
 
-    private func setGrowth(_ growth: CGFloat) {
-        withAnimation(Self.spring) { presentation.accessoryGrowth = reduceMotion ? 0 : growth }
+    private func setGrowth(_ growth: CGFloat, _ animation: Animation) {
+        withAnimation(animation) { presentation.accessoryGrowth = reduceMotion ? 0 : growth }
     }
 }
 
-extension View {
-    func playerAccessoryPress(open: @escaping () -> Void) -> some View {
-        modifier(PlayerAccessoryPressGesture(open: open))
+/// A layout-only view whose bounds are the touch region. Its recognizer
+/// watches the whole window, as `PlayerArtworkPointerRegion` does for hover.
+private struct PlayerAccessoryTouchObserver: UIViewRepresentable {
+    let isEnabled: Bool
+    let began: () -> Void
+    let moved: (CGSize) -> Void
+    let ended: (CGSize, CGSize) -> Void
+    let cancelled: () -> Void
+
+    func makeUIView(context: Context) -> RegionView { RegionView() }
+
+    func updateUIView(_ view: RegionView, context: Context) {
+        view.isEnabled = isEnabled
+        let touch = view.touch
+        touch.began = began
+        touch.moved = moved
+        touch.ended = ended
+        touch.cancelled = cancelled
+        if !isEnabled { touch.cancelTracking() }
+    }
+
+    static func dismantleUIView(_ view: RegionView, coordinator: ()) {
+        view.touch.cancelTracking()
+        view.touch.view?.removeGestureRecognizer(view.touch)
+    }
+
+    final class RegionView: UIView {
+        var isEnabled = false
+        let touch = PlayerAccessoryTouchRecognizer()
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            touch.accepts = { [weak self] touch in
+                guard let self, self.isEnabled, let window = self.window,
+                      // A sheet or alert over the player owns its touches.
+                      window.rootViewController?.presentedViewController == nil
+                else { return false }
+                return self.bounds.contains(touch.location(in: self))
+            }
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard touch.view !== window else { return }
+            touch.cancelTracking()
+            touch.view?.removeGestureRecognizer(touch)
+            window?.addGestureRecognizer(touch)
+        }
     }
 }
+
+/// Reports one touch from the moment it lands without ever recognizing, so it
+/// never delays, cancels or prevents the buttons, taps and menus beneath.
+final class PlayerAccessoryTouchRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    var accepts: (UITouch) -> Bool = { _ in false }
+    var began: () -> Void = {}
+    var moved: (CGSize) -> Void = { _ in }
+    var ended: (CGSize, CGSize) -> Void = { _, _ in }
+    var cancelled: () -> Void = {}
+
+    private weak var tracked: UITouch?
+    private var start: CGPoint = .zero
+    private var last: (point: CGPoint, time: TimeInterval) = (.zero, 0)
+    private var velocity: CGSize = .zero
+
+    init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        delegate = self
+    }
+
+    func cancelTracking() {
+        guard tracked != nil else { return }
+        tracked = nil
+        cancelled()
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard tracked == nil else { return }
+        guard let touch = touches.first, accepts(touch) else {
+            state = .failed
+            return
+        }
+        tracked = touch
+        start = touch.location(in: nil)
+        last = (start, touch.timestamp)
+        velocity = .zero
+        began()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch = tracked, touches.contains(touch) else { return }
+        sample(touch)
+        moved(translation(of: touch))
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let touch = tracked, touches.contains(touch) else {
+            // Tracking was cancelled while the finger stayed down.
+            if tracked == nil { state = .failed }
+            return
+        }
+        sample(touch)
+        tracked = nil
+        ended(translation(of: touch), velocity)
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = tracked, touches.contains(touch) { cancelTracking() }
+        if tracked == nil { state = .failed }
+    }
+
+    override func reset() {
+        super.reset()
+        cancelTracking()
+    }
+
+    private func translation(of touch: UITouch) -> CGSize {
+        let point = touch.location(in: nil)
+        return CGSize(width: point.x - start.x, height: point.y - start.y)
+    }
+
+    private func sample(_ touch: UITouch) {
+        let point = touch.location(in: nil)
+        let elapsed = touch.timestamp - last.time
+        if elapsed > 0 {
+            velocity = CGSize(
+                width: (point.x - last.point.x) / elapsed,
+                height: (point.y - last.point.y) / elapsed
+            )
+        }
+        last = (point, touch.timestamp)
+    }
+
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool { true }
+}
+
+extension View {
+    func playerAccessoryPress(isEnabled: Bool, open: @escaping () -> Void) -> some View {
+        modifier(PlayerAccessoryPressGesture(isEnabled: isEnabled, open: open))
+    }
+}
+#endif
