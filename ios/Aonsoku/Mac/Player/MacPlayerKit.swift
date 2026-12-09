@@ -481,3 +481,53 @@ class MacPlayerContainerView: NSView {
         return hit === self ? nil : hit
     }
 }
+
+// MARK: - Page reveals
+
+/// Content of the full player's pages that comes and goes with its page
+/// (`PlayerRevealTiming`): incoming content waits for the outgoing, then
+/// floats up while fading in; outgoing content fades. Hidden content keeps
+/// its state but takes no clicks and is hidden from VoiceOver.
+class MacRevealView: NSView {
+    private(set) var isRevealed = true
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override var isFlipped: Bool { true }
+
+    /// Shows or hides the content: it rises `rise` and slides in `slide`
+    /// from the trailing side as it comes, and goes back there as it leaves.
+    func reveal(
+        _ visible: Bool, rise: CGFloat = PlayerRevealTiming.panelRise, slide: CGFloat = 0,
+        isMetadata: Bool = false, entranceDelay: Double = PlayerRevealTiming.entranceDelay, animated: Bool = true
+    ) {
+        isRevealed = visible
+        let reduceMotion = MacAnimation.reduceMotion
+        let timing: MacAnimation = animated
+            ? MacAnimation(PlayerRevealTiming.timing(
+                isVisible: visible, isMetadata: isMetadata, entranceDelay: entranceDelay, reduceMotion: reduceMotion
+            ))
+            : .none
+        let offset = PlayerRevealTiming.offset(progress: visible ? 1 : 0, rise: rise, slide: slide, reduceMotion: reduceMotion)
+        layer?.animate(offset: offset, opacity: visible ? 1 : 0, timing)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard isRevealed else { return nil }
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+
+    override func isAccessibilityElement() -> Bool { false }
+    override func accessibilityChildren() -> [Any]? {
+        isRevealed ? super.accessibilityChildren() : []
+    }
+}

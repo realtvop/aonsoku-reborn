@@ -329,7 +329,11 @@ private final class MacFlippedView: NSView {
 /// Fades the content out at the top and bottom edges (`EdgeFade`).
 final class MacEdgeFadeView: NSView {
     private let fade = CAGradientLayer()
-    var length: CGFloat = 36 {
+    var top: CGFloat = 36 {
+        didSet { needsLayout = true }
+    }
+
+    var bottom: CGFloat = 36 {
         didSet { needsLayout = true }
     }
 
@@ -352,9 +356,15 @@ final class MacEdgeFadeView: NSView {
         let height = max(bounds.height, 1)
         CALayer.performWithoutAnimation {
             fade.frame = layer?.bounds ?? bounds
-            let edge = min(length / height, 0.5)
-            // Both ends fade alike, so the gradient's direction does not matter.
-            fade.locations = [0, NSNumber(value: Double(edge)), NSNumber(value: Double(1 - edge)), 1]
+            // The gradient's unit square starts at the top in flipped
+            // geometry and at the bottom otherwise.
+            let flipped = layer?.contentsAreFlipped() ?? true
+            fade.startPoint = CGPoint(x: 0.5, y: flipped ? 0 : 1)
+            fade.endPoint = CGPoint(x: 0.5, y: flipped ? 1 : 0)
+            fade.locations = [
+                0, NSNumber(value: Double(min(top / height, 0.5))),
+                NSNumber(value: Double(1 - min(bottom / height, 0.5))), 1,
+            ]
         }
         subviews.forEach { $0.frame = bounds }
     }
