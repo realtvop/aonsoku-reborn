@@ -560,7 +560,7 @@ enum MacSnapshotScript {
             await driver.select(.albums)
         },
         .init(name: "dock-menu", captures: false) { driver in
-            let menu = MacAppDelegate().applicationDockMenu(NSApp)
+            let menu = MacAppDelegate.shared.applicationDockMenu(NSApp)
             let items = menu?.items.map { $0.isSeparatorItem ? "—" : $0.title + ($0.isEnabled ? "" : " (disabled)") } ?? []
             driver.note("dock menu: \(items)")
         },
@@ -599,7 +599,7 @@ enum MacSnapshotScript {
             NSApp.windows.first { isMain($0) && $0.isVisible }?.performClose(nil)
             try? await Task.sleep(for: .seconds(2))
             driver.noteWindows("after close (playing \(driver.app.player.isPlaying))")
-            let handled = MacAppDelegate().applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+            let handled = MacAppDelegate.shared.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
             _ = await driver.waitUntil(timeout: .seconds(5)) { NSApp.windows.contains { isMain($0) && $0.isVisible } }
             driver.noteWindows("after reopen (default handling \(handled), section \(driver.router.section.storageKey))")
             try? await Task.sleep(for: .seconds(1))

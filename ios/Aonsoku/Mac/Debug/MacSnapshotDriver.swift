@@ -464,7 +464,7 @@ final class MacSnapshotDriver {
             note("no menu item \(title)")
             return false
         }
-        // As when the menu opens: SwiftUI fills its items then.
+        // As when the menu opens: its delegate fills it and items validate.
         menu.delegate?.menuNeedsUpdate?(menu)
         menu.update()
         guard let index = menu.items.firstIndex(where: { $0.title == title }) else {
@@ -483,7 +483,7 @@ final class MacSnapshotDriver {
 
     /// Notes the selected section's pages and whether Back and Forward are available.
     func notePath() {
-        let path = router.sectionPath.wrappedValue.map { "\($0)".prefix(40) }
+        let path = (router.sectionPaths[router.section] ?? []).map { "\($0)".prefix(40) }
         note("section \(router.section.storageKey) path \(path) back=\(router.canGoBack) forward=\(router.canGoForward)")
     }
 
@@ -629,7 +629,7 @@ final class MacSnapshotDriver {
         guard let menu = NSApp.mainMenu else { return }
         var lines: [String] = []
         func walk(_ menu: NSMenu, depth: Int) {
-            // As when the menu opens: SwiftUI fills its items then.
+            // As when the menu opens: its delegate fills it and items validate.
             menu.delegate?.menuNeedsUpdate?(menu)
             menu.update()
             for item in menu.items {
