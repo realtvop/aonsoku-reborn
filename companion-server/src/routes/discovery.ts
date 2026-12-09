@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { AppContext } from "../app";
+import { rankResults } from "../discovery/ranking";
 import {
   applyListening,
   excludeSongs,
@@ -265,9 +266,16 @@ export function discoveryRoutes(ctx: AppContext) {
       }),
     );
 
-    const results = settled.flatMap(({ provider, items }) =>
-      shape(provider, items),
-    );
+    // Shaped per provider, then merged by how well each matches the query.
+    const results = rankResults(
+      query,
+      settled.map(({ provider, items }) => {
+        const shaped = shape(provider, items);
+        return items.flatMap((item, index) =>
+          shaped[index] ? [{ item, result: shaped[index] }] : [],
+        );
+      }),
+    ).map(({ result }) => result);
     const providerErrors = [
       ...settled.flatMap((entry) => (entry.error ? [entry.error] : [])),
       ...unknown.map((id) => ({

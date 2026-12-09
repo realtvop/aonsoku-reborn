@@ -1,0 +1,60 @@
+import { describe, expect, test } from "bun:test";
+import { matchScore, rankResults } from "../src/discovery/ranking";
+import type { SearchItem } from "../src/providers/types";
+
+const item = (
+  title: string,
+  artist: string | null = null,
+  album: string | null = null,
+): SearchItem => ({
+  externalId: title,
+  type: "track",
+  title,
+  artist,
+  album,
+  durationSec: null,
+  artworkUrl: null,
+  sourceUrl: null,
+  qualityHint: null,
+  supportsInstantPreview: false,
+  artistId: null,
+  releaseDate: null,
+  trackCount: null,
+  trackNumber: null,
+  description: null,
+});
+const titles = (entries: { item: SearchItem }[]) =>
+  entries.map((entry) => entry.item.title);
+const wrap = (...items: SearchItem[]) =>
+  items.map((value) => ({ item: value }));
+
+describe("search ranking", () => {
+  test("scores exact, partial and missing matches", () => {
+    expect(matchScore("Hello", item("hello"))).toBe(1);
+    expect(matchScore("adele hello", item("Hello", "Adele"))).toBe(1);
+    expect(matchScore("Café", item("cafe"))).toBe(1);
+    const partial = matchScore("hello adele", item("Hello (Live)", "Adele"));
+    expect(partial).toBeGreaterThan(0.6);
+    expect(partial).toBeLessThan(1);
+    expect(matchScore("hello", item("Goodbye"))).toBe(0);
+  });
+
+  test("puts the best match first and keeps each provider's order", () => {
+    const youtube = wrap(item("Hello reaction video"), item("Hello"));
+    const apple = wrap(item("Hello", "Adele"), item("Hello Kitty"));
+    expect(titles(rankResults("hello", [youtube, apple]))).toEqual([
+      "Hello",
+      "Hello reaction video",
+      "Hello",
+      "Hello Kitty",
+    ]);
+  });
+
+  test("takes turns on a link or when nothing matches", () => {
+    const a = wrap(item("a1"), item("a2"));
+    const b = wrap(item("b1"));
+    const link = "https://music.apple.com/x";
+    expect(titles(rankResults(link, [a, b]))).toEqual(["a1", "b1", "a2"]);
+    expect(titles(rankResults("zzz", [a, b]))).toEqual(["a1", "b1", "a2"]);
+  });
+});
