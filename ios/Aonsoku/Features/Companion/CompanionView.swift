@@ -95,6 +95,7 @@ struct CompanionDiscoverView: View {
 
     @Binding var state: Search
     @State private var download: CompanionTriggerRequest?
+    @FocusState private var isFieldFocused: Bool
 
     @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
@@ -155,18 +156,25 @@ struct CompanionDiscoverView: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").themeForeground(.mutedForeground)
+            // The full-width search bar's glass capsule, in the list's row.
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.medium))
+                    .themeForeground(.mutedForeground)
                 TextField(t("companion.discover.placeholder"), text: draft)
                     .textFieldStyle(.plain)
+                    .focused($isFieldFocused)
                     .appAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .onSubmit(submit)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.capsule)
+            .onTapGesture { isFieldFocused = true }
+            .appInteractiveGlass(in: .capsule)
             Button(t("companion.discover.search"), action: submit)
                 .appGlassButtonStyle(prominent: true)
                 .disabled(state.draft.trimmingCharacters(in: .whitespaces).isEmpty)
