@@ -222,11 +222,16 @@ final class NowPlayingContentView: UIView {
         setNeedsLayout()
     }
 
-    private func followPanel() {
+    /// Shows the selected page at once, before the player opens on it.
+    func showSelectedPanel() {
+        followPanel(animated: false)
+    }
+
+    private func followPanel(animated: Bool? = nil) {
         let panel = state.panel
         guard !hasShownPanel || panel != shownPanel else { return }
         let previous = shownPanel
-        let animated = hasShownPanel && window != nil
+        let animated = animated ?? (hasShownPanel && window != nil)
         hasShownPanel = true
         shownPanel = panel
         lyricsControlsHidden = false
@@ -640,7 +645,7 @@ final class NowPlayingContentView: UIView {
 
     /// While the queue shows, a pan on its list belongs to the list except
     /// on the current-track row settled at its top anchor.
-    var queueOwnsScrolling: Bool { shownPanel == .queue && isPresented && !usesWideLayout }
+    var queueOwnsScrolling: Bool { shownPanel == .queue && isPresented }
 
     /// The queue's current-track row, settled at the top, where a downward
     /// pan dismisses the player.

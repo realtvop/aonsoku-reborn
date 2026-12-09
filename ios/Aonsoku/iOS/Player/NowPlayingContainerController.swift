@@ -230,6 +230,8 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         if presented {
             let size = viewport.rect.size
             state.willOpen(isLandscape: size.width > size.height, isRadio: peek { context.player.isRadio })
+            // The page the player opens on is in place before it moves.
+            content.showSelectedPanel()
         }
         content.isPresented = presented
         surface.isUserInteractionEnabled = presented
