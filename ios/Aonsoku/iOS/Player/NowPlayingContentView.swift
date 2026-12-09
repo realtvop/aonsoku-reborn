@@ -631,6 +631,13 @@ final class NowPlayingContentView: UIView {
         return frames
     }
 
+    /// The top of the open player's progress bar and transport, which
+    /// toasts stay above; nil while lyrics hide them.
+    func toastLimit() -> CGFloat? {
+        guard !isFooterHidden else { return nil }
+        return convert(controls.bounds, from: controls).minY
+    }
+
     /// While the queue shows, a pan on its list belongs to the list except
     /// on the current-track row settled at its top anchor.
     var queueOwnsScrolling: Bool { shownPanel == .queue && isPresented && !usesWideLayout }

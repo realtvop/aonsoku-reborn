@@ -514,6 +514,24 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         artworkClip.isHidden = !artworkVisible || stage.alpha == 0
         CATransaction.commit()
         applyGrowth(pill: geometry.pill)
+        updateToastPlacement()
+    }
+
+    /// Toasts rest above the collapsed player, or above the open player's
+    /// controls, at their settled places.
+    private func updateToastPlacement() {
+        guard let scene = view.window?.windowScene else { return }
+        let viewport = viewport
+        let limit: CGFloat?
+        if isPresented {
+            let bottom = content.toastLimit() ?? (viewport.rect.height - viewport.insets.bottom)
+            limit = view.convert(CGPoint(x: 0, y: viewport.rect.minY + bottom), to: nil).y
+        } else if lastDock != nil, !isDockCovered {
+            limit = view.convert(CGPoint(x: 0, y: pill(for: currentDock()).minY), to: nil).y
+        } else {
+            limit = nil
+        }
+        scene.toastPlacement.limit = limit
     }
 
     private func layoutCompactControls(_ geometry: Geometry) {

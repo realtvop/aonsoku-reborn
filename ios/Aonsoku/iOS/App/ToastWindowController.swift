@@ -1,23 +1,58 @@
 import AonsokuKit
+import ObjectiveC
 import UIKit
 
-/// The app's toasts: a glass capsule under the status bar, in a window of
-/// its own above sheets and Now Playing. The window shows only while a toast
-/// is up, so it never affects the status bar or rotation the rest of the
-/// time, and lets every touch through.
+/// Where a scene's toasts rest: 12 points above the collapsed player (the
+/// mini player, the iPad bar or the mini player above the tab bar before
+/// iOS 26), or above the open player's progress bar. The player container
+/// keeps it current as the bar moves, minimizes and rotates.
+@MainActor
+final class ToastPlacement {
+    /// The window y a toast's bottom edge stays 12 points above; nil puts
+    /// toasts above the bottom safe area and the tab bar.
+    var limit: CGFloat? {
+        didSet { if limit != oldValue { onChange?() } }
+    }
+
+    fileprivate var onChange: (() -> Void)?
+}
+
+private nonisolated(unsafe) var toastPlacementKey: UInt8 = 0
+
+extension UIWindowScene {
+    /// The scene's toast placement, shared by its player and toast window.
+    @MainActor var toastPlacement: ToastPlacement {
+        if let placement = objc_getAssociatedObject(self, &toastPlacementKey) as? ToastPlacement {
+            return placement
+        }
+        let placement = ToastPlacement()
+        objc_setAssociatedObject(self, &toastPlacementKey, placement, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return placement
+    }
+}
+
+/// The app's toasts: a glass capsule centered above the player at the
+/// bottom, in a window of its own above sheets and Now Playing. The window
+/// shows only while a toast is up, so it never affects the status bar or
+/// rotation the rest of the time, and lets every touch through.
 @MainActor
 final class ToastWindowController {
     private let context: AppContext
     private let window: PassthroughWindow
-    private let container = UIViewController()
-    private var shown: (id: UUID, view: ToastCapsuleView)?
+    private let container = ToastContainerController()
+    private let placement: ToastPlacement
+    private var shown: (id: UUID, view: ToastCapsuleView, bottom: NSLayoutConstraint)?
     private var hideTask: Task<Void, Never>?
     private var token: ObservationToken?
 
     private static let spring = (duration: 0.4, bounce: 0.25)
+    private static let gap: CGFloat = 12
+    /// The tab bar's height when no player marks the bottom.
+    private static let tabBarHeight: CGFloat = 49
 
     init(scene: UIWindowScene, context: AppContext) {
         self.context = context
+        placement = scene.toastPlacement
         window = PassthroughWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         window.backgroundColor = .clear
@@ -26,6 +61,8 @@ final class ToastWindowController {
         window.isUserInteractionEnabled = false
         window.isHidden = true
         ThemeRuntime.shared.apply(to: window)
+        placement.onChange = { [weak self] in self?.followPlacement() }
+        container.onLayout = { [weak self] in self?.followPlacement() }
         token = observe { [weak self] in self?.follow() }
     }
 
@@ -50,8 +87,8 @@ final class ToastWindowController {
         }
         window.isHidden = false
         let view = ToastCapsuleView(toast: toast, text: text)
-        shown = (toast.id, view)
-        insert(view)
+        let bottom = insert(view)
+        shown = (toast.id, view, bottom)
         switch toast.style {
         case .success: context.haptic(.success)
         case .error: context.haptic(.error)
@@ -67,34 +104,69 @@ final class ToastWindowController {
         }
     }
 
-    private func insert(_ view: ToastCapsuleView) {
+    /// The y of the toast's bottom edge in the toast window.
+    private func bottomEdge() -> CGFloat {
+        let root = container.view!
+        if let limit = placement.limit {
+            return limit - Self.gap
+        }
+        let isCompact = root.traitCollection.horizontalSizeClass != .regular
+        return root.bounds.maxY - root.safeAreaInsets.bottom - (isCompact ? Self.tabBarHeight : 0) - Self.gap
+    }
+
+    private func insert(_ view: ToastCapsuleView) -> NSLayoutConstraint {
         let root = container.view!
         view.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(view)
         let maxWidth = view.widthAnchor.constraint(lessThanOrEqualToConstant: 520)
         let fill = view.widthAnchor.constraint(equalTo: root.widthAnchor)
         fill.priority = .defaultHigh
+        let bottom = view.bottomAnchor.constraint(equalTo: root.topAnchor, constant: bottomEdge())
         NSLayoutConstraint.activate([
-            view.topAnchor.constraint(equalTo: root.safeAreaLayoutGuide.topAnchor, constant: 8),
+            bottom,
             view.centerXAnchor.constraint(equalTo: root.centerXAnchor),
             maxWidth, fill,
         ])
         root.layoutIfNeeded()
-        // Moves in from above the top edge as it fades in.
-        view.transform = CGAffineTransform(translationX: 0, y: -view.frame.maxY)
+        // Moves in from below the bottom edge as it fades in.
         view.alpha = 0
+        if !UIAccessibility.isReduceMotionEnabled {
+            view.transform = CGAffineTransform(translationX: 0, y: root.bounds.maxY - view.frame.minY)
+        }
         animate {
             view.transform = .identity
             view.alpha = 1
         }
+        return bottom
     }
 
     private func remove(_ view: ToastCapsuleView) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
         animate {
             view.alpha = 0
-            view.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
+            // Leaves downward, toward the player it came from.
+            if !reduceMotion {
+                view.transform = CGAffineTransform(translationX: 0, y: view.bounds.height + Self.gap)
+            }
         } completion: {
             view.removeFromSuperview()
+        }
+    }
+
+    /// Follows the player: small steps (the bar minimizing, a sidebar
+    /// pushing it) at once, a jump (the player opening) with the toast's
+    /// spring.
+    private func followPlacement() {
+        guard let shown else { return }
+        let edge = bottomEdge()
+        let distance = abs(shown.bottom.constant - edge)
+        guard distance > 0.5 else { return }
+        shown.bottom.constant = edge
+        let root = container.view!
+        if distance > 24, !UIAccessibility.isReduceMotionEnabled {
+            animate { root.layoutIfNeeded() }
+        } else {
+            root.layoutIfNeeded()
         }
     }
 
@@ -113,6 +185,17 @@ final class ToastWindowController {
                 completion?()
             }
         }
+    }
+}
+
+/// The toast window's root, which reports its layout so a toast keeps its
+/// place across rotation.
+private final class ToastContainerController: UIViewController {
+    var onLayout: (() -> Void)?
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        onLayout?()
     }
 }
 
