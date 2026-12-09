@@ -130,6 +130,7 @@ export const CompanionDiscoveryResult = Schema.Struct({
   qualityHint: NullStr,
   supportsInstantPreview: Bool,
   recommendedWorkflowId: NullStr,
+  downloadWorkflowIds: optional(list(Str)),
   inLibrary: Bool,
 });
 export type CompanionDiscoveryResult = typeof CompanionDiscoveryResult.Type;

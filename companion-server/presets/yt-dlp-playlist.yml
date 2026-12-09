@@ -2,6 +2,7 @@ id: yt-dlp-playlist
 name: Download a playlist with yt-dlp
 description: Fetch every entry of a playlist or album URL, tidy the tags and stage the tracks for review.
 version: 1
+discovery_types: [album, playlist]
 
 inputs:
   url:

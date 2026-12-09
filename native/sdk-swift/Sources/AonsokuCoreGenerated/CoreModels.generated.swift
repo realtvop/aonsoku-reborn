@@ -1626,6 +1626,7 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let album: String?
     public let artist: String?
     public let artworkUrl: String?
+    public let downloadWorkflowIds: [String]?
     public let durationSec: Double?
     public let externalId: String
     public let inLibrary: Bool
@@ -1638,10 +1639,11 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let title: String
     public let type: CompanionDiscoveryType
 
-    public init(album: String?, artist: String?, artworkUrl: String?, durationSec: Double?, externalId: String, inLibrary: Bool, previewPath: String?, provider: String, qualityHint: String?, recommendedWorkflowId: String?, sourceUrl: String?, supportsInstantPreview: Bool, title: String, type: CompanionDiscoveryType) {
+    public init(album: String?, artist: String?, artworkUrl: String?, downloadWorkflowIds: [String]? = nil, durationSec: Double?, externalId: String, inLibrary: Bool, previewPath: String?, provider: String, qualityHint: String?, recommendedWorkflowId: String?, sourceUrl: String?, supportsInstantPreview: Bool, title: String, type: CompanionDiscoveryType) {
         self.album = album
         self.artist = artist
         self.artworkUrl = artworkUrl
+        self.downloadWorkflowIds = downloadWorkflowIds
         self.durationSec = durationSec
         self.externalId = externalId
         self.inLibrary = inLibrary
@@ -1659,17 +1661,18 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
         case field0 = "album"
         case field1 = "artist"
         case field2 = "artworkUrl"
-        case field3 = "durationSec"
-        case field4 = "externalId"
-        case field5 = "inLibrary"
-        case field6 = "previewPath"
-        case field7 = "provider"
-        case field8 = "qualityHint"
-        case field9 = "recommendedWorkflowId"
-        case field10 = "sourceUrl"
-        case field11 = "supportsInstantPreview"
-        case field12 = "title"
-        case field13 = "type"
+        case field3 = "downloadWorkflowIds"
+        case field4 = "durationSec"
+        case field5 = "externalId"
+        case field6 = "inLibrary"
+        case field7 = "previewPath"
+        case field8 = "provider"
+        case field9 = "qualityHint"
+        case field10 = "recommendedWorkflowId"
+        case field11 = "sourceUrl"
+        case field12 = "supportsInstantPreview"
+        case field13 = "title"
+        case field14 = "type"
     }
 
     public init(from decoder: Decoder) throws {
@@ -1677,17 +1680,18 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
         self.album = try container.decode(String?.self, forKey: .field0)
         self.artist = try container.decode(String?.self, forKey: .field1)
         self.artworkUrl = try container.decode(String?.self, forKey: .field2)
-        self.durationSec = try container.decode(Double?.self, forKey: .field3)
-        self.externalId = try container.decode(String.self, forKey: .field4)
-        self.inLibrary = try container.decode(Bool.self, forKey: .field5)
-        self.previewPath = try container.decode(String?.self, forKey: .field6)
-        self.provider = try container.decode(String.self, forKey: .field7)
-        self.qualityHint = try container.decode(String?.self, forKey: .field8)
-        self.recommendedWorkflowId = try container.decode(String?.self, forKey: .field9)
-        self.sourceUrl = try container.decode(String?.self, forKey: .field10)
-        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field11)
-        self.title = try container.decode(String.self, forKey: .field12)
-        self.type = try container.decode(CompanionDiscoveryType.self, forKey: .field13)
+        self.downloadWorkflowIds = try container.decodeIfPresent([String].self, forKey: .field3)
+        self.durationSec = try container.decode(Double?.self, forKey: .field4)
+        self.externalId = try container.decode(String.self, forKey: .field5)
+        self.inLibrary = try container.decode(Bool.self, forKey: .field6)
+        self.previewPath = try container.decode(String?.self, forKey: .field7)
+        self.provider = try container.decode(String.self, forKey: .field8)
+        self.qualityHint = try container.decode(String?.self, forKey: .field9)
+        self.recommendedWorkflowId = try container.decode(String?.self, forKey: .field10)
+        self.sourceUrl = try container.decode(String?.self, forKey: .field11)
+        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field12)
+        self.title = try container.decode(String.self, forKey: .field13)
+        self.type = try container.decode(CompanionDiscoveryType.self, forKey: .field14)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1695,17 +1699,18 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
         try container.encode(self.album, forKey: .field0)
         try container.encode(self.artist, forKey: .field1)
         try container.encode(self.artworkUrl, forKey: .field2)
-        try container.encode(self.durationSec, forKey: .field3)
-        try container.encode(self.externalId, forKey: .field4)
-        try container.encode(self.inLibrary, forKey: .field5)
-        try container.encode(self.previewPath, forKey: .field6)
-        try container.encode(self.provider, forKey: .field7)
-        try container.encode(self.qualityHint, forKey: .field8)
-        try container.encode(self.recommendedWorkflowId, forKey: .field9)
-        try container.encode(self.sourceUrl, forKey: .field10)
-        try container.encode(self.supportsInstantPreview, forKey: .field11)
-        try container.encode(self.title, forKey: .field12)
-        try container.encode(self.type, forKey: .field13)
+        try container.encodeIfPresent(self.downloadWorkflowIds, forKey: .field3)
+        try container.encode(self.durationSec, forKey: .field4)
+        try container.encode(self.externalId, forKey: .field5)
+        try container.encode(self.inLibrary, forKey: .field6)
+        try container.encode(self.previewPath, forKey: .field7)
+        try container.encode(self.provider, forKey: .field8)
+        try container.encode(self.qualityHint, forKey: .field9)
+        try container.encode(self.recommendedWorkflowId, forKey: .field10)
+        try container.encode(self.sourceUrl, forKey: .field11)
+        try container.encode(self.supportsInstantPreview, forKey: .field12)
+        try container.encode(self.title, forKey: .field13)
+        try container.encode(self.type, forKey: .field14)
     }
 }
 

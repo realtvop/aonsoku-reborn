@@ -128,12 +128,10 @@ struct CompanionDiscoverView: View {
                             CompanionResultRow(
                                 result: result, providerName: providerName(result.provider),
                                 previews: previews,
-                                canDownload: companion.capabilities?.modules.workflow.enabled == true
+                                canDownload: companion.capabilities?.modules.workflow.enabled == true &&
+                                    (result.downloadWorkflowIds.map { !$0.isEmpty } ?? (result.sourceUrl != nil))
                             ) {
-                                download = CompanionTriggerRequest(
-                                    workflowId: result.recommendedWorkflowId,
-                                    inputs: result.sourceUrl.map { ["url": $0] } ?? [:]
-                                )
+                                download = CompanionTriggerRequest(discoveryResult: result)
                             }
                         }
                     }
@@ -324,7 +322,7 @@ private struct CompanionResultRow: View {
                 if let song = result.previewSong {
                     CompanionPreviewButton(song: song, list: previews)
                 }
-                if canDownload, result.sourceUrl != nil {
+                if canDownload {
                     Button(action: download) {
                         Image(systemName: "arrow.down.circle")
                             .font(.title3)
@@ -337,7 +335,7 @@ private struct CompanionResultRow: View {
             }
             .padding(.vertical, 2)
             .contextMenu {
-                if canDownload, result.sourceUrl != nil {
+                if canDownload {
                     Button(t("companion.discover.download"), systemImage: "arrow.down.circle", action: download)
                 }
                 if let link = result.sourceUrl.flatMap(URL.init(string:)) {

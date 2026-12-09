@@ -3,11 +3,12 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// What to start: a workflow to preselect and inputs to fill in.
+private let selectedProviderAction = "provider/${{ inputs.provider }}"
+
+/// A manual run, or a download scoped to a discovery result.
 struct CompanionTriggerRequest: Identifiable {
     let id = UUID()
-    var workflowId: String?
-    var inputs: [String: String] = [:]
+    var discoveryResult: CompanionDiscoveryResult?
 }
 
 /// Starts a workflow, with a form built from its inputs. On success it
@@ -53,17 +54,17 @@ struct CompanionTriggerSheet: View {
             }
             .interactiveDismissDisabled(isStarting)
             .task {
-                if companion.workflows.value == nil { await companion.loadWorkflows() }
+                await companion.loadWorkflows()
                 choose()
             }
-            .appOnChange(of: companion.workflows.value?.workflows.map(\.id) ?? []) { choose() }
+            .appOnChange(of: availableWorkflows.map(\.id)) { choose() }
             .appOnChange(of: selected) { fill() }
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        let list = companion.workflows.value?.workflows ?? []
+        let list = availableWorkflows
         if list.isEmpty {
             Group {
                 if let failure = companion.workflows.failure {
@@ -71,7 +72,10 @@ struct CompanionTriggerSheet: View {
                 } else if companion.workflows.value == nil {
                     LoadingStateView()
                 } else {
-                    EmptyStateView(title: t("companion.trigger.noWorkflows"), systemImage: "flowchart")
+                    EmptyStateView(
+                        title: t(request.discoveryResult == nil ? "companion.trigger.noWorkflows" : "companion.trigger.noMatchingWorkflows"),
+                        systemImage: "flowchart"
+                    )
                 }
             }
             .frame(minWidth: 320, minHeight: 240)
@@ -120,6 +124,7 @@ struct CompanionTriggerSheet: View {
                     if !input.required { Text(verbatim: "—").tag("") }
                     ForEach(input.options, id: \.self) { Text($0).tag($0) }
                 }
+                .disabled(sourceLocked && input.key == "provider")
             case .number, .string:
                 LabeledContent(label) {
                     TextField(label, text: bindingText(input.key), prompt: Text(input.rpcDescription ?? ""))
@@ -138,8 +143,33 @@ struct CompanionTriggerSheet: View {
         }
     }
 
+    private var availableWorkflows: [CompanionWorkflow] {
+        let all = companion.workflows.value?.workflows ?? []
+        guard let result = request.discoveryResult else { return all }
+        let available = all.filter { workflow in
+            guard workflow.available else { return false }
+            if workflow.steps.contains(where: { $0.uses == selectedProviderAction }) {
+                return workflow.inputs.first { $0.key == "provider" }?.options.contains(result.provider) == true
+            }
+            return true
+        }
+        if let ids = result.downloadWorkflowIds {
+            return ids.compactMap { id in available.first { $0.id == id } }
+        }
+        return available.filter { workflow in
+            workflow.steps.contains { $0.uses == "provider/\(result.provider)" } ||
+                (workflow.id == result.recommendedWorkflowId &&
+                    !workflow.steps.contains { $0.uses?.hasPrefix("provider/") == true })
+        }
+    }
+
     private var workflow: CompanionWorkflow? {
-        companion.workflows.value?.workflows.first { $0.id == selected }
+        availableWorkflows.first { $0.id == selected }
+    }
+
+    private var sourceLocked: Bool {
+        request.discoveryResult != nil &&
+            workflow?.steps.contains { $0.uses == selectedProviderAction } == true
     }
 
     private func bindingText(_ key: String) -> Binding<String> {
@@ -152,11 +182,12 @@ struct CompanionTriggerSheet: View {
 
     /// The workflow the request names, else the first available one.
     private func choose() {
-        let list = companion.workflows.value?.workflows ?? []
-        guard !list.isEmpty, !list.contains(where: { $0.id == selected }) else { return }
-        selected = list.first { $0.id == request.workflowId }?.id
+        let list = availableWorkflows
+        guard !list.contains(where: { $0.id == selected }) else { return }
+        selected = list.first { $0.id == request.discoveryResult?.recommendedWorkflowId }?.id
             ?? list.first(where: \.available)?.id
-            ?? list[0].id
+            ?? list.first?.id
+            ?? ""
         fill()
     }
 
@@ -166,12 +197,19 @@ struct CompanionTriggerSheet: View {
         text = [:]
         flags = [:]
         problems = [:]
+        var preset: [String: String] = [:]
+        if let result = request.discoveryResult {
+            preset["url"] = result.sourceUrl
+            preset["external_id"] = result.externalId
+            preset["media_type"] = result.type.rawValue
+            if sourceLocked { preset["provider"] = result.provider }
+        }
         for input in workflow.inputs {
             let fallback = CompanionJSON.value(input.defaultJson)
             if input.type == .boolean {
-                flags[input.key] = request.inputs[input.key].map { $0 == "true" } ?? (fallback as? Bool ?? false)
-            } else if let preset = request.inputs[input.key] {
-                text[input.key] = preset
+                flags[input.key] = fallback as? Bool ?? false
+            } else if let value = preset[input.key] {
+                text[input.key] = value
             } else if let fallback, !(fallback is NSNull) {
                 text[input.key] = (fallback as? NSNumber).map { $0.stringValue } ?? "\(fallback)"
             }
@@ -194,6 +232,10 @@ struct CompanionTriggerSheet: View {
             }
             if let pattern = input.pattern, let regex = try? NSRegularExpression(pattern: pattern),
                regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) == nil {
+                found[input.key] = t("companion.trigger.invalid")
+                continue
+            }
+            if input.type == .select, !input.options.contains(value) {
                 found[input.key] = t("companion.trigger.invalid")
                 continue
             }

@@ -22,7 +22,11 @@ import {
   type WorkflowProblem,
   workflowYaml,
 } from "../workflow/schema";
-import type { RunStatus, WorkflowDefinition } from "../workflow/types";
+import {
+  type RunStatus,
+  SELECTED_PROVIDER,
+  type WorkflowDefinition,
+} from "../workflow/types";
 
 const log = logger("admin");
 
@@ -70,6 +74,7 @@ const WORKFLOW_KEYS = new Set([
   "requires",
   "concurrency",
   "steps",
+  "discovery_types",
 ]);
 const STEP_KEYS = new Set([
   "id",
@@ -88,6 +93,7 @@ const INPUT_KEYS = new Set([
   "required",
   "pattern",
   "options",
+  "options_from",
   "default",
 ]);
 
@@ -214,7 +220,7 @@ export class WorkflowEditor {
         );
       }
       const [kind, name] = (step.uses ?? "").split("/", 2);
-      if (kind === "provider") {
+      if (kind === "provider" && step.uses !== SELECTED_PROVIDER) {
         if (!providers.has(name)) {
           out.push(
             `Step ${step.id} uses provider/${name}, which is not installed or is turned off`,

@@ -1,3 +1,7 @@
+import type { SearchType } from "../providers/types";
+
+export const SELECTED_PROVIDER = `provider/\${{ inputs.provider }}`;
+
 export type RunStatus =
   | "queued"
   | "waiting_service"
@@ -55,6 +59,7 @@ export interface InputSpec {
   required: boolean;
   pattern?: string;
   options?: string[];
+  optionsFrom?: "download_providers";
   default?: string | number | boolean;
 }
 
@@ -78,6 +83,7 @@ export interface WorkflowDefinition {
   requires: { services: string[] };
   concurrency: { group: string; maxParallel: number } | null;
   steps: StepSpec[];
+  discoveryTypes?: SearchType[];
   source: "preset" | "custom";
 }
 

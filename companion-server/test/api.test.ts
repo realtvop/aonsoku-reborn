@@ -109,6 +109,7 @@ describe("discovery", () => {
       provider: "fake",
       externalId: "one",
       recommendedWorkflowId: "fake-download",
+      downloadWorkflowIds: ["fake-download", "provider-download"],
     });
     const failing = body.providerErrors
       .map((e: { provider: string }) => e.provider)
@@ -149,6 +150,37 @@ describe("workflow runs", () => {
     expect(((await response.json()) as Json).error.details.inputs.title).toBe(
       "required",
     );
+  });
+
+  test("runs the generic download with a registered provider and a source ID", async () => {
+    const list = (await (
+      await call("/v1/workflows", { headers: auth })
+    ).json()) as Json;
+    const generic = list.workflows.find(
+      (workflow: { id: string }) => workflow.id === "provider-download",
+    );
+    expect(generic.inputs.provider.options).toEqual(["fake", "yt-dlp"]);
+
+    const rejected = await call(
+      "/v1/workflows/provider-download/runs",
+      json({ inputs: { provider: "missing", external_id: "source-id" } }),
+    );
+    expect(rejected.status).toBe(400);
+
+    const created = await call(
+      "/v1/workflows/provider-download/runs",
+      json({ inputs: { provider: "fake", external_id: "source-id" } }),
+    );
+    expect(created.status).toBe(202);
+    const run = await waitFor(((await created.json()) as Json).id, [
+      "awaiting_review",
+      "failed",
+    ]);
+    expect(run.status).toBe("awaiting_review");
+    expect(run.artifacts[0].source).toMatchObject({
+      provider: "fake",
+      externalId: "source-id",
+    });
   });
 
   test("stages, previews, edits and commits an artifact", async () => {

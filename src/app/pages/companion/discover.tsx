@@ -49,10 +49,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<DiscoveryType>("track");
   const [providers, setProviders] = useState<string[]>([]);
-  const [download, setDownload] = useState<{
-    workflowId: string | null;
-    inputs: Record<string, string>;
-  } | null>(null);
+  const [download, setDownload] = useState<DiscoveryResult | null>(null);
   const searchable = capabilities.providers.filter((p) => p.supportsSearch);
   const params = useMemo(
     () => ({ query, providers, type }),
@@ -201,13 +198,13 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
                 capabilities.providers.find((p) => p.id === result.provider)
                   ?.name ?? result.provider
               }
-              canDownload={capabilities.modules.workflow.enabled}
-              onDownload={() =>
-                setDownload({
-                  workflowId: result.recommendedWorkflowId,
-                  inputs: result.sourceUrl ? { url: result.sourceUrl } : {},
-                })
+              canDownload={
+                capabilities.modules.workflow.enabled &&
+                (result.downloadWorkflowIds
+                  ? result.downloadWorkflowIds.length > 0
+                  : Boolean(result.sourceUrl))
               }
+              onDownload={() => setDownload(result)}
             />
           ))}
         </ul>
@@ -216,8 +213,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
       <RunTriggerDialog
         open={download !== null}
         onOpenChange={(open) => !open && setDownload(null)}
-        workflowId={download?.workflowId}
-        presetInputs={download?.inputs}
+        discoveryResult={download}
       />
     </div>
   );

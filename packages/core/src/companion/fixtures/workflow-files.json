@@ -1,6 +1,17 @@
 {
   "files": [
     {
+      "file": "provider-download.yml",
+      "source": "preset",
+      "id": "provider-download",
+      "name": "Download from music source",
+      "description": "Download with the selected plugin and stage the audio for review.",
+      "active": true,
+      "replacesPreset": false,
+      "error": null,
+      "warnings": []
+    },
+    {
       "file": "yt-dlp-playlist.yml",
       "source": "preset",
       "id": "yt-dlp-playlist",

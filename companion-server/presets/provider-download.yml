@@ -1,0 +1,32 @@
+id: provider-download
+name: Download from music source
+description: Download with the selected plugin and stage the audio for review.
+version: 1
+
+inputs:
+  provider:
+    type: select
+    label: Music source
+    required: true
+    options_from: download_providers
+  url:
+    type: string
+    label: Source URL
+  external_id:
+    type: string
+    label: Source item ID
+  media_type:
+    type: select
+    label: Source item type
+    options: [track, album, playlist]
+    default: track
+
+steps:
+  - id: fetch
+    name: Download audio
+    uses: 'provider/${{ inputs.provider }}'
+    with:
+      url: "${{ inputs.url }}"
+      externalId: "${{ inputs.external_id }}"
+      type: "${{ inputs.media_type }}"
+      playlist: "${{ inputs.media_type != 'track' }}"

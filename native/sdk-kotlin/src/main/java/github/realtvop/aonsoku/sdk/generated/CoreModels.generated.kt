@@ -686,6 +686,8 @@ data class CompanionDiscoveryResult(
     val artist: kotlin.String?,
     @SerialName("artworkUrl")
     val artworkUrl: kotlin.String?,
+    @SerialName("downloadWorkflowIds")
+    val downloadWorkflowIds: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("durationSec")
     val durationSec: kotlin.Double?,
     @SerialName("externalId")

@@ -67,7 +67,8 @@ async function handle(
           files: [
             {
               path: file,
-              externalId: "one",
+              externalId:
+                typeof p.externalId === "string" ? p.externalId : "one",
               metadata: {
                 title: String(p.title ?? "Song"),
                 artist: "Tester",

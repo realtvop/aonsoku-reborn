@@ -2,6 +2,7 @@ id: yt-dlp-standard
 name: Download with yt-dlp
 description: Fetch the best audio for one track, tidy its tags, look up lyrics and stage it for review.
 version: 1
+discovery_types: [track]
 
 inputs:
   url:

@@ -86,7 +86,6 @@ export function useWorkflows(enabled = true) {
     queryFn: ({ signal }) =>
       companionFetch(companionApi.workflows(), { signal }),
     enabled: Boolean(url) && enabled,
-    staleTime: 60_000,
   });
 }
 
@@ -322,6 +321,8 @@ export function useCompanionAdminMutations() {
     invalidate("admin-plugins");
     invalidate("admin-plugin-versions");
     invalidate("capabilities");
+    invalidate("workflows");
+    invalidate("search");
   };
 
   const saveSettings = useMutation({
@@ -580,6 +581,7 @@ export function useCompanionWorkflowMutations() {
   const changed = async () => {
     // The Discover tab's list of workflows to run changes too.
     queryClient.invalidateQueries({ queryKey: [...base, "workflows"] });
+    queryClient.invalidateQueries({ queryKey: [...base, "search"] });
     await queryClient.invalidateQueries({ queryKey: listKey });
   };
 

@@ -1,8 +1,14 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { errorMessage, invalidInput } from "../http/errors";
+import type { SearchType } from "../providers/types";
 import { hasExpression, validateTemplates } from "./expr";
-import type { InputSpec, StepSpec, WorkflowDefinition } from "./types";
+import {
+  type InputSpec,
+  SELECTED_PROVIDER,
+  type StepSpec,
+  type WorkflowDefinition,
+} from "./types";
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
@@ -75,7 +81,22 @@ function parseInput(source: string, name: string, raw: unknown): InputSpec {
     }
     spec.pattern = value.pattern;
   }
-  if (type === "select") {
+  if (value.options_from !== undefined) {
+    if (
+      name !== "provider" ||
+      type !== "select" ||
+      !spec.required ||
+      value.options_from !== "download_providers" ||
+      value.options !== undefined
+    ) {
+      fail(
+        source,
+        "options_from requires a required provider select without static options",
+        at,
+      );
+    }
+    spec.optionsFrom = "download_providers";
+  } else if (type === "select") {
     if (!Array.isArray(value.options) || value.options.length === 0) {
       fail(source, `select input ${name} needs options`, at);
     }
@@ -105,7 +126,7 @@ function parseStep(source: string, raw: unknown, index: number): StepSpec {
   if ((uses === undefined) === (run === undefined)) {
     fail(source, `step ${id} needs exactly one of uses or run`, at);
   }
-  if (uses !== undefined) {
+  if (uses !== undefined && uses !== SELECTED_PROVIDER) {
     const [kind, name] = uses.split("/", 2);
     if (kind === "builtin") {
       if (!BUILTIN_ACTIONS.includes(name as BuiltinAction)) {
@@ -180,6 +201,27 @@ export function parseWorkflow(
       fail(source, `duplicate step id ${step.id}`, { step: step.id });
     }
     stepIds.add(step.id);
+    if (step.uses === SELECTED_PROVIDER && !inputs.provider?.optionsFrom) {
+      fail(
+        source,
+        `step ${step.id} needs a provider input with options_from: download_providers`,
+        {
+          step: step.id,
+        },
+      );
+    }
+  }
+  const discoveryTypes = value.discovery_types;
+  if (
+    discoveryTypes !== undefined &&
+    (!Array.isArray(discoveryTypes) ||
+      discoveryTypes.some(
+        (type) => type !== "track" && type !== "album" && type !== "playlist",
+      ))
+  ) {
+    fail(source, "discovery_types must be a list of track, album or playlist", {
+      key: "discovery_types",
+    });
   }
   const requires = record(value.requires);
   const services = Array.isArray(requires.services)
@@ -201,6 +243,7 @@ export function parseWorkflow(
           }
         : null,
     steps,
+    discoveryTypes: discoveryTypes as SearchType[] | undefined,
     source: origin,
   };
 }

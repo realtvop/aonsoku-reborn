@@ -5,6 +5,7 @@ import { ApiError, conflict, errorMessage } from "../http/errors";
 import { logger } from "../log";
 import type { TagService } from "../media/tags";
 import type { ProviderRegistry } from "../providers/registry";
+import type { SearchItem } from "../providers/types";
 import type { ServicePool } from "../services/pool";
 import { exists } from "../util/fs";
 import { nowIso, sortableId } from "../util/ids";
@@ -23,7 +24,7 @@ import type {
   WorkflowRun,
   WorkflowSummary,
 } from "./types";
-import { ACTIVE_RUN_STATUSES } from "./types";
+import { ACTIVE_RUN_STATUSES, SELECTED_PROVIDER } from "./types";
 
 const log = logger("runs");
 const workflowLog = logger("workflows");
@@ -179,7 +180,8 @@ export class RunManager {
   }
 
   listWorkflows(): WorkflowSummary[] {
-    return [...this.#workflows.values()].map((workflow) => {
+    return [...this.#workflows.values()].map((definition) => {
+      const workflow = this.#withProviderOptions(definition);
       const reason = this.#unavailableReason(workflow);
       return {
         id: workflow.id,
@@ -201,6 +203,103 @@ export class RunManager {
     });
   }
 
+  #withProviderOptions(workflow: WorkflowDefinition): WorkflowDefinition {
+    const spec = workflow.inputs.provider;
+    if (!spec?.optionsFrom) return workflow;
+    const options = this.providers
+      .list()
+      .filter(
+        (provider) =>
+          provider.supportsDownload &&
+          provider.requiresServices.every((id) => this.services.has(id)),
+      )
+      .map((provider) => provider.id)
+      .sort();
+    const { optionsFrom: _, ...input } = spec;
+    return {
+      ...workflow,
+      inputs: {
+        ...workflow.inputs,
+        provider: {
+          ...input,
+          options,
+          default:
+            typeof input.default === "string" && options.includes(input.default)
+              ? input.default
+              : options.length === 1
+                ? options[0]
+                : undefined,
+        },
+      },
+    };
+  }
+
+  /** Match search results before the user chooses a workflow. */
+  discoveryWorkflows(
+    provider: string,
+    recommended: string | null,
+  ): (item: SearchItem) => string[] {
+    const matches = [...this.#workflows.values()]
+      .map((workflow) => this.#withProviderOptions(workflow))
+      .filter((workflow) => {
+        if (this.#unavailableReason(workflow)) return false;
+        const steps = workflow.steps.filter((step) =>
+          step.uses?.startsWith("provider/"),
+        );
+        return (
+          (steps.length === 0 && workflow.id === recommended) ||
+          steps.some(
+            (step) =>
+              step.uses === `provider/${provider}` ||
+              (step.uses === SELECTED_PROVIDER &&
+                workflow.inputs.provider.options?.includes(provider)),
+          )
+        );
+      })
+      .sort(
+        (a, b) =>
+          Number(b.id === recommended) - Number(a.id === recommended) ||
+          Number(a.steps.some((step) => step.uses === SELECTED_PROVIDER)) -
+            Number(b.steps.some((step) => step.uses === SELECTED_PROVIDER)),
+      );
+    return (item) =>
+      matches
+        .filter((workflow) => {
+          const url = workflow.inputs.url;
+          return (
+            (!workflow.discoveryTypes ||
+              workflow.discoveryTypes.includes(item.type)) &&
+            (!url?.required || Boolean(item.sourceUrl || url.default)) &&
+            (!url?.pattern ||
+              !item.sourceUrl ||
+              new RegExp(url.pattern).test(item.sourceUrl))
+          );
+        })
+        .map((workflow) => workflow.id);
+  }
+
+  #bindProvider(
+    workflow: WorkflowDefinition,
+    inputs: Record<string, unknown>,
+  ): WorkflowDefinition {
+    if (!workflow.steps.some((step) => step.uses === SELECTED_PROVIDER))
+      return workflow;
+    const provider = this.providers.get(String(inputs.provider));
+    const services = [
+      ...workflow.requires.services,
+      ...provider.info().requiresServices,
+    ];
+    return {
+      ...workflow,
+      requires: { services },
+      steps: workflow.steps.map((step) =>
+        step.uses === SELECTED_PROVIDER
+          ? { ...step, uses: `provider/${provider.id}` }
+          : step,
+      ),
+    };
+  }
+
   #unavailableReason(workflow: WorkflowDefinition): string | null {
     if (
       !this.config.workflows.allowShellSteps &&
@@ -209,6 +308,11 @@ export class RunManager {
       return "Shell steps are disabled (workflows.allow_shell_steps)";
     }
     for (const step of workflow.steps) {
+      if (step.uses === SELECTED_PROVIDER) {
+        if (!workflow.inputs.provider.options?.length)
+          return "No download providers are available";
+        continue;
+      }
       const [kind, name] = (step.uses ?? "").split("/", 2);
       if (kind === "provider" && !this.providers.has(name)) {
         return `Provider ${name} is not installed`;
@@ -238,7 +342,7 @@ export class RunManager {
         "The server is shutting down; try again in a moment",
       );
     }
-    const workflow = this.workflow(workflowId);
+    const workflow = this.#withProviderOptions(this.workflow(workflowId));
     const reason = this.#unavailableReason(workflow);
     if (reason) {
       const shell = reason.startsWith("Shell");
@@ -249,6 +353,7 @@ export class RunManager {
       );
     }
     const inputs = resolveInputs(workflow, given);
+    const boundWorkflow = this.#bindProvider(workflow, inputs);
     const id = sortableId("run");
     this.store.createRun({
       id,
@@ -257,7 +362,7 @@ export class RunManager {
       inputs,
       steps: workflow.steps.map((step) => ({ id: step.id, name: step.name })),
     });
-    this.#queued.set(id, workflow);
+    this.#queued.set(id, boundWorkflow);
     log.info(`queued ${id} (${workflow.id})`);
     this.#schedule();
     return this.get(id);
@@ -336,7 +441,23 @@ export class RunManager {
     }
     // A retry runs the workflow as it is now: resumed from the first step
     // that did not succeed while its steps are the same, otherwise anew.
-    const workflow = this.workflow(row.workflow_id);
+    const definition = this.workflow(row.workflow_id);
+    let workflow = definition;
+    if (definition.steps.some((step) => step.uses === SELECTED_PROVIDER)) {
+      const saved = JSON.parse(row.inputs) as Record<string, unknown>;
+      const spec = this.#withProviderOptions(definition).inputs.provider;
+      if (
+        typeof saved.provider !== "string" ||
+        !spec.options?.includes(saved.provider)
+      ) {
+        throw new ApiError(
+          409,
+          "PROVIDER_UNAVAILABLE",
+          "The run's download provider is unavailable",
+        );
+      }
+      workflow = this.#bindProvider(definition, saved);
+    }
     const workspaceKept = await exists(runDir(this.config, runId));
     const steps = this.store.steps(runId);
     const sameSteps =
@@ -464,7 +585,7 @@ export class RunManager {
       if (workflow.requires.services.length > 0) {
         this.store.setRunStatus(runId, "waiting_service");
         releaseServices = await this.services.acquireAll(
-          workflow.requires.services,
+          [...new Set(workflow.requires.services)].sort(),
           signal,
         );
       }

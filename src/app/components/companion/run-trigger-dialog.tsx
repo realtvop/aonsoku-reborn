@@ -24,11 +24,16 @@ import {
 import { Switch } from "@/app/components/ui/switch";
 import { CompanionError } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
-import type { WorkflowInputSpec, WorkflowSummary } from "@/companion/types";
+import type {
+  DiscoveryResult,
+  WorkflowInputSpec,
+  WorkflowSummary,
+} from "@/companion/types";
 import { useCompanionMutations, useWorkflows } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 
 type Values = Record<string, string | boolean>;
+const SELECTED_PROVIDER = `provider/\${{ inputs.provider }}`;
 
 function defaults(workflow: WorkflowSummary | undefined, preset: Values) {
   const values: Values = {};
@@ -55,30 +60,54 @@ function localProblem(spec: WorkflowInputSpec, value: string | boolean) {
   if (spec.type === "number" && !Number.isFinite(Number(text))) {
     return "companion.trigger.invalid";
   }
+  if (spec.type === "select" && !spec.options?.includes(text)) {
+    return "companion.trigger.invalid";
+  }
   return null;
 }
 
 interface RunTriggerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Preselects a workflow (e.g. a provider's recommended one). */
-  workflowId?: string | null;
-  /** Prefills inputs (e.g. `{ url }` from a search result). */
-  presetInputs?: Values;
+  discoveryResult?: DiscoveryResult | null;
 }
 
 /** Builds the trigger form from a workflow's `inputs` schema. */
 export function RunTriggerDialog({
   open,
   onOpenChange,
-  workflowId,
-  presetInputs,
+  discoveryResult,
 }: RunTriggerDialogProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const workflows = useWorkflows(open);
   const { triggerRun } = useCompanionMutations();
-  const list = workflows.data?.workflows ?? [];
+  const list = useMemo(() => {
+    const all = workflows.data?.workflows ?? [];
+    if (!discoveryResult) return all;
+    const available = all.filter(
+      (workflow) =>
+        workflow.available &&
+        (!workflow.steps.some((step) => step.uses === SELECTED_PROVIDER) ||
+          workflow.inputs.provider?.options?.includes(
+            discoveryResult.provider,
+          )),
+    );
+    const ids = discoveryResult.downloadWorkflowIds;
+    if (ids) {
+      return ids.flatMap((id) =>
+        available.filter((workflow) => workflow.id === id),
+      );
+    }
+    return available.filter(
+      (workflow) =>
+        workflow.steps.some(
+          (step) => step.uses === `provider/${discoveryResult.provider}`,
+        ) ||
+        (workflow.id === discoveryResult.recommendedWorkflowId &&
+          !workflow.steps.some((step) => step.uses?.startsWith("provider/"))),
+    );
+  }, [workflows.data, discoveryResult]);
   const [selected, setSelected] = useState<string>("");
   const [values, setValues] = useState<Values>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -88,18 +117,37 @@ export function RunTriggerDialog({
   );
 
   useEffect(() => {
-    if (!open || list.length === 0) return;
-    const preferred =
-      (workflowId && list.find((item) => item.id === workflowId)?.id) ??
-      list.find((item) => item.available)?.id ??
-      list[0].id;
-    setSelected(preferred);
-  }, [open, list, workflowId]);
+    setSelected((current) => {
+      if (!open) return "";
+      if (list.some((item) => item.id === current)) return current;
+      return (
+        list.find((item) => item.id === discoveryResult?.recommendedWorkflowId)
+          ?.id ??
+        list.find((item) => item.available)?.id ??
+        list[0]?.id ??
+        ""
+      );
+    });
+  }, [open, list, discoveryResult]);
+
+  const sourceLocked =
+    !!discoveryResult &&
+    workflow?.steps.some((step) => step.uses === SELECTED_PROVIDER);
 
   useEffect(() => {
-    setValues(defaults(workflow, presetInputs ?? {}));
+    const preset: Values = discoveryResult
+      ? {
+          ...(discoveryResult.sourceUrl
+            ? { url: discoveryResult.sourceUrl }
+            : {}),
+          external_id: discoveryResult.externalId,
+          media_type: discoveryResult.type,
+          ...(sourceLocked ? { provider: discoveryResult.provider } : {}),
+        }
+      : {};
+    setValues(defaults(workflow, preset));
     setErrors({});
-  }, [workflow, presetInputs]);
+  }, [workflow, discoveryResult, sourceLocked]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,9 +199,17 @@ export function RunTriggerDialog({
           <div className="flex justify-center py-8">
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
+        ) : workflows.isError ? (
+          <p className="py-6 text-center text-sm text-destructive">
+            {companionErrorMessage(workflows.error, t)}
+          </p>
         ) : list.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            {t("companion.trigger.noWorkflows")}
+            {t(
+              discoveryResult
+                ? "companion.trigger.noMatchingWorkflows"
+                : "companion.trigger.noWorkflows",
+            )}
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -187,6 +243,7 @@ export function RunTriggerDialog({
                   spec={spec}
                   value={values[name] ?? ""}
                   error={errors[name]}
+                  disabled={sourceLocked && name === "provider"}
                   onChange={(value) =>
                     setValues((current) => ({ ...current, [name]: value }))
                   }
@@ -215,12 +272,14 @@ function InputField({
   spec,
   value,
   error,
+  disabled,
   onChange,
 }: {
   name: string;
   spec: WorkflowInputSpec;
   value: string | boolean;
   error?: string;
+  disabled?: boolean;
   onChange: (value: string | boolean) => void;
 }) {
   const id = `companion-input-${name}`;
@@ -248,7 +307,11 @@ function InputField({
   }
   if (spec.type === "select") {
     control = (
-      <Select value={String(value)} onValueChange={onChange}>
+      <Select
+        value={String(value)}
+        onValueChange={onChange}
+        disabled={disabled}
+      >
         <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>

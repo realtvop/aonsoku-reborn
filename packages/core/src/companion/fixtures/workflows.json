@@ -1,6 +1,51 @@
 {
   "workflows": [
     {
+      "id": "provider-download",
+      "name": "Download from music source",
+      "description": "Download with the selected plugin and stage the audio for review.",
+      "version": 1,
+      "source": "preset",
+      "inputs": {
+        "provider": {
+          "type": "select",
+          "label": "Music source",
+          "required": true,
+          "options": ["fake", "yt-dlp"]
+        },
+        "url": {
+          "type": "string",
+          "label": "Source URL",
+          "required": false
+        },
+        "external_id": {
+          "type": "string",
+          "label": "Source item ID",
+          "required": false
+        },
+        "media_type": {
+          "type": "select",
+          "label": "Source item type",
+          "required": false,
+          "options": ["track", "album", "playlist"],
+          "default": "track"
+        }
+      },
+      "requires": {
+        "services": []
+      },
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Download audio",
+          "uses": "provider/${{ inputs.provider }}",
+          "shell": false
+        }
+      ],
+      "available": true,
+      "unavailableReason": null
+    },
+    {
       "id": "yt-dlp-playlist",
       "name": "Download a playlist with yt-dlp",
       "description": "Fetch every entry of a playlist or album URL, tidy the tags and stage the tracks for review.",

@@ -102,11 +102,16 @@ export function discoveryRoutes(ctx: AppContext) {
     );
 
     const results = settled.flatMap(({ provider, items }) => {
+      if (items.length === 0 || !ctx.providers.has(provider)) return [];
+      const source = ctx.providers.get(provider);
       const imported = ctx.store.importedIds(
         provider,
         items.map((item) => item.externalId),
       );
-      const recommended = ctx.providers.get(provider).recommendedWorkflowId;
+      const recommended = source.recommendedWorkflowId;
+      const workflows = ctx.config.modules.workflow
+        ? ctx.runs.discoveryWorkflows(provider, recommended)
+        : () => [];
       return items.map((item) => ({
         provider,
         externalId: item.externalId,
@@ -121,9 +126,9 @@ export function discoveryRoutes(ctx: AppContext) {
         sourceUrl: item.sourceUrl,
         qualityHint: item.qualityHint,
         supportsInstantPreview:
-          item.supportsInstantPreview &&
-          ctx.providers.get(provider).info().supportsInstantPreview,
+          item.supportsInstantPreview && source.info().supportsInstantPreview,
         recommendedWorkflowId: recommended,
+        downloadWorkflowIds: workflows(item),
         inLibrary: imported.has(item.externalId),
       }));
     });
