@@ -3907,6 +3907,8 @@ sealed interface CompanionReloadError {
 
 @Serializable
 data class CompanionRemovePluginPayload(
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
 )
@@ -3947,6 +3949,8 @@ sealed interface CompanionRescanPluginsError {
 
 @Serializable
 data class CompanionRestartPluginPayload(
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
 )
@@ -4097,6 +4101,8 @@ sealed interface CompanionRunsError {
 
 @Serializable
 data class CompanionSavePluginSettingsPayload(
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
     @SerialName("valuesJson")
@@ -4262,6 +4268,8 @@ sealed interface CompanionSetConnectionError {
 data class CompanionSetPluginPayload(
     @SerialName("enabled")
     val enabled: kotlin.Boolean? = null,
+    @SerialName("force")
+    val force: kotlin.Boolean? = null,
     @SerialName("id")
     val id: kotlin.String,
     @SerialName("pinned")

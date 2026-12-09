@@ -9384,24 +9384,29 @@ public enum CompanionReloadError: Error, Codable, Sendable, Equatable {
 }
 
 public struct CompanionRemovePluginPayload: Codable, Sendable, Equatable {
+    public let force: Bool?
     public let id: String
 
-    public init(id: String) {
+    public init(force: Bool? = nil, id: String) {
+        self.force = force
         self.id = id
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "id"
+        case field0 = "force"
+        case field1 = "id"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .field0)
+        self.force = try container.decodeIfPresent(Bool.self, forKey: .field0)
+        self.id = try container.decode(String.self, forKey: .field1)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.id, forKey: .field0)
+        try container.encodeIfPresent(self.force, forKey: .field0)
+        try container.encode(self.id, forKey: .field1)
     }
 }
 
@@ -9490,24 +9495,29 @@ public enum CompanionRescanPluginsError: Error, Codable, Sendable, Equatable {
 }
 
 public struct CompanionRestartPluginPayload: Codable, Sendable, Equatable {
+    public let force: Bool?
     public let id: String
 
-    public init(id: String) {
+    public init(force: Bool? = nil, id: String) {
+        self.force = force
         self.id = id
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "id"
+        case field0 = "force"
+        case field1 = "id"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .field0)
+        self.force = try container.decodeIfPresent(Bool.self, forKey: .field0)
+        self.id = try container.decode(String.self, forKey: .field1)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.id, forKey: .field0)
+        try container.encodeIfPresent(self.force, forKey: .field0)
+        try container.encode(self.id, forKey: .field1)
     }
 }
 
@@ -9904,29 +9914,34 @@ public enum CompanionRunsError: Error, Codable, Sendable, Equatable {
 }
 
 public struct CompanionSavePluginSettingsPayload: Codable, Sendable, Equatable {
+    public let force: Bool?
     public let id: String
     public let valuesJson: String
 
-    public init(id: String, valuesJson: String) {
+    public init(force: Bool? = nil, id: String, valuesJson: String) {
+        self.force = force
         self.id = id
         self.valuesJson = valuesJson
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "id"
-        case field1 = "valuesJson"
+        case field0 = "force"
+        case field1 = "id"
+        case field2 = "valuesJson"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.id = try container.decode(String.self, forKey: .field0)
-        self.valuesJson = try container.decode(String.self, forKey: .field1)
+        self.force = try container.decodeIfPresent(Bool.self, forKey: .field0)
+        self.id = try container.decode(String.self, forKey: .field1)
+        self.valuesJson = try container.decode(String.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.id, forKey: .field0)
-        try container.encode(self.valuesJson, forKey: .field1)
+        try container.encodeIfPresent(self.force, forKey: .field0)
+        try container.encode(self.id, forKey: .field1)
+        try container.encode(self.valuesJson, forKey: .field2)
     }
 }
 
@@ -10344,33 +10359,38 @@ public enum CompanionSetConnectionError: Error, Codable, Sendable, Equatable {
 
 public struct CompanionSetPluginPayload: Codable, Sendable, Equatable {
     public let enabled: Bool?
+    public let force: Bool?
     public let id: String
     public let pinned: Bool?
 
-    public init(enabled: Bool? = nil, id: String, pinned: Bool? = nil) {
+    public init(enabled: Bool? = nil, force: Bool? = nil, id: String, pinned: Bool? = nil) {
         self.enabled = enabled
+        self.force = force
         self.id = id
         self.pinned = pinned
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "enabled"
-        case field1 = "id"
-        case field2 = "pinned"
+        case field1 = "force"
+        case field2 = "id"
+        case field3 = "pinned"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.enabled = try container.decodeIfPresent(Bool.self, forKey: .field0)
-        self.id = try container.decode(String.self, forKey: .field1)
-        self.pinned = try container.decodeIfPresent(Bool.self, forKey: .field2)
+        self.force = try container.decodeIfPresent(Bool.self, forKey: .field1)
+        self.id = try container.decode(String.self, forKey: .field2)
+        self.pinned = try container.decodeIfPresent(Bool.self, forKey: .field3)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(self.enabled, forKey: .field0)
-        try container.encode(self.id, forKey: .field1)
-        try container.encodeIfPresent(self.pinned, forKey: .field2)
+        try container.encodeIfPresent(self.force, forKey: .field1)
+        try container.encode(self.id, forKey: .field2)
+        try container.encodeIfPresent(self.pinned, forKey: .field3)
     }
 }
 

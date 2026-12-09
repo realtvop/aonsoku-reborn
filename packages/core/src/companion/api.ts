@@ -487,12 +487,46 @@ export const companionApi = {
       CompanionPluginInstall,
       LONG_TIMEOUT,
     ),
-  setPlugin: (id: string, input: { enabled?: boolean; pinned?: boolean }) =>
-    send("PATCH", plugin(id), input, CompanionPlugin, 60_000),
-  savePluginSettings: (id: string, values: Record<string, unknown>) =>
-    send("PUT", `${plugin(id)}/settings`, { values }, CompanionPlugin, 60_000),
-  restartPlugin: (id: string) =>
-    send("POST", `${plugin(id)}/restart`, undefined, CompanionPlugin, 60_000),
+  /**
+   * Turning a plugin off, saving its settings, restarting and removing it
+   * stop its process: while runs download through it the server answers
+   * PLUGIN_BUSY, and `force` goes ahead and stops those downloads.
+   */
+  setPlugin: (
+    id: string,
+    input: { enabled?: boolean; pinned?: boolean; force?: boolean },
+  ) =>
+    send(
+      "PATCH",
+      plugin(id),
+      {
+        enabled: input.enabled,
+        pinned: input.pinned,
+        force: input.force === true || undefined,
+      },
+      CompanionPlugin,
+      60_000,
+    ),
+  savePluginSettings: (
+    id: string,
+    values: Record<string, unknown>,
+    force = false,
+  ) =>
+    send(
+      "PUT",
+      `${plugin(id)}/settings`,
+      { values, force: force || undefined },
+      CompanionPlugin,
+      60_000,
+    ),
+  restartPlugin: (id: string, force = false) =>
+    send(
+      "POST",
+      `${plugin(id)}/restart`,
+      force ? { force } : undefined,
+      CompanionPlugin,
+      60_000,
+    ),
   runPluginAction: (
     id: string,
     actionId: string,
@@ -505,8 +539,14 @@ export const companionApi = {
       CompanionActionResult,
       LONG_TIMEOUT,
     ),
-  removePlugin: (id: string) =>
-    send("DELETE", plugin(id), undefined, CompanionRemoved, 60_000),
+  removePlugin: (id: string, force = false) =>
+    send(
+      "DELETE",
+      `${plugin(id)}${query({ force: force || null })}`,
+      undefined,
+      CompanionRemoved,
+      60_000,
+    ),
 };
 
 // --- Media and event paths ------------------------------------------------

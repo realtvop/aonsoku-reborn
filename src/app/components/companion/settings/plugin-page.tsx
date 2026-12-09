@@ -19,6 +19,7 @@ import {
   PluginActionDialog,
   type PluginActionStep,
 } from "@/app/components/companion/settings/plugin-action-dialog";
+import { usePluginBusyGuard } from "@/app/components/companion/settings/plugin-busy";
 import { PluginSettingsForm } from "@/app/components/companion/settings/plugin-settings-form";
 import {
   PluginSourceBadge,
@@ -58,6 +59,7 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
     runPluginAction,
     removePlugin,
   } = useCompanionAdminMutations();
+  const { guard, dialog: busyDialog } = usePluginBusyGuard();
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [versions, setVersions] = useState(false);
@@ -169,7 +171,11 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
           disabled={setPluginEnabled.isPending}
           aria-label={t("companion.plugins.enabled")}
           onCheckedChange={(enabled) =>
-            run(() => setPluginEnabled.mutateAsync({ id: plugin.id, enabled }))
+            guard((force) =>
+              setPluginEnabled
+                .mutateAsync({ id: plugin.id, enabled, force })
+                .then(() => {}),
+            )
           }
         />
       </SectionHeader>
@@ -181,10 +187,10 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
             variant="outline"
             disabled={restartPlugin.isPending}
             onClick={() =>
-              run(
-                () => restartPlugin.mutateAsync(plugin.id),
-                t("companion.plugins.restarted"),
-              )
+              guard(async (force) => {
+                await restartPlugin.mutateAsync({ id: plugin.id, force });
+                toast.success(t("companion.plugins.restarted"));
+              })
             }
           >
             <RotateCw className="mr-2 size-4" />
@@ -351,12 +357,15 @@ export function CompanionPluginPage({ plugin }: { plugin: CompanionPlugin }) {
         confirmLabel={t("companion.plugins.remove")}
         onConfirm={() => {
           setConfirmRemove(false);
-          run(
-            () => removePlugin.mutateAsync(plugin.id),
-            t("companion.plugins.removed", { name: plugin.name }),
-          );
+          guard(async (force) => {
+            await removePlugin.mutateAsync({ id: plugin.id, force });
+            toast.success(
+              t("companion.plugins.removed", { name: plugin.name }),
+            );
+          });
         }}
       />
+      {busyDialog}
     </div>
   );
 }

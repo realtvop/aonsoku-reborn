@@ -677,20 +677,25 @@ public final class CompanionStore {
         return installed
     }
 
-    public func setPlugin(_ id: String, enabled: Bool? = nil, pinned: Bool? = nil) async throws {
-        replace(try await call { try await $0.setPlugin(.init(enabled: enabled, id: id, pinned: pinned)) })
+    /// Turning a plugin off, saving its settings, restarting and removing it
+    /// stop its process: while runs download through it the server refuses
+    /// with `PLUGIN_BUSY`, and `force` goes ahead and stops those downloads.
+    public func setPlugin(_ id: String, enabled: Bool? = nil, pinned: Bool? = nil, force: Bool = false) async throws {
+        replace(try await call {
+            try await $0.setPlugin(.init(enabled: enabled, force: force, id: id, pinned: pinned))
+        })
         await refresh()
     }
 
     /// `values` maps setting keys to new values; nil clears one.
-    public func savePluginSettings(_ id: String, values: [String: Any?]) async throws {
+    public func savePluginSettings(_ id: String, values: [String: Any?], force: Bool = false) async throws {
         replace(try await call {
-            try await $0.savePluginSettings(.init(id: id, valuesJson: CompanionJSON.object(values)))
+            try await $0.savePluginSettings(.init(force: force, id: id, valuesJson: CompanionJSON.object(values)))
         })
     }
 
-    public func restartPlugin(_ id: String) async throws {
-        replace(try await call { try await $0.restartPlugin(.init(id: id)) })
+    public func restartPlugin(_ id: String, force: Bool = false) async throws {
+        replace(try await call { try await $0.restartPlugin(.init(force: force, id: id)) })
     }
 
     /// Runs an action with the values of its fields (nil values become
@@ -709,8 +714,8 @@ public final class CompanionStore {
         return result
     }
 
-    public func removePlugin(_ id: String) async throws {
-        try await call { try await $0.removePlugin(.init(id: id)) }
+    public func removePlugin(_ id: String, force: Bool = false) async throws {
+        try await call { try await $0.removePlugin(.init(force: force, id: id)) }
         await pluginsChanged()
     }
 

@@ -469,9 +469,18 @@ export function useCompanionAdminMutations() {
     onSuccess: pluginsChanged,
   });
 
+  // Turning off, saving settings, restarting and removing answer
+  // PLUGIN_BUSY while runs download through the plugin; `force` goes ahead.
   const setPluginEnabled = useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      companionFetch(companionApi.setPlugin(id, { enabled })),
+    mutationFn: ({
+      id,
+      enabled,
+      force,
+    }: {
+      id: string;
+      enabled: boolean;
+      force?: boolean;
+    }) => companionFetch(companionApi.setPlugin(id, { enabled, force })),
     onSuccess: pluginsChanged,
   });
 
@@ -485,15 +494,18 @@ export function useCompanionAdminMutations() {
     mutationFn: ({
       id,
       values,
+      force,
     }: {
       id: string;
       values: Record<string, unknown>;
-    }) => companionFetch(companionApi.savePluginSettings(id, values)),
+      force?: boolean;
+    }) => companionFetch(companionApi.savePluginSettings(id, values, force)),
     onSuccess: pluginsChanged,
   });
 
   const restartPlugin = useMutation({
-    mutationFn: (id: string) => companionFetch(companionApi.restartPlugin(id)),
+    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
+      companionFetch(companionApi.restartPlugin(id, force)),
     onSuccess: pluginsChanged,
   });
 
@@ -519,7 +531,8 @@ export function useCompanionAdminMutations() {
   });
 
   const removePlugin = useMutation({
-    mutationFn: (id: string) => companionFetch(companionApi.removePlugin(id)),
+    mutationFn: ({ id, force }: { id: string; force?: boolean }) =>
+      companionFetch(companionApi.removePlugin(id, force)),
     onSuccess: pluginsChanged,
   });
 
