@@ -48,6 +48,20 @@ const STEP_TTL_MS = 10 * 60_000;
 const MAX_STEPS = 20;
 const MAX_STEP_CONTEXT = 16 * 1024;
 
+/**
+ * How long `health` may take. A slow answer only marks the plugin degraded:
+ * a busy machine can hold up a plugin that is otherwise fine.
+ */
+const HEALTH_TIMEOUT_MS = 30_000;
+
+/**
+ * After a call times out the server sends `ping`; any answer, the error a
+ * plugin gives for a method it does not know included, shows it still
+ * reads its input. Only one that stays silent this long is restarted.
+ */
+const LIVENESS_METHOD = "ping";
+const LIVENESS_TIMEOUT_MS = 30_000;
+
 /** What an action answers; `next` asks the app for more fields. */
 export interface ActionResult {
   ok: boolean;
@@ -238,6 +252,8 @@ export interface PluginHostOptions {
   /** Consecutive failures before the circuit opens. */
   failureThreshold?: number;
   cooldownMs?: number;
+  /** How long a plugin has to answer `ping` after a call timed out. */
+  livenessTimeoutMs?: number;
 }
 
 /**
@@ -249,8 +265,10 @@ let generations = 0;
 /**
  * Runs an external provider plugin in its own process and talks to it with
  * newline-delimited JSON-RPC over stdio. A crash, hang or malformed output
- * only affects that plugin: calls time out, the process is restarted on the
- * next call, and repeated failures open a circuit breaker for a cooldown.
+ * only affects that plugin: a call that takes too long fails and is
+ * cancelled, a process that exits or stops answering altogether is
+ * restarted on the next call, and repeated failures open a circuit breaker
+ * for a cooldown.
  */
 export class PluginProvider implements Provider {
   readonly id: string;
@@ -321,7 +339,11 @@ export class PluginProvider implements Provider {
 
   async refreshHealth() {
     try {
-      const result = (await this.call("health", {}, { timeoutMs: 10_000 })) as {
+      const result = (await this.call(
+        "health",
+        {},
+        { timeoutMs: HEALTH_TIMEOUT_MS },
+      )) as {
         status?: string;
         message?: string;
       } | null;
@@ -362,9 +384,11 @@ export class PluginProvider implements Provider {
         this.#message = `Plugin process exited with code ${code}`;
         this.#status = "degraded";
         if (!this.#disposed) log.warn(`${this.id}: ${this.#message}`);
+        // One error for every call the exit cut off, so it counts once.
+        const exited = new PluginExitError(this.#message);
         for (const [id, pending] of this.#pending) {
           clearTimeout(pending.timer);
-          pending.reject(new Error(this.#message));
+          pending.reject(exited);
           this.#pending.delete(id);
         }
       });
@@ -405,9 +429,11 @@ export class PluginProvider implements Provider {
     const child = this.#child;
     // Detach first, so the exit handler treats this as expected.
     this.#child = null;
+    const restarted = new PluginExitError("Plugin restarted");
+    this.#countedExit = restarted;
     for (const [id, pending] of this.#pending) {
       clearTimeout(pending.timer);
-      pending.reject(new Error("Plugin restarted"));
+      pending.reject(restarted);
       this.#pending.delete(id);
     }
     if (child) killProcessGroup(child.pid);
@@ -429,7 +455,7 @@ export class PluginProvider implements Provider {
    */
   async probe(): Promise<string | null> {
     try {
-      await this.call("health", {}, { timeoutMs: 10_000 });
+      await this.call("health", {}, { timeoutMs: HEALTH_TIMEOUT_MS });
     } catch (error) {
       if (error instanceof ApiError && error.code === "UPSTREAM_ERROR")
         return null;
@@ -654,6 +680,38 @@ export class PluginProvider implements Provider {
     if (child) killProcessGroup(child.pid);
   }
 
+  #checkingAlive = false;
+
+  /**
+   * After a call timed out: restarts the process only if it no longer
+   * answers at all. A plugin that is merely slow keeps running, and so do
+   * its other calls (a download, a preview).
+   */
+  #checkAlive() {
+    const child = this.#child;
+    if (!child || this.#checkingAlive) return;
+    this.#checkingAlive = true;
+    const timeoutMs = this.options.livenessTimeoutMs ?? LIVENESS_TIMEOUT_MS;
+    this.#request(LIVENESS_METHOD, {}, { timeoutMs, liveness: true })
+      .then(
+        () => true,
+        (error) => error instanceof PluginCallError,
+      )
+      .then((answered) => {
+        if (answered || this.#child !== child) return;
+        log.warn(
+          `${this.id}: no answer to ${LIVENESS_METHOD} within ${timeoutMs}ms, restarting plugin`,
+        );
+        this.#kill();
+      })
+      .finally(() => {
+        this.#checkingAlive = false;
+      });
+  }
+
+  /** The exit already counted as a failure. */
+  #countedExit: PluginExitError | null = null;
+
   /** Sends one request; enforces the circuit breaker and timeouts. */
   async call(
     method: string,
@@ -688,14 +746,19 @@ export class PluginProvider implements Provider {
         });
       }
       if (options.signal?.aborted) throw error;
-      this.#failures += 1;
       this.#status = "degraded";
       this.#message = errorMessage(error);
+      // An exit fails every call in flight, but it is one failure.
+      const counted =
+        error instanceof PluginExitError && error === this.#countedExit;
+      if (error instanceof PluginExitError) this.#countedExit = error;
+      if (!counted) this.#failures += 1;
       if (this.#failures >= (this.options.failureThreshold ?? 3)) {
+        // Calls are refused for a while; the process, and any download it
+        // is running, is left alone (a silent one was already restarted).
         this.#openUntil = Date.now() + (this.options.cooldownMs ?? 60_000);
         this.#failures = 0;
         log.warn(`${this.id}: circuit open after repeated failures`);
-        this.#kill();
       }
       throw new ApiError(
         503,
@@ -713,6 +776,8 @@ export class PluginProvider implements Provider {
       signal?: AbortSignal;
       onLog?: Pending["onLog"];
       onProgress?: Pending["onProgress"];
+      /** The liveness check itself, which must not start another. */
+      liveness?: boolean;
     },
   ): Promise<unknown> {
     const id = this.#nextId++;
@@ -723,9 +788,18 @@ export class PluginProvider implements Provider {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#pending.delete(id);
+        options.signal?.removeEventListener("abort", onAbort);
         reject(new Error(`${method} timed out after ${timeoutMs}ms`));
-        // A hung plugin is restarted on the next call.
-        this.#kill();
+        if (options.liveness) return;
+        log.warn(`${this.id}: ${method} timed out after ${timeoutMs}ms`);
+        // The plugin stops that call's work; it is restarted only if it no
+        // longer answers at all.
+        this.#send({
+          id: this.#nextId++,
+          method: "cancel",
+          params: { callId: id },
+        }).catch(() => {});
+        this.#checkAlive();
       }, timeoutMs);
       const onAbort = () => {
         if (!this.#pending.has(id)) return;
@@ -993,6 +1067,9 @@ export class PluginProvider implements Provider {
     this.#child = null;
   }
 }
+
+/** A call cut off because the plugin's process exited. */
+class PluginExitError extends Error {}
 
 class PluginCallError extends Error {
   constructor(

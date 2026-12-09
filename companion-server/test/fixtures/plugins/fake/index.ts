@@ -6,6 +6,8 @@ const send = (message: unknown) =>
   process.stdout.write(`${JSON.stringify(message)}\n`);
 
 const calls = { feed: 0 };
+/** Set by the "freeze" search: the plugin stops reading its input. */
+let frozen = false;
 
 async function handle(
   id: number,
@@ -18,7 +20,22 @@ async function handle(
     case "search": {
       const query = String(params.query);
       if (query === "crash") process.exit(3);
+      if (query === "crash-later") {
+        await Bun.sleep(300);
+        process.exit(3);
+      }
       if (query === "hang") return;
+      if (query === "freeze") {
+        frozen = true;
+        return;
+      }
+      if (query === "pid")
+        return send({
+          id,
+          result: {
+            items: [{ externalId: "pid", title: String(process.pid) }],
+          },
+        });
       if (query === "fail")
         return send({
           id,
@@ -227,7 +244,7 @@ process.stdin.on("data", (chunk) => {
     const line = buffer.slice(0, newline);
     buffer = buffer.slice(newline + 1);
     newline = buffer.indexOf("\n");
-    if (!line.trim()) continue;
+    if (!line.trim() || frozen) continue;
     const message = JSON.parse(line);
     if (message.method === "initialize" || message.method === "cancel")
       continue;
