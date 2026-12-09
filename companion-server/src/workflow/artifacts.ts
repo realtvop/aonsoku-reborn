@@ -189,7 +189,10 @@ export class ArtifactManager {
     }
   }
 
-  /** Where an artifact would land in the library, and whether it exists. */
+  /**
+   * Where an artifact would land in the library. The run's import step may
+   * name its own template; previews and manual commits use it too.
+   */
   async plannedPath(
     row: ArtifactRow,
   ): Promise<{ relative: string; absolute: string } | null> {
@@ -197,12 +200,10 @@ export class ArtifactManager {
     const metadata = JSON.parse(row.metadata) as TrackMetadata;
     const ext = path.extname(row.filename) || ".audio";
     const fallback = path.basename(row.filename, ext);
-    const relative = renderNamingTemplate(
-      this.config.library.namingTemplate,
-      metadata,
-      ext,
-      fallback,
-    );
+    const template =
+      this.store.runRow(row.run_id)?.naming_template ??
+      this.config.library.namingTemplate;
+    const relative = renderNamingTemplate(template, metadata, ext, fallback);
     const absolute = await resolveWithin(this.config.musicDir, relative);
     return { relative, absolute };
   }

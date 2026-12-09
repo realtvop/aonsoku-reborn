@@ -118,7 +118,7 @@ steps:
   - `builtin/lyrics-fetch`
   - `builtin/replaygain`
   - `builtin/navidrome-import`
-  Builtins act on every uncommitted artifact of the run, or only on those whose paths are listed (newline-separated) in `with.input`. `metadata-normalize` fills title/artist from the file name, trims values, sets `albumArtist`, optional `with.album`/`album_artist`, writes tags and embeds artwork; `ffmpeg-transcode` takes `format` (`flac`, `alac`, `mp3`, `aac`, `opus`, `vorbis`) and `bitrate`; `lyrics-fetch` queries LRCLIB (synced first, `overwrite`); `replaygain` measures EBU R128 against `reference_lufs` (−18) and writes track gain/peak; `navidrome-import` commits with `on_duplicate` (switching the run to `importing`) and schedules the debounced scan.
+  Builtins act on every uncommitted artifact of the run, or only on those whose paths are listed (newline-separated) in `with.input`. `metadata-normalize` fills title/artist from the file name, trims values, sets `albumArtist`, optional `with.album`/`album_artist`, writes tags and embeds artwork; `ffmpeg-transcode` takes `format` (`flac`, `alac`, `mp3`, `aac`, `opus`, `vorbis`) and `bitrate`; `lyrics-fetch` queries LRCLIB (synced first, `overwrite`); `replaygain` measures EBU R128 against `reference_lufs` (−18) and writes track gain/peak; `navidrome-import` commits with `on_duplicate` (switching the run to `importing`) and schedules the debounced scan; its optional `naming_template` replaces `library.naming_template` for the run. The run stores that template (column `runs.naming_template`) even when the step is skipped by `if`, so the in-library preview and a later manual commit use it too; it is rendered relative to `MUSIC_DIR` with sanitized tokens and checked by `resolveWithin`, so it cannot leave the library.
 - `run: <command>` *(admin-only, opt-in via config `workflows.allow_shell_steps = true`)* — executes through `/bin/sh -c` with `inputs` exposed as `INPUT_<NAME>`, `with:` values as `WITH_<NAME>`, `WORKSPACE_DIR` set to `${DATA_DIR}/runs/<run_id>` and `ARTIFACTS_DIR`; new files it leaves in `ARTIFACTS_DIR` become artifacts. Workflows with `run:` steps are listed as unavailable while shell steps are off.
 
 ### 4.2 Run & Step States
@@ -329,10 +329,10 @@ The same snapshot and events for clients that cannot read SSE, such as the share
 Serves staged artifact audio with full HTTP `Range` support (`Accept-Ranges: bytes`, `206 Partial Content`) for lossless/full-track preview before import.
 
 #### `PATCH /v1/runs/:runId/artifacts/:artifactId/metadata`
-Allows editing staged track tags/lyrics prior to importing into Navidrome. Body: a `TrackMetadata` subset (`title`, `artist`, `album`, `albumArtist`, `trackNumber`, `discNumber`, `year`, `genre`, `lyrics`; `null` clears). Writes the file's tags immediately (503 `TAGS_UNAVAILABLE` without mutagen) and returns the updated artifact. Artifacts also carry `source` (`provider`, `externalId`, `sourceUrl`) and `committedPath`; `inLibraryMatch` is set when the naming template's target already exists in `MUSIC_DIR`.
+Allows editing staged track tags/lyrics prior to importing into Navidrome. Body: a `TrackMetadata` subset (`title`, `artist`, `album`, `albumArtist`, `trackNumber`, `discNumber`, `year`, `genre`, `lyrics`; `null` clears). Writes the file's tags immediately (503 `TAGS_UNAVAILABLE` without mutagen) and returns the updated artifact. Artifacts also carry `source` (`provider`, `externalId`, `sourceUrl`) and `committedPath`; `inLibraryMatch` is set when the run's naming template target already exists in `MUSIC_DIR`.
 
 #### `POST /v1/runs/:runId/commit`
-Commits one or all staged artifacts into `MUSIC_DIR` using the configured naming template (atomic rename + debounced Navidrome `startScan`).
+Commits one or all staged artifacts into `MUSIC_DIR` using the run's naming template (the import step's `naming_template`, else the configured one) (atomic rename + debounced Navidrome `startScan`).
 Request:
 ```json
 {

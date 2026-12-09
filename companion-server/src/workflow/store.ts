@@ -24,6 +24,7 @@ interface RunRow {
   expires_at: string | null;
   updated_at: string;
   error: string | null;
+  naming_template: string | null;
 }
 
 interface StepRow {
@@ -202,6 +203,13 @@ export class RunStore {
       type: "run.updated",
       data: { runId, status, updatedAt: now },
     });
+  }
+
+  /** The naming template the run's import step chose (null: global). */
+  setRunNamingTemplate(runId: string, template: string | null) {
+    this.db
+      .query("UPDATE runs SET naming_template = ? WHERE id = ?")
+      .run(template, runId);
   }
 
   setStep(

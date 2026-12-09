@@ -75,7 +75,7 @@
       "uses": "builtin/navidrome-import",
       "kind": "builtin",
       "name": "navidrome-import",
-      "withKeys": ["input", "on_duplicate"]
+      "withKeys": ["input", "on_duplicate", "naming_template"]
     },
     {
       "uses": "provider/fake",

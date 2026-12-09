@@ -34,8 +34,25 @@ export const BUILTIN_WITH_KEYS: Record<BuiltinAction, string[]> = {
   "metadata-normalize": ["input", "album", "album_artist", "embed_artwork"],
   "lyrics-fetch": ["input", "overwrite"],
   replaygain: ["input", "reference_lufs"],
-  "navidrome-import": ["input", "on_duplicate"],
+  "navidrome-import": ["input", "on_duplicate", "naming_template"],
 };
+
+/**
+ * Records the run's library naming template from a navidrome-import step's
+ * `with.naming_template` (blank: the global one). The engine calls this for
+ * a skipped import step too, so a later manual commit lands in the same place.
+ * Paths stay inside `MUSIC_DIR`: tokens are sanitized and `resolveWithin`
+ * rejects anything that leaves it.
+ */
+export function recordNamingTemplate(
+  store: RunStore,
+  runId: string,
+  withValues: Record<string, unknown>,
+) {
+  const value = withValues.naming_template;
+  const template = typeof value === "string" ? value.trim() : "";
+  store.setRunNamingTemplate(runId, template || null);
+}
 
 const TRANSCODE: Record<string, { ext: string; args: string[] }> = {
   flac: { ext: ".flac", args: ["-c:a", "flac"] },
@@ -350,6 +367,7 @@ async function navidromeImport(deps: BuiltinDeps, context: BuiltinContext) {
   const policy = String(context.with.on_duplicate ?? "skip");
   const onDuplicate: DuplicatePolicy =
     policy === "overwrite" || policy === "rename" ? policy : "skip";
+  recordNamingTemplate(deps.store, context.runId, context.with);
   context.setImporting();
   const input = context.with.input;
   const ids =

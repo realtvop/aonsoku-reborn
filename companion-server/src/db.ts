@@ -70,6 +70,10 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (provider, external_id)
   );
   `,
+  // The naming template a run's navidrome-import step chose (null: global).
+  `
+  ALTER TABLE runs ADD COLUMN naming_template TEXT;
+  `,
 ];
 
 /** Opens `companion.db` (WAL) and applies pending migrations. */

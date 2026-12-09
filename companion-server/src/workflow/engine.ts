@@ -11,7 +11,7 @@ import { nowIso, sortableId } from "../util/ids";
 import { baseChildEnv, runProcess } from "../util/process";
 import type { ArtifactManager } from "./artifacts";
 import { artifactsDir, runDir } from "./artifacts";
-import { runBuiltin } from "./builtins";
+import { recordNamingTemplate, runBuiltin } from "./builtins";
 import { evaluateCondition, interpolateDeep } from "./expr";
 import type { BuiltinAction, WorkflowFile } from "./schema";
 import { loadWorkflows, resolveInputs } from "./schema";
@@ -488,6 +488,14 @@ export class RunManager {
           run: { id: runId, workspace: runDir(this.config, runId) },
         };
         if (step.if && !evaluateCondition(step.if, context)) {
+          if (step.uses === "builtin/navidrome-import") {
+            // Staged tracks are imported by hand later, with this template.
+            recordNamingTemplate(
+              this.store,
+              runId,
+              interpolateDeep(step.with, context) as Record<string, unknown>,
+            );
+          }
           this.store.setStep(runId, step.id, {
             status: "skipped",
             finishedAt: nowIso(),

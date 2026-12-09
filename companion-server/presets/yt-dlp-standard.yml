@@ -55,3 +55,4 @@ steps:
     uses: builtin/navidrome-import
     with:
       on_duplicate: skip
+      # naming_template: "Downloads/{artist}/{title}"  # inside MUSIC_DIR; also used for manual imports
