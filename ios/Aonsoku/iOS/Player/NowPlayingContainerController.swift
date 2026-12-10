@@ -832,6 +832,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
 
     private weak var touchedScroll: UIScrollView?
     private var touchedScrollOffset: CGPoint?
+    private var lyricsOwnsFooterRecoveryAtTouch = false
     private var pinnedHeaderAtTouch: CGRect?
 
     private func startLocation(_ pan: UIPanGestureRecognizer) -> CGPoint {
@@ -852,6 +853,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             view = current.superview
         }
         touchedScrollOffset = touchedScroll?.contentOffset
+        lyricsOwnsFooterRecoveryAtTouch = touchedScroll.map { content.lyricsOwnsFooterRecovery(in: $0) } ?? false
         pinnedHeaderAtTouch = content.pinnedQueueHeaderDismissFrame()
         return true
     }
@@ -862,6 +864,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         if content.sliderFrames().contains(where: { $0.contains(start) }) { return false }
         let velocity = pan.velocity(in: view)
         guard velocity.y > abs(velocity.x) else { return false }
+        if lyricsOwnsFooterRecoveryAtTouch { return false }
         if touchedScroll != nil, content.queueOwnsScrolling {
             return pinnedHeaderAtTouch?.contains(start) == true
         }

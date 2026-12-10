@@ -56,6 +56,7 @@ final class NowPlayingContentView: UIView {
     private var usesWideLayout = false
     private var hasLaidOut = false
     private var lyricsControlsHidden = false
+    private var didAutoHideLyricsFooter = false
     private var isPaused = false
     private var lastHasMedia: Bool?
     private var lastIsRadio: Bool?
@@ -84,6 +85,7 @@ final class NowPlayingContentView: UIView {
         didSet {
             guard isPresented != oldValue else { return }
             lyricsControlsHidden = false
+            didAutoHideLyricsFooter = false
             finishCompactPageTransition()
             applyPanelState(animated: window != nil)
             updateLyricsLoad()
@@ -143,6 +145,7 @@ final class NowPlayingContentView: UIView {
         panels.addSubview(lyricsPanel)
         panels.addSubview(queuePanel)
         lyricsPanel.onControlsHidden = { [weak self] hidden in self?.setLyricsControlsHidden(hidden) }
+        lyricsPanel.onPlaybackScroll = { [weak self] in self?.lyricsDidFollowPlayback() }
         queuePanel.currentMetadata = queueTitle
         queuePanel.onShowCover = { [weak self] in self?.selectPanel(nil) }
         queuePanel.onGeometryChange = { [weak self] in
@@ -265,6 +268,7 @@ final class NowPlayingContentView: UIView {
         hasShownPanel = true
         shownPanel = panel
         lyricsControlsHidden = false
+        didAutoHideLyricsFooter = false
         lyricsButton.setOn(panel == .lyrics, animated: animated)
         queueButton.setOn(panel == .queue, animated: animated)
         if usesWideLayout, (previous == nil) != (panel == nil) {
@@ -310,10 +314,29 @@ final class NowPlayingContentView: UIView {
         selectPanel(state.panel == panel ? nil : panel)
     }
 
+    private func lyricsDidFollowPlayback() {
+        guard canHideLyricsFooter, !didAutoHideLyricsFooter, peek({ context.player.isPlaying }) else { return }
+        didAutoHideLyricsFooter = true
+        setLyricsControlsHidden(true)
+    }
+
     private func setLyricsControlsHidden(_ hidden: Bool) {
-        guard hidden != lyricsControlsHidden else { return }
+        guard canHideLyricsFooter, hidden != lyricsControlsHidden else { return }
         lyricsControlsHidden = hidden
         setNeedsLayout()
+        guard window != nil else { return }
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        UIView.animate(
+            withDuration: reduceMotion ? 0.14 : 0.28,
+            delay: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction, reduceMotion ? .curveLinear : .curveEaseOut]
+        ) {
+            if reduceMotion {
+                self.updateFooterInteraction()
+            } else {
+                self.layoutIfNeeded()
+            }
+        }
     }
 
     /// Loads the playing song's lyrics while the player shows.
@@ -330,8 +353,14 @@ final class NowPlayingContentView: UIView {
 
     // MARK: Pages
 
-    private var isFooterHidden: Bool {
-        !usesWideLayout && shownPanel == .lyrics && lyricsControlsHidden
+    private var canHideLyricsFooter: Bool {
+        isPresented && shownPanel == .lyrics && !usesWideLayout && bounds.height > bounds.width
+    }
+
+    private var isFooterHidden: Bool { canHideLyricsFooter && lyricsControlsHidden }
+
+    func lyricsOwnsFooterRecovery(in scroll: UIScrollView) -> Bool {
+        isFooterHidden && scroll.isDescendant(of: lyricsPanel)
     }
 
     private struct CompactPageTransition {
@@ -827,6 +856,7 @@ final class NowPlayingContentView: UIView {
             slide.snap(to: [Double(columns.playbackOffset(isSplit: shownPanel != nil))])
             slideLink.isEnabled = false
         }
+        if !canHideLyricsFooter { lyricsControlsHidden = false }
         hasLaidOut = true
         column.transform = .identity
         column.frame = bounds
@@ -840,6 +870,11 @@ final class NowPlayingContentView: UIView {
             queuePanel.prepareForPresentation()
         }
         applySlide()
+        if isFooterHidden, !UIAccessibility.isReduceMotionEnabled {
+            let drop = controls.bounds.height + bottomBar.bounds.height + contentInsets.bottom
+            controls.center.y += drop
+            bottomBar.center.y += drop
+        }
         updateFooterInteraction()
         onArtworkChange?(nil)
     }

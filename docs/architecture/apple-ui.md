@@ -583,13 +583,16 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   without content movement and a short linear artwork transition. Page
   selection and cover moves animate only through their own reveal and
   springs, never an enclosing animation block.
-  In compact layouts, manually scrolling down through synced or plain lyrics
-  collapses the footer (progress, transport, volume and bottom actions) and expands the lyrics
-  viewport. Scrolling back or tapping lyrics restores it, as do changing panels,
-  songs or fullscreen presentation. Playback-following scrolls and viewport
-  resize callbacks do not toggle the footer. The footer stays mounted to retain
-  slider state, with hit testing and accessibility disabled while collapsed.
-  Collapsed sliders also stop excluding touches from the player dismiss pan.
+  In the portrait full-screen lyrics page, an upward pan at 450pt/s slides
+  the footer (progress, transport, volume and bottom actions) out and expands
+  the lyrics viewport. A downward pan at the same speed or a tap restores it.
+  The first natural playback-following scroll after opening the lyrics page
+  also hides the footer. Entering a different panel or reopening the player
+  resets this trigger. Initial positioning, seeks, resizing and scroll
+  deceleration skip it. The footer stays mounted to retain slider state,
+  with hit testing and accessibility disabled while hidden. Reduce Motion
+  fades the footer. A pan starting on lyrics while the footer is hidden
+  can recover it at the top of the lyrics without dismissing the player.
   The compact queue (`QueuePanelView`) is one `UITableView` matching the
   progress bar width and extending directly to its top edge: history, a
   current-track metadata row with the cover's slot, then the upcoming

@@ -6,8 +6,8 @@ import UIKit
 /// player's Apple Music-like motion (`LyricsFollower` over
 /// `LyricsMotionEngine`); a tap on a line plays from it and scrolling by hand
 /// holds the following back for a moment. Plain lyrics scroll and select.
-/// Scrolling down by hand in the compact layout asks to hide the player's
-/// controls, scrolling back up or tapping shows them.
+/// Reports fast vertical pans and playback-driven scrolling to the full-screen
+/// player, which owns the footer.
 final class LyricsPanelView: UIView {
     private let context: AppContext
     private var content: UIView?
@@ -24,11 +24,11 @@ final class LyricsPanelView: UIView {
         didSet {
             guard isActive != oldValue else { return }
             (content as? SyncedLyricsView)?.isActive = isActive
-            (content as? PlainLyricsView)?.isActive = isActive
         }
     }
 
     var onControlsHidden: ((Bool) -> Void)?
+    var onPlaybackScroll: (() -> Void)?
 
     init(context: AppContext) {
         self.context = context
@@ -52,6 +52,18 @@ final class LyricsPanelView: UIView {
 
     @objc private func tapped() {
         if isActive { onControlsHidden?(false) }
+    }
+
+    @objc private func lyricsPanned(_ pan: UIPanGestureRecognizer) {
+        guard isActive, pan.state == .began || pan.state == .changed,
+              let scroll = pan.view as? UIScrollView else { return }
+        let velocity = pan.velocity(in: self)
+        guard abs(velocity.y) >= 450, abs(velocity.y) > abs(velocity.x) else { return }
+        if velocity.y > 0 {
+            onControlsHidden?(false)
+        } else if scroll.appMaximumOffsetY > 0, scroll.appOffsetY < scroll.appMaximumOffsetY {
+            onControlsHidden?(true)
+        }
     }
 
     private func follow() {
@@ -79,13 +91,13 @@ final class LyricsPanelView: UIView {
             if lyrics.isSynced {
                 let view = SyncedLyricsView(context: context, lyrics: lyrics, showsTranslation: translation)
                 view.isCompact = isCompact
-                view.onControlsHidden = { [weak self] in self?.onControlsHidden?($0) }
+                view.scroll.panGestureRecognizer.addTarget(self, action: #selector(lyricsPanned(_:)))
+                view.follower.onPlaybackScroll = { [weak self] in self?.onPlaybackScroll?() }
                 view.isActive = isActive
                 next = view
             } else {
                 let view = PlainLyricsView(context: context, lyrics: lyrics, showsTranslation: translation)
-                view.onControlsHidden = { [weak self] in self?.onControlsHidden?($0) }
-                view.isActive = isActive
+                view.textView.panGestureRecognizer.addTarget(self, action: #selector(lyricsPanned(_:)))
                 next = view
             }
         }
@@ -207,45 +219,12 @@ final class EdgeFadeMask {
     }
 }
 
-/// Hides the player's controls after the user scrolls lyrics down 20 points
-/// and shows them after 20 points up or at the top; following and resizing
-/// do not count.
-@MainActor
-private struct LyricsFooterTracker {
-    private var travel = LyricsFooterTravel()
-    private var lastOffset: CGFloat = 0
-    private var lastViewport: CGFloat = 0
-    private var lastContent: CGFloat = 0
-    var isUserScrolling = false {
-        didSet { if !isUserScrolling { travel.reset() } }
-    }
-
-    mutating func scrolled(_ scroll: UIScrollView, isActive: Bool) -> Bool? {
-        let offset = min(max(scroll.appOffsetY, 0), scroll.appMaximumOffsetY)
-        let viewport = scroll.bounds.height
-        let content = scroll.contentSize.height
-        defer {
-            lastOffset = offset
-            lastViewport = viewport
-            lastContent = content
-        }
-        guard isActive, isUserScrolling, abs(viewport - lastViewport) < 0.5, abs(content - lastContent) < 0.5 else {
-            travel.reset()
-            return nil
-        }
-        return travel.scrolled(from: lastOffset, to: offset)
-    }
-}
-
 // MARK: - Plain
 
 /// Unsynced lyrics: selectable text, each line over its translation.
-private final class PlainLyricsView: UIView, UITextViewDelegate {
-    private let textView = UITextView()
+private final class PlainLyricsView: UIView {
+    let textView = UITextView()
     private let fade = EdgeFadeMask()
-    private var tracker = LyricsFooterTracker()
-    var isActive = false
-    var onControlsHidden: ((Bool) -> Void)?
 
     init(context: AppContext, lyrics: SongLyrics, showsTranslation: Bool) {
         super.init(frame: .zero)
@@ -256,7 +235,6 @@ private final class PlainLyricsView: UIView, UITextViewDelegate {
         textView.textContainerInset = UIEdgeInsets(top: 40, left: 28, bottom: 40, right: 28)
         textView.textContainer.lineFragmentPadding = 0
         textView.adjustsFontForContentSizeCategory = true
-        textView.delegate = self
         textView.attributedText = Self.text(lyrics, showsTranslation: showsTranslation, t: context.t)
         addSubview(textView)
         fade.apply(to: self)
@@ -305,22 +283,6 @@ private final class PlainLyricsView: UIView, UITextViewDelegate {
         textView.frame = bounds
         fade.update(bounds: bounds)
     }
-
-    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        tracker.isUserScrolling = true
-    }
-
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { tracker.isUserScrolling = false }
-    }
-
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        tracker.isUserScrolling = false
-    }
-
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        if let hidden = tracker.scrolled(scrollView, isActive: isActive) { onControlsHidden?(hidden) }
-    }
 }
 
 /// Who wrote the lyrics, when known, and where they came from.
@@ -341,23 +303,20 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     private let context: AppContext
     private let lyrics: SongLyrics
     private let showsTranslation: Bool
-    private let scroll = LyricsScrollView()
+    let scroll = LyricsScrollView()
     private let canvas = UIView()
     private let fade = EdgeFadeMask()
     private var lines: [LyricLineView] = []
     private let dots = LyricsDotsView()
     private let credit = UILabel()
-    private var follower: LyricsFollower!
+    private(set) var follower: LyricsFollower!
     private var link: PlayerFrameLink?
     private var metrics: LyricsLineMetrics?
     private var measuredWidth: CGFloat = 0
-    private var tracker = LyricsFooterTracker()
     private var isInBackground = UIApplication.shared.applicationState == .background
     private var observers: [NSObjectProtocol] = []
     /// The line under the pointer or the Apple Pencil, which shows the box.
     private weak var hoveredLine: LyricLineView?
-
-    var onControlsHidden: ((Bool) -> Void)?
 
     var isCompact = true {
         didSet { if isCompact != oldValue { remeasure() } }
@@ -561,23 +520,18 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        tracker.isUserScrolling = true
         follower.scrollPhaseChanged(isUserDriven: true)
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        guard !decelerate else { return }
-        tracker.isUserScrolling = false
-        follower.scrollPhaseChanged(isUserDriven: false)
+        if !decelerate { follower.scrollPhaseChanged(isUserDriven: false) }
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        tracker.isUserScrolling = false
         follower.scrollPhaseChanged(isUserDriven: false)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        if let hidden = tracker.scrolled(scrollView, isActive: isActive) { onControlsHidden?(hidden) }
         // The lines move away from a pointer that stays put.
         setHoveredLine(nil)
         // A layout pass may have made room for an offset the engine asked for.

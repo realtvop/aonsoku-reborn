@@ -29,6 +29,8 @@ final class LyricsFollower {
     /// again (places, heights, appearance), else the lines in `moved`
     /// changed offset or scale. Read `offsetCorrection` and the dots too.
     var onUpdate: ((_ layoutChanged: Bool, _ moved: [Int]) -> Void)?
+    /// A natural playback advance moved the lyrics viewport.
+    var onPlaybackScroll: (() -> Void)?
 
     /// Following the song: the view runs its display link and calls `tick()`.
     private(set) var isRunning = false
@@ -196,18 +198,23 @@ final class LyricsFollower {
         seekRequested = false
         // A jump in the clock is a seek, like the web's 500ms rule.
         if let lastTime, abs(time - lastTime) > 0.5 { seeking = true }
+        let advancesPlayback = lastTime.map { time > $0 } ?? false
         lastTime = time
         if seeking, !isInteracting { lastManualScroll = -.infinity }
 
         engine.setBlurEnabled(!isInteracting && now - lastInteractionEnd > Self.blurResume)
-        if let offset = engine.update(
-            time: time, seeking: seeking, followsScroll: !isBrowsing, currentOffset: currentOffset
-        ) {
-            pendingOffset = offset
-        }
+        let previousOffset = currentOffset
+        let followOffset = engine.update(
+            time: time, seeking: seeking, followsScroll: !isBrowsing, currentOffset: previousOffset
+        )
+        if let followOffset { pendingOffset = followOffset }
         let moved = engine.advance(dt)
         publish(all: false, moved: moved)
         applyPendingOffset()
+        if let onPlaybackScroll, advancesPlayback, !seeking, followOffset != nil,
+           abs(currentOffset - previousOffset) > 0.5 {
+            onPlaybackScroll()
+        }
     }
 
     private func publish(all: Bool, moved: [Int] = []) {
@@ -279,33 +286,4 @@ nonisolated struct LyricsLineMetrics: Equatable {
     var subLineSpacing: CGFloat { sub * 0.31 }
     /// Space between the interlude dots.
     var dotSpacing: CGFloat { CGFloat(base) * 0.25 + 4 }
-}
-
-/// Scrolling lyrics by hand down 20 points hides the player's controls in
-/// the compact layout, and up 20 points shows them again; reaching the top
-/// always shows them. Small movements cancel out, so jitter does nothing.
-/// Only the user's scrolling counts, never following or a resized view.
-nonisolated struct LyricsFooterTravel: Equatable {
-    static let threshold: CGFloat = 20
-    private var travel: CGFloat = 0
-
-    mutating func reset() {
-        travel = 0
-    }
-
-    /// The user scrolled from `old` to `new`: true hides the controls, false
-    /// shows them, nil leaves them.
-    mutating func scrolled(from old: CGFloat, to new: CGFloat) -> Bool? {
-        let delta = new - old
-        guard delta != 0 else { return nil }
-        if new <= 0 {
-            travel = 0
-            return false
-        }
-        travel = delta > 0 ? max(travel, 0) + delta : min(travel, 0) + delta
-        guard abs(travel) >= Self.threshold else { return nil }
-        let hides = travel > 0
-        travel = 0
-        return hides
-    }
 }
