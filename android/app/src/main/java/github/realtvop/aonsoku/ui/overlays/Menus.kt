@@ -20,11 +20,13 @@ import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.i18n.LocalStrings
@@ -74,6 +76,10 @@ private fun rememberPinned(item: PinnedHomeItem): Boolean {
 
 @Composable
 fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
+    if (overlay.song.isCompanionPreview) {
+        PreviewMenuSheet(overlay, controller)
+        return
+    }
     val graph = LocalAppGraph.current
     val navigator = LocalNavigator.current
     val song = overlay.song
@@ -166,6 +172,37 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
             icon = Icons.Rounded.Info,
             label = t("options.info"),
             onClick = { controller.show(Overlay.SongInfo(song.id)) },
+        )
+    }
+}
+
+/**
+ * A Companion preview in the queue: it has no favorite, playlist, download,
+ * link or details, so only "remove from queue" is left.
+ */
+@Composable
+private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
+    val remove = overlay.queueRemove
+    if (remove == null) {
+        LaunchedEffect(Unit) { controller.dismiss() }
+        return
+    }
+    val song = overlay.song
+    ActionSheet(
+        onDismiss = controller::dismiss,
+        header = {
+            SheetHeader(
+                title = song.title,
+                subtitle = song.artistLabel,
+                art = songCoverArt(song),
+                kind = CoverKind.Song,
+            )
+        },
+    ) {
+        ActionItem(
+            icon = Icons.Rounded.PlaylistRemove,
+            label = t("options.removeFromQueue"),
+            onClick = remove,
         )
     }
 }

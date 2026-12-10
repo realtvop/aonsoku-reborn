@@ -380,6 +380,43 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   item runs after the sheet has closed, so resolve what it acts on (a queue
   index, for example) at that moment rather than when the sheet opened.
 
+## Companion Server
+
+Discover only (search, Explore, See all, provider pages, stations and
+previews); `data/companion/` mirrors the iOS store.
+
+- `CompanionRepository` (`AppGraph.companion`) calls the core's
+  `Companion.*` RPCs. The connection belongs to the device (the core's
+  secure storage): it survives sign-out and account switches, and `reset`
+  only drops loaded data. Address, `CompanionStatus` and capabilities are
+  `StateFlow`s; Explore (kept 15 minutes, `refresh` also skips the server's
+  cache) and stations are `CompanionLoad`s; search, `feed`, `item` and
+  `stationNext` are suspending calls. A `generation` counter drops answers
+  for an old connection. `CompanionFailure` maps error codes to the web's
+  `companion.*` strings.
+- Artwork paths become URLs only when they load: `{ url, token }` comes from
+  `CoreRuntimeBridge.readCompanionConnection` (Companion keys only),
+  `?token=` goes on the server's own origin only, and the bytes stay in
+  memory keyed by the path. `CoverImage` loads `companionCoverArt(path)`
+  through `ArtworkStore.preview`, `PlaybackService` through
+  `AppServices.companionPreviewArtwork`; `ImageCacheManager` refuses
+  preview IDs.
+- Previews are queue songs of the core's scheme (`CompanionPreviewIds` in
+  `:core`, `CompanionPreviewSong`, `Song.isCompanionPreview`).
+  `PlayerController.playCompanionPreviews` replaces the queue through the
+  standard confirmation without its play-next choice, toggles the current
+  song and ends remote control first; `appendCompanionPreviews` extends a
+  station. They stay on the device: no history, lyrics lookup, like,
+  playlist, download, legacy cache, go-to or info (the queue menu keeps
+  Remove, the player's menu the sleep timer), queueing drops them, and
+  `CoordinationManager` withdraws the snapshot while the queue holds one
+  (`holdsCompanionPreview`), refusing remote commands and handoffs.
+- `CompanionStationPlayer` (`AppGraph.companionStation`) starts a station
+  with `playCompanionPreviews`, fetches the next page with history and
+  `skip` feedback (left before 30 s or half its length) when three or fewer
+  of its songs are left, stops refilling after two empty pages, and ends
+  when anything else plays or the account changes.
+
 ## Tests
 
 Android tests (`android/app/src/test`, `android/core/src/test`) are plain JVM

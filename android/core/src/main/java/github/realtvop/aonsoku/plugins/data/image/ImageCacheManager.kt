@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.plugins.data.image
 
 import github.realtvop.aonsoku.plugins.bridge.ServerCredentials
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.plugins.data.db.dao.CacheMetaDao
 import github.realtvop.aonsoku.plugins.data.db.entity.CacheMetaEntity
 import okhttp3.OkHttpClient
@@ -19,6 +20,10 @@ class ImageCacheManager(private val cacheDir: File, private val cacheMetaDao: Ca
     private val client = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS).build()
 
     suspend fun downloadCoverImage(coverArtId: String, size: String, credentials: ServerCredentials): File {
+        // A Companion preview's cover is no Subsonic cover art and is never kept here.
+        if (CompanionPreviewIds.isPreviewId(coverArtId)) {
+            throw ImageCacheError.DownloadFailed(IllegalArgumentException("Companion preview cover"))
+        }
         val revision = generation.get()
         val p = SubsonicAuthBuilder.buildQueryParams(credentials.username, credentials.password, credentials.authType, credentials.protocolVersion).toMutableMap().apply { put("id", coverArtId); put("size", size) }
         val url = "${credentials.serverUrl.trimEnd('/')}/rest/getCoverArt?${p.entries.joinToString("&") { (k, v) -> "${java.net.URLEncoder.encode(k, "UTF-8")}=${java.net.URLEncoder.encode(v, "UTF-8")}" }}"
@@ -40,8 +45,12 @@ class ImageCacheManager(private val cacheDir: File, private val cacheMetaDao: Ca
         return publish(username, data, ct, size, revision)
     }
 
-    suspend fun storeCoverImage(coverArtId: String, data: ByteArray, contentType: String, coverSize: String): File =
-        publish(coverArtId, data, contentType, coverSize, generation.get())
+    suspend fun storeCoverImage(coverArtId: String, data: ByteArray, contentType: String, coverSize: String): File {
+        if (CompanionPreviewIds.isPreviewId(coverArtId)) {
+            throw ImageCacheError.DownloadFailed(IllegalArgumentException("Companion preview cover"))
+        }
+        return publish(coverArtId, data, contentType, coverSize, generation.get())
+    }
 
     private suspend fun publish(id: String, data: ByteArray, contentType: String, size: String, revision: Long): File =
         publication.withLock {
@@ -57,6 +66,7 @@ class ImageCacheManager(private val cacheDir: File, private val cacheMetaDao: Ca
         }
 
     suspend fun resolveCoverImage(coverArtId: String): File? {
+        if (CompanionPreviewIds.isPreviewId(coverArtId)) return null
         val dir = ImageCacheUtils.cacheDirectory(cacheDir, false); if (!dir.exists()) return null
         val cid = ImageCacheUtils.cacheId(coverArtId); val f = ImageCacheUtils.coverImageFile(dir, cid) ?: return null
         if (!f.exists()) return null

@@ -88,9 +88,11 @@ returns null then (Web observer, Electron main), as does the core's
 queue itself because a null export can also mean a song is still loading). It
 publishes again once the queue is library-only. Web ignores remote commands
 and handoff requests meanwhile and Electron answers them with an error ack; a
-target's `decodeHandoff` also rejects preview IDs. Android never holds a
-preview (it has no Companion UI), so it keeps publishing and never
-withdraws for this reason.
+target's `decodeHandoff` also rejects preview IDs. Android's
+`CoordinationManager` withdraws on `PlayerController.holdsCompanionPreview`
+and, when the export is null, on the core's queue (`Queue.getState`), acks
+remote commands with an error and cancels a handoff that would take the
+queue away.
 - The native facade retains its listeners across reconnects and retries fresh
   WebSocket tickets with exponential backoff capped at 30 seconds, including
   when the network is unavailable before the native socket can be opened.

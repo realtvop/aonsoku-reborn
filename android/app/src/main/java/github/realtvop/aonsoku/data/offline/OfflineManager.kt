@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.data.offline
 
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.AlbumListRequest
 import github.realtvop.aonsoku.data.SongMembership
@@ -213,8 +214,11 @@ class OfflineManager(
 
     // region Downloads
 
-    /** Keeps [songs] on the device as downloads of the user. */
-    fun download(songs: List<Song>) = request(collection = null) { songs }
+    /** Keeps [songs] on the device as downloads of the user; Companion previews are never kept. */
+    fun download(songs: List<Song>) {
+        val kept = songs.filterNot { it.isCompanionPreview }
+        if (kept.isNotEmpty()) request(collection = null) { kept }
+    }
 
     fun downloadAlbum(album: Album) = request(AudioCacheService.TYPE_ALBUM to album.id) {
         album.song?.takeIf { it.isNotEmpty() } ?: repository.albumSongs(album.id).songs

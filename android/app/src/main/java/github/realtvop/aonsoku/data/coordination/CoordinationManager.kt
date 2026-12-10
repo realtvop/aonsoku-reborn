@@ -7,10 +7,13 @@ import android.provider.Settings
 import android.util.Log
 import github.realtvop.aonsoku.BuildConfig
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.player.RemotePlayback
+import github.realtvop.aonsoku.player.toNative
+import github.realtvop.aonsoku.plugins.audio.AudioQueueSnapshot
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.ui.components.Toaster
@@ -90,6 +93,11 @@ class CoordinationManager(
     val handoff: StateFlow<HandoffState> = _handoff.asStateFlow()
 
     private val preferences = context.getSharedPreferences("core_coordination", Context.MODE_PRIVATE)
+
+    init {
+        // Companion previews play here only: playing them ends remote control.
+        player.stopControlling = { exitRemoteControl() }
+    }
     private val operations = Mutex()
     private val commands = Mutex()
     private var controlReady: Job? = null
@@ -130,16 +138,26 @@ class CoordinationManager(
                     rpc.playback.watchState(),
                     player.local.map { it.isRadio }.distinctUntilChanged(),
                     state.map { it.isConnected }.distinctUntilChanged(),
-                    ::Triple,
-                ).collect { (playback, radio, connected) ->
-                    runSuspendCatching {
-                        if (playback.currentSong == null || radio) {
-                            coordination.withdrawSnapshot()
-                        } else if (connected && pending == null) {
-                            rpc.playback.exportHandoffSnapshot()?.let { coordination.publishSnapshot(it) }
+                    player.holdsCompanionPreview,
+                ) { playback, radio, connected, preview -> SnapshotInputs(playback, radio, connected, preview) }
+                    .collect { (playback, radio, connected, preview) ->
+                        runSuspendCatching {
+                            if (playback.currentSong == null || radio || preview) {
+                                coordination.withdrawSnapshot()
+                            } else if (connected && pending == null) {
+                                val snapshot = rpc.playback.exportHandoffSnapshot()
+                                // The core exports nothing while the queue holds a Companion
+                                // preview, which stays on this device: withdraw the snapshot
+                                // rather than keep the last library one. A null export can
+                                // also be a song still loading, so the queue decides.
+                                when {
+                                    snapshot != null -> coordination.publishSnapshot(snapshot)
+                                    rpc.queue.getState().toNative().holdsCompanionPreview() ->
+                                        coordination.withdrawSnapshot()
+                                }
+                            }
                         }
                     }
-                }
             }
             operations.withLock {
                 owner = account
@@ -492,13 +510,23 @@ class CoordinationManager(
     private suspend fun handleEvent(event: CoordinationEvent, coordination: CoordinationClient) {
         when (event) {
             is CoordinationEvent.RemoteCommand -> {
-                val result = runSuspendCatching { player.executeCoreRemote(event.command) }
+                // A queue with a Companion preview is not controlled from elsewhere.
+                val result = if (player.holdsCompanionPreview.value) {
+                    Result.failure(IllegalStateException("The queue holds a Companion preview"))
+                } else {
+                    runSuspendCatching { player.executeCoreRemote(event.command) }
+                }
                 runSuspendCatching {
                     coordination.acknowledgeCommand(CoordinationAcknowledgeCommandPayload(event.messageId, result.isSuccess))
                 }
             }
             is CoordinationEvent.HandoffPrepared -> {
                 val target = event.role == CoordinationEventHandoffPreparedRole.Target
+                if (!target && player.holdsCompanionPreview.value) {
+                    // A Companion preview stays on this device: it is no handoff source.
+                    runSuspendCatching { coordination.cancelHandoff(CoordinationCancelHandoffPayload(event.transactionId)) }
+                    return
+                }
                 runSuspendCatching {
                     player.withPlayback { rpc ->
                         val playback = rpc.playback
@@ -666,3 +694,15 @@ private fun RemoteCommand.toCore(): CoreCommand = when (this) {
     RemoteCommand.ClearQueue -> CoreCommand.ClearQueue
     is RemoteCommand.PlayAtIndex -> CoreCommand.PlayAtIndex(index.toLong(), songIds)
 }
+
+/** What decides whether this device publishes its playback snapshot. */
+private data class SnapshotInputs(
+    val playback: PlaybackState,
+    val radio: Boolean,
+    val connected: Boolean,
+    val holdsPreview: Boolean,
+)
+
+private fun AudioQueueSnapshot.holdsCompanionPreview(): Boolean =
+    currentSong?.isCompanionPreview == true ||
+        listOf(contextSongs, userQueue, playedUserQueueHistory).any { songs -> songs.any { it.isCompanionPreview } }

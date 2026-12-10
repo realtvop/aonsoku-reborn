@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
@@ -184,6 +185,8 @@ fun LikeButton(
     modifier: Modifier = Modifier,
     iconSize: Dp = 26.dp,
 ) {
+    // A Companion preview cannot be liked.
+    if (song.isCompanionPreview) return
     val player = LocalAppGraph.current.player
     val palette = LocalPlayerPalette.current
     val starred = state.isCurrentStarred

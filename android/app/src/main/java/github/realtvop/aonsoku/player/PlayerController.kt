@@ -10,6 +10,8 @@ import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.api.SubsonicJson
+import github.realtvop.aonsoku.data.companion.CompanionPreviewList
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.coordination.PlaybackSnapshot
 import github.realtvop.aonsoku.data.coordination.RemoteCommand
 import github.realtvop.aonsoku.data.formatIsoTimestamp
@@ -46,10 +48,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -104,6 +108,19 @@ class PlayerController(
 
     /** Bumped whenever the play history changes. */
     val historyVersion: StateFlow<Int> = _historyVersion.asStateFlow()
+
+    /**
+     * Whether this device's queue holds a Companion preview: it then
+     * publishes no coordination snapshot and refuses remote commands and
+     * handoffs, which would take a preview to another device.
+     */
+    val holdsCompanionPreview: StateFlow<Boolean> = _local
+        .map { it.holdsCompanionPreview }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    /** Ends controlling another device; set by the coordination manager. */
+    internal var stopControlling: (() -> Unit)? = null
 
     private var service: PlaybackService? = null
     private var serviceJob: Job? = null
@@ -436,6 +453,11 @@ class PlayerController(
             service?.setLikeActive(false)
             return
         }
+        if (song.isCompanionPreview) {
+            updateLocal { it.copy(isCurrentStarred = false) }
+            service?.setLikeActive(false)
+            return
+        }
         scope.launch(coreJob ?: return) {
             val starred = library.localSong(song.id)?.isStarred
                 ?: knownSongs.get(song.id)?.isStarred
@@ -557,6 +579,17 @@ class PlayerController(
         sourceName: String? = null,
         bypassConfirmation: Boolean = false,
     ) {
+        if (songs.isNotEmpty() && songs.all { it.isCompanionPreview }) {
+            playCompanionPreviews(songs, (index ?: 0).coerceIn(0, songs.lastIndex), sourceName)
+            return
+        }
+        if (songs.any { it.isCompanionPreview }) {
+            // A library list never carries previews along.
+            val kept = songs.filterNot { it.isCompanionPreview }
+            val start = index?.let { songs.getOrNull(it) }?.let { kept.indexOf(it) }?.takeIf { it >= 0 }
+            playSongs(kept, start ?: index?.let { 0 }, shuffle, source, sourceName, bypassConfirmation)
+            return
+        }
         if (songs.isEmpty()) return
         remember(songs)
         val queueSongs = songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }
@@ -594,6 +627,10 @@ class PlayerController(
     }
 
     fun playSong(song: Song) {
+        if (song.isCompanionPreview) {
+            playCompanionPreviews(listOf(song), 0, null)
+            return
+        }
         _remote.value?.let { remote ->
             remember(listOf(song))
             val snapshot = remote.snapshot.snapshot
@@ -645,6 +682,7 @@ class PlayerController(
     /** Resolves the pending request: replace the queue, or queue it up next. */
     fun confirmReplacement(replaceQueue: Boolean) {
         val request = _pendingReplacement.value ?: return
+        if (!replaceQueue && !request.allowsPlayNext) return
         _pendingReplacement.value = null
         // Asked about another playback target than the current one.
         if (request.targetDeviceId != _remote.value?.deviceId) return
@@ -689,6 +727,60 @@ class PlayerController(
                 request.sourceName, _local.value.repeat.value,
             ))
             if (started && shuffle) execute(AudioCommand.SetShuffle(true))
+        }
+    }
+
+    /**
+     * Plays Companion previews ([Song.isCompanionPreview]) as the queue,
+     * from [index], named [title]: the standard replacement confirmation
+     * asks first when queued songs would go, without a play-next choice. On
+     * the song already current it pauses or resumes instead. Previews play on
+     * this device only: controlling another device ends first.
+     */
+    fun playCompanionPreviews(songs: List<Song>, index: Int, title: String?) {
+        if (index !in songs.indices || !songs.all { it.isCompanionPreview }) return
+        if (_remote.value != null) stopControlling?.invoke() ?: hideRemote()
+        if (_remote.value != null) return
+        val current = _local.value
+        if (!current.isRadio && current.current?.id == songs[index].id) {
+            togglePlayPause()
+            return
+        }
+        remember(songs)
+        val request = ReplacementRequest(
+            songs = songs.map { it.toQueueSong() },
+            index = index,
+            shuffle = false,
+            source = null,
+            sourceName = title,
+            allowsPlayNext = false,
+        )
+        if (needsConfirmation()) {
+            _pendingReplacement.value = request
+            return
+        }
+        startQueue(request)
+    }
+
+    /** Plays [list] from the preview of [songId] (see the other overload). */
+    fun playCompanionPreviews(list: CompanionPreviewList, songId: String) {
+        val index = list.indexOf(songId)
+        if (index >= 0) playCompanionPreviews(list.songs, index, list.title)
+    }
+
+    /**
+     * Adds Companion previews to the end of the playing list, keeping the
+     * current song: a station refilling itself. Only on this device, and
+     * only while something plays from a list.
+     */
+    fun appendCompanionPreviews(songs: List<Song>) {
+        if (_remote.value != null || _local.value.isRadio) return
+        val previews = songs.filter { it.isCompanionPreview }
+        if (previews.isEmpty()) return
+        remember(previews)
+        scope.launch(coreJob ?: return) {
+            runSuspendCatching { core.appendToContext(previews.map { it.toQueueSong() }) }
+                .onFailure { Log.w(TAG, "Could not append previews", it) }
         }
     }
 
@@ -756,6 +848,7 @@ class PlayerController(
 
     /** Selects [song] from play history while keeping the queue and playback intent. */
     fun playNow(song: Song) {
+        if (song.isCompanionPreview) return
         if (_remote.value != null) {
             remember(listOf(song))
             sendRemote(RemoteCommand.AddToQueueNext(listOf(song.id)))
@@ -781,7 +874,9 @@ class PlayerController(
 
     fun addToQueueLast(songs: List<Song>) = addToQueue(songs, "last")
 
-    private fun addToQueue(songs: List<Song>, position: String) {
+    private fun addToQueue(queued: List<Song>, position: String) {
+        // Companion previews only play as a list of their own.
+        val songs = queued.filterNot { it.isCompanionPreview }
         if (songs.isEmpty()) return
         remember(songs)
         val ids = songs.map { it.id }
@@ -880,12 +975,13 @@ class PlayerController(
             return
         }
         val current = _local.value
-        val queueSong = current.current ?: return
+        val queueSong = current.current?.takeIf { !it.isCompanionPreview } ?: return
         setSongStarred(songFor(queueSong), !current.isCurrentStarred)
     }
 
     /** Stars or unstars [song] on the server and locally, optimistically. */
     fun setSongStarred(song: Song, starred: Boolean, onResult: (Boolean) -> Unit = {}) {
+        if (song.isCompanionPreview) return
         val isCurrent = _local.value.current?.id == song.id
         if (isCurrent) applyCurrentStarred(starred)
         scope.launch {
@@ -977,7 +1073,8 @@ class PlayerController(
 
     private fun updateHistoryTracking() {
         val current = _local.value
-        val song = current.current?.takeIf { !current.isRadio }
+        // A Companion preview is never written to the history.
+        val song = current.current?.takeIf { !current.isRadio && !it.isCompanionPreview }
         val now = SystemClock.elapsedRealtime()
         val active = tracked
         // Only time with audio counts, not the time spent waiting for it.
