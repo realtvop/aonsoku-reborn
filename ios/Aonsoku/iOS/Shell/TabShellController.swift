@@ -1004,9 +1004,9 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         updateLibraryToolbar(in: controller)
     }
 
-    /// Aligns a top-bar Library list's navigation bar with the tab bar's row
-    /// and gives the list the space below it. Both follow the stack itself:
-    /// they move with its push or pop, not when the router changes the path.
+    /// Aligns the navigation bar of a Library list or playlist detail with
+    /// the tab bar's row and gives the page the space below it. Both follow
+    /// the stack's push or pop as it happens.
     private func updateLibraryToolbar(in controller: UITabBarController, waitsForStack: Bool = true) {
         let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
         let host = page.flatMap { hosts[$0]?.content }
@@ -1025,7 +1025,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         var reclaimedTopVC: UIViewController?
         var reclaim: CGFloat = 0
         if isTopBar,
-           let page, let nav, isLibraryList(in: page, at: nav.viewControllers.count - 1),
+           let page, let nav, usesAlignedToolbar(in: page, at: nav.viewControllers.count - 1),
            let window = controller.view.window, let host,
            let candidate = navigationBar(in: host.viewIfLoaded),
            !candidate.isHidden, candidate.bounds.height > 0,
@@ -1174,16 +1174,18 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         }
     }
 
-    /// Whether the page at `index` of `page`'s stack, 0 being the tab's own
-    /// root, is a Library list. The index, not the path's last route, names
-    /// the page: the path changes before a push or pop, and after a swipe back.
-    private func isLibraryList(in page: AppTab, at index: Int) -> Bool {
-        guard index > 0 else { return LibraryCategory(page) != nil }
+    /// The stack index identifies the visible page because the router path
+    /// changes before a push or pop, and after a swipe back.
+    private func usesAlignedToolbar(in page: AppTab, at index: Int) -> Bool {
+        guard index > 0 else {
+            if case .playlist = page { return true }
+            return LibraryCategory(page) != nil
+        }
         let path = router.path(for: page)
         guard index <= path.count else { return false }
         switch path[index - 1] {
-        case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
-        case .album, .artist, .playlist, .companion, .companionPage, .companionFolder, .companionGeneral,
+        case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads, .playlist: return true
+        case .album, .artist, .companion, .companionPage, .companionFolder, .companionGeneral,
              .companionConnection, .companionRun, .companionServerSettings, .companionPlugins, .companionPlugin,
              .companionWorkflow, .companionFeed, .companionItem:
             return false
