@@ -238,9 +238,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   content there. The Mac `padPlayerBarInset()` only keeps what a page centers
   above the bar.
   For songs with a known duration, `MacMiniProgressView` is a thin progress line
-  under the song using the selected device's clock; hovering it blurs the song
-  away and turns it into a scrubber with elapsed and remaining times that seeks
-  on release, and hovering the cover shows the expansion icon.
+  under the song using the selected device's clock. As on the web, the bottom
+  12 units of the song area (`PlayerBarHoverTarget.resolve`, in the bar's
+  layout units) turn it into a 14-unit scrubber with elapsed and remaining
+  times above it that seeks on release; it collapses once the pointer leaves
+  that scrubber, even onto its times, and stays while dragging. Meanwhile the
+  song, its actions and the cover dim to 0.6, take no clicks and blur
+  progressively (`MacBarBlur`), over 150ms ease-out; Reduce Motion sets the
+  blur and the track at once. Hovering the cover shows the expansion icon.
   Opening slides the full-window surface up from the bottom while the content
   rises 44 points, grows from 96% and fades in and the bar recedes; closing
   reverses it, and Reduce Motion crossfades in place. A display link drives the
@@ -249,11 +254,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   content's and the bar's transforms, the cover's layers): a view whose frame
   changes every frame has the window's constraint engine lay the player out
   again every frame. The player is hidden once it has closed, and blur filters
-  sit on the bar's song and lyric lines only while they blur, since an idle
-  Core Image filter still renders its layer offscreen. The cover keeps its
-  blur filter at radius 0 all the time and animates only the radius (to 3pt as
-  it fades for the scrubber, as the SwiftUI bar did): adding or removing the
-  filter changes how Core Animation draws it, and the cover moved when it did. `MacPlayerArtworkView` is the one current-track cover, above the
+  sit on the lyric lines only while they blur, since an idle Core Image filter
+  still renders its layer offscreen. The bar's song and the cover keep their
+  progressive blur (`MacGradientBlurFilter`, a `CIMaskedVariableBlur` under a
+  smooth gradient worked out from the image Core Animation hands it, each
+  placed by its own edges in the bar so the two blur as one strip) attached
+  at radius 0 all the time and animate only the radius: adding or removing a
+  filter changes how Core Animation draws the layer, and the cover moved when
+  it did. `MacPlayerArtworkView` is the one current-track cover, above the
   bar and the surface: it moves between the bar's slot and the open player's
   (the playback column's cover, shrinking while paused on its own spring);
   never add a second current-track image. The background is the cover's color
