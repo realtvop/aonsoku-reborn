@@ -21,7 +21,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
     /// Over Now Playing, the chevron that closes it.
     private let closeBar: MacCloseBarHost
     /// Follows the pointer over the toolbar's strip.
-    private let toolbarHover = MacToolbarHoverStrip()
+    private let toolbarHover = MacToolbarHoverTracker()
     private var isToolbarHovered = false
     private var isPageScrolled = false
     private var isHomeRoot = false
@@ -76,14 +76,11 @@ final class MacShellController: NSViewController, MacWindowChrome {
         closeBar.frame = view.bounds
         closeBar.autoresizingMask = [.width, .height]
         view.addSubview(closeBar)
-        let height = MacToolbarLayout.height
-        toolbarHover.frame = NSRect(x: 0, y: view.bounds.height - height, width: view.bounds.width, height: height)
-        toolbarHover.autoresizingMask = [.width, .minYMargin]
         toolbarHover.onHoverChange = { [weak self] isHovered in
             self?.isToolbarHovered = isHovered
             self?.applyToolbarBlur()
         }
-        view.addSubview(toolbarHover)
+        toolbarHover.attach(to: view)
         self.view = view
     }
 
@@ -264,6 +261,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
         wasCovered = isCovered
         (view as? MacShellRootView)?.isCovered = isCovered
         closeBar.isCovered = isCovered
+        toolbarHover.isEnabled = !isCovered
         applyToolbarBlur(in: window)
         if isCovered {
             coveredResponder = Self.view(holding: window)
@@ -334,34 +332,51 @@ private final class MacShellRootView: NSView {
     }
 }
 
-/// The toolbar's strip, reporting the pointer entering and leaving it. Takes
-/// no clicks.
-private final class MacToolbarHoverStrip: NSView {
+/// Whether the pointer is over the toolbar's strip, the window's top
+/// `MacToolbarLayout.height` points, decided from the pointer's place in
+/// the window alone. Every move, entry and exit over the window's content
+/// asks again, so the titlebar re-laying out as the blur toggles cannot
+/// change the answer. Leaving the window clears it.
+private final class MacToolbarHoverTracker: NSObject {
     var onHoverChange: ((Bool) -> Void)?
+    /// Off while Now Playing covers the window.
+    var isEnabled = true {
+        didSet { update() }
+    }
+    private weak var view: NSView?
     private var isHovered = false
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        addTrackingArea(NSTrackingArea(
+    func attach(to view: NSView) {
+        self.view = view
+        view.addTrackingArea(NSTrackingArea(
             rect: .zero,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
             owner: self
         ))
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
+    // The tracking area sends a responder's selectors.
+    @objc(mouseMoved:) func mouseMoved(with event: NSEvent) { update() }
+    @objc(mouseEntered:) func mouseEntered(with event: NSEvent) { update() }
+    @objc(mouseExited:) func mouseExited(with event: NSEvent) { update() }
 
-    override func mouseEntered(with event: NSEvent) { setHovered(true) }
-    override func mouseExited(with event: NSEvent) { setHovered(false) }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    private func setHovered(_ hovered: Bool) {
+    private func update() {
+        let hovered = isEnabled && isPointerOverToolbar()
         guard hovered != isHovered else { return }
         isHovered = hovered
         onHoverChange?(hovered)
+    }
+
+    private func isPointerOverToolbar() -> Bool {
+        guard let window = view?.window, window.isVisible else { return false }
+        let point = window.mouseLocationOutsideOfEventStream
+        let size = window.frame.size
+        guard point.x >= 0, point.x <= size.width, point.y <= size.height,
+              point.y > size.height - MacToolbarLayout.height else { return false }
+        // Not under another window. In full screen the toolbar is a window
+        // of its own.
+        if window.styleMask.contains(.fullScreen) { return true }
+        return NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
     }
 }
 
