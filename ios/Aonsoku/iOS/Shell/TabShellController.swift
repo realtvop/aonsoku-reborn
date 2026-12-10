@@ -42,6 +42,10 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     private var tabs: [AppTab: UITab] = [:]
     private typealias TabHost = (container: TabHostContainerController, content: RouteStackController)
     private var hosts: [AppTab: TabHost] = [:]
+    /// The content column last reported, which a stack's container applies
+    /// as soon as it lays out, before its pages draw a frame without it.
+    private var contentColumn: CGRect?
+    private var hasContentColumn = false
     private let libraryGroup: UITabGroup = {
         let group = TabShellController.makeGroup("section.library")
         // The sidebar's Edit arranges the categories and hides them.
@@ -440,7 +444,9 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         let container = TabHostContainerController()
         container.view.backgroundColor = .clear
         container.onLayoutChange = { [weak self] in
-            (self?.controller as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
+            guard let self else { return }
+            applyKnownContentColumn(to: page)
+            (controller as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
         }
         let content = RouteStackController(tab: page, environment: environment)
         content.shell = self
@@ -953,28 +959,46 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         if let page, let host = hosts[page]?.content, host.viewIfLoaded?.window === window {
             observeNavigationBar(in: host, controller: controller)
         }
+        contentColumn = column
+        hasContentColumn = true
         // Every stack takes the column, so the one a selection or a move
         // between tabs brings on screen already makes room for the sidebar.
-        let shell = controller.view.convert(controller.view.safeAreaLayoutGuide.layoutFrame, to: window)
         for host in hosts.values {
-            let content = host.content
-            let native = if let container = content.parent?.view, container.window === window {
-                container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
-            } else {
-                shell
-            }
-            // Keep the stack full-bleed and adjust only the content column's
-            // horizontal safe area. Each page of the stack owns its player
-            // bar clearance via `padPlayerBarInset()`, while the stack's slot
-            // stays anchored at the window's bottom safe area.
-            var insets = content.additionalSafeAreaInsets
-            let left = column.map { max(0, $0.minX - native.minX) } ?? 0
-            let right = column.map { max(0, native.maxX - $0.maxX) } ?? 0
-            guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { continue }
-            insets.left = left
-            insets.right = right
-            content.additionalSafeAreaInsets = insets
+            applyContentColumn(column, to: host, in: controller, window: window)
         }
+    }
+
+    /// Applies the last column to `page`'s stack as its container lays out.
+    /// An off-screen stack's insets are measured against the shell, and its
+    /// container may take the sidebar into its own safe area once on screen:
+    /// waiting for the next column update would draw the page with both, and
+    /// the correction would land in whatever animation runs next.
+    private func applyKnownContentColumn(to page: AppTab) {
+        guard hasContentColumn, let window = controller.view.window,
+              let host = hosts[page], host.container.viewIfLoaded?.window === window else { return }
+        applyContentColumn(contentColumn, to: host, in: controller, window: window)
+    }
+
+    private func applyContentColumn(
+        _ column: CGRect?, to host: TabHost, in controller: UITabBarController, window: UIWindow
+    ) {
+        let content = host.content
+        let native = if let container = content.parent?.view, container.window === window {
+            container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
+        } else {
+            controller.view.convert(controller.view.safeAreaLayoutGuide.layoutFrame, to: window)
+        }
+        // Keep the stack full-bleed and adjust only the content column's
+        // horizontal safe area. Each page of the stack owns its player
+        // bar clearance via `padPlayerBarInset()`, while the stack's slot
+        // stays anchored at the window's bottom safe area.
+        var insets = content.additionalSafeAreaInsets
+        let left = column.map { max(0, $0.minX - native.minX) } ?? 0
+        let right = column.map { max(0, native.maxX - $0.maxX) } ?? 0
+        guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
+        insets.left = left
+        insets.right = right
+        content.additionalSafeAreaInsets = insets
     }
 
     private func observeNavigationBar(in host: UIViewController, controller: UITabBarController) {
