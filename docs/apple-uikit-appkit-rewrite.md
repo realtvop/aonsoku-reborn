@@ -23,7 +23,10 @@ were.
   view (`hostedPage(_:context:)`: `HostedPage` on iOS, `MacHostedPage` on the
   Mac); this bridge is permanent. Links in pages go through
   `router.navigate(to:)` (`AppNavigationLink`), never `NavigationLink`, since
-  no SwiftUI navigation stack surrounds them.
+  no SwiftUI navigation stack surrounds them. On the Mac a page also draws
+  its own top bar (Back, inline title, actions, filter field: `MacStackPage`,
+  `MacPageToolbar`, `MacFilterField`) as SwiftUI page chrome; the window's
+  `NSToolbar` holds only window-level items.
 - **Atomic commits.** One step (a shell, a player part, a page) per commit,
   `<type>(ios|mac): …`, pushed right away.
 - **Services untouched.** `AonsokuKit` keeps its stores and services; only
@@ -180,9 +183,9 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   the desktop migration sheet over sign-in and over the main window,
   signing out and in again.
 - Closing the window keeps playing; the Dock icon, Window ▸ Aonsoku and the
-  Dock menu bring it back; its frame comes back at launch; full screen shows
-  the three window buttons in the toolbar, and close and minimize leave full
-  screen first.
+  Dock menu bring it back; its frame comes back at launch; full screen hides
+  AppKit's detached titlebar and shows the three window buttons at the
+  sidebar's top, and close and minimize leave full screen first.
 - Menus: titles (also after a language change), shortcuts, enablement and
   check marks; Space and ⌘-arrows edit text in fields, Space presses the
   buttons of sheets and panels.
@@ -201,10 +204,13 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   menu (ping, Sync Now, Cancel, Settings, Sign Out); its width (200–320,
   saved) and that it never collapses.
 - Stacks: pushes, pops and section switches changing at once (no slide or
-  fade), Back in the toolbar, ⌘[ and ⌘], two-finger swipe back with the
-  previous page following the fingers and ending as they lift (also with
-  Reduce Motion), titles appearing as headings scroll away, page actions and
-  filter fields in the toolbar, ⌘F.
+  fade), Back in the page's SwiftUI top bar, ⌘[ and ⌘], two-finger swipe
+  back with the previous page following the fingers and ending as they lift
+  (also with Reduce Motion), titles appearing as headings scroll away (never
+  on an album), page actions and filter fields in the top bar and their
+  glass press and hover, ⌘F, dragging and zooming the window from the empty
+  bar, and on macOS 26 the soft scroll edge under a titled bar once its
+  page scrolls.
 - Player overlay: bar placement as the sidebar resizes, clicks reaching the
   bar and the pages under the rest, drops on the sidebar, Now Playing open
   and close (chevron, Esc, ⌃⌘I), the keyboard returning to the covered page,

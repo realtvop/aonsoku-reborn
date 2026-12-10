@@ -3,19 +3,21 @@ import AppKit
 import SwiftUI
 
 /// The signed-in Mac window, laid out as a landscape iPad: the sidebar, each
-/// section's own stack with Back in the toolbar, and the player bar floating
-/// over the content, which opens into the full-window player.
+/// section's own stack with Back in its page's top bar, and the player bar
+/// floating over the content, which opens into the full-window player.
 final class MacShellController: NSViewController, MacWindowChrome {
     /// Where the selected section is saved, restored as the shell opens.
     static let sectionStorageKey = "mac.sidebar.section"
 
     private let shell: MacShellEnvironment
-    private let state = MacShellState()
     private let split: MacSplitController
     private let sidebar: MacSidebarController
     private let detail: MacDetailController
     private let player: MacPlayerView
     private let shellToolbar: MacShellToolbar
+    private let fullScreenTitlebar = MacFullScreenTitlebar()
+    /// Over Now Playing, the chevron that closes it.
+    private let closeBar: MacCloseBarHost
     private var context: AppContext { shell.context }
     private weak var coveredResponder: NSView?
     private var playbackStarts: Int?
@@ -34,10 +36,12 @@ final class MacShellController: NSViewController, MacWindowChrome {
             context.router.section = section
         }
         sidebar = MacSidebarController(context: context)
-        detail = MacDetailController(shell: shell, state: state)
+        detail = MacDetailController(shell: shell)
         split = MacSplitController(sidebar: sidebar, detail: detail)
         player = MacPlayerView(shell: shell)
-        shellToolbar = MacShellToolbar(shell: shell, state: state, splitView: split.splitView)
+        shellToolbar = MacShellToolbar(splitView: split.splitView)
+        closeBar = MacCloseBarHost(rootView: AnyView(shell.hosted(MacCloseNowPlayingBar())))
+        closeBar.sceneBridgingOptions = []
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -56,6 +60,9 @@ final class MacShellController: NSViewController, MacWindowChrome {
         player.autoresizingMask = [.width, .height]
         view.addSubview(player)
         view.player = player
+        closeBar.frame = view.bounds
+        closeBar.autoresizingMask = [.width, .height]
+        view.addSubview(closeBar)
         self.view = view
     }
 
@@ -102,7 +109,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
         guard let window = view.window else { return }
         let playlists = context.playlists
         Task { await playlists.loadIfNeeded() }
-        shellToolbar.windowControlsView.controlledWindow = window
+        fullScreenTitlebar.controls.controlledWindow = window
         (window as? MacMainWindow)?.cancelHandler = { [weak self] in self?.cancelOperation() ?? false }
         publishPlacement()
         guard windowObservers.isEmpty else { return }
@@ -118,7 +125,11 @@ final class MacShellController: NSViewController, MacWindowChrome {
         super.viewWillDisappear()
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers.removeAll()
-        (view.window as? MacMainWindow)?.cancelHandler = nil
+        if let window = view.window {
+            (window as? MacMainWindow)?.cancelHandler = nil
+            MacTitlebarPassThrough.set(nil, for: window)
+            fullScreenTitlebar.update(window, isFullScreen: false)
+        }
         shell.presentation.dock = nil
         shell.presentation.panel = nil
     }
@@ -135,8 +146,16 @@ final class MacShellController: NSViewController, MacWindowChrome {
     func windowDidChangeFullScreen(_ window: NSWindow) {
         let isFullScreen = window.styleMask.contains(.fullScreen)
         if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
-        shellToolbar.isFullScreen = isFullScreen
-        if !isFullScreen { shellToolbar.windowControlsView.windowDidExitFullScreen(window) }
+        MacTitlebarPassThrough.set({ [weak self] point in self?.stripPassesThrough(at: point) ?? false }, for: window)
+        fullScreenTitlebar.update(window, isFullScreen: isFullScreen)
+        if !isFullScreen { fullScreenTitlebar.controls.windowDidExitFullScreen(window) }
+    }
+
+    /// The strip over the detail column is its page's top bar, and the
+    /// whole strip is Now Playing's while it covers the window; over the
+    /// sidebar the titlebar moves and zooms the window.
+    private func stripPassesThrough(at point: NSPoint) -> Bool {
+        wasCovered || point.x >= detail.view.convert(detail.view.bounds, to: nil).minX
     }
 
     // MARK: Player
@@ -166,6 +185,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
         guard isCovered != wasCovered, let window = view.window else { return }
         wasCovered = isCovered
         (view as? MacShellRootView)?.isCovered = isCovered
+        closeBar.isCovered = isCovered
         if isCovered {
             coveredResponder = Self.view(holding: window)
             window.makeFirstResponder(nil)
@@ -242,26 +262,16 @@ final class MacSplitController: NSSplitViewController {
 }
 
 /// The detail column: the selected section's stack, replaced as the
-/// section changes, with its top page's items in the toolbar.
+/// section changes. Each page draws its own top bar.
 final class MacDetailController: NSViewController {
     private let shell: MacShellEnvironment
-    private let state: MacShellState
     private var stack: MacStackController?
-    private let scrollEdge = MacScrollEdgeView()
-    /// The page whose scroll edge shows, and the title it showed.
-    private var scrollEdgePage: ObjectIdentifier?
-    private var scrollEdgeTitle: MacTopBarTitle?
-    private weak var topPage: MacPage?
-    /// The top page's content has moved under the toolbar's strip.
-    private var pageIsScrolled = false
-    private var scrollObserver: NSObjectProtocol?
     private var lastMinX: CGFloat?
     /// The column moved, as the sidebar resizes.
     var onColumnMove: (() -> Void)?
 
-    init(shell: MacShellEnvironment, state: MacShellState) {
+    init(shell: MacShellEnvironment) {
         self.shell = shell
-        self.state = state
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -273,12 +283,6 @@ final class MacDetailController: NSViewController {
     override func loadView() {
         let view = MacThemeColorView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
         view.color = .theme(.page)
-        scrollEdge.frame = CGRect(
-            x: 0, y: view.bounds.height - MacScrollEdgeView.height,
-            width: view.bounds.width, height: MacScrollEdgeView.height
-        )
-        scrollEdge.autoresizingMask = [.width, .minYMargin]
-        view.addSubview(scrollEdge)
         self.view = view
     }
 
@@ -289,100 +293,6 @@ final class MacDetailController: NSViewController {
             let section = router.section
             DispatchQueue.main.async { [weak self] in self?.show(section) }
         }
-        let state = state
-        observe { [weak self] in
-            let topBar = state.topBar
-            let title = topBar.map { $0.hidesTitle ? MacTopBarTitle() : $0.title } ?? MacTopBarTitle()
-            self?.updateScrollEdge(page: topBar.map(ObjectIdentifier.init), title: title)
-        }
-        // Any page's scroll view: the pages are SwiftUI, which builds and
-        // replaces them as it likes.
-        scrollObserver = NotificationCenter.default.addObserver(
-            forName: NSView.boundsDidChangeNotification, object: nil, queue: nil
-        ) { [weak self] notification in
-            guard Thread.isMainThread, let clip = notification.object as? NSClipView else { return }
-            MainActor.assumeIsolated { self?.clipDidScroll(clip) }
-        }
-    }
-
-    deinit {
-        MainActor.assumeIsolated {
-            if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
-        }
-    }
-
-    /// Fades in behind the title once the page's content scrolls under it,
-    /// or with the title of a page whose header scrolled away, and changes
-    /// at once with the page.
-    private func updateScrollEdge(page: ObjectIdentifier?, title: MacTopBarTitle) {
-        let animated = page == scrollEdgePage && title.text == scrollEdgeTitle?.text
-        scrollEdgePage = page
-        scrollEdgeTitle = title
-        showScrollEdge(animated: animated)
-    }
-
-    private func showScrollEdge(animated: Bool) {
-        let title = scrollEdgeTitle ?? MacTopBarTitle()
-        let shown = !title.text.isEmpty && title.isVisible && (title.revealsOnScroll || pageIsScrolled)
-        scrollEdge.setShown(shown, animated: animated)
-    }
-
-    private func topPageChanged(_ page: MacPage) {
-        topPage = page
-        pageIsScrolled = Self.pageScrollView(in: page.view).map(Self.isScrolled) ?? false
-        state.topBar = page.topBar
-        // A page shown again may lay its list out a moment later.
-        DispatchQueue.main.async { [weak self, weak page] in
-            guard let self, let page, page === self.topPage else { return }
-            self.setPageScrolled(Self.pageScrollView(in: page.view).map(Self.isScrolled) ?? false)
-        }
-    }
-
-    private func clipDidScroll(_ clip: NSClipView) {
-        guard let page = topPage, clip.window === view.window,
-              let scrollView = clip.superview as? NSScrollView,
-              scrollView.isDescendant(of: page.view),
-              Self.isPageScroll(scrollView, in: page.view) else { return }
-        setPageScrolled(Self.isScrolled(scrollView))
-    }
-
-    private func setPageScrolled(_ scrolled: Bool) {
-        guard scrolled != pageIsScrolled else { return }
-        pageIsScrolled = scrolled
-        showScrollEdge(animated: true)
-    }
-
-    /// The page's own list: as tall as the page, under the toolbar's strip.
-    private static func isPageScroll(_ scrollView: NSScrollView, in page: NSView) -> Bool {
-        guard !scrollView.isHiddenOrHasHiddenAncestor else { return false }
-        let frame = scrollView.convert(scrollView.bounds, to: page)
-        let top = page.isFlipped ? frame.minY : page.bounds.maxY - frame.maxY
-        return top < 1 && frame.width >= page.bounds.width / 2
-    }
-
-    private static func pageScrollView(in page: NSView) -> NSScrollView? {
-        var found: NSScrollView?
-        var area: CGFloat = 0
-        func visit(_ view: NSView) {
-            if let scrollView = view as? NSScrollView, isPageScroll(scrollView, in: page) {
-                let size = scrollView.bounds.width * scrollView.bounds.height
-                if size > area {
-                    found = scrollView
-                    area = size
-                }
-            }
-            view.subviews.forEach(visit)
-        }
-        visit(page)
-        return found
-    }
-
-    /// Its content's top has moved past the top of the visible area.
-    private static func isScrolled(_ scrollView: NSScrollView) -> Bool {
-        let clip = scrollView.contentView
-        guard let document = scrollView.documentView else { return false }
-        let offset = clip.isFlipped ? clip.bounds.minY : document.frame.maxY - clip.bounds.maxY
-        return offset + scrollView.contentInsets.top > 1
     }
 
     override func viewDidLayout() {
@@ -402,95 +312,12 @@ final class MacDetailController: NSViewController {
             stack.removeFromParent()
         }
         let stack = MacStackController(section: section, shell: shell)
-        stack.onTopPageChange = { [weak self] page in self?.topPageChanged(page) }
         addChild(stack)
         stack.view.frame = view.bounds
         stack.view.autoresizingMask = [.width, .height]
-        view.addSubview(stack.view, positioned: .below, relativeTo: scrollEdge)
+        view.addSubview(stack.view)
         self.stack = stack
     }
-}
-
-/// The blur behind the toolbar's strip once a page's content scrolls under
-/// its title, as a scrolled macOS 26 toolbar blurs its edge: the pages hide
-/// the system's scroll edge. Tinted with the page's color, it fades out
-/// below the strip, and never takes the mouse.
-final class MacScrollEdgeView: NSVisualEffectView {
-    static let height: CGFloat = MacToolbarLayout.height + 20
-    private static let fadeLocations: [NSNumber] = [0, 0.5, 1]
-    private let tint = MacThemeColorView()
-    private let tintMask = CAGradientLayer()
-    private var isShown = false
-
-    override init(frame: NSRect) {
-        super.init(frame: frame)
-        material = .headerView
-        blendingMode = .withinWindow
-        state = .active
-        maskImage = Self.fade
-        tint.color = .theme(.page)
-        tint.alphaValue = 0.6
-        tintMask.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor]
-        tintMask.locations = Self.fadeLocations
-        tintMask.startPoint = CGPoint(x: 0.5, y: 0)
-        tintMask.endPoint = CGPoint(x: 0.5, y: 1)
-        tint.layer?.mask = tintMask
-        addSubview(tint)
-        alphaValue = 0
-        isHidden = true
-    }
-
-    override func layout() {
-        super.layout()
-        tint.frame = bounds
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        tintMask.frame = tint.bounds
-        CATransaction.commit()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    /// Opaque over the strip's top, clear at the bottom of the view.
-    private static let fade: NSImage = {
-        let image = NSImage(size: NSSize(width: 1, height: height), flipped: false) { rect in
-            let gradient = NSGradient(
-                colors: [.clear, .black, .black],
-                atLocations: fadeLocations.map { CGFloat($0.doubleValue) },
-                colorSpace: .deviceRGB
-            )
-            gradient?.draw(in: rect, angle: 90)
-            return true
-        }
-        image.resizingMode = .stretch
-        return image
-    }()
-
-    func setShown(_ shown: Bool, animated: Bool) {
-        guard shown != isShown else { return }
-        isShown = shown
-        let alpha: CGFloat = shown ? 1 : 0
-        guard animated else {
-            layer?.removeAllAnimations()
-            alphaValue = alpha
-            isHidden = !shown
-            return
-        }
-        // Hidden while clear, so the window does not blur behind it.
-        isHidden = false
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.2
-            animator().alphaValue = alpha
-        } completionHandler: { [weak self] in
-            guard let self, !self.isShown else { return }
-            self.isHidden = true
-        }
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 // MARK: - Root view
@@ -509,5 +336,28 @@ private final class MacShellRootView: NSView {
     override func accessibilityChildren() -> [Any]? {
         if isCovered, let player { return [player] }
         return super.accessibilityChildren()
+    }
+}
+
+/// Hosts the chevron that closes Now Playing, in the strip, and takes no
+/// clicks while the window shows its pages.
+private final class MacCloseBarHost: NSHostingView<AnyView> {
+    var isCovered = false
+
+    required init(rootView: AnyView) {
+        super.init(rootView: rootView)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard isCovered, let superview else { return nil }
+        let local = convert(point, from: superview)
+        let fromTop = isFlipped ? local.y : bounds.height - local.y
+        guard fromTop <= MacToolbarLayout.height else { return nil }
+        return super.hitTest(point)
     }
 }
