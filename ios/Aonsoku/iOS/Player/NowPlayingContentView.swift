@@ -33,6 +33,7 @@ final class NowPlayingContentView: UIView {
     private let grabberCapsule = UIView()
     private let column = NowPlayingColumnView()
     private let statusRow: NowPlayingStatusRow
+    private let coverSwipeArea = UIView()
     private let coverTitle: NowPlayingTitleRow
     private let headerTitle: NowPlayingTitleRow
     private let queueTitle: NowPlayingTitleRow
@@ -149,9 +150,15 @@ final class NowPlayingContentView: UIView {
         controls.addSubview(scrubber)
         controls.addSubview(transport)
         controls.addSubview(volume)
+        coverSwipeArea.backgroundColor = .clear
         column.addSubview(statusRow)
+        column.addSubview(coverSwipeArea)
         column.addSubview(coverTitle)
         column.addSubview(controls)
+        coverTitle.attachSwipe(to: column) { [weak self] point in
+            guard let self, self.isExpanded, self.isCoverTitleShown, !self.isFooterHidden else { return false }
+            return self.coverSwipeArea.frame.contains(point)
+        }
 
         lyricsButton.addAction(UIAction { [weak self] _ in self?.toggle(.lyrics) }, for: .primaryActionTriggered)
         queueButton.addAction(UIAction { [weak self] _ in self?.toggle(.queue) }, for: .primaryActionTriggered)
@@ -448,6 +455,7 @@ final class NowPlayingContentView: UIView {
         controls.isUserInteractionEnabled = enabled
         bottomBar.isUserInteractionEnabled = enabled
         statusRow.isUserInteractionEnabled = isExpanded
+        coverSwipeArea.isUserInteractionEnabled = enabled && isCoverTitleShown
         coverTitle.isUserInteractionEnabled = enabled && isCoverTitleShown
         controls.accessibilityElementsHidden = hidden || !isExpanded
         bottomBar.accessibilityElementsHidden = hidden || !isExpanded
@@ -590,6 +598,7 @@ final class NowPlayingContentView: UIView {
             bounds: contentArea, titleHeight: 0, headerMetadataHeight: metadataHeight
         )
         coverRect = layout.cover
+        coverSwipeArea.frame = coverRect.union(titleFrame)
         headerArtworkButton.frame = layout.headerArtwork
         place(headerTitle, layout.headerMetadata)
         panels.frame = contentArea
@@ -625,6 +634,7 @@ final class NowPlayingContentView: UIView {
         )
         let side = max(min(coverArea.width, coverArea.height), 0)
         coverRect = CGRect(x: coverArea.midX - side / 2, y: coverArea.midY - side / 2, width: side, height: side)
+        coverSwipeArea.frame = coverRect.union(titleFrame)
         let panelFrame = CGRect(
             x: content.minX + columns.panelCenterX - columns.panelWidth / 2, y: playback.minY,
             width: columns.panelWidth, height: playback.height
@@ -769,9 +779,27 @@ private final class NowPlayingColumnView: UIView {
 /// The song's title over its artist, which opens a menu to the artist or
 /// album, with Favorite and More beside them. The compact row (lyrics
 /// header, queue row) is the same row at 17/20 of its size.
-final class NowPlayingTitleRow: UIView {
+final class NowPlayingTitleRow: UIView, UIGestureRecognizerDelegate {
+    private struct SwipeDestination {
+        let entry: QueueEntry
+        let title: String
+        let subtitle: String
+    }
+
+    private struct SwipeContext {
+        let currentTitle: String
+        let currentSubtitle: String
+        let previous: SwipeDestination?
+        let next: SwipeDestination?
+
+        func destination(isNext: Bool) -> SwipeDestination? { isNext ? next : previous }
+    }
+
     private let context: AppContext
     private let isCompact: Bool
+    private let textClip = UIView()
+    private let previousPage = SwipePageView()
+    private let nextPage = SwipePageView()
     private let texts = UIView()
     private let title = MarqueeLabel()
     private let artistButton = UIButton(type: .custom)
@@ -780,12 +808,24 @@ final class NowPlayingTitleRow: UIView {
     private let more = UIButton(type: .custom)
     private let moreSymbol = UIImageView()
     private var showsFavorite = false
+    private var swipe: SwipeContext?
+    private var swipeOffset: CGFloat = 0
+    private var swipeArmed: Bool?
+    private var settleTask: Task<Void, Never>?
+    private var lastSongId: String?
+    private var swipeTextWidth: CGFloat = 0
+    private let trackSpacing: CGFloat = 32
+    private var swipeRegion: ((CGPoint) -> Bool)?
+
+    private lazy var swipePan: UIPanGestureRecognizer = {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
+        pan.delegate = self
+        pan.maximumNumberOfTouches = 1
+        return pan
+    }()
 
     var isMarqueeActive = true {
-        didSet {
-            title.isActive = isMarqueeActive
-            artist.isActive = isMarqueeActive
-        }
+        didSet { updateMarqueeActivity() }
     }
 
     init(context: AppContext, isCompact: Bool) {
@@ -805,7 +845,17 @@ final class NowPlayingTitleRow: UIView {
         texts.addSubview(title)
         texts.addSubview(artistButton)
         texts.layer.anchorPoint = CGPoint(x: 0, y: 0.5)
-        addSubview(texts)
+        if isCompact {
+            addSubview(texts)
+        } else {
+            textClip.clipsToBounds = true
+            addSubview(textClip)
+            previousPage.accessibilityElementsHidden = true
+            nextPage.accessibilityElementsHidden = true
+            textClip.addSubview(previousPage)
+            textClip.addSubview(texts)
+            textClip.addSubview(nextPage)
+        }
         addSubview(favorite)
         moreSymbol.image = UIImage(
             systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
@@ -835,10 +885,29 @@ final class NowPlayingTitleRow: UIView {
         fatalError("init(coder:) is not supported")
     }
 
+    func attachSwipe(to host: UIView, region: @escaping (CGPoint) -> Bool) {
+        guard !isCompact else { return }
+        swipeRegion = region
+        host.addGestureRecognizer(swipePan)
+    }
+
+    private func updateMarqueeActivity() {
+        let active = isMarqueeActive && swipe == nil
+        title.isActive = active
+        artist.isActive = active
+    }
+
     private func follow() {
         let player = context.player
         let t = context.t
         let song = player.currentSong
+        if !isCompact {
+            let songId = song?.id
+            if songId != lastSongId {
+                lastSongId = songId
+                if settleTask == nil, swipe != nil { resetSwipe(animated: false) }
+            }
+        }
         title.text = PlayerTitles.title(player, t)
         artist.text = PlayerTitles.subtitle(player, t) ?? ""
         artistButton.accessibilityLabel = artist.text
@@ -871,6 +940,10 @@ final class NowPlayingTitleRow: UIView {
         if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
             title.font = PlatformFont.display(.player)
             artist.font = PlatformFont.text(.body)
+            if !isCompact {
+                previousPage.updateFonts()
+                nextPage.updateFonts()
+            }
             setNeedsLayout()
         }
     }
@@ -893,13 +966,200 @@ final class NowPlayingTitleRow: UIView {
         let scale = isCompact ? PlayerRevealTiming.compactTitleScale : 1
         texts.transform = .identity
         texts.bounds = CGRect(x: 0, y: 0, width: textWidth, height: textHeight)
-        texts.center = CGPoint(x: 0, y: bounds.midY)
+        if isCompact {
+            texts.center = CGPoint(x: 0, y: bounds.midY)
+        } else {
+            swipeTextWidth = textWidth
+            let leadingOverflow = NowPlayingMetrics.playbackInset
+            textClip.frame = CGRect(
+                x: -leadingOverflow, y: 0, width: textWidth + leadingOverflow, height: bounds.height
+            )
+            layoutSwipePages(leadingOverflow: leadingOverflow)
+        }
         texts.transform = CGAffineTransform(scaleX: scale, y: scale)
         title.frame = CGRect(x: 0, y: 0, width: textWidth, height: titleHeight)
         // The marquee has no intrinsic width: its text's width, up to the room.
         let artistWidth = ceil(artist.sizeThatFits(CGSize(width: textWidth, height: artistHeight)).width)
         artistButton.frame = CGRect(x: 0, y: titleHeight + 2, width: max(artistWidth, 1), height: artistHeight)
         artist.frame = artistButton.bounds
+    }
+
+    private func layoutSwipePages(leadingOverflow: CGFloat = NowPlayingMetrics.playbackInset) {
+        let width = swipeTextWidth
+        let stride = width + trackSpacing
+        let x = leadingOverflow + swipeOffset
+        texts.center = CGPoint(x: x, y: bounds.midY)
+        previousPage.frame = CGRect(x: x - stride, y: 0, width: width, height: bounds.height)
+        nextPage.frame = CGRect(x: x + stride, y: 0, width: width, height: bounds.height)
+    }
+
+    private func makeSwipeContext() -> SwipeContext {
+        peek {
+            let player = context.player
+            let t = context.t
+            let queue = player.queue
+            let next = queue.userQueue.first ?? queue.upNext.first
+                ?? (player.repeatMode == .all && !player.isShuffleActive ? queue.history.first : nil)
+            return SwipeContext(
+                currentTitle: PlayerTitles.title(player, t),
+                currentSubtitle: PlayerTitles.subtitle(player, t) ?? "",
+                previous: queue.history.last.map(destination),
+                next: next.map(destination)
+            )
+        }
+    }
+
+    private func destination(_ entry: QueueEntry) -> SwipeDestination {
+        SwipeDestination(
+            entry: entry,
+            title: entry.song.title,
+            subtitle: PlayerTitles.subtitle(of: entry.song)
+        )
+    }
+
+    private var swipeThreshold: CGFloat {
+        min(max(swipeTextWidth * 0.24, 36), 72)
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === swipePan, settleTask == nil, swipeTextWidth > 0 else { return false }
+        if let swipeRegion, let host = swipePan.view {
+            let location = swipePan.location(in: host)
+            let translation = swipePan.translation(in: host)
+            let start = CGPoint(x: location.x - translation.x, y: location.y - translation.y)
+            guard swipeRegion(start) else { return false }
+        }
+        let velocity = swipePan.velocity(in: self)
+        return abs(velocity.x) > abs(velocity.y)
+    }
+
+    @objc private func panned(_ pan: UIPanGestureRecognizer) {
+        let translation = pan.translation(in: self)
+        switch pan.state {
+        case .began, .changed:
+            guard settleTask == nil else { return }
+            if swipe == nil {
+                let context = makeSwipeContext()
+                swipe = context
+                previousPage.show(title: context.previous?.title, subtitle: context.previous?.subtitle)
+                nextPage.show(title: context.next?.title, subtitle: context.next?.subtitle)
+                updateMarqueeActivity()
+            }
+            guard let swipe else { return }
+            let isNext = translation.x < 0
+            let width = max(swipeTextWidth, 1) + trackSpacing
+            let limited = min(max(translation.x, -width), width)
+            swipeOffset = swipe.destination(isNext: isNext) == nil ? limited * 0.12 : limited
+            layoutSwipePages()
+            let crossed = abs(translation.x) >= swipeThreshold && swipe.destination(isNext: isNext) != nil
+            if crossed {
+                if swipeArmed != isNext {
+                    swipeArmed = isNext
+                    context.haptic(.selection)
+                }
+            } else {
+                swipeArmed = nil
+            }
+        case .ended:
+            guard settleTask == nil, let swipe else { return resetSwipe(animated: true) }
+            let isNext = translation.x < 0
+            guard let destination = swipe.destination(isNext: isNext) else { return resetSwipe(animated: true) }
+            let distance = abs(translation.x)
+            let velocity = pan.velocity(in: self).x
+            let projected = abs(translation.x + velocity * 0.25)
+            let commits = distance >= swipeThreshold
+                || (distance >= 12 && projected >= max(swipeTextWidth * 0.65, 60))
+            guard commits else { return resetSwipe(animated: true) }
+            if swipeArmed != isNext { context.haptic(.selection) }
+            swipeArmed = nil
+            settle(on: destination, isNext: isNext)
+        default:
+            if settleTask == nil { resetSwipe(animated: true) }
+        }
+    }
+
+    private func settle(on destination: SwipeDestination, isNext: Bool) {
+        let width = max(swipeTextWidth, 1) + trackSpacing
+        swipeOffset = isNext ? -width : width
+        UIView.animate(PlayerSpring(duration: 0.24, bounce: 0.05)) { self.layoutSwipePages() }
+        let target = destination.entry.song.id
+        let player = context.player
+        settleTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(240))
+            if peek({ player.currentSong?.id }) != target {
+                try? await Task.sleep(for: .milliseconds(600))
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.settleTask = nil
+            self.resetSwipe(animated: false)
+        }
+        if isNext {
+            player.next()
+        } else {
+            player.play(entry: destination.entry)
+        }
+    }
+
+    private func resetSwipe(animated: Bool) {
+        swipeArmed = nil
+        swipeOffset = 0
+        swipe = nil
+        if animated {
+            UIView.animate(PlayerSpring(duration: 0.22, bounce: 0.08)) { self.layoutSwipePages() }
+        } else {
+            textClip.layer.removeAllAnimations()
+            [texts, previousPage, nextPage].forEach { $0.layer.removeAllAnimations() }
+            layoutSwipePages()
+        }
+        follow()
+        updateMarqueeActivity()
+    }
+
+    private final class SwipePageView: UIView {
+        private let title = MarqueeLabel()
+        private let artist = MarqueeLabel()
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            title.textColor = .white
+            artist.textColor = UIColor.white.withAlphaComponent(0.65)
+            for label in [title, artist] {
+                label.respectsReduceMotion = false
+                label.isActive = false
+                addSubview(label)
+            }
+            updateFonts()
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) is not supported")
+        }
+
+        func updateFonts() {
+            title.font = PlatformFont.display(.player)
+            artist.font = PlatformFont.text(.body)
+            setNeedsLayout()
+        }
+
+        func show(title: String?, subtitle: String?) {
+            isHidden = title == nil
+            guard let title else { return }
+            self.title.text = title
+            self.artist.text = subtitle ?? ""
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let titleHeight = ceil(title.font.lineHeight)
+            let artistHeight = ceil(artist.font.lineHeight)
+            let textHeight = titleHeight + 2 + artistHeight
+            let y = (bounds.height - textHeight) / 2
+            title.frame = CGRect(x: 0, y: y, width: bounds.width, height: titleHeight)
+            artist.frame = CGRect(x: 0, y: y + titleHeight + 2, width: bounds.width, height: artistHeight)
+        }
     }
 }
 
