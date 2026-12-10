@@ -447,7 +447,6 @@ struct PlaylistMenuItems: View {
     @Environment(DownloadsStore.self) private var downloads
     @Environment(SessionStore.self) private var session
     @Environment(Localizer.self) private var t
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         WithPerceptionTracking {
@@ -486,7 +485,7 @@ struct PlaylistMenuItems: View {
                     Section {
                         Button {
                             router.present(.editPlaylist(
-                                playlist, editsOrder: !Layout.movesPlaylistSongsInPlace(sizeClass)
+                                playlist, editsOrder: !Layout.movesPlaylistSongsInPlace
                             ))
                         } label: {
                             Label(t("options.playlist.edit"), systemImage: "pencil")

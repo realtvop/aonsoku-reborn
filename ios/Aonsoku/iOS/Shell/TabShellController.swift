@@ -1404,14 +1404,13 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         contextMenuConfigurationFor tab: UITab
     ) -> UIContextMenuConfiguration? {
         guard let playlist = playlist(for: tab) else { return nil }
-        let movesSongsInPlace = !isCompact(in: tabBarController)
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            self?.playlistMenu(for: playlist, movesSongsInPlace: movesSongsInPlace)
+            self?.playlistMenu(for: playlist)
         }
     }
 
-    private func playlistMenu(for playlist: Playlist, movesSongsInPlace: Bool) -> UIMenu {
-        UIMenu.sidebarPlaylist(playlist, context: environment.context, movesSongsInPlace: movesSongsInPlace)
+    private func playlistMenu(for playlist: Playlist) -> UIMenu {
+        UIMenu.sidebarPlaylist(playlist, context: environment.context)
     }
 
     func tabBarController(
@@ -1420,7 +1419,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     ) -> UISwipeActionsConfiguration? {
         guard let playlist = playlist(for: tab),
               playlist.isEditable(by: app.session.account?.username) else { return nil }
-        let editsOrder = isCompact(in: tabBarController)
         let delete = UIContextualAction(style: .destructive, title: t("options.playlist.delete")) {
             [weak self] _, _, complete in
             self?.router.playlistPendingDeletion = playlist
@@ -1429,7 +1427,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         delete.image = UIImage(systemName: "trash")
         let edit = UIContextualAction(style: .normal, title: t("options.playlist.edit")) {
             [weak self] _, _, complete in
-            self?.router.present(.editPlaylist(playlist, editsOrder: editsOrder))
+            self?.router.present(.editPlaylist(playlist, editsOrder: true))
             complete(true)
         }
         edit.image = UIImage(systemName: "pencil")

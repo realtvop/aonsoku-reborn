@@ -279,12 +279,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `LibraryView`, `PlaylistsListView`, and iPad/Mac sidebars (excluded from
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
-  On a Mac and at regular iPad width (`Layout.movesPlaylistSongsInPlace`), the
-  songs of an editable playlist (not Favorite Songs, two songs or more) move by
-  dragging them on `PlaylistDetailView`: its `ForEach` has `onMove` there (nil
-  elsewhere, so a phone's long press only opens the row's menu). On iPadOS a
-  long press lifts the row without edit mode, as a `List` with `onMove` does
-  from iPadOS 16; the row keeps its context menu and swipe actions. Rows
+  On a Mac (`Layout.movesPlaylistSongsInPlace`, true only there), the songs of
+  an editable playlist (not Favorite Songs, two songs or more) move by
+  dragging them on `PlaylistDetailView`: its `ForEach` has `onMove` there and
+  nil on iPhone and iPad, so a long press on a touch screen only opens the
+  row's menu. Rows
   are keyed by position at load and song ID (`PlaylistSongRowItem`), so repeated
   songs move on their own and a reload that keeps the order keeps the rows; the
   Mac selection, which holds positions, follows its songs. A drop moves the rows
@@ -297,13 +296,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   last order the server took, toasts `playlist.form.changed` for
   `PlaylistChangedError` or `playlist.reorder.toast.error` otherwise, and the
   same reload brings the server's. The playing queue is not touched.
-  Where songs do not move in place (iPhone and compact iPad), the Edit
-  playlist form puts them in order instead; there is no separate Edit order.
-  Whoever presents `GlobalSheet.editPlaylist` passes `editsOrder`, as the
-  sheet's own size class is compact even over a wide page:
-  `PlaylistMenuItems` and the Playlists swipe action from
-  `Layout.movesPlaylistSongsInPlace`, the UIKit sidebar menus and swipe
-  action from the window's width (the sidebar column itself is compact).
+  On touch screens (iPhone and iPad at any width) the Edit playlist form puts
+  them in order instead; there is no separate Edit order. Whoever presents
+  `GlobalSheet.editPlaylist` passes `editsOrder`: `PlaylistMenuItems` and the
+  Playlists swipe action pass `!Layout.movesPlaylistSongsInPlace`, the UIKit
+  sidebar menus and swipe action (iOS only) pass true.
   `PlaylistEditorView` in `.edit(_:editsOrder:)` mode, for a playlist of two
   songs or more, then shows the songs below the name, comment and
   visibility sections: `onMove` rows (handles on iOS through

@@ -28,13 +28,13 @@ enum Layout {
     }
 
     /// Whether the songs of a playlist the user may edit move by dragging
-    /// them on its page, as on a Mac or at regular iPad width. Elsewhere
-    /// the Edit playlist form puts them in order.
-    static func movesPlaylistSongsInPlace(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
+    /// them on its page, as on a Mac. On touch screens (iPhone and iPad) the
+    /// Edit playlist form puts them in order instead.
+    static var movesPlaylistSongsInPlace: Bool {
         #if os(macOS)
         true
         #else
-        sizeClass == .regular
+        false
         #endif
     }
 

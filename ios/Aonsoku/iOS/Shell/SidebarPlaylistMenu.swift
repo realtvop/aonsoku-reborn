@@ -4,14 +4,12 @@ import UIKit
 extension UIMenu {
     /// A sidebar playlist's context menu: play, shuffle and queue it, and
     /// edit or delete it when the user may. `pinsAndDownloads` adds the row
-    /// `PlaylistMenuItems` starts with: pin to Home and download. Unless
-    /// `movesSongsInPlace` (the playlist's page moves its songs by dragging,
-    /// as at regular width), the edit form also puts the songs in order.
+    /// `PlaylistMenuItems` starts with: pin to Home and download. The edit
+    /// form also puts the songs in order, as everywhere on a touch screen.
     static func sidebarPlaylist(
         _ playlist: Playlist,
         context: AppContext,
-        pinsAndDownloads: Bool = false,
-        movesSongsInPlace: Bool
+        pinsAndDownloads: Bool = false
     ) -> UIMenu {
         let app = context.app
         let router = context.router
@@ -40,7 +38,7 @@ extension UIMenu {
         }
         if playlist.isEditable(by: app.session.account?.username) {
             let edit = UIAction(title: t("options.playlist.edit"), image: UIImage(systemName: "pencil")) { _ in
-                router.present(.editPlaylist(playlist, editsOrder: !movesSongsInPlace))
+                router.present(.editPlaylist(playlist, editsOrder: true))
             }
             let delete = UIAction(
                 title: t("options.playlist.delete"), image: UIImage(systemName: "trash"), attributes: .destructive

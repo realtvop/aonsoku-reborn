@@ -95,7 +95,7 @@ struct PlaylistDetailView: View {
     /// The page shows the playlist in its own order, so on a wide page the
     /// user's own songs move by dragging them.
     private var movesSongsInPlace: Bool {
-        isEditable && songs.count > 1 && Layout.movesPlaylistSongsInPlace(sizeClass)
+        isEditable && songs.count > 1 && Layout.movesPlaylistSongsInPlace
     }
 
     private var moveAction: ((IndexSet, Int) -> Void)? {

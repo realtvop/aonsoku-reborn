@@ -653,10 +653,9 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
 - **Playlists**: New Playlist and then the playlists, as tiles or rows. Until the
   toolbar's menu picks one, a wide page has tiles and a phone rows. The menu also
   orders them by name or by when they changed, either way, and both are kept.
-  On a Mac and a wide iPad, the songs of an owned playlist move by dragging
-  them on its page (a long press lifts a row on iPad), and each drop is saved
-  (`PlaylistsStore.saveDraggedOrder`, one save at a time, the latest order
-  last). On iPhone and a narrow iPad, the Edit playlist form of an owned
+  On a Mac, the songs of an owned playlist move by dragging them on its page,
+  and each drop is saved (`PlaylistsStore.saveDraggedOrder`, one save at a
+  time, the latest order last). On iPhone and iPad, the Edit playlist form of an owned
   playlist with two songs or more lists them instead, read from the server
   when it opens, below the name, description and visibility, and they move by
   their handles. Its one Save sends the fields and then, when it changed, the
