@@ -163,9 +163,7 @@
       "changed": "This playlist was changed elsewhere. Try again."
     },
     "reorder": {
-      "save": "Save",
       "toast": {
-        "success": "Playlist order saved!",
         "error": "Failed to save the playlist order!"
       }
     }
@@ -472,8 +470,7 @@
       "search": "Find a playlist",
       "create": "New playlist",
       "notFound": "No playlist found",
-      "removeSong": "Remove from playlist",
-      "reorder": "Edit order"
+      "removeSong": "Remove from playlist"
     },
     "removeFromQueue": "Remove from queue",
     "info": "Get info",
