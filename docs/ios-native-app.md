@@ -653,10 +653,14 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
 - **Playlists**: New Playlist and then the playlists, as tiles or rows. Until the
   toolbar's menu picks one, a wide page has tiles and a phone rows. The menu also
   orders them by name or by when they changed, either way, and both are kept.
-  An owned playlist with two songs or more has Edit order in its menus: a
-  sheet that reads the playlist from the server, moves songs by dragging and
-  saves the order in one request (`PlaylistsStore.reorder`). If the server's
-  songs changed meanwhile, nothing is written and `playlist.form.changed` shows.
+  On a Mac and a wide iPad, the songs of an owned playlist move by dragging
+  them on its page (a long press lifts a row on iPad), and each drop is saved
+  (`PlaylistsStore.saveDraggedOrder`, one save at a time, the latest order
+  last). On iPhone and a narrow iPad, an owned playlist with two songs or
+  more has Edit order in its menus instead: a sheet that reads the playlist
+  from the server, moves songs by dragging and saves the order in one request
+  (`PlaylistsStore.reorder`). If the server's songs changed meanwhile, nothing
+  is written and `playlist.form.changed` shows.
 - **Detail screens**: album, artist, playlist and song info. On iOS and native
   macOS, the album footer shows only other albums by the primary artist. The
   localized “More from {{name}}” title and its adjacent chevron are the only

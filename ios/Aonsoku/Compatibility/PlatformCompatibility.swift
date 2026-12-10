@@ -716,10 +716,22 @@ extension View {
         #endif
     }
 
-    /// Lets a row be dragged onto a playlist or the queue (macOS).
-    func appDraggableSongs(_ songs: @escaping () -> [Song]) -> some View {
+    /// Lets a row be dragged onto a playlist or the queue (macOS). A row that
+    /// also moves within its list (`onMove`) hands the songs to the list's own
+    /// drag instead, since a `draggable` row would no longer move.
+    @ViewBuilder
+    func appDraggableSongs(movesInList: Bool = false, _ songs: @escaping () -> [Song]) -> some View {
         #if os(macOS)
-        draggable(MacSongTransfer(songs: songs()))
+        if movesInList {
+            itemProvider {
+                let transfer = MacSongTransfer(songs: songs())
+                let provider = NSItemProvider()
+                provider.register(transfer)
+                return provider
+            }
+        } else {
+            draggable(MacSongTransfer(songs: songs()))
+        }
         #else
         self
         #endif

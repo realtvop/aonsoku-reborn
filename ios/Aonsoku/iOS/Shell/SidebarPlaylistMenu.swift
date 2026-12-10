@@ -4,8 +4,15 @@ import UIKit
 extension UIMenu {
     /// A sidebar playlist's context menu: play, shuffle and queue it, and
     /// edit, reorder or delete it when the user may. `pinsAndDownloads` adds the row
-    /// `PlaylistMenuItems` starts with: pin to Home and download.
-    static func sidebarPlaylist(_ playlist: Playlist, context: AppContext, pinsAndDownloads: Bool = false) -> UIMenu {
+    /// `PlaylistMenuItems` starts with: pin to Home and download. Edit order
+    /// is left out when `movesSongsInPlace`: the playlist's page moves its
+    /// songs by dragging, as at regular width.
+    static func sidebarPlaylist(
+        _ playlist: Playlist,
+        context: AppContext,
+        pinsAndDownloads: Bool = false,
+        movesSongsInPlace: Bool
+    ) -> UIMenu {
         let app = context.app
         let router = context.router
         let t = context.t
@@ -39,7 +46,7 @@ extension UIMenu {
                 title: t("options.playlist.delete"), image: UIImage(systemName: "trash"), attributes: .destructive
             ) { _ in router.playlistPendingDeletion = playlist }
             var editing = [edit]
-            if playlist.songCount >= 2 {
+            if playlist.songCount >= 2, !movesSongsInPlace {
                 editing.append(UIAction(
                     title: t("options.playlist.reorder"), image: UIImage(systemName: "arrow.up.arrow.down")
                 ) { _ in router.present(.reorderPlaylist(playlist)) })

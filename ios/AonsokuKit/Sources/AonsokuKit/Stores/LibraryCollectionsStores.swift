@@ -590,6 +590,24 @@ public final class PlaylistsStore {
         followDownload(of: playlistId)
     }
 
+    /// Saves an order dragged on the playlist's page, and only that:
+    /// `revision` stays, so the page keeps its rows while more drags follow.
+    /// The page calls `finishDraggedOrder` after its last save, or the first
+    /// that fails (`PlaylistChangedError` when the server's songs changed).
+    public func saveDraggedOrder(id playlistId: String, songIds: [String]) async throws {
+        try await repository.reorderPlaylist(id: playlistId, songIds: songIds)
+    }
+
+    /// Ends a run of dragged orders: the playlists reload and open playlist
+    /// pages read the playlist again.
+    public func finishDraggedOrder(id playlistId: String, saved: Bool) async {
+        await reload()
+        revision += 1
+        if saved {
+            followDownload(of: playlistId)
+        }
+    }
+
     public func delete(_ playlistId: String) async throws {
         guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         try await repository.deletePlaylist(id: playlistId)

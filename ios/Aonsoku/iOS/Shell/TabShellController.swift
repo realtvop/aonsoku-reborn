@@ -1404,13 +1404,14 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         contextMenuConfigurationFor tab: UITab
     ) -> UIContextMenuConfiguration? {
         guard let playlist = playlist(for: tab) else { return nil }
+        let movesSongsInPlace = !isCompact(in: tabBarController)
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            self?.playlistMenu(for: playlist)
+            self?.playlistMenu(for: playlist, movesSongsInPlace: movesSongsInPlace)
         }
     }
 
-    private func playlistMenu(for playlist: Playlist) -> UIMenu {
-        UIMenu.sidebarPlaylist(playlist, context: environment.context)
+    private func playlistMenu(for playlist: Playlist, movesSongsInPlace: Bool) -> UIMenu {
+        UIMenu.sidebarPlaylist(playlist, context: environment.context, movesSongsInPlace: movesSongsInPlace)
     }
 
     func tabBarController(

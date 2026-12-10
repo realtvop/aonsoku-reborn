@@ -279,9 +279,29 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `LibraryView`, `PlaylistsListView`, and iPad/Mac sidebars (excluded from
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
+  On a Mac and at regular iPad width (`Layout.movesPlaylistSongsInPlace`), the
+  songs of an editable playlist (not Favorite Songs, two songs or more) move by
+  dragging them on `PlaylistDetailView`: its `ForEach` has `onMove` there (nil
+  elsewhere, so a phone's long press only opens the row's menu). On iPadOS a
+  long press lifts the row without edit mode, as a `List` with `onMove` does
+  from iPadOS 16; the row keeps its context menu and swipe actions. Rows
+  are keyed by position at load and song ID (`PlaylistSongRowItem`), so repeated
+  songs move on their own and a reload that keeps the order keeps the rows; the
+  Mac selection, which holds positions, follows its songs. A drop moves the rows
+  at once and saves with `PlaylistsStore.saveDraggedOrder`, one save at a time:
+  drops during a save only move the rows, and the latest order is sent once it
+  ends. That store call leaves `revision` alone, and reloads while saves run
+  keep the page's order, so the rows never jump back mid-sequence;
+  `finishDraggedOrder` then reloads the playlists and bumps `revision`, and the
+  page reads the playlist again without a toast. A failed save brings back the
+  last order the server took, toasts `playlist.form.changed` for
+  `PlaylistChangedError` or `playlist.reorder.toast.error` otherwise, and the
+  same reload brings the server's. The playing queue is not touched.
   Edit order (`options.playlist.reorder`) sits beside Edit in
   `PlaylistMenuItems` and the UIKit sidebar menu for editable playlists with
-  two songs or more. It presents `GlobalSheet.reorderPlaylist`:
+  two songs or more where songs do not move in place (iPhone and compact
+  iPad; the UIKit sidebar menus take the window's width, as the sidebar
+  column itself is compact). It presents `GlobalSheet.reorderPlaylist`:
   `PlaylistOrderEditorView`, a resizable `AppEditorStack` over a `ThemedList`
   whose `onMove` rows (handles on iOS through `appAlwaysEditing`) are keyed by
   position and song ID, so repeated songs move on their own. It loads with

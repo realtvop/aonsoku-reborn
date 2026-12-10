@@ -487,8 +487,13 @@ private final class LegacySidebarController: UIViewController, UICollectionViewD
               case let .playlist(id) = dataSource.itemIdentifier(for: indexPath),
               let playlist = playlists[id] else { return nil }
         let context = context
+        // The sidebar's own column is compact; the window's width decides
+        // whether the playlist's page moves its songs by dragging.
+        let movesSongsInPlace = (view.window ?? view).traitCollection.horizontalSizeClass == .regular
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
-            UIMenu.sidebarPlaylist(playlist, context: context, pinsAndDownloads: true)
+            UIMenu.sidebarPlaylist(
+                playlist, context: context, pinsAndDownloads: true, movesSongsInPlace: movesSongsInPlace
+            )
         }
     }
 }
