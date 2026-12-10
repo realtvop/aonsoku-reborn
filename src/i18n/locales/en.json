@@ -471,8 +471,7 @@
     "downloadArtist": "Download artist",
     "removeDownload": "Remove download",
     "alwaysUseTrackCovers": "Always use track covers",
-    "skipInShuffle": "Skip when shuffling",
-    "dontSkipInShuffle": "Don't skip when shuffling"
+    "skipInShuffle": "Skip when shuffling"
   },
   "radios": {
     "label": "Radio",
