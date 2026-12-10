@@ -278,6 +278,7 @@
       "edit": "编辑播放列表",
       "notFound": "没有找到播放列表",
       "removeSong": "从播放列表中删除",
+      "reorder": "调整顺序",
       "search": "查找一个播放列表"
     },
     "removeDownload": "移除下载",
@@ -329,6 +330,13 @@
     },
     "duration": "约 {{duration}}",
     "form": {
+      "addSong": {
+        "toast": {
+          "success": "已添加到“{{name}}”",
+          "error": "添加到播放列表失败！"
+        }
+      },
+      "changed": "播放列表已在别处更改，请重试。",
       "create": {
         "button": "创建",
         "title": "创建播放列表",
@@ -378,6 +386,13 @@
     "headline": "播放列表",
     "noSongList": "这个播放列表没有任何歌曲！",
     "refresh": "刷新播放列表",
+    "reorder": {
+      "save": "保存",
+      "toast": {
+        "success": "播放列表顺序已保存！",
+        "error": "播放列表顺序保存失败！"
+      }
+    },
     "songCount_one": "{{count}} 首歌曲",
     "songCount_other": "{{count}} 首歌曲"
   },

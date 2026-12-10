@@ -153,6 +153,20 @@
           "error_one": "Failed to remove the song!",
           "error_other": "Failed to remove the songs!"
         }
+      },
+      "addSong": {
+        "toast": {
+          "success": "Added to “{{name}}”",
+          "error": "Failed to add to the playlist!"
+        }
+      },
+      "changed": "This playlist was changed elsewhere. Try again."
+    },
+    "reorder": {
+      "save": "Save",
+      "toast": {
+        "success": "Playlist order saved!",
+        "error": "Failed to save the playlist order!"
       }
     }
   },
@@ -458,7 +472,8 @@
       "search": "Find a playlist",
       "create": "New playlist",
       "notFound": "No playlist found",
-      "removeSong": "Remove from playlist"
+      "removeSong": "Remove from playlist",
+      "reorder": "Edit order"
     },
     "removeFromQueue": "Remove from queue",
     "info": "Get info",
