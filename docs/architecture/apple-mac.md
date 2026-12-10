@@ -255,29 +255,34 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   per image and size) fades in over it as it fades out, because a filtered
   cover was drawn offscreen and moved. `MacPlayerArtworkView` is the one current-track cover, above the
   bar and the surface: it moves between the bar's slot and the open player's
-  (cover, header or wide cover, shrinking while paused on its own spring);
+  (the playback column's cover, shrinking while paused on its own spring);
   never add a second current-track image. The background is the cover's color
   blended over the dark theme at the chosen intensity (`NowPlayingFill`), fading
-  to a new cover's. A landscape window at least 900 points wide gets the
-  two-column layout, which slides the playback column aside for lyrics or the
-  queue; other windows use the compact one, whose cover moves into a header
-  with the song's metadata. Pages reveal with `PlayerRevealTiming`. The first
-  opening in landscape shows the page last shown there. The full player has the
+  to a new cover's. At the owner's request every window, down to the
+  860×612 minimum, takes the web player's desktop layout
+  (`desktop-layout.tsx`, `wide-layout.ts`) and there is no stacked layout:
+  the playback column, `min(500, 0.44 × (width − 112))` wide, stands in the
+  middle of the window and slides to the middle of its left half
+  (−width/4) on a 0.38s spring for lyrics or the queue, and back; a resize
+  lays it out at once. Its frame sits where it rests and its layer covers the
+  slide, so clicks reach what shows. The side panel (`MacSidePanel`) keeps its
+  place from width/2 + 16 to `min(width − 40, 0.925 × width)`, fades in and
+  out over 0.24s, and swaps lyrics and the queue with a 20-point slide and
+  fade over 0.2s, the outgoing page first, as the web's `AnimatePresence`.
+  The first opening after launch shows the page last shown. The full player has the
   remote-control and sleep-timer capsules, the song with Favorite and More, the
   scrubber with the quality badge, the transport at 0.85, the volume, and
   Lyrics, AirPlay (`LabeledRoutePickerView`), Devices and Queue. The window's
   toolbar stays above it with only a light chevron that closes it, the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
   player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
-  the capsules, lyrics, queue and compact header start 24 points under the
-  52-point toolbar. At the owner's request the cover page groups like the web
-  player, in both layouts (`MacCoverGroup`): the cover, the song 16 points
-  below, then 28 to the scrubber, 20 around a transport row at least 56 tall,
-  the volume and 28 under it, centered between the toolbar and the footer
-  buttons. A short window shrinks the cover, never the gaps, and the cover is
-  never wider than the controls (440 in the wide column). In the compact
-  layout the controls move between this group and the foot of the lyrics and
-  queue pages on the presentation spring as the cover flies.
+  the capsules and the side panel start 24 points under the 52-point
+  toolbar. The playback column always holds one tight group like the web
+  player's (`MacCoverGroup`), at most 480 wide: the cover (at most the
+  group's width and 480), the song 16 points below, then 28 to the scrubber,
+  20 around a transport row at least 56 tall, the volume and 28 under it,
+  centered between the toolbar and the footer buttons. A short window shrinks
+  the cover, never the gaps.
   The player view also hosts the global sheets and alerts (`globalPresentations`
   for the window and for Now Playing) without taking clicks.
   Synced lyrics (`MacLyricsView`) are Core Animation layers moved with AMLL's

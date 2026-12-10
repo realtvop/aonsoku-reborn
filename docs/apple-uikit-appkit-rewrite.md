@@ -217,22 +217,20 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   over the cover; swiping songs; a Companion preview's badge and missing
   library actions; nothing loaded (transport disabled).
 - Now Playing: the slide up with the bar receding and back down, the Reduce
-  Motion crossfade, interrupting either; the one cover moving between the bar,
-  the cover, the header and the wide column, shrinking while paused; the
-  background color following covers and the intensity setting; compact and
-  wide (≥900pt landscape) layouts and switching between them while open (the
-  narrow queue stays hidden behind the cover after a wide window narrows);
-  the cover page grouped like the web player's, centered over the footer, in
-  the smallest, a tall narrow and a large window, the cover shrinking in short
-  ones, with no handle under the toolbar; the compact controls moving with
-  the cover to the lyrics and queue pages and back; page
-  reveals and the wide column's slide; the saved landscape page on the first
-  opening; the remote and sleep-timer capsules; scrubber with the quality
-  badge, transport, volume, AirPlay, Devices; closing when playback ends and
+  Motion crossfade, interrupting either; the one cover moving between the bar
+  and the playback column, shrinking while paused; the background color
+  following covers and the intensity setting; the
+  side-by-side layout in every window (the smallest, a tall narrow and a
+  large one), the playback group staying one block centered over the footer,
+  the cover shrinking in short windows, with no handle under the toolbar; the
+  column's slide aside and back with the cover on it, clicks reaching it
+  beside the panel, the panel's fade and the lyrics/queue swap; the saved
+  page on the first opening; the remote and sleep-timer capsules; scrubber
+  with the quality badge, transport, volume, AirPlay, Devices; closing when playback ends and
   the cover page for radio; VoiceOver seeing only the player while it is open.
 - Lyrics: synced lines on their springs, click to seek, scrolling away and
-  coming back, the footer giving way in a narrow window, plain lyrics, the
-  lyrics settings, translations; the display link stopping while hidden.
+  coming back, plain lyrics, the lyrics settings, translations; the display
+  link stopping while hidden.
 - Lyrics hover: a rounded box fades in behind the synced line under the
   mouse, sharp on blurred lines and riding their springs; holding the button
   lightens it and the click still seeks; with the mouse still, scrolling or

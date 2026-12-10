@@ -15,7 +15,7 @@ enum MacAnimation {
     case easeInOut(Double, delay: Double = 0)
     case linear(Double)
     /// A cubic Bézier timing curve, as SwiftUI's `timingCurve`.
-    case curve(Float, Float, Float, Float, duration: Double)
+    case curve(Float, Float, Float, Float, duration: Double, delay: Double = 0)
 
     init(_ timing: PlayerRevealTiming) {
         switch timing {
@@ -50,11 +50,11 @@ enum MacAnimation {
             return Self.basic(keyPath, duration, .easeInEaseOut, delay: delay)
         case let .linear(duration):
             return Self.basic(keyPath, duration, .linear, delay: 0)
-        case let .curve(x1, y1, x2, y2, duration):
+        case let .curve(x1, y1, x2, y2, duration, delay):
             let animation = CABasicAnimation(keyPath: keyPath)
             animation.duration = duration
             animation.timingFunction = CAMediaTimingFunction(controlPoints: x1, y1, x2, y2)
-            return animation
+            return Self.delayed(animation, by: delay)
         }
     }
 
@@ -76,9 +76,9 @@ enum MacAnimation {
 }
 
 extension CALayer {
-    /// Sets `keyPath` to `value`, animating from what shows now.
-    func animate(_ keyPath: String, to value: Any?, _ timing: MacAnimation) {
-        let from = presentation()?.value(forKeyPath: keyPath) ?? self.value(forKeyPath: keyPath)
+    /// Sets `keyPath` to `value`, animating from what shows now or `from`.
+    func animate(_ keyPath: String, to value: Any?, _ timing: MacAnimation, from start: Any? = nil) {
+        let from = start ?? presentation()?.value(forKeyPath: keyPath) ?? self.value(forKeyPath: keyPath)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         setValue(value, forKeyPath: keyPath)

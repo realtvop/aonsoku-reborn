@@ -152,10 +152,10 @@ final class MacPlayerView: NSView {
         }
     }
 
-    /// Whether the player's content area is wider than it is tall.
-    private var isLandscape: Bool {
-        bounds.width > bounds.height - safeAreaInsets.top
-    }
+    /// Every Mac window takes the side-by-side layout, so the first opening
+    /// after launch shows the page the player last showed, whatever the
+    /// window's shape.
+    private var isLandscape: Bool { true }
 
     private func presentedChanged(_ presented: Bool) {
         isPresented = presented

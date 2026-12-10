@@ -70,17 +70,10 @@ final class MacLyricsPanel: NSView {
         }
     }
 
-    /// Scrolling by hand down hides the compact player's controls, and up
-    /// or a click shows them.
-    var onControlsHiddenChange: ((Bool) -> Void)?
-
     init(context: AppContext) {
         self.context = context
         super.init(frame: .zero)
         wantsLayer = true
-        let click = NSClickGestureRecognizer(target: self, action: #selector(clicked))
-        click.delaysPrimaryMouseButtonEvents = false
-        addGestureRecognizer(click)
         let lyrics = context.lyrics
         let settings = context.settings
         let player = context.player
@@ -98,10 +91,6 @@ final class MacLyricsPanel: NSView {
     }
 
     override var isFlipped: Bool { true }
-
-    @objc private func clicked() {
-        if isActive { onControlsHiddenChange?(false) }
-    }
 
     private func show(_ state: LyricsLoadState, showsTranslation: Bool, isPreview: Bool) {
         if state == shownState, let synced = content as? MacSyncedLyricsView {
@@ -132,12 +121,10 @@ final class MacLyricsPanel: NSView {
         case let .loaded(lyrics):
             if lyrics.isSynced {
                 let synced = MacSyncedLyricsView(context: context, lyrics: lyrics, showsTranslation: showsTranslation)
-                synced.onControlsHiddenChange = { [weak self] in self?.onControlsHiddenChange?($0) }
                 synced.isActive = isActive
                 view = synced
             } else {
                 let plain = MacPlainLyricsView(context: context, lyrics: lyrics, showsTranslation: showsTranslation)
-                plain.onControlsHiddenChange = { [weak self] in self?.onControlsHiddenChange?($0) }
                 plain.isActive = isActive
                 view = plain
             }
@@ -388,7 +375,6 @@ final class MacSyncedLyricsView: NSView {
     private var metrics: LyricsLineMetrics?
     private var measuredWidth: CGFloat = 0
     private var link: CADisplayLink?
-    private var travel = LyricsFooterTravel()
     private var observers: [NSObjectProtocol] = []
     private var occlusionObserver: NSObjectProtocol?
     private var reduceMotion = MacAnimation.reduceMotion
@@ -407,15 +393,12 @@ final class MacSyncedLyricsView: NSView {
     var isActive = false {
         didSet {
             guard isActive != oldValue else { return }
-            travel.reset()
             updateRunning()
             // Hidden lyrics hear no mouse: wait for the next move.
             if !isActive { pointer = nil }
             updateHover()
         }
     }
-
-    var onControlsHiddenChange: ((Bool) -> Void)?
 
     init(context: AppContext, lyrics: SongLyrics, showsTranslation: Bool) {
         self.context = context
@@ -464,14 +447,10 @@ final class MacSyncedLyricsView: NSView {
         scrollView.onUserScrollChange = { [weak self] scrolling in
             guard let self else { return }
             follower.scrollPhaseChanged(isUserDriven: scrolling)
-            if !scrolling { travel.reset() }
         }
-        scrollView.onScroll = { [weak self] old, new in
-            guard let self else { return }
-            if pointer != nil { updateHover() }
-            guard isActive, scrollView.isUserScrolling,
-                  let hides = travel.scrolled(from: old, to: new) else { return }
-            onControlsHiddenChange?(hides)
+        scrollView.onScroll = { [weak self] _, _ in
+            guard let self, pointer != nil else { return }
+            updateHover()
         }
         observers.append(NotificationCenter.default.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
@@ -984,13 +963,8 @@ final class MacPlainLyricsView: NSView {
     private let fadeView = MacEdgeFadeView()
     private let scrollView = MacLyricsScrollView()
     private let textView = NSTextView()
-    private var travel = LyricsFooterTravel()
 
-    var isActive = false {
-        didSet { if isActive != oldValue { travel.reset() } }
-    }
-
-    var onControlsHiddenChange: ((Bool) -> Void)?
+    var isActive = false
 
     init(context: AppContext, lyrics: SongLyrics, showsTranslation: Bool) {
         super.init(frame: .zero)
@@ -1010,14 +984,6 @@ final class MacPlainLyricsView: NSView {
         textView.selectedTextAttributes = [.backgroundColor: NSColor.white.withAlphaComponent(0.25)]
         scrollView.documentView = textView
         textView.textStorage?.setAttributedString(Self.text(lyrics, showsTranslation: showsTranslation, t: context.t))
-        scrollView.onUserScrollChange = { [weak self] scrolling in
-            if !scrolling { self?.travel.reset() }
-        }
-        scrollView.onScroll = { [weak self] old, new in
-            guard let self, isActive, scrollView.isUserScrolling,
-                  let hides = travel.scrolled(from: old, to: new) else { return }
-            onControlsHiddenChange?(hides)
-        }
     }
 
     @available(*, unavailable)
