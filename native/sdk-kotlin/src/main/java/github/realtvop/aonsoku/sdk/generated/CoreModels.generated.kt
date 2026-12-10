@@ -2977,6 +2977,16 @@ data class QueueExportHandoffStateSuccess(
 )
 
 @Serializable
+data class QueueShuffleSkip(
+    @SerialName("albumIds")
+    val albumIds: kotlin.collections.List<kotlin.String>,
+    @SerialName("skipInPlaylists")
+    val skipInPlaylists: kotlin.Boolean,
+    @SerialName("songIds")
+    val songIds: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
 enum class ReplayGainMode {
     @SerialName("album")
     Album,

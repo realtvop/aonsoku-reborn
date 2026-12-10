@@ -180,6 +180,7 @@ import {
   HandoffQueueState,
   LoopState,
   QueueContextState,
+  QueueShuffleSkip,
   QueueSong,
   QueueSourceId,
 } from "./queue/models.ts";
@@ -371,6 +372,7 @@ export default {
       QueueAddToUserQueueSuccessStateContextQueue: QueueContextState,
       QueueAddToUserQueueSuccessStateLoopState: LoopState,
       QueueExportHandoffStateSuccess: HandoffQueueState,
+      QueueShuffleSkip,
       QueueSong,
       QueueSongReplayGain,
       QueueSourceId,

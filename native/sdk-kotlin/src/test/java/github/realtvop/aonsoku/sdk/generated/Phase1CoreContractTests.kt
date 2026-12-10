@@ -129,6 +129,7 @@ class Phase1CoreContractTests {
         golden.schema("QueueAddToUserQueueSuccessStateContextQueue", QueueAddToUserQueueSuccessStateContextQueue.serializer())
         golden.schema("QueueAddToUserQueueSuccessStateLoopState", QueueAddToUserQueueSuccessStateLoopState.serializer())
         golden.schema("QueueExportHandoffStateSuccess", QueueExportHandoffStateSuccess.serializer())
+        golden.schema("QueueShuffleSkip", QueueShuffleSkip.serializer())
         golden.schema("QueueSong", QueueSong.serializer())
         golden.schema("QueueSourceId", QueueSourceId.serializer())
         golden.schema("SubsonicLyricsParams", SubsonicLyricsParams.serializer())
@@ -161,6 +162,7 @@ class Phase1CoreContractTests {
         golden.mutation("Queue.setContextQueue", QueueSetContextQueuePayload.serializer(), QueueSetContextQueueErrorException.Serializer)
         golden.mutation("Queue.setLoopState", QueueSetLoopStatePayload.serializer(), QueueSetLoopStateErrorException.Serializer)
         golden.mutation("Queue.setShuffle", QueueSetShufflePayload.serializer(), QueueSetShuffleErrorException.Serializer)
+        golden.rpc("Queue.setShuffleSkip", QueueShuffleSkip.serializer(), RpcVoid.serializer())
         golden.mutation("Queue.updateContextQueue", QueueUpdateContextQueuePayload.serializer(), QueueUpdateContextQueueErrorException.Serializer)
         golden.rpc("Queue.watchState", RpcVoid.serializer(), QueueAddToUserQueueSuccessState.serializer())
         golden.rpc("Host.httpRequest", HostHttpRequest.serializer(), HostHttpResponse.serializer(),

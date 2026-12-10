@@ -159,6 +159,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("QueueAddToUserQueueSuccessStateContextQueue", QueueAddToUserQueueSuccessStateContextQueue.self)
         try golden.schema("QueueAddToUserQueueSuccessStateLoopState", QueueAddToUserQueueSuccessStateLoopState.self)
         try golden.schema("QueueExportHandoffStateSuccess", QueueExportHandoffStateSuccess.self)
+        try golden.schema("QueueShuffleSkip", QueueShuffleSkip.self)
         try golden.schema("QueueSong", QueueSong.self)
         try golden.schema("QueueSourceId", QueueSourceId.self)
         try golden.schema("SubsonicLyricsParams", SubsonicLyricsParams.self)
@@ -191,6 +192,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.mutation("Queue.setContextQueue", QueueSetContextQueuePayload.self, QueueSetContextQueueError.self)
         try golden.mutation("Queue.setLoopState", QueueSetLoopStatePayload.self, QueueSetLoopStateError.self)
         try golden.mutation("Queue.setShuffle", QueueSetShufflePayload.self, QueueSetShuffleError.self)
+        try golden.rpc("Queue.setShuffleSkip", QueueShuffleSkip.self, RpcVoid.self)
         try golden.mutation("Queue.updateContextQueue", QueueUpdateContextQueuePayload.self, QueueUpdateContextQueueError.self)
         try golden.rpc("Queue.watchState", RpcVoid.self, QueueAddToUserQueueSuccessState.self)
         try golden.rpc("Host.httpRequest", HostHttpRequest.self, HostHttpResponse.self,

@@ -665,6 +665,10 @@ public struct QueueClient: Sendable {
         return try await client.callUnary(tag: "Queue.setShuffle", payload: payload, errorType: QueueSetShuffleError.self)
     }
 
+    public func setShuffleSkip(_ payload: QueueShuffleSkip) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Queue.setShuffleSkip", payload: payload)
+    }
+
     public func updateContextQueue(_ payload: QueueUpdateContextQueuePayload) async throws -> QueueAddToUserQueueSuccess {
         return try await client.callUnary(tag: "Queue.updateContextQueue", payload: payload, errorType: QueueUpdateContextQueueError.self)
     }

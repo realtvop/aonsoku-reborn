@@ -1426,6 +1426,15 @@ class QueueClient(private val client: EffectRpcClient) {
             errorSerializer = QueueSetShuffleErrorException.Serializer,
         )
 
+    suspend fun setShuffleSkip(payload: QueueShuffleSkip): Unit {
+        client.callUnary(
+            tag = "Queue.setShuffleSkip",
+            payload = payload,
+            payloadSerializer = QueueShuffleSkip.serializer(),
+            successSerializer = RpcVoid.serializer(),
+        )
+    }
+
     suspend fun updateContextQueue(payload: QueueUpdateContextQueuePayload): QueueAddToUserQueueSuccess =
         client.callUnary(
             tag = "Queue.updateContextQueue",

@@ -6965,6 +6965,38 @@ public struct QueueExportHandoffStateSuccess: Codable, Sendable, Equatable {
     }
 }
 
+public struct QueueShuffleSkip: Codable, Sendable, Equatable {
+    public let albumIds: [String]
+    public let skipInPlaylists: Bool
+    public let songIds: [String]
+
+    public init(albumIds: [String], skipInPlaylists: Bool, songIds: [String]) {
+        self.albumIds = albumIds
+        self.skipInPlaylists = skipInPlaylists
+        self.songIds = songIds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "albumIds"
+        case field1 = "skipInPlaylists"
+        case field2 = "songIds"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.albumIds = try container.decode([String].self, forKey: .field0)
+        self.skipInPlaylists = try container.decode(Bool.self, forKey: .field1)
+        self.songIds = try container.decode([String].self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.albumIds, forKey: .field0)
+        try container.encode(self.skipInPlaylists, forKey: .field1)
+        try container.encode(self.songIds, forKey: .field2)
+    }
+}
+
 public enum ReplayGainMode: String, Codable, Sendable, Equatable {
     case album = "album"
     case off = "off"

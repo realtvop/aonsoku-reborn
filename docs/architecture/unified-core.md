@@ -124,6 +124,37 @@ and position on first core restore. Apple imports the queue the old native
 player left in `playbackState`/`queueState` (or that the desktop migration
 adopted) once, through `LegacyPlaybackState`, and clears it afterwards.
 
+Skip in shuffle. `Queue.setShuffleSkip(QueueShuffleSkip {songIds, albumIds,
+skipInPlaylists})` stores what the session's queue leaves out of its next
+shuffle; it never reorders the queue or publishes state. Hosts push it
+whenever the account's marks (`Coordination.watchShuffleExclusions`) or the
+device's "skip in playlists" setting change, and again after each account
+session starts: every admitted account, and the signed-out state, has its
+own queue, which starts with nothing skipped. A song is skipped when its id
+or album id is marked and `shuffleSkipApplies` to the queue's source: never
+for an album or radio, for a playlist only with `skipInPlaylists`, always
+otherwise (no source, artist, genre, and the Favorites playlist
+`__aonsoku_favorites__`). `setShuffle(true)` drops skipped entries from the
+whole context, played ones included, except the current entry, then
+shuffles the upcoming part as before; the user queue is never filtered, and
+when every other entry would go nothing is filtered.
+`originalContextSongs` keeps the full list, so unshuffle restores skipped
+songs in place, and `updateContextQueue` while shuffled keeps the entries
+only the original holds (an update that adds the same song back takes its
+place). A change of marks or setting never reorders a shuffled queue; it
+applies from the next `setShuffle(true)` and at the repeat-all wrap
+reshuffle, which in core mode also brings back left-out songs that are no
+longer skipped (desktop mode only drops newly skipped ones, since the
+Electron renderer rebuilds its own context). The core keeps whatever entry
+is current, so hosts pick a shuffled start among eligible songs
+(`pickRandomStartIndex`'s `isEligible`). Web and the Electron renderer
+apply the same rule through the optional `isSkipped` predicate of
+`buildContextQueueSongs`, `applyShuffleOn`,
+`rebuildContextQueueForLoopState`, `reshuffleContextForWrap` and
+`transitionSetSongList`, built from `makeShuffleSkip` and
+`isSkippedInShuffle` when `shuffleSkipApplies` to their source. Handoff
+keeps the sender's order as it is.
+
 ## Lyrics domain
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
