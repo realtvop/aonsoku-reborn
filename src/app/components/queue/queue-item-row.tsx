@@ -2,7 +2,7 @@ import type { DraggableAttributes, SyntheticListenerMap } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { EllipsisVertical, GripVertical, PlayIcon } from "lucide-react";
+import { EllipsisVertical, PlayIcon } from "lucide-react";
 import { CSSProperties, forwardRef } from "react";
 import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
@@ -15,7 +15,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
-import { useHaptic } from "@/app/hooks/use-haptic";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ISong } from "@/types/responses/song";
@@ -52,9 +51,8 @@ export function SortableQueueItem({
   const style: CSSProperties = {
     ...props.style,
     transform: CSS.Translate.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : undefined,
-    zIndex: isDragging ? 1 : undefined,
+    transition: transition ?? "transform 180ms cubic-bezier(0.2, 0, 0, 1)",
+    opacity: isDragging ? 0 : undefined,
   };
 
   return (
@@ -71,6 +69,7 @@ export function SortableQueueItem({
 interface InternalQueueItemRowProps extends QueueItemRowProps {
   dragAttributes?: DraggableAttributes;
   dragListeners?: SyntheticListenerMap;
+  isDragOverlay?: boolean;
 }
 
 export const QueueItemRow = forwardRef<
@@ -84,6 +83,7 @@ export const QueueItemRow = forwardRef<
     style,
     dragAttributes,
     dragListeners,
+    isDragOverlay,
     tier,
     queueIndex,
     hideDownload,
@@ -98,9 +98,8 @@ export const QueueItemRow = forwardRef<
     setOpen: setDropdownOpen,
     triggerProps,
   } = useTouchMenuGuard();
-  const { trigger } = useHaptic();
-  const hapticTrigger = trigger ? () => trigger() : undefined;
   const isPreview = isCompanionPreviewId(song.id);
+  const showHandle = Boolean(dragListeners || isDragOverlay);
 
   const content = (
     <div
@@ -109,21 +108,14 @@ export const QueueItemRow = forwardRef<
       data-queue-index={queueIndex}
       data-song-id={song.id}
       className={clsx([
-        "group/queuerow flex items-center w-full h-16 text-sm rounded-md px-3 gap-2 cursor-pointer",
-        "hover-supported:bg-muted",
+        "group/queuerow flex items-center w-full h-16 text-sm rounded-md px-3 gap-2",
+        isDragOverlay ? "cursor-grabbing" : "cursor-pointer",
+        !isDragOverlay && "hover-supported:bg-muted",
       ])}
       style={style}
       onClick={onPlay}
       {...dragAttributes}
     >
-      {dragListeners && !isMobile && (
-        <span
-          className="text-foreground/30 shrink-0 cursor-grab select-none py-2 -my-2 touch-none"
-          {...dragListeners}
-        >
-          <GripVertical className="w-4 h-4" />
-        </span>
-      )}
 
       <div
         className="group/cover relative w-10 h-10 flex-shrink-0 cursor-pointer"
@@ -220,14 +212,21 @@ export const QueueItemRow = forwardRef<
         )}
       </div>
 
-      {dragListeners && isMobile && (
+      {showHandle && (
         <span
-          className="text-foreground/30 shrink-0 cursor-grab select-none py-4 px-2 -my-2 -mr-2 touch-none"
+          className={clsx(
+            "shrink-0 select-none touch-none transition-colors",
+            isDragOverlay
+              ? "cursor-grabbing text-foreground/65"
+              : "cursor-grab text-foreground/35 group-hover-supported/queuerow:text-foreground/50 hover-supported:text-foreground/75 active:text-foreground/75",
+            isMobile
+              ? "py-4 pl-2 pr-1 -my-2 -mr-1"
+              : "py-3 pl-1.5 pr-0.5 -my-2 -mr-1",
+          )}
+          onClick={(e) => e.stopPropagation()}
           {...dragListeners}
-          onTouchStart={hapticTrigger}
-          onTouchEnd={hapticTrigger}
         >
-          <GripVertical className="w-5 h-5" />
+          <QueueDragHandle className={isMobile ? "w-[18px] h-[18px]" : "w-4 h-4"} />
         </span>
       )}
     </div>
@@ -265,5 +264,23 @@ function QueueArtists({ song }: { song: ISong }) {
 
   return (
     <span className="font-normal text-xs opacity-70 truncate">{artist}</span>
+  );
+}
+
+function QueueDragHandle({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

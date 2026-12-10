@@ -1,4 +1,9 @@
-import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
+import type {
+  DragEndEvent,
+  DragStartEvent,
+  DropAnimation,
+  Modifier,
+} from "@dnd-kit/core";
 import { closestCenter, DndContext, DragOverlay } from "@dnd-kit/core";
 import {
   SortableContext,
@@ -281,7 +286,6 @@ function UnifiedQueueView({
   const stopScrollRef = useRef<(() => void) | null>(null);
   // Where the queue last rested: a scroll returns there or moves on.
   const restOffsetRef = useRef<number | null>(null);
-  const [dragOverlayBg, setDragOverlayBg] = useState<string>("");
   const playerPull = usePlayerPull();
   const playerPullRef = useRef(playerPull);
   playerPullRef.current = playerPull;
@@ -467,16 +471,12 @@ function UnifiedQueueView({
         userSortableItems.indexOf(String(event.active.id)) + hiddenUserCount
       ];
     setActiveItem(song ?? null);
-    const el = scrollContainerRef.current;
-    if (el) {
-      const beforeBg = getComputedStyle(el, "::before").backgroundColor;
-      setDragOverlayBg(beforeBg !== "transparent" ? beforeBg : "");
-    }
+    snapHaptic?.();
   }
 
   function handleUserDragEnd(event: DragEndEvent) {
     setActiveItem(null);
-    setDragOverlayBg("");
+    snapHaptic?.();
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const fromLocal =
@@ -495,16 +495,12 @@ function UnifiedQueueView({
     const song =
       upcomingContext[upcomingSortableItems.indexOf(String(event.active.id))];
     setActiveItem(song ?? null);
-    const el = scrollContainerRef.current;
-    if (el) {
-      const beforeBg = getComputedStyle(el, "::before").backgroundColor;
-      setDragOverlayBg(beforeBg !== "transparent" ? beforeBg : "");
-    }
+    snapHaptic?.();
   }
 
   function handleUpcomingDragEnd(event: DragEndEvent) {
     setActiveItem(null);
-    setDragOverlayBg("");
+    snapHaptic?.();
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const fromLocal = upcomingSortableItems.indexOf(String(active.id));
@@ -515,6 +511,10 @@ function UnifiedQueueView({
     if (!isRemoteQueue) {
       reorderQueue(fromGlobal, toGlobal);
     }
+  }
+
+  function handleDragCancel() {
+    setActiveItem(null);
   }
 
   const playUserQueueSong = useCallback(
@@ -569,11 +569,11 @@ function UnifiedQueueView({
         userSortableItems={userSortableItems}
         upcomingSortableItems={upcomingSortableItems}
         activeItem={activeItem}
-        dragOverlayBg={dragOverlayBg}
         onUserDragStart={handleUserDragStart}
         onUserDragEnd={handleUserDragEnd}
         onUpcomingDragStart={handleUpcomingDragStart}
         onUpcomingDragEnd={handleUpcomingDragEnd}
+        onDragCancel={handleDragCancel}
         playHistorySong={playHistorySong}
         playFromQueue={playFromQueue}
         playFromUserQueue={playUserQueueSong}
@@ -673,9 +673,9 @@ function UnifiedQueueView({
               sensors={sensors}
               onDragStart={handleUserDragStart}
               onDragEnd={handleUserDragEnd}
+              onDragCancel={handleDragCancel}
               clearUserQueue={clearUserQueue}
               activeItem={activeItem}
-              dragOverlayBg={dragOverlayBg}
               onPlaySong={playUserQueueSong}
               t={t}
               sticky
@@ -723,8 +723,10 @@ function UnifiedQueueView({
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              modifiers={[restrictToVerticalAxis]}
               onDragStart={handleUpcomingDragStart}
               onDragEnd={handleUpcomingDragEnd}
+              onDragCancel={handleDragCancel}
             >
               <SortableContext
                 items={upcomingSortableItems}
@@ -747,24 +749,11 @@ function UnifiedQueueView({
                     );
                   })}
               </SortableContext>
-              {createPortal(
-                <DragOverlay>
-                  {activeItem && (
-                    <div
-                      className="rounded-md shadow-lg"
-                      style={{ background: dragOverlayBg || undefined }}
-                    >
-                      <QueueItemRow
-                        song={activeItem}
-                        isActive={currentSong?.id === activeItem.id}
-                        onPlay={() => {}}
-                        {...queueItemProps}
-                      />
-                    </div>
-                  )}
-                </DragOverlay>,
-                document.body,
-              )}
+              <QueueDragOverlay
+                activeItem={activeItem}
+                currentSong={currentSong}
+                queueItemProps={queueItemProps}
+              />
             </DndContext>
 
             {(isRepeatOne || isRepeatAll) && !hideRepeatIndicator && (
@@ -812,11 +801,11 @@ function VirtualizedQueueView({
   userSortableItems,
   upcomingSortableItems,
   activeItem,
-  dragOverlayBg,
   onUserDragStart,
   onUserDragEnd,
   onUpcomingDragStart,
   onUpcomingDragEnd,
+  onDragCancel,
   playHistorySong,
   playFromQueue,
   playFromUserQueue,
@@ -851,11 +840,11 @@ function VirtualizedQueueView({
   userSortableItems: string[];
   upcomingSortableItems: string[];
   activeItem: ISong | null;
-  dragOverlayBg: string;
   onUserDragStart: (e: DragStartEvent) => void;
   onUserDragEnd: (e: DragEndEvent) => void;
   onUpcomingDragStart: (e: DragStartEvent) => void;
   onUpcomingDragEnd: (e: DragEndEvent) => void;
+  onDragCancel: () => void;
   playHistorySong: (song: ISong) => void;
   playFromQueue: (songs: ISong[], index: number) => void;
   playFromUserQueue: (index: number) => void;
@@ -1085,8 +1074,10 @@ function VirtualizedQueueView({
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
+        modifiers={[restrictToVerticalAxis]}
         onDragStart={onUserDragStart}
         onDragEnd={onUserDragEnd}
+        onDragCancel={onDragCancel}
       >
         <SortableContext
           items={userSortableItems}
@@ -1095,8 +1086,10 @@ function VirtualizedQueueView({
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
+            modifiers={[restrictToVerticalAxis]}
             onDragStart={onUpcomingDragStart}
             onDragEnd={onUpcomingDragEnd}
+            onDragCancel={onDragCancel}
           >
             <SortableContext
               items={upcomingSortableItems}
@@ -1266,24 +1259,11 @@ function VirtualizedQueueView({
           </DndContext>
         </SortableContext>
       </DndContext>
-      {createPortal(
-        <DragOverlay>
-          {activeItem && (
-            <div
-              className="rounded-md shadow-lg"
-              style={{ background: dragOverlayBg || undefined }}
-            >
-              <QueueItemRow
-                song={activeItem}
-                isActive={currentSong?.id === activeItem.id}
-                onPlay={() => {}}
-                {...queueItemProps}
-              />
-            </div>
-          )}
-        </DragOverlay>,
-        document.body,
-      )}
+      <QueueDragOverlay
+        activeItem={activeItem}
+        currentSong={currentSong}
+        queueItemProps={queueItemProps}
+      />
     </>
   );
 }
@@ -1313,9 +1293,9 @@ function UserQueueSection({
   sensors,
   onDragStart,
   onDragEnd,
+  onDragCancel,
   clearUserQueue,
   activeItem,
-  dragOverlayBg,
   onPlaySong,
   t,
   sticky = false,
@@ -1328,9 +1308,9 @@ function UserQueueSection({
   sensors: ReturnType<typeof useQueueDndSensors>;
   onDragStart: (e: DragStartEvent) => void;
   onDragEnd: (e: DragEndEvent) => void;
+  onDragCancel: () => void;
   clearUserQueue: () => void;
   activeItem: ISong | null;
-  dragOverlayBg: string;
   onPlaySong: (userQueueIndex: number) => void;
   t: (key: string) => string;
   sticky?: boolean;
@@ -1349,8 +1329,10 @@ function UserQueueSection({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      modifiers={[restrictToVerticalAxis]}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
+      onDragCancel={onDragCancel}
     >
       <SortableContext
         items={userSortableItems}
@@ -1392,24 +1374,53 @@ function UserQueueSection({
           })}
         </div>
       </SortableContext>
-      {createPortal(
-        <DragOverlay>
-          {activeItem && (
-            <div
-              className="rounded-md shadow-lg"
-              style={{ background: dragOverlayBg || undefined }}
-            >
-              <QueueItemRow
-                song={activeItem}
-                isActive={currentSong?.id === activeItem.id}
-                onPlay={() => {}}
-                {...queueItemProps}
-              />
-            </div>
-          )}
-        </DragOverlay>,
-        document.body,
-      )}
+      <QueueDragOverlay
+        activeItem={activeItem}
+        currentSong={currentSong}
+        queueItemProps={queueItemProps}
+      />
     </DndContext>
+  );
+}
+
+const restrictToVerticalAxis: Modifier = ({ transform }) => ({
+  ...transform,
+  x: 0,
+});
+
+const QUEUE_DROP_ANIMATION: DropAnimation = {
+  duration: 160,
+  easing: "cubic-bezier(0.2, 0, 0, 1)",
+};
+
+function QueueDragOverlay({
+  activeItem,
+  currentSong,
+  queueItemProps,
+}: {
+  activeItem: ISong | null;
+  currentSong: ISong | null;
+  queueItemProps: {
+    hideDownload: boolean;
+    hideDuration: boolean;
+    hideDropdownButton: boolean;
+    isMobile: boolean;
+  };
+}) {
+  return createPortal(
+    <DragOverlay dropAnimation={QUEUE_DROP_ANIMATION}>
+      {activeItem && (
+        <div className="rounded-md bg-foreground/12 backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.28)] ring-1 ring-foreground/12">
+          <QueueItemRow
+            song={activeItem}
+            isActive={currentSong?.id === activeItem.id}
+            onPlay={() => {}}
+            isDragOverlay
+            {...queueItemProps}
+          />
+        </div>
+      )}
+    </DragOverlay>,
+    document.body,
   );
 }

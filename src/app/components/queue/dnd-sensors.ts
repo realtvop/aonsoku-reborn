@@ -6,11 +6,11 @@ import {
 } from "@dnd-kit/core";
 
 const POINTER_SENSOR_OPTIONS = {
-  activationConstraint: { distance: 5 },
+  activationConstraint: { distance: 2 },
 };
 
 const TOUCH_SENSOR_OPTIONS = {
-  activationConstraint: { delay: 200, tolerance: 5 },
+  activationConstraint: { distance: 2 },
 };
 
 export function useQueueDndSensors() {
