@@ -969,10 +969,9 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     }
 
     /// Applies the last column to `page`'s stack as its container lays out.
-    /// An off-screen stack's insets are measured against the shell, and its
-    /// container may take the sidebar into its own safe area once on screen:
-    /// waiting for the next column update would draw the page with both, and
-    /// the correction would land in whatever animation runs next.
+    /// A container's safe area can change as it comes on screen, as when
+    /// UIKit first gives it a docked sidebar: waiting for the next column
+    /// update would draw the page's first frame with the old insets.
     private func applyKnownContentColumn(to page: AppTab) {
         guard hasContentColumn, let window = controller.view.window,
               let host = hosts[page], host.container.viewIfLoaded?.window === window else { return }
@@ -983,10 +982,23 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         _ column: CGRect?, to host: TabHost, in controller: UITabBarController, window: UIWindow
     ) {
         let content = host.content
-        let native = if let container = content.parent?.view, container.window === window {
-            container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
+        let native: CGRect
+        if let container = content.parent?.view, container.window === window {
+            native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
         } else {
-            controller.view.convert(controller.view.safeAreaLayoutGuide.layoutFrame, to: window)
+            // Off screen, a container keeps the safe area UIKit last gave
+            // it, a docked sidebar included, and comes back with it
+            // unchanged. Measuring against the shell alone would add the
+            // sidebar a second time for the stack's first frame back.
+            let shell = controller.view.convert(controller.view.bounds, to: window)
+            let shellInsets = controller.view.safeAreaInsets
+            let kept = host.container.viewIfLoaded?.safeAreaInsets ?? .zero
+            let left = max(shellInsets.left, kept.left)
+            let right = max(shellInsets.right, kept.right)
+            native = CGRect(
+                x: shell.minX + left, y: shell.minY,
+                width: max(0, shell.width - left - right), height: shell.height
+            )
         }
         // Keep the stack full-bleed and adjust only the content column's
         // horizontal safe area. Each page of the stack owns its player
