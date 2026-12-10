@@ -275,7 +275,7 @@ describe("DesktopQueueEngine", () => {
     );
   });
 
-  it("handles repeat all and queue exhaustion", async () => {
+  it("appends the played order with repeat all and exhausts without it", async () => {
     await engine.setContextQueue({
       songs: [song("1"), song("2")],
       currentIndex: 1,
@@ -283,11 +283,17 @@ describe("DesktopQueueEngine", () => {
     engine.setLoopState("all");
     await engine.handleEnded();
 
-    expect(engine.currentIndex).toBe(0);
+    expect(engine.contextSongs.map(({ id }) => id)).toEqual([
+      "1",
+      "2",
+      "1",
+      "2",
+    ]);
+    expect(engine.currentIndex).toBe(2);
     expect(engine.currentSong?.id).toBe("1");
 
     engine.setLoopState("off");
-    engine.currentIndex = 1;
+    engine.currentIndex = engine.contextSongs.length - 1;
     await engine.handleEnded();
 
     expect(delegate.queueEngineDidExhaustQueue).toHaveBeenCalledWith(engine);

@@ -17,6 +17,13 @@ then resume the same context song from its start. The context index is held
 while the user queue plays. With no context song, the last user-queued song
 repeats.
 
+Every stack plays a selection the Web way: the queue starts at the chosen
+song, shuffle keeps it first and shuffles the rest, and repeat-all repeats the
+order just played (shuffled too) instead of reshuffling; Previous on the
+queue's first song restarts it. The core queue implements this for Android,
+iOS and macOS, and Electron's renderer mirrors the desktop engine's repeat
+append; see the Queue domain in `unified-core.md`.
+
 Waiting for audio looks the same on every stack, after the native iOS player.
 Once this device's song has waited 800ms for audio while meant to play, the
 full player's progress track shows moving stripes over the part still to play:

@@ -1224,6 +1224,17 @@ export class NativeQueueController implements QueueController {
       this.#nativeDrivenTransition = true;
       usePlayerStore.setState((state) => {
         state.songlist.contextQueue.currentIndex = event.currentIndex;
+        // The core queue appends the played order once more when it moves
+        // onto the last song with repeat-all; mirror it to stay in step.
+        if (
+          state.playerState.loopState === LoopState.All &&
+          !event.isInUserQueue &&
+          event.reason !== "previous" &&
+          state.songlist.contextQueue.songs.length > 1 &&
+          event.currentIndex >= state.songlist.contextQueue.songs.length - 1
+        ) {
+          appendPlaybackQueueCycle(state.songlist);
+        }
         state.playerProgress.progress = 0;
         state.playerProgress.bufferedProgress = 0;
 
