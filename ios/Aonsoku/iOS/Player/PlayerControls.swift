@@ -829,12 +829,16 @@ final class BufferingStripesView: UIView {
 /// steps, then the exact value 100ms after it stops, and keeps showing its
 /// value through a remote device's delayed echo.
 final class PlayerVolumeView: UIView {
+    private static let volumeEaseDuration: CFTimeInterval = 0.18
+
     private let context: AppContext
     private let control = VolumeSliderControl()
     private var dragValue: Double?
     private var lastSentValue: Double?
     private var isEditing = false
     private var trailing: Task<Void, Never>?
+    private var volumeEase: (start: CFTimeInterval, from: Float, to: Float)?
+    private var volumeLink: PlayerFrameLink?
 
     init(context: AppContext) {
         self.context = context
@@ -864,24 +868,74 @@ final class PlayerVolumeView: UIView {
         control.frame = bounds
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            if let volumeEase { control.slider.value = volumeEase.to }
+            stopVolumeEase()
+            volumeLink?.invalidate()
+            volumeLink = nil
+        }
+    }
+
     private var shownValue: Double {
         dragValue ?? peek { context.player.volume }
     }
 
     private func follow() {
         let volume = context.player.volume
+        let animate = context.router.isNowPlayingPresented && !context.player.target.isRemote
         accessibilityValue = (dragValue ?? volume).formatted(.percent.precision(.fractionLength(0)))
-        guard dragValue == nil else { return }
-        control.slider.value = Float(volume)
+        guard !isEditing, dragValue == nil else { return }
+        let from = control.slider.value
+        let to = Float(volume)
+        guard animate, window != nil, !UIAccessibility.isReduceMotionEnabled, from != to else {
+            stopVolumeEase()
+            control.slider.value = to
+            return
+        }
+        guard volumeEase?.to != to else { return }
+        volumeEase = (CACurrentMediaTime(), from, to)
+        if volumeLink == nil {
+            volumeLink = PlayerFrameLink(view: self) { [weak self] in self?.advanceVolumeEase() }
+        }
+        volumeLink?.isEnabled = true
+    }
+
+    private func advanceVolumeEase() {
+        guard let ease = volumeEase else { return }
+        let elapsed = CACurrentMediaTime() - ease.start
+        if elapsed >= Self.volumeEaseDuration || UIAccessibility.isReduceMotionEnabled {
+            control.slider.value = ease.to
+            stopVolumeEase()
+        } else {
+            let remaining = Float(1 - elapsed / Self.volumeEaseDuration)
+            let progress = 1 - remaining * remaining * remaining
+            control.slider.value = ease.from + (ease.to - ease.from) * progress
+        }
+        control.slider.layoutIfNeeded()
+    }
+
+    private func stopVolumeEase() {
+        volumeEase = nil
+        volumeLink?.isEnabled = false
     }
 
     private func editingChanged(_ editing: Bool) {
         isEditing = editing
         if editing {
             trailing?.cancel()
-            dragValue = Double(control.slider.value)
-        } else {
+            stopVolumeEase()
+            if peek({ context.player.target.isRemote }) {
+                dragValue = Double(control.slider.value)
+            } else {
+                dragValue = nil
+                lastSentValue = nil
+            }
+        } else if dragValue != nil {
             scheduleTrailing()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.follow() }
         }
     }
 
@@ -896,17 +950,22 @@ final class PlayerVolumeView: UIView {
         if !isEditing { scheduleTrailing() }
     }
 
-    /// The exact value once the slider rests, then the player's own value
-    /// again after the echo hold.
+    /// Sends the exact value once the slider rests. A remote target also
+    /// needs time to report its new volume.
     private func scheduleTrailing() {
         trailing?.cancel()
         guard dragValue != nil else { return }
+        let target = peek { context.player.target }
         trailing = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(Int(VolumeSendPolicy.trailingDelay * 1000)))
+            try? await Task.sleep(for: .seconds(VolumeSendPolicy.trailingDelay))
             guard !Task.isCancelled, let self, let value = self.dragValue else { return }
-            if self.lastSentValue != value { self.send(value) }
-            try? await Task.sleep(for: .milliseconds(Int(VolumeSendPolicy.echoHold * 1000)))
-            guard !Task.isCancelled else { return }
+            if self.context.player.target == target {
+                if self.lastSentValue != value { self.send(value) }
+                if target.isRemote {
+                    try? await Task.sleep(for: .seconds(VolumeSendPolicy.echoHold))
+                    guard !Task.isCancelled else { return }
+                }
+            }
             self.dragValue = nil
             self.lastSentValue = nil
             self.follow()
@@ -923,6 +982,7 @@ final class PlayerVolumeView: UIView {
 
     private func step(_ amount: Double) {
         let value = min(max(shownValue + amount, 0), 1)
+        stopVolumeEase()
         dragValue = value
         control.slider.value = Float(value)
         send(value)

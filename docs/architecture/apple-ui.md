@@ -461,7 +461,12 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `.progressLabels`, with elapsed/remaining labels and the quality badge in
   its independently sized center slot, and seeks on release. Volume uses
   `.volumeIcons`, including inertia and elastic limits, with coalesced store
-  updates and an exact trailing value.
+  updates and an exact trailing value. The full-screen slider follows local
+  system volume changes with a 180ms ease-out, retargeting from its current
+  value on each change. Touch interrupts the animation and Reduce Motion
+  applies the value immediately. After the trailing write, local volume
+  resumes following the system. Only a remote target holds the drag value
+  for its delayed response.
   Opening, closing and a cancelled pan's return run on
   `PlayerTransitionClock`, a display-link spring with a completion. Each frame
   mixes the geometry captured when the transition began with the live target

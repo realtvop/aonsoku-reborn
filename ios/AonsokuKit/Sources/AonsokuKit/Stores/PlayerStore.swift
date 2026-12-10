@@ -254,16 +254,25 @@ public final class PlayerStore {
 
     // MARK: Lifecycle
 
-    /// Subscribes to `AudioService`'s radio events and starts observing the
-    /// core's playback. Call once after sign-in.
+    /// Observes the output volume, native radio and the core's song playback.
+    /// Call once after sign-in.
     public func start() {
         if audioSubscription == nil {
-            // Native audio events only describe radio; Core reports songs.
             audioSubscription = audio.subscribe { [weak self] event in
                 Task { @MainActor [weak self] in
-                    guard let self, self.radio != nil else { return }
+                    guard let self else { return }
+                    switch event {
+                    case .systemVolumeChanged where PlatformAudio.controlsSystemVolume:
+                        break
+                    default:
+                        // Core reports song playback. The other native events describe radio.
+                        guard self.radio != nil else { return }
+                    }
                     self.handle(event)
                 }
+            }
+            if PlatformAudio.controlsSystemVolume {
+                localVolume = Double(audio.systemVolume)
             }
         }
         startCoreObservation(playback: corePlayback, queue: coreQueue)
@@ -942,7 +951,8 @@ public final class PlayerStore {
             errorMessage = message
             isBuffering = false
         case .systemVolumeChanged(let value):
-            localVolume = Double(value)
+            // Read the latest system value after hopping to the main actor.
+            localVolume = Double(PlatformAudio.controlsSystemVolume ? audio.systemVolume : value)
         case .sleepTimerFired:
             sleepTimer = .off
         case .interruptionChanged, .downloadProgress,

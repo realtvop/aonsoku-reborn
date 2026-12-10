@@ -369,7 +369,9 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
     reporting a device that stops being default and vanishes within it as lost.
   - `OutputVolumeControlling` (`PlatformAudio.makeVolumeControl()`): iOS
     `SystemVolumeControl` drives the system volume through the hidden
-    `MPVolumeView` slider and reports a `playerGain` of 1. macOS
+    `MPVolumeView` slider and reports a `playerGain` of 1. `PlayerStore` reads
+    the initial iOS output volume when it subscribes to `AudioService` and
+    follows system volume events during both song and radio playback. macOS
     `AppVolumeControl` owns an app-level volume persisted as `audio.appVolume.v1`
     with `playerGain` equal to it. `AudioService` multiplies `playerGain` into
     `AVPlayer.volume` together with ReplayGain (`applyReplayGainScale`), so the
