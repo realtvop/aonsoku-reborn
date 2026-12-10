@@ -505,10 +505,14 @@ final class NowPlayingContentView: UIView {
         // the cover page's title above those.
         let barHeight: CGFloat = 18 + 44 + 10
         bottomBar.frame = CGRect(x: area.minX, y: area.maxY - barHeight, width: area.width, height: barHeight)
+        // The outer glyphs line up with the controls' edges; the middle
+        // buttons share the space between them.
         let buttons = [lyricsButton, routeButton, devicesButton, queueButton] as [UIView]
-        let spacing = max((area.width - 88 - 44 * 4) / 3, 0)
+        let first = Self.footerButtonX(glyphLeading: inset, glyph: lyricsButton.glyphWidth)
+        let last = Self.footerButtonX(glyphTrailing: area.width - inset, glyph: queueButton.glyphWidth)
+        let step = max(last - first, 0) / CGFloat(buttons.count - 1)
         for (index, button) in buttons.enumerated() {
-            button.frame = CGRect(x: 44 + CGFloat(index) * (44 + spacing), y: 18, width: 44, height: 44)
+            button.frame = CGRect(x: first + CGFloat(index) * step, y: 18, width: 44, height: 44)
         }
         let controlsWidth = max(area.width - inset * 2, 0)
         let controlsHeight = controlsHeight(width: controlsWidth)
@@ -581,21 +585,40 @@ final class NowPlayingContentView: UIView {
         place(lyricsPanel, panelBounds)
         place(queuePanel, panelBounds.insetBy(dx: NowPlayingMetrics.widePanelInset, dy: 0))
 
-        // The actions line up with the split columns' content: the playback
-        // title and controls on the left, the queue rows on the right.
+        // Both groups sit the same distance in from the window's sides: the
+        // first glyph on the left lines up with the split playback column's
+        // title and controls, the last glyph on the right mirrors it.
         bottomBar.frame = CGRect(
             x: content.minX, y: content.maxY - footerHeight, width: content.width, height: footerHeight
         )
-        let leading = columns.outerMargin + inset
-        let trailing = content.width - columns.outerMargin - NowPlayingMetrics.widePanelInset
+        let edge = columns.outerMargin + inset
         let y = (footerHeight - 44) / 2
+        let leading = Self.footerButtonX(glyphLeading: edge, glyph: Self.routeGlyphWidth)
+        let trailing = Self.footerButtonX(glyphTrailing: content.width - edge, glyph: queueButton.glyphWidth)
         routeButton.frame = CGRect(x: leading, y: y, width: 44, height: 44)
         devicesButton.frame = CGRect(x: leading + 52, y: y, width: 44, height: 44)
-        queueButton.frame = CGRect(x: trailing - 44, y: y, width: 44, height: 44)
-        lyricsButton.frame = CGRect(x: trailing - 96, y: y, width: 44, height: 44)
+        queueButton.frame = CGRect(x: trailing, y: y, width: 44, height: 44)
+        lyricsButton.frame = CGRect(x: trailing - 52, y: y, width: 44, height: 44)
         headerArtworkButton.frame = .zero
         place(headerTitle, .zero)
     }
+
+    /// A 44-point footer button whose centered glyph starts at `glyphLeading`.
+    private static func footerButtonX(glyphLeading: CGFloat, glyph: CGFloat) -> CGFloat {
+        glyphLeading - (44 - glyph) / 2
+    }
+
+    /// A 44-point footer button whose centered glyph ends at `glyphTrailing`.
+    private static func footerButtonX(glyphTrailing: CGFloat, glyph: CGFloat) -> CGFloat {
+        glyphTrailing - (44 + glyph) / 2
+    }
+
+    /// The AirPlay picker draws its own glyph; the matching symbol at the
+    /// footer's size stands in for its width.
+    private static let routeGlyphWidth: CGFloat = UIImage(
+        systemName: "airplayaudio",
+        withConfiguration: UIImage.SymbolConfiguration(font: PlatformFont.text(.title3, weight: .medium))
+    )?.size.width ?? 24
 
     private func layoutGrabber(_ frame: CGRect) {
         grabber.frame = frame
@@ -1032,6 +1055,9 @@ final class NowPlayingPanelButton: UIButton {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
     }
+
+    /// The width of the symbol the button centers.
+    var glyphWidth: CGFloat { symbol.image?.size.width ?? 24 }
 
     override var isHighlighted: Bool {
         didSet { symbol.alpha = isHighlighted ? 0.6 : (isEnabled ? 1 : 0.35) }

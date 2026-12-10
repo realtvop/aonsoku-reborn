@@ -449,9 +449,10 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   active bounds and safe area when its view reports a conflicting aspect
   ratio during scene restoration. Window relayout is immediate. Opening or
   closing the side panel from the full-screen player's controls animates the
-  playback column. The grabber and bottom actions stay fixed; the actions
-  line up with the split columns' content (the playback title and controls
-  on the left, the queue rows on the right).
+  playback column. The grabber and bottom actions stay fixed; both action
+  groups sit the same distance in from the window's sides, the first glyph
+  on the left lining up with the split playback column's title and controls
+  and the last glyph on the right mirroring it.
   Switching between Lyrics and Queue only animates the right panel. Wide
   lyrics scrolling keeps playback controls visible. The wide transport puts
   icon-only Shuffle and Repeat at the ends of the playback row. The wide
@@ -479,7 +480,9 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   song's cover slot and the viewport stationary. The content viewport clips
   these effects above the fixed playback controls.
   Page buttons (`NowPlayingPanelButton`) animate their selection appearance
-  while staying bottom-aligned. The footer uses its intrinsic height
+  while staying bottom-aligned. In the compact footer the outer glyphs (Lyrics,
+  Queue) line up with the controls' edges and the middle buttons share the
+  space between them. The footer uses its intrinsic height
   directly, so cover metadata grows upward without a measured-height
   feedback pass shifting the buttons during page changes.
   `NowPlayingState.panel` is the single page selection and derives the
