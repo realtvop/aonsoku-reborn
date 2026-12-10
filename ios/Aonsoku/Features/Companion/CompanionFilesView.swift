@@ -83,6 +83,9 @@ struct CompanionFilesView: View {
             } macItems: {
                 HStack(spacing: 8) { toolbarItems }
             }
+            .appLeadingBarItem(pathInNavigationBar) {
+                CompanionPathCrumbs(path: folder.path) { open($0) }
+            }
             .appFilterField(text: $folder.draft, prompt: t("companion.files.search"), onSubmit: submit)
         }
     }
@@ -196,21 +199,24 @@ struct CompanionFilesView: View {
 
     // MARK: - Path bar
 
-    /// The folders down to the one open, the progress of a move or of a
-    /// trip to the trash while one runs, and whether the folder is
-    /// read-only. ⌘↑ opens the folder above.
+    /// The folders down to the one open (in the navigation bar at regular
+    /// widths), the progress of a move or of a trip to the trash while one
+    /// runs, and whether the folder is read-only. ⌘↑ opens the folder above.
     private var pathBar: some View {
-        HStack(spacing: 8) {
+        let isReadOnly = library?.readOnly == true
+        return HStack(spacing: 8) {
             if let operation {
                 CompanionFileProgress(operation: operation)
                     .pageMargins()
                     .transition(.opacity)
                 Spacer(minLength: 0)
-            } else {
-                CompanionPathBar(path: folder.path, open: open)
+            } else if !pathInNavigationBar {
+                CompanionPathBar(path: folder.path) { open($0) }
                     .transition(.opacity)
+            } else {
+                Color.clear.frame(height: 0)
             }
-            if library?.readOnly == true {
+            if isReadOnly {
                 Label(t("native.companion.files.readOnly"), systemImage: "lock.fill")
                     .labelStyle(.titleAndIcon)
                     .font(.caption.weight(.semibold))
@@ -223,7 +229,7 @@ struct CompanionFilesView: View {
             }
         }
         .animation(.smooth(duration: 0.2), value: operation == nil)
-        .padding(.bottom, 4)
+        .padding(.bottom, operation != nil || !pathInNavigationBar || isReadOnly ? 4 : 0)
         .background {
             Button(t("native.companion.files.enclosingFolder")) { openParent() }
                 .keyboardShortcut(.upArrow, modifiers: .command)
@@ -407,6 +413,9 @@ struct CompanionFilesView: View {
         }
         return sort.sorted(entries, ascending: ascending)
     }
+
+    /// A regular width has room for the path beside Back.
+    private var pathInNavigationBar: Bool { sizeClass == .regular }
 
     private var rowLayout: CompanionFileRowLayout {
         let isWide = width > 0 ? width >= 620 : sizeClass == .regular

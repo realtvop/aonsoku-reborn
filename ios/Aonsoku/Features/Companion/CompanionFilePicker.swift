@@ -100,6 +100,114 @@ struct CompanionPathBar: View {
     }
 }
 
+/// The path bar for the navigation bar, beside Back: the last folders down
+/// to `path`, the current one marked, and the folders above them in a menu.
+/// It sizes itself to its crumbs, each name cut short past `nameWidth`.
+struct CompanionPathCrumbs: View {
+    let path: String
+    let open: (String) -> Void
+    /// How many folders show, the current one included.
+    var shown = 3
+    var nameWidth: CGFloat = 180
+
+    @Environment(Localizer.self) private var t
+    @Environment(\.themeContext) private var theme
+
+    var body: some View {
+        WithPerceptionTracking {
+            let crumbs = CompanionPathBar.crumbs(path, root: t("companion.files.root"))
+            let hidden = crumbs.dropLast(shown)
+            HStack(spacing: 0) {
+                if !hidden.isEmpty {
+                    Menu {
+                        ForEach(hidden.reversed()) { crumb in
+                            Button { open(crumb.path) } label: {
+                                Label(crumb.name, systemImage: crumb.path.isEmpty ? "music.note.house" : "folder")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.palette.mutedForeground)
+                            .frame(width: 32, height: AppMetrics.rowHeight)
+                            .contentShape(.rect)
+                    }
+                    .menuIndicator(.hidden)
+                    .accessibilityLabel(t("native.companion.files.enclosingFolder"))
+                    .help(t("native.companion.files.enclosingFolder"))
+                }
+                ForEach(Array(crumbs.suffix(shown).enumerated()), id: \.element.path) { index, crumb in
+                    WithPerceptionTracking {
+                        HStack(spacing: 0) {
+                            if index > 0 || !hidden.isEmpty {
+                                Image(systemName: "chevron.forward")
+                                    .font(.caption2.weight(.semibold))
+                                    .themeForeground(.mutedForeground, opacity: 0.6)
+                                    .accessibilityHidden(true)
+                            }
+                            crumbView(crumb, isCurrent: crumb.path == path)
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private func crumbView(_ crumb: CompanionPathBar.Crumb, isCurrent: Bool) -> some View {
+        let label = HStack(spacing: 5) {
+            if crumb.path.isEmpty {
+                Image(systemName: "music.note.house")
+            }
+            WidthCap(width: nameWidth) {
+                Text(crumb.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .font(.subheadline.weight(isCurrent ? .semibold : .regular))
+        .foregroundStyle(isCurrent ? Color.primary : theme.palette.mutedForeground)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background {
+            if isCurrent {
+                Capsule().themeFill(.muted)
+            }
+        }
+        .frame(minHeight: AppMetrics.rowHeight)
+        .contentShape(.rect)
+        if isCurrent {
+            label
+                .accessibilityAddTraits([.isHeader, .isSelected])
+        } else {
+            Button { open(crumb.path) } label: {
+                label
+                    .contentShape(.hoverEffect, Capsule())
+            }
+            .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
+            .appLinkPointer()
+            .help(crumb.name)
+        }
+    }
+}
+
+/// Offers its content at most `width`, even where the container offers
+/// none (a bar item sized to its content), so a long name is cut short.
+private struct WidthCap: Layout {
+    let width: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let offered = min(proposal.width ?? width, width)
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: offered, height: proposal.height)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 // MARK: - Progress
 
 /// Entries moved or moved to the trash one after another.

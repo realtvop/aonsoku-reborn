@@ -495,6 +495,36 @@ extension View {
     }
 }
 
+extension View {
+    /// Content beside Back, at the leading end of the navigation bar. A Mac
+    /// top bar holds only Back, the title and the page's actions, so there
+    /// it is a bar pinned under it, at the page's margins.
+    @ViewBuilder
+    func appLeadingBarItem<Item: View>(
+        _ isEnabled: Bool = true, @ViewBuilder item: @escaping () -> Item
+    ) -> some View {
+        if isEnabled {
+            #if os(macOS)
+            appPinnedTopBar {
+                item()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pageMargins()
+                    .padding(.bottom, 4)
+            }
+            #else
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    WithPerceptionTracking { item() }
+                }
+                .appHideSharedBackground()
+            }
+            #endif
+        } else {
+            self
+        }
+    }
+}
+
 #if os(iOS)
 @available(iOS 26, *)
 private struct TopSafeAreaBar<Bar: View>: ViewModifier {

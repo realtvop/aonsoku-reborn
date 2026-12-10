@@ -662,8 +662,11 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   parent. `Router.openCompanionFolder(_:revealing:)` sets the stack above
   Files to a page for each folder down to the one asked for, keeping the
   pages already open on the way:
-  - a pinned path bar (`CompanionPathBar`) from the music folder down,
-    which a progress capsule replaces while a move or trash runs; ⌘↑ goes
+  - the path from the music folder down: at regular widths
+    `CompanionPathCrumbs` beside Back (`appLeadingBarItem`; pinned under
+    the Mac top bar), the last three folders with the ones above in a
+    menu; at compact widths a pinned, scrolling `CompanionPathBar`. A
+    progress capsule shows while a move or trash runs; ⌘↑ goes
     back to the parent, and Show in Enclosing Folder pushes the folder
     with the row scrolled to and highlighted;
   - listings come from `CompanionStore.folder(_:)`/`loadFolder(_:)`, cached
