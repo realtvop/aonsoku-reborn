@@ -15,7 +15,7 @@ The **Aonsoku Companion Server** is an optional, modular sidecar service built w
 | `workflow` | Yes | GitHub Actions-style declarative YAML workflow engine, run workspace, live SSE logs, staged artifact preview, and commit-to-library pipeline |
 | `library` | Yes | Local music directory browsing, tag/cover/lyrics editing, safe soft-delete (`.trash/`), and debounced Navidrome `startScan` |
 
-In addition, a core **Managed Services Pool** (`services/`) manages long-lived, warm-up-required daemons or companion containers (such as an Apple Music decryption wrapper or headless browser) shared across multiple concurrent workflow runs.
+In addition, a core **Managed Services Pool** (`services/`) manages long-lived, warm-up-required daemons or companion containers (such as a service that holds an account sign-in, or a headless browser) shared across multiple concurrent workflow runs.
 
 ---
 
@@ -34,16 +34,16 @@ In addition, a core **Managed Services Pool** (`services/`) manages long-lived, 
 
 ## 3. Managed Warm Services (`services/`)
 
-Certain platforms (e.g., Apple Music wrapper, browser-based extractors) require slow initialization/authentication and must be shared across many tasks.
+Certain sources (e.g., services that hold an account sign-in, browser-based extractors) require slow initialization/authentication and must be shared across many tasks.
 
 ### 3.1 Service Modes
-1. **External / Docker Companion (`type: "external"`)** *(Recommended for heavy/proprietary wrappers)*: Runs as a sibling container on the same Docker network. Companion Server monitors its health endpoint and injects its internal URL into dependent workflow steps.
+1. **External / Docker Companion (`type: "external"`)** *(Recommended for heavy or proprietary tools)*: Runs as a sibling container on the same Docker network. Companion Server monitors its health endpoint and injects its internal URL into dependent workflow steps.
 2. **Managed Subprocess (`type: "process"`)**: Spawned and supervised by Bun (`Bun.spawn`) with configurable `startup: "eager" | "lazy"`, health probe, exponential backoff restart, and optional `idle_ttl_seconds`.
 
 ### 3.2 Lifecycle & Concurrency
 - **States**: `stopped` | `warming` | `ready` | `degraded` | `failed`
 - **Single-Flight Warm-up**: If multiple workflow runs require a `lazy` service simultaneously, only one warm-up executes; other runs wait until `ready` (or timeout).
-- **Per-Service Concurrency Semaphore**: Each service declares `max_concurrent_jobs` (e.g., `2`) to prevent overwhelming the wrapper or triggering upstream rate limits.
+- **Per-Service Concurrency Semaphore**: Each service declares `max_concurrent_jobs` (e.g., `2`) to prevent overwhelming the service or triggering upstream rate limits.
 
 ---
 
@@ -56,9 +56,9 @@ Workflow definitions live in `${DATA_DIR}/workflows/*.yml` / `*.yaml`. The serve
 - **Runs and changed workflows.** A running run keeps the definition it started with, and a queued run the one it was created with (kept in memory; a restart fails queued runs anyway). A retry uses the workflow as it is now: it resumes from the first step that did not succeed while the step ids are the same, and otherwise starts over with the new steps (`RunStore.replaceSteps`, which also takes the new name). A retry of a run whose workflow is gone answers 404.
 
 ```yaml
-id: apple-music-lossless
-name: Apple Music Lossless Download
-description: Fetch lossless track via warm wrapper, normalize tags, and stage for preview.
+id: example-lossless
+name: Example Lossless Download
+description: Fetch a lossless track through a warm session service, normalize tags, and stage for preview.
 version: 1
 
 inputs:
@@ -66,7 +66,7 @@ inputs:
     type: string
     label: Track or Album URL
     required: true
-    pattern: "^https://music\\.apple\\.com/"
+    pattern: "^https://music\\.example\\.com/"
   quality:
     type: select
     label: Audio Quality
@@ -79,20 +79,20 @@ inputs:
 
 requires:
   services:
-    - apple-music-wrapper
+    - example-session
 
 concurrency:
-  group: apple-music
+  group: example
   max_parallel: 2
 
 steps:
   - id: fetch
-    name: Download from Apple Music
-    uses: provider/apple-music
+    name: Download from Example Music
+    uses: provider/example
     with:
       url: "${{ inputs.url }}"
       quality: "${{ inputs.quality }}"
-      wrapper_url: "${{ services.apple-music-wrapper.url }}"
+      session_url: "${{ services.example-session.url }}"
 
   - id: normalize
     name: Normalize Metadata & Artwork
@@ -169,12 +169,12 @@ Returns enabled modules, providers, and UI feature flags. Without valid credenti
       "status": "healthy"
     },
     {
-      "id": "apple-music",
-      "name": "Apple Music",
+      "id": "example",
+      "name": "Example Music",
       "supportsSearch": true,
       "supportsInstantPreview": true,
       "supportsDownload": true,
-      "requiresServices": ["apple-music-wrapper"],
+      "requiresServices": ["example-session"],
       "status": "degraded"
     }
   ]
@@ -189,8 +189,8 @@ Returns status of all configured warm/managed services.
 {
   "services": [
     {
-      "id": "apple-music-wrapper",
-      "name": "Apple Music Wrapper",
+      "id": "example-session",
+      "name": "Example Session",
       "type": "external",
       "status": "ready",
       "activeJobs": 1,
@@ -231,7 +231,7 @@ Fans out search across requested (or all healthy) providers with per-provider ti
     }
   ],
   "providerErrors": [
-    { "provider": "apple-music", "code": "SERVICE_UNAVAILABLE", "message": "Wrapper warming up" }
+    { "provider": "example", "code": "SERVICE_UNAVAILABLE", "message": "Session warming up" }
   ]
 }
 ```
@@ -269,7 +269,7 @@ Request:
 ```json
 {
   "inputs": {
-    "url": "https://music.apple.com/us/album/...",
+    "url": "https://music.example.com/album/...",
     "quality": "alac",
     "auto_import": false
   }
@@ -285,8 +285,8 @@ Returns full `WorkflowRun` detail including `steps[]`, `artifacts[]`, `expiresAt
 ```json
 {
   "id": "run_01J...",
-  "workflowId": "apple-music-lossless",
-  "workflowName": "Apple Music Lossless Download",
+  "workflowId": "example-lossless",
+  "workflowName": "Example Lossless Download",
   "status": "awaiting_review",
   "inputs": { "url": "https://...", "auto_import": false },
   "createdAt": "2026-12-08T10:01:00.000Z",
@@ -296,7 +296,7 @@ Returns full `WorkflowRun` detail including `steps[]`, `artifacts[]`, `expiresAt
   "steps": [
     {
       "id": "fetch",
-      "name": "Download from Apple Music",
+      "name": "Download from Example Music",
       "status": "succeeded",
       "startedAt": "2026-12-08T10:01:02.000Z",
       "finishedAt": "2026-12-08T10:01:20.000Z",
@@ -427,7 +427,7 @@ The answers the clients decode are pinned by `companion-server/test/contract.tes
 
 - **Base Image**: `oven/bun:1.3.13-slim` (Debian glibc, avoiding Alpine musl issues with `yt-dlp`/`ffmpeg`), with `tini` as PID 1. The image copies `src/`, `presets/`, `scripts/` and the bundled `plugins/` (yt-dlp and the template).
 - **Build Targets** (`companion-server/Dockerfile`):
-  - `lite`: Pure Bun runtime (plugins and external wrappers). The yt-dlp plugin still downloads its own yt-dlp, so search and previews work; downloads need `ffmpeg`.
+  - `lite`: Pure Bun runtime (plugins and external services). The yt-dlp plugin still downloads its own yt-dlp, so search and previews work; downloads need `ffmpeg`.
   - `full`: Adds `ffmpeg` and Python 3 in `/opt/venv` with `mutagen`. Neither image ships yt-dlp: the plugin keeps its own in `/data` (§8).
 - **Health check**: `HEALTHCHECK` fetches `/health` every 30 s (5 s timeout, 10 s start period). Compose sets `restart: unless-stopped`: a reload that fails on bad settings from the app exits on purpose so the error shows at startup, and the restart policy brings the server back.
 - **Volumes** — a single data directory, no separate staging volume:
@@ -436,7 +436,7 @@ The answers the clients decode are pinned by `companion-server/test/contract.tes
   - Commits from `/data/runs` into `/music` fall back to copy + atomic rename when they are on different volumes.
 - **Outside Docker**, `DATA_DIR` defaults to `~/.aonsoku-companion`, created on start.
 - **Permissions**: the entrypoint creates a user for `PUID` / `PGID` (default 1000), chowns only `/data`, and runs the server through `gosu`, so files written to `/music` match Navidrome's UID/GID.
-- **Compose Profiles**: `docker-compose.companion.yml` exposes `companion` (full) and `companion-lite`. Heavy wrappers run as sibling containers and are declared as `external` services in `config.toml`.
+- **Compose Profiles**: `docker-compose.companion.yml` exposes `companion` (full) and `companion-lite`. Heavy tools run as sibling containers and are declared as `external` services in `config.toml`.
 
 ## 7. Configuration
 
@@ -454,12 +454,12 @@ No provider is built in: every provider is a plugin. `yt-dlp` is a bundled plugi
   ```json
   {
     "$schema": "https://raw.githubusercontent.com/realtvop/aonsoku-reborn/main/companion-server/plugin.schema.json",
-    "id": "apple-music",
-    "name": "Apple Music",
+    "id": "example",
+    "name": "Example Music",
     "version": "1.2.0",
     "description": "…",
     "homepage": "https://…",
-    "repository": "owner/apple-music-plugin",
+    "repository": "owner/example-plugin",
     "engines": { "companion": ">=0.2.0" },
     "protocolVersion": 1,
     "command": ["bun", "src/main.ts"],
@@ -471,8 +471,8 @@ No provider is built in: every provider is a plugin. `yt-dlp` is a bundled plugi
       "feeds": ["for-you", "charts", "x-picks"],
       "stations": true
     },
-    "requiresServices": ["apple-music-wrapper"],
-    "recommendedWorkflowId": "apple-music-lossless",
+    "requiresServices": ["example-session"],
+    "recommendedWorkflowId": "example-lossless",
     "callTimeoutMs": 20000,
     "env": ["MY_TOOL_BIN"],
     "settings": [{ "key": "region", "type": "select", "label": "Region", "options": ["us", "jp"], "default": "us" }],
@@ -482,7 +482,7 @@ No provider is built in: every provider is a plugin. `yt-dlp` is a bundled plugi
         "id": "sign_in",
         "label": "Sign in",
         "inputs": [
-          { "key": "username", "type": "string", "label": "Apple ID", "required": true },
+          { "key": "username", "type": "string", "label": "Username", "required": true },
           { "key": "password", "type": "secret", "label": "Password", "required": true }
         ]
       }
