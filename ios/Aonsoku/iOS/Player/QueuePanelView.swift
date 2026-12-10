@@ -458,7 +458,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         }
         for section in sections.indices {
             guard let header = tableView.headerView(forSection: section) else { continue }
-            PlayerContentReveal.apply(to: header.contentView, visible: visible, animated: animated)
+            PlayerContentReveal.apply(to: header.contentView, fading: header, visible: visible, animated: animated)
         }
     }
 
@@ -560,7 +560,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
                 fadesBelow: fadesBelow
             )
         }
-        applyRevealState(to: header.contentView)
+        PlayerContentReveal.apply(to: header.contentView, fading: header, visible: rowsVisible, animated: false)
         return header
     }
 

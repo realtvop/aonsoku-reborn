@@ -205,8 +205,10 @@ extension UIView {
 /// once.
 @MainActor
 enum PlayerContentReveal {
+    /// A separate fade view lets a stationary background fade with the moving content.
     static func apply(
         to view: UIView,
+        fading fadeView: UIView? = nil,
         visible: Bool,
         isMetadata: Bool = false,
         rise: CGFloat = PlayerRevealTiming.panelRise,
@@ -222,11 +224,13 @@ enum PlayerContentReveal {
         )
         let transform = CGAffineTransform(translationX: offset.x, y: offset.y)
         let alpha: CGFloat = visible ? 1 : 0
-        guard view.transform != transform || view.alpha != alpha else { return }
+        let fadeView = fadeView ?? view
+        guard view.transform != transform || fadeView.alpha != alpha else { return }
         guard animated else {
             view.layer.removeAllAnimations()
+            if fadeView !== view { fadeView.layer.removeAnimation(forKey: "opacity") }
             view.transform = transform
-            view.alpha = alpha
+            fadeView.alpha = alpha
             return
         }
         let timing = PlayerRevealTiming.timing(
@@ -234,7 +238,7 @@ enum PlayerContentReveal {
         )
         UIView.animate(timing) {
             view.transform = transform
-            view.alpha = alpha
+            fadeView.alpha = alpha
         }
     }
 }

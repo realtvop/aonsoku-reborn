@@ -583,8 +583,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   progress bar width and extending directly to its top edge: history, a
   current-track metadata row with the cover's slot, then the upcoming
   section with pinned mode/title controls. Rows start hidden in the compact
-  layout and follow queue activation. The table handles interaction and
-  accessibility while the queue page is selected. Cover/lyrics metadata stays
+  layout and follow queue activation. A pinned header fades as one group
+  with its background, while only its content moves. The table handles
+  interaction and accessibility while the queue page is selected. Cover/lyrics metadata stays
   mounted but is invisible, noninteractive and accessibility-hidden while
   the queue owns that row, so scrolling also starts on its buttons. The sole
   artwork follows the slot's scroll frame frame by frame during dragging and
