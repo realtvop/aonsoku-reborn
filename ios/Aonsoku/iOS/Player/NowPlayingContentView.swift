@@ -44,6 +44,7 @@ final class NowPlayingContentView: UIView {
     private let volume: PlayerVolumeView
     private let panels = UIView()
     private let departingQueue = UIView()
+    private let rotationDepartingQueue = UIView()
     private let bottomBar = UIView()
     private let lyricsButton: NowPlayingPanelButton
     private let queueButton: NowPlayingPanelButton
@@ -63,6 +64,7 @@ final class NowPlayingContentView: UIView {
     private var displayedArtworkBottom: CGFloat = 0
     private var compactTransition: CompactPageTransition?
     private let departingQueueMask = CAGradientLayer()
+    private var rotationTransition: RotationTransition?
     private var metadataHeight: CGFloat = 64
     private var columns = NowPlayingColumns(width: 0)
     private var slide = PlayerSpringValue([0], spring: PlayerMotion.wideSlide, epsilon: 0.05)
@@ -179,7 +181,13 @@ final class NowPlayingContentView: UIView {
             UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor,
         ]
         departingQueue.layer.mask = departingQueueMask
-        for view: UIView in [panels, departingQueue, headerArtworkButton, headerTitle, column, bottomBar, grabber] {
+        rotationDepartingQueue.clipsToBounds = true
+        rotationDepartingQueue.isUserInteractionEnabled = false
+        rotationDepartingQueue.accessibilityElementsHidden = true
+        rotationDepartingQueue.isHidden = true
+        for view: UIView in [
+            panels, departingQueue, rotationDepartingQueue, headerArtworkButton, headerTitle, column, bottomBar, grabber,
+        ] {
             addSubview(view)
         }
 
@@ -509,13 +517,98 @@ final class NowPlayingContentView: UIView {
     private var isHeaderTitleShown: Bool { !usesWideLayout && shownPanel == .lyrics }
     private var isQueueTitleShown: Bool { !usesWideLayout && shownPanel == .queue && isPresented }
 
+    private struct RotationTransition {
+        let oldWide: Bool
+        let panel: NowPlayingPanel?
+        var didSwitchLayout = false
+        var outgoingTitle: NowPlayingTitleRow?
+        var incomingTitle: NowPlayingTitleRow?
+        var departingQueueSnapshot: UIView?
+    }
+
+    func beginRotationTransition(to size: CGSize) {
+        finishCompactPageTransition()
+        finishRotationTransition()
+        let oldWide = usesWideLayout
+        let panel = shownPanel
+        let likelyWide = NowPlayingMetrics.usesWideLayout(
+            size: size, isRegularWidth: traitCollection.horizontalSizeClass == .regular || size.width >= 680
+        )
+        var snapshot: UIView?
+        if isExpanded, panel == .queue, likelyWide != oldWide {
+            let captured = queuePanel.snapshotForRotation { [weak self] in
+                self?.queueTitle.setPagePresentation(offset: 0, opacity: 0)
+            }
+            if !oldWide {
+                queueTitle.setPagePresentation(offset: 0, opacity: isQueueTitleShown ? 1 : 0)
+            }
+            if let captured {
+                rotationDepartingQueue.frame = panels.convert(queuePanel.frame, to: self)
+                captured.frame = rotationDepartingQueue.bounds
+                rotationDepartingQueue.addSubview(captured)
+                rotationDepartingQueue.alpha = 1
+                rotationDepartingQueue.isHidden = false
+                snapshot = captured
+            }
+        }
+        rotationTransition = RotationTransition(
+            oldWide: oldWide, panel: panel, departingQueueSnapshot: snapshot
+        )
+    }
+
+    func animateRotationTransition(with coordinator: UIViewControllerTransitionCoordinator) {
+        guard let rotation = rotationTransition else { return }
+        guard rotation.didSwitchLayout, rotation.panel != nil else {
+            clearRotationQueueSnapshot()
+            return
+        }
+        let switchesQueue = rotation.panel == .queue
+        if coordinator.isAnimated, !UIAccessibility.isReduceMotionEnabled {
+            UIView.animateKeyframes(
+                withDuration: coordinator.transitionDuration, delay: 0, options: [.calculationModeLinear]
+            ) {
+                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.35) {
+                    rotation.outgoingTitle?.alpha = 0
+                    self.rotationDepartingQueue.alpha = 0
+                }
+                if switchesQueue {
+                    UIView.addKeyframe(withRelativeStartTime: 0.42, relativeDuration: 0.50) {
+                        self.queuePanel.alpha = 1
+                    }
+                }
+                UIView.addKeyframe(withRelativeStartTime: 0.52, relativeDuration: 0.43) {
+                    rotation.incomingTitle?.alpha = 1
+                }
+            }
+        } else {
+            rotation.outgoingTitle?.alpha = 0
+            rotationDepartingQueue.alpha = 0
+            if switchesQueue { queuePanel.alpha = 1 }
+            rotation.incomingTitle?.alpha = 1
+        }
+    }
+
+    func finishRotationTransition() {
+        guard rotationTransition != nil else { return }
+        rotationTransition = nil
+        clearRotationQueueSnapshot()
+        queuePanel.alpha = 1
+        applyMetadataState(animated: false)
+    }
+
+    private func clearRotationQueueSnapshot() {
+        rotationDepartingQueue.subviews.forEach { $0.removeFromSuperview() }
+        rotationDepartingQueue.isHidden = true
+        rotationDepartingQueue.alpha = 1
+    }
+
     private func applyMetadataState(animated: Bool) {
         // Keep an outgoing marquee in motion while its row is still visible.
         coverTitle.isMarqueeActive = isCoverTitleShown || coverTitle.alpha > 0.01
         coverTitle.accessibilityElementsHidden = !isCoverTitleShown
         headerTitle.isMarqueeActive = isHeaderTitleShown || headerTitle.alpha > 0.01
         queueTitle.isMarqueeActive = isQueueTitleShown || queueTitle.alpha > 0.01
-        if compactTransition != nil {
+        if compactTransition != nil || rotationTransition?.didSwitchLayout == true {
             coverTitle.isUserInteractionEnabled = isCoverTitleShown
             headerTitle.isUserInteractionEnabled = isHeaderTitleShown
             headerTitle.accessibilityElementsHidden = !isHeaderTitleShown
@@ -705,6 +798,7 @@ final class NowPlayingContentView: UIView {
             size: content.size, isRegularWidth: traitCollection.horizontalSizeClass == .regular
         )
         let resizedColumns = NowPlayingColumns(width: content.width)
+        let switchedWide = wide != usesWideLayout && hasLaidOut
         if wide != usesWideLayout || !hasLaidOut {
             usesWideLayout = wide
             finishCompactPageTransition()
@@ -714,6 +808,19 @@ final class NowPlayingContentView: UIView {
             slide.snap(to: [Double(columns.playbackOffset(isSplit: wide && shownPanel != nil))])
             slideLink.isEnabled = false
             transport.showsModeButtons = wide
+            if switchedWide, rotationTransition != nil, shownPanel != nil {
+                rotationTransition?.didSwitchLayout = true
+                let compactTitle = shownPanel == .lyrics ? headerTitle : queueTitle
+                let outgoing = wide ? compactTitle : coverTitle
+                let incoming = wide ? coverTitle : compactTitle
+                rotationTransition?.outgoingTitle = outgoing
+                rotationTransition?.incomingTitle = incoming
+                UIView.performWithoutAnimation {
+                    outgoing.setPagePresentation(offset: 0, opacity: 1)
+                    incoming.setPagePresentation(offset: 0, opacity: 0)
+                    if shownPanel == .queue { queuePanel.alpha = 0 }
+                }
+            }
             applyPanelState(animated: false)
         } else if wide, resizedColumns != columns {
             // A resize within the wide layout puts the column at once.
@@ -728,6 +835,10 @@ final class NowPlayingContentView: UIView {
             layoutWide(in: content)
         } else {
             layoutCompact(in: content)
+        }
+        if switchedWide, !wide, shownPanel == .queue {
+            queuePanel.layoutIfNeeded()
+            queuePanel.prepareForPresentation()
         }
         applySlide()
         updateFooterInteraction()

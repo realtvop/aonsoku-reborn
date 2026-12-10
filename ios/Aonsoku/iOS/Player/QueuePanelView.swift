@@ -509,6 +509,15 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         let tracksArtwork: Bool
     }
 
+    /// Captures the whole visible queue list for a Wide <-> Compact rotation
+    /// crossfade before `showsCurrentTrack` rebuilds the table.
+    func snapshotForRotation(hidingCurrentMetadata: () -> Void) -> UIView? {
+        guard reorderState == nil, !bounds.isEmpty else { return nil }
+        let needsUpdate = showsCurrentTrack && isCurrentRowVisible
+        if needsUpdate { hidingCurrentMetadata() }
+        return resizableSnapshotView(from: bounds, afterScreenUpdates: needsUpdate, withCapInsets: .zero)
+    }
+
     /// Captures the leaving queue before it hides: when pinned at the current
     /// track, only the upcoming rows below it (which follow the expanding cover
     /// down); otherwise the whole visible list so unpinned exits still fade.
@@ -1290,11 +1299,20 @@ private final class QueueHeaderView: UITableViewHeaderFooterView {
         // The fill stays inside the header's bounds: headers draw above
         // cells, so any overhang would cover the neighboring rows' covers.
         fillView?.frame = bounds
+        let height = max(bounds.height, 1)
+        let locations: [NSNumber] = [0, NSNumber(value: Double(max(1 - 18 / height, 0))), 1]
+        if UIView.inheritedAnimationDuration > 0 {
+            fillFade.animateMatchingView(layer, keyPath: "bounds", to: CGRect(origin: .zero, size: bounds.size))
+            fillFade.animateMatchingView(
+                layer, keyPath: "position", to: CGPoint(x: bounds.midX, y: bounds.midY)
+            )
+            fillFade.animateMatchingView(layer, keyPath: "locations", to: locations)
+            return
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         fillFade.frame = bounds
-        let height = max(bounds.height, 1)
-        fillFade.locations = [0, NSNumber(value: Double(max(1 - 18 / height, 0))), 1]
+        fillFade.locations = locations
         CATransaction.commit()
     }
 }

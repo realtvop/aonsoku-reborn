@@ -109,6 +109,53 @@ final class PlayerTransitionClock {
     }
 }
 
+extension CALayer {
+    /// Updates `keyPath` to `toValue`, copying the active UIKit view animation
+    /// from `hostLayer` when called inside an animated transition (e.g. rotation),
+    /// or committing without implicit Core Animation actions otherwise.
+    func animateMatchingView(_ hostLayer: CALayer, keyPath: String, to toValue: Any?, fallbackFrom: Any? = nil) {
+        guard UIView.inheritedAnimationDuration > 0 else {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            setValue(toValue, forKeyPath: keyPath)
+            CATransaction.commit()
+            return
+        }
+        let template = hostLayer.animation(forKey: "bounds.size")
+            ?? hostLayer.animation(forKey: "position")
+            ?? hostLayer.animation(forKey: "bounds")
+        let fromValue = (presentation() ?? self).value(forKeyPath: keyPath) ?? fallbackFrom
+        let animation: CABasicAnimation
+        if let spring = template as? CASpringAnimation {
+            let copy = CASpringAnimation(keyPath: keyPath)
+            copy.mass = spring.mass
+            copy.stiffness = spring.stiffness
+            copy.damping = spring.damping
+            copy.initialVelocity = spring.initialVelocity
+            copy.duration = spring.duration
+            copy.timingFunction = spring.timingFunction
+            animation = copy
+        } else {
+            let copy = CABasicAnimation(keyPath: keyPath)
+            copy.duration = template?.duration ?? UIView.inheritedAnimationDuration
+            copy.timingFunction = template?.timingFunction ?? CAMediaTimingFunction(name: .easeInEaseOut)
+            animation = copy
+        }
+        if let template {
+            animation.beginTime = template.beginTime
+            animation.speed = template.speed
+            animation.fillMode = template.fillMode
+        }
+        animation.fromValue = fromValue
+        animation.toValue = toValue
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        setValue(toValue, forKeyPath: keyPath)
+        CATransaction.commit()
+        add(animation, forKey: keyPath)
+    }
+}
+
 func playerMix(_ from: CGFloat, _ to: CGFloat, _ progress: CGFloat) -> CGFloat {
     from + (to - from) * progress
 }

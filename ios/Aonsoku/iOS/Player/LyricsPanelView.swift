@@ -167,6 +167,7 @@ private final class LyricsMessageView: UIView {
 /// Fades a view's content out at its top and bottom edges.
 final class EdgeFadeMask {
     private let gradient = CAGradientLayer()
+    private weak var hostView: UIView?
     var top: CGFloat
     var bottom: CGFloat
 
@@ -179,19 +180,29 @@ final class EdgeFadeMask {
     }
 
     func apply(to view: UIView) {
+        hostView = view
         view.layer.mask = gradient
         update(bounds: view.bounds)
     }
 
     func update(bounds: CGRect) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        gradient.frame = bounds
         let height = max(bounds.height, 1)
-        gradient.locations = [
+        let locations: [NSNumber] = [
             0, NSNumber(value: Double(min(top / height, 0.5))),
             NSNumber(value: Double(max(1 - bottom / height, 0.5))), 1,
         ]
+        if let hostLayer = hostView?.layer, UIView.inheritedAnimationDuration > 0 {
+            gradient.animateMatchingView(hostLayer, keyPath: "bounds", to: CGRect(origin: .zero, size: bounds.size))
+            gradient.animateMatchingView(
+                hostLayer, keyPath: "position", to: CGPoint(x: bounds.midX, y: bounds.midY)
+            )
+            gradient.animateMatchingView(hostLayer, keyPath: "locations", to: locations)
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient.frame = bounds
+        gradient.locations = locations
         CATransaction.commit()
     }
 }

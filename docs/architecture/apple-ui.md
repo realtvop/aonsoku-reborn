@@ -522,7 +522,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   so it stays locked above the title and controls, and snaps with the column
   under Reduce Motion or a resize. On iPad the container uses the window's last
   active bounds and safe area when its view reports a conflicting aspect
-  ratio during scene restoration. Window relayout is immediate. Opening or
+  ratio during scene restoration, outside an active rotation. During
+  `viewWillTransition(to:with:)`, the container lifts the surface mask when
+  stationary, animates the cover frame, clip, corner radius and shadow with
+  UIKit's rotation transition, and crossfades Wide <-> Compact metadata and
+  queue snapshots across staggered keyframes so titles never double-draw. Opening or
   closing the side panel from the full-screen player's controls animates the
   playback column. The grabber and bottom actions stay fixed; both action
   groups sit the same distance in from the window's sides, the first glyph

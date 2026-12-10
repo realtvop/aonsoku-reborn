@@ -49,6 +49,8 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     private var displayed: Geometry?
     private var lastDock: PlayerDockLayout?
     private var windowGeometry: (size: CGSize, insets: UIEdgeInsets)?
+    private var isRotating = false
+    private var isApplyingRotationLayout = false
 
     /// Opening, closing, or a cancelled pan returning.
     private var transition: Transition?
@@ -189,9 +191,50 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
 
     override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
-        // Window relayout is immediate; a settled cover follows at once.
         artworkFrom = nil
         artworkClock.cancel()
+        guard isExpanded, transition == nil else {
+            isRotating = true
+            coordinator.animate(alongsideTransition: { _ in
+                self.view.setNeedsLayout()
+                self.view.layoutIfNeeded()
+            }, completion: { _ in
+                self.isRotating = false
+                self.noteWindowGeometry()
+                self.applyGeometry()
+            })
+            return
+        }
+        isRotating = true
+        let wasArtworkHidden = artworkClip.isHidden
+        content.beginRotationTransition(to: size)
+        coordinator.animate(alongsideTransition: { _ in
+            self.isApplyingRotationLayout = true
+            self.view.setNeedsLayout()
+            self.view.layoutIfNeeded()
+            self.isApplyingRotationLayout = false
+            let revealsArtwork = wasArtworkHidden && !self.artworkClip.isHidden
+            if revealsArtwork, coordinator.isAnimated, !UIAccessibility.isReduceMotionEnabled {
+                UIView.performWithoutAnimation { self.artworkClip.alpha = 0 }
+                UIView.animateKeyframes(
+                    withDuration: coordinator.transitionDuration, delay: 0, options: [.calculationModeLinear]
+                ) {
+                    UIView.addKeyframe(withRelativeStartTime: 0.42, relativeDuration: 0.50) {
+                        self.artworkClip.alpha = 1
+                    }
+                }
+            } else {
+                self.artworkClip.alpha = 1
+            }
+            self.content.animateRotationTransition(with: coordinator)
+        }, completion: { _ in
+            self.isRotating = false
+            self.isApplyingRotationLayout = false
+            self.artworkClip.alpha = 1
+            self.content.finishRotationTransition()
+            self.noteWindowGeometry()
+            self.applyGeometry()
+        })
     }
 
     // MARK: Viewport
@@ -201,7 +244,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     /// restoration; the window's last active bounds and safe area win then.
     private var viewport: (rect: CGRect, insets: UIEdgeInsets) {
         let bounds = view.bounds
-        if AppDevice.isPad, let window = windowGeometry,
+        if AppDevice.isPad, !isRotating, let window = windowGeometry,
            bounds.isEmpty || (bounds.width > bounds.height) != (window.size.width > window.size.height) {
             return (CGRect(origin: .zero, size: window.size), window.insets)
         }
@@ -209,7 +252,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     }
 
     private func noteWindowGeometry() {
-        guard AppDevice.isPad, let window = view.window, let scene = window.windowScene,
+        guard !isRotating, AppDevice.isPad, let window = view.window, let scene = window.windowScene,
               !window.bounds.isEmpty,
               windowGeometry == nil || scene.activationState == .foregroundActive else { return }
         windowGeometry = (window.bounds.size, window.safeAreaInsets)
@@ -497,6 +540,9 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     /// and its clip.
     private func applyGeometry() {
         guard isViewLoaded else { return }
+        if isRotating, !isApplyingRotationLayout, transition == nil, dragOffset == 0 {
+            return
+        }
         let full = viewport.rect
         var geometry: Geometry
         var artworkVisible = true
@@ -526,12 +572,24 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         }
         displayed = geometry
 
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
+        let animatesWithUIKit = isApplyingRotationLayout && UIView.inheritedAnimationDuration > 0
+            && transition == nil && dragOffset == 0
+        if !animatesWithUIKit {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+        }
+        let needsSurfaceMask = !isExpanded || transition != nil || dragOffset > 0
+        if needsSurfaceMask {
+            if surface.mask !== surfaceMask { surface.mask = surfaceMask }
+        } else if surface.mask != nil {
+            surface.mask = nil
+        }
         // A surface that reaches the top of the viewport has square corners.
         let radius = geometry.surface.minY <= full.minY + 0.5 ? 0 : geometry.radius
-        surfaceMask.frame = geometry.surface
-        surfaceMask.layer.cornerRadius = max(radius, 0)
+        if needsSurfaceMask {
+            surfaceMask.frame = geometry.surface
+            surfaceMask.layer.cornerRadius = max(radius, 0)
+        }
 
         glass.frame = geometry.surface
         PlayerGlass.setCornerRadius(radius, of: glass)
@@ -552,7 +610,9 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             cornerRadius: geometry.artwork.radius, shadowRadius: geometry.artwork.shadow
         )
         artworkClip.isHidden = !artworkVisible || stage.alpha == 0
-        CATransaction.commit()
+        if !animatesWithUIKit {
+            CATransaction.commit()
+        }
         applyGrowth(pill: geometry.pill)
         updateToastPlacement()
     }
