@@ -325,6 +325,8 @@ final class NowPlayingContentView: UIView {
         let compact = !usesWideLayout
         lyricsPanel.isCompact = compact
         lyricsPanel.isActive = panel == .lyrics && isPresented
+        // A scrolling table can keep drawing rows while they are being recycled.
+        queuePanel.isHidden = panel != .queue
         queuePanel.showsCurrentTrack = compact
         queuePanel.isActive = panel == .queue && isPresented
         panels.isUserInteractionEnabled = panel != nil
@@ -337,7 +339,8 @@ final class NowPlayingContentView: UIView {
             to: lyricsPanel, visible: panel == .lyrics, rise: rise, slide: slide, animated: animated
         )
         PlayerContentReveal.apply(
-            to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide, animated: animated
+            to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide,
+            animated: animated && panel == .queue
         )
         // The compact table stays mounted for row reveals. Only Queue owns its touches.
         queuePanel.isUserInteractionEnabled = panel == .queue

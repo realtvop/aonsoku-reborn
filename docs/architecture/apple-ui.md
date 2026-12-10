@@ -551,7 +551,7 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   titles crossfade in place when switching directly between those panels.
   Reduce Motion fades the titles in place.
   Compact lyrics, queue rows and section headers float up 24pt after a 140ms
-  delay, with a 380ms zero-bounce spring and fade; outgoing content fades
+  delay, with a 380ms zero-bounce spring and fade. Outgoing lyrics fade
   downward over 180ms (`PlayerContentReveal`, `PlayerRevealTiming`). The
   reveal transforms rows and headers only, leaving the table, the current
   song's cover slot and the viewport stationary. The content viewport clips
@@ -584,12 +584,12 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   current-track metadata row with the cover's slot, then the upcoming
   section with pinned mode/title controls. Rows start hidden in the compact
   layout and follow queue activation. A pinned header fades as one group
-  with its background, while only its content moves. The table handles
-  interaction and accessibility while the queue page is selected. Cover/lyrics metadata stays
-  mounted but is invisible, noninteractive and accessibility-hidden while
-  the queue owns that row, so scrolling also starts on its buttons. The sole
-  artwork follows the slot's scroll frame frame by frame during dragging and
-  deceleration; no second current-track image is created.
+  with its background, while only its content moves. The entire table is
+  hidden when Queue is deselected, even if history is still scrolling.
+  Cover/lyrics metadata stays mounted. It gives up visibility, touches and
+  accessibility while the queue owns that row, so scrolling also starts on
+  its buttons. The same artwork follows the slot on every frame during
+  dragging and deceleration.
   A persistent rectangular clip view bounds queue artwork to its viewport
   vertically, while spanning the full player width so the cover's shadow can
   extend into the page margins. It expands to the full surface on other
