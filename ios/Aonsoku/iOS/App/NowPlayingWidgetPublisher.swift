@@ -157,7 +157,7 @@ final class NowPlayingWidgetPublisher {
         }
     }
 
-    /// The full-screen player's background (`NowPlayingBackground`): the
+    /// The full-screen player's background (`NowPlayingBackgroundView`): the
     /// dark theme's background mixed with the cover's average color at the
     /// user's intensity.
     private func background(_ app: AppModel) -> NowPlayingWidgetColor? {

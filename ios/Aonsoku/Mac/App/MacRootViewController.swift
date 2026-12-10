@@ -2,11 +2,11 @@ import AonsokuKit
 import AppKit
 
 /// The main window's content: restoring, sign-in or the signed-in shell,
-/// crossfading as the session changes, as the shared `RootView` does. A
-/// sign-in waiting for the user to decide about the library already on this
-/// device keeps the sign-in screen, and its fields, up. It also asks about
-/// that library (`MacAccountSwitchAlert`), offers the Electron app's data
-/// over whichever screen shows, and clears the router on sign-out.
+/// crossfading as the session changes, as the iOS `RootViewController`
+/// does. A sign-in waiting for the user to decide about the library already
+/// on this device keeps the sign-in screen, and its fields, up. It also asks
+/// about that library (`MacAccountSwitchAlert`), offers the Electron app's
+/// data over whichever screen shows, and clears the router on sign-out.
 final class MacRootViewController: NSViewController {
     enum Screen: Equatable {
         case restoring

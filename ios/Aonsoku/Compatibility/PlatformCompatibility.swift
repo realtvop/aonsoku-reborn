@@ -726,7 +726,6 @@ extension View {
 /// rows and buttons of a Mac list.
 enum AppMetrics {
     static let touchRowHeight: CGFloat = 44
-    static let songRowVerticalInset: CGFloat = 4
     #if os(macOS)
     static let macSongListInset: CGFloat = 24
     /// Where AppKit's inset table style puts the rows of an `.inset` list:

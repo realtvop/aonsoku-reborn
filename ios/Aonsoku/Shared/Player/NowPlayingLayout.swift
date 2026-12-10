@@ -127,11 +127,6 @@ nonisolated struct NowPlayingCompactLayout: Equatable {
         )
         panels = bounds
     }
-
-    /// The width the header's metadata is measured at.
-    static func headerMetadataWidth(in width: CGFloat) -> CGFloat {
-        max(width - NowPlayingMetrics.playbackInset * 2 - NowPlayingMetrics.headerArtworkSide - 14, 0)
-    }
 }
 
 /// The cover's shape at a size: one rule for every cover. A thumbnail is as

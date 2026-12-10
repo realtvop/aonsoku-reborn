@@ -246,9 +246,6 @@ struct GlobalSheetView: View {
 // MARK: - Bindings
 
 extension Router {
-    /// The stack for the selected sidebar section.
-    var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
-
     /// The stack of `section`, for the stack that shows it. SwiftUI also
     /// empties the path of a stack it takes down, which must not count as
     /// popping the selected section's.

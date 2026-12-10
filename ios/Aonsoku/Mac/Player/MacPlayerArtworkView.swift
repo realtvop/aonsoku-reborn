@@ -2,7 +2,7 @@ import AonsokuKit
 import AppKit
 import QuartzCore
 
-/// The player's one cover (`PlayerArtwork`): the song's, a station's badge,
+/// The player's one cover (`PlayerArtworkView` on iOS): the song's, a station's badge,
 /// or a note while nothing plays. It is drawn once, above the floating bar
 /// and the full player, and moves between their slots; the player places it
 /// every frame. A Companion preview carries its badge. In the bar, the

@@ -122,37 +122,7 @@ extension EnvironmentValues {
     @Entry var themeContext = ThemeContext(theme: .dark)
 }
 
-/// Applies the user's appearance settings: the color scheme, the active
-/// theme and its accent.
-private struct ThemeRootModifier: ViewModifier {
-    @Environment(SettingsStore.self) private var settings
-    @Environment(\.colorScheme) private var systemScheme
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            let appearance = settings.settings.appearance
-            let preferred: ColorScheme? = switch appearance.themeMode {
-            case .light: .light
-            case .dark: .dark
-            case .system: nil
-            }
-            let scheme = preferred ?? systemScheme
-            let theme = scheme == .dark ? appearance.darkTheme : appearance.lightTheme
-            let context = ThemeContext(theme: theme)
-            content
-                .environment(\.themeContext, context)
-                .tint(context.palette.primary)
-                .preferredColorScheme(preferred)
-        }
-    }
-}
-
 extension View {
-    /// Applies the appearance settings. Use once per window root.
-    func themeRoot() -> some View {
-        modifier(ThemeRootModifier())
-    }
-
     /// Paints the theme's background behind a scroll view or list.
     func themedBackground(grouped: Bool = false) -> some View {
         modifier(ThemedBackgroundModifier(grouped: grouped))

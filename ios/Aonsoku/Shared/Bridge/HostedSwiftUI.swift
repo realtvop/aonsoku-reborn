@@ -14,8 +14,8 @@ func hostedPage<V: View>(_ view: V, context: AppContext) -> PlatformViewControll
 
 /// The root of a hosted page: the app environment and, for the window's
 /// style, the theme `ThemeRuntime` selects and its primary color as the
-/// tint. The window sets the style (`ThemeRuntime.apply(to:)`), so unlike
-/// `themeRoot()` it prefers no color scheme.
+/// tint. The window sets the style (`ThemeRuntime.apply(to:)`), so it
+/// prefers no color scheme.
 struct HostedRoot<Content: View>: View {
     let content: Content
     let context: AppContext

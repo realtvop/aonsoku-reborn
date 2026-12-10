@@ -45,13 +45,6 @@ extension ThemeRuntime {
         return selection.palette(dark: traits.userInterfaceStyle == .dark)
     }
 
-    /// The traits a view that keeps resolved theme colors (in layers, say)
-    /// registers for with `registerForTraitChanges(_:handler:)`.
-    @available(iOS 17, *)
-    static var colorTraits: [UITrait] {
-        [UITraitUserInterfaceStyle.self, ThemeTrait.self]
-    }
-
     /// Puts `window` on the theme: the theme mode's interface style, the
     /// primary color as its tint and, on iOS 17 and later, the selection
     /// as a trait. The window follows later changes until it is released.

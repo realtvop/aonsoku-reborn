@@ -97,22 +97,6 @@ extension View {
     }
 
     @ViewBuilder
-    func appAlwaysBounceVertically() -> some View {
-        if #available(iOS 16.4, *) { scrollBounceBehavior(.always) }
-        else { self } // QueueHeaderTrackingReader also sets UIKit's bounce flags.
-    }
-
-    @ViewBuilder
-    func appListSectionSpacing(_ spacing: CGFloat) -> some View {
-        #if os(macOS)
-        self // Mac lists space their sections themselves.
-        #else
-        if #available(iOS 17, *) { listSectionSpacing(spacing) }
-        else { environment(\.defaultMinListHeaderHeight, spacing) }
-        #endif
-    }
-
-    @ViewBuilder
     func appScrollTargetLayout() -> some View {
         if #available(iOS 17, *) { scrollTargetLayout() }
         else { self }
@@ -320,12 +304,6 @@ private struct HorizontalRelativeFrame: ViewModifier {
 extension View {
     func appInteractiveGlass<S: Shape>(in shape: S) -> some View {
         appGlass(in: shape, interactive: true)
-    }
-
-    @ViewBuilder
-    func appZeroVerticalScrollMargins() -> some View {
-        if #available(iOS 17, *) { contentMargins(.vertical, 0, for: .scrollContent) }
-        else { self }
     }
 }
 

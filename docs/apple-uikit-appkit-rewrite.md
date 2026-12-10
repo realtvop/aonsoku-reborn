@@ -94,7 +94,6 @@ and full screen.
   to `apply(to:)` on the theme: on iOS 17+ through the `ThemeTrait` trait
   override, on iOS 16 by switching the window's style and back, on the Mac
   by redrawing every view. Colors kept in layers are resolved again in
-  `registerForTraitChanges(ThemeRuntime.colorTraits)` /
   `traitCollectionDidChange(_:)` on iOS and `updateLayer()` /
   `viewDidChangeEffectiveAppearance()` on the Mac.
 - **Platform split.** The native shell and player are separate UIKit and
@@ -115,12 +114,11 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ (shell back in SwiftUI; alerts, sheets and toasts AppKit-hosted) |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☑ | ☑ |
 | 5 | Pages: stay SwiftUI; a page goes native only for a SwiftUI defect it cannot work around (none so far). Discovery redesigned in SwiftUI (browse, search, item and feed pages; Runs, Files and Settings pushed from its toolbar) | ☑ | ☑ |
-| 6 | Remove the SwiftUI shell and player code the native ones replaced, their workarounds and membership exceptions; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` | ◐ | ◐ |
+| 6 | Remove the SwiftUI shell and player code the native ones replaced, their workarounds and membership exceptions; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` | ☑ | ☑ |
 
-Phase 6 so far: the SwiftUI shell and player files are deleted and the
-architecture documents describe the native shell and player. Left: delete
-`Compatibility/` and `DesignSystem/` pieces that only the old shell or player
-used, once hosted pages are confirmed on a device.
+Phase 6: the SwiftUI shell and player are deleted, with the
+`Compatibility/`, `DesignSystem/` and Mac chrome pieces only they used and
+the empty membership exception they left.
 
 ## Check by hand (iOS)
 

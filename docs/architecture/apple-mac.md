@@ -118,9 +118,12 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   in it. `MacStackPage` gives the stacks' pages the `.hard` edge (an even
   blur and a line) and has the page on top report whether it has scrolled
   (`PadNavigationChromeState.isPageScrolled`); the title is the window's,
-  which SwiftUI bridges, and an invisible `MacToolbarHoverStrip` over the
-  toolbar's strip follows the pointer. Posted pointer moves reach no
-  tracking area, so the snapshot driver tells the strip directly.
+  which SwiftUI bridges. `MacToolbarHoverTracker` decides the pointer from
+  its place in the window alone (the top `52pt`), asking again on every
+  move, entry and exit over the content, since toggling the titlebar
+  re-lays it out and a view's tracking area over the strip would flicker.
+  The blur is written only when it changes. Posted pointer moves do not
+  move the pointer, so snapshots check only the scrolling.
   `MacSplitViewChrome` keeps SwiftUI's split view from collapsing the
   sidebar, locking its item again whenever SwiftUI sets it up anew; both
   columns reach under the toolbar.
@@ -482,10 +485,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the window, the sidebar, the bar or the player change), and 16 points above
   the bottom edge of a sheet, the Settings window or a window without a bar.
   Capsules slide in from below and leave downward; Reduce Motion fades them. Scroll observation uses the iOS 18 / macOS 15
-  SwiftUI APIs on macOS; the UIKit observers exist only for iOS 16/17. Synced
-  lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
-  `NSScrollView`) found by `LegacyScrollObserver`, on the frames of
-  `ViewUpdateLink`.
+  SwiftUI APIs on macOS; the UIKit observers (`LegacyScrollObserver`,
+  `ViewUpdateLink`) exist only for iOS 16/17. The AppKit lyrics drive
+  their own scroll view (`MacLyricsScrollView`).
 
 ## Mac and Electron on one Mac
 

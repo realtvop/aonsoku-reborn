@@ -24,9 +24,9 @@ final class MacMenuItem: NSMenuItem {
     }
 }
 
-/// The song menus of the AppKit player, as `SongMenuItems`,
-/// `NowPlayingMenuItems` and `SleepTimerMenuItems` list them. A Companion
-/// preview keeps only its queue and playback actions.
+/// The song menus of the AppKit player, as `SongMenuItems` and
+/// `SleepTimerMenuItems` list them. A Companion preview keeps only its queue
+/// and playback actions.
 @MainActor
 struct MacSongMenu {
     let context: AppContext

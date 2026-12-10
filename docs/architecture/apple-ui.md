@@ -179,7 +179,8 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   collapses on scroll at compact iOS widths, the Search page's full-width
   `FullWidthSearchBar` in a regular-width iPad window, where it stays below
   the bar while the list scrolls
-  (`appPinnedTopBar`), and a capsule in a Mac page's SwiftUI top bar.
+  (`appPinnedTopBar`), and the search field of the Mac window's toolbar
+  (`MacFilterField`).
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the full viewport. On iPhone, compact
@@ -560,7 +561,7 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   never `.discover`). Runs carries a count of the runs under way that the
   store knows (`runs` overlaid with `liveRuns`; the root loads the list once
   while workflows are on) and Settings the plugin update count, both
-  `CompanionCountBadge`. On the Mac they are top bar items.
+  `CompanionCountBadge`. On the Mac they are window toolbar items.
   `Router.companionPage` is the Discovery page on top of the current stack.
   `Router.openCompanion(_:)` opens Discovery: it selects the Discovery tab or
   section where the sidebar lists it, otherwise it uncovers or pushes
@@ -664,7 +665,7 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   pages already open on the way:
   - the path from the music folder down: at regular widths
     `CompanionPathCrumbs` beside Back (`appLeadingBarItem`; pinned under
-    the Mac top bar), the last three folders with the ones above in a
+    the Mac window toolbar), the last three folders with the ones above in a
     menu; at compact widths a pinned, scrolling `CompanionPathBar`. Rows
     blur away under the navigation bar and the pinned bars
     (`appTopBarsBlur`, a taller `StatusBarBlurView` band) wherever the

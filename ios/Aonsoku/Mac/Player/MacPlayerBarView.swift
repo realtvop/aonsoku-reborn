@@ -2,7 +2,7 @@ import AonsokuKit
 import AppKit
 import QuartzCore
 
-/// The floating player bar's controls, after the iPad's `PadPlayerBar`:
+/// The floating player bar's controls, after the iPad's `PadPlayerBarView`:
 /// Shuffle, the transport and Repeat; the song's artwork slot and metadata;
 /// then Favorite and More, Lyrics, Queue and Devices (fewer in narrow bars).
 /// Play is a plain Play/Pause symbol and active modes carry the web
@@ -463,7 +463,7 @@ enum MacBarBlur {
 
 /// The cover's slot and the song's title and subtitle. A click opens Now
 /// Playing; a horizontal drag pages to the next song in the queue or back
-/// to the previous one in the history (`PlayerTrackSwipe`); the right-click
+/// to the previous one in the history (`PlayerTrackPager` on iOS); the right-click
 /// menu is the song's.
 final class MacBarSongArea: NSView {
     private let context: AppContext

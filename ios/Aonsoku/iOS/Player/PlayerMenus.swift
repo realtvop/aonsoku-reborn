@@ -2,8 +2,8 @@ import AonsokuKit
 import UIKit
 
 /// The player's menus in UIKit, with the items and order of the SwiftUI
-/// `SongMenuItems`, `NowPlayingMenuItems` and `SleepTimerMenu`. A Companion
-/// preview keeps only its queue and playback items.
+/// `SongMenuItems` (in its `.nowPlaying` context) and `SleepTimerMenu`. A
+/// Companion preview keeps only its queue and playback items.
 @MainActor
 enum PlayerMenus {
     enum SongPlace {

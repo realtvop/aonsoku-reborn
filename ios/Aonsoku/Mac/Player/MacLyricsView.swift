@@ -308,12 +308,7 @@ final class MacLyricsScrollView: NSScrollView, LyricsScrollSurface {
     }
 }
 
-/// The scroll view's content, from the top.
-private final class MacFlippedView: NSView {
-    override var isFlipped: Bool { true }
-}
-
-/// Fades the content out at the top and bottom edges (`EdgeFade`).
+/// Fades the content out at the top and bottom edges (`EdgeFadeMask` on iOS).
 final class MacEdgeFadeView: NSView {
     private let fade = CAGradientLayer()
     var top: CGFloat = 36 {

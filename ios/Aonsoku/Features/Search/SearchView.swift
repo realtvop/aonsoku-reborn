@@ -387,7 +387,6 @@ private struct SearchNavigationChrome: ViewModifier {
     }
     #else
     private let usesSidebarHeader = false
-    private let hidesPadNavigationBar = false
     #endif
 
     @ViewBuilder

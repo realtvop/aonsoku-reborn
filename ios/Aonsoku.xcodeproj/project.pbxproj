@@ -59,12 +59,6 @@
 			);
 			target = 4E5A00000000000000000501 /* Aonsoku */;
 		};
-		4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-			);
-			target = 4E5A00000000000000001501 /* AonsokuMac */;
-		};
 		4E5A00000000000000001313 /* Exceptions for "Resources" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -116,9 +110,6 @@
 		};
 		4E5A00000000000000001304 /* Features */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */,
-			);
 			path = Features;
 			sourceTree = "<group>";
 		};

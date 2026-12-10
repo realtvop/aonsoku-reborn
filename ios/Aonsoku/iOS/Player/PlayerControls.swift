@@ -955,13 +955,4 @@ enum PlayerGlass {
             view.layer.cornerCurve = .continuous
         }
     }
-
-    static func setCapsule(_ view: UIVisualEffectView) {
-        if #available(iOS 26, *) {
-            view.cornerConfiguration = .capsule()
-        } else {
-            view.layer.cornerRadius = view.bounds.height / 2
-            view.layer.cornerCurve = .continuous
-        }
-    }
 }

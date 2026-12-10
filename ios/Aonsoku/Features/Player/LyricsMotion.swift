@@ -272,7 +272,6 @@ nonisolated final class LyricsMotionEngine {
         scales = Array(repeating: 1, count: timings.count)
     }
 
-    var lineCount: Int { timings.count }
     var isLaidOut: Bool { hasLayout }
 
     var isSettled: Bool {

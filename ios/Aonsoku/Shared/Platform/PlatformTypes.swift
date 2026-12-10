@@ -9,8 +9,6 @@ typealias PlatformWindow = UIWindow
 typealias PlatformColor = UIColor
 typealias PlatformFont = UIFont
 typealias PlatformFontDescriptor = UIFontDescriptor
-typealias PlatformEdgeInsets = UIEdgeInsets
-typealias PlatformBezierPath = UIBezierPath
 #elseif canImport(AppKit)
 import AppKit
 
@@ -19,8 +17,6 @@ typealias PlatformWindow = NSWindow
 typealias PlatformColor = NSColor
 typealias PlatformFont = NSFont
 typealias PlatformFontDescriptor = NSFontDescriptor
-typealias PlatformEdgeInsets = NSEdgeInsets
-typealias PlatformBezierPath = NSBezierPath
 #endif
 
 // `PlatformView` and `PlatformImage` come from AonsokuKit
