@@ -257,17 +257,20 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   again every frame. The player is hidden once it has closed, and blur filters
   sit on the lyric lines only while they blur, since an idle Core Image filter
   still renders its layer offscreen. Core Animation renders layer filters
-  outside the app and silently drops any it cannot send there, so only
-  built-in Core Image filters work: a `CIFilter` subclass never shows. The
-  progressive blur is therefore the web's: the bar's `overlay`
-  (`MacBarOverlayView`), which the player stacks above the cover on the
-  bar's frame and moves with the bar's glass, holds `MacBarBlurView` (four
-  layers with a named `CIGaussianBlur` background filter of growing radius,
-  each masked by a `CAGradientLayer` band that starts lower) and above it
-  the progress line and its times. The filters stay attached and the hover
-  fades only the layers' opacity: adding or removing a filter changes how
-  Core Animation draws what it covers, and the cover moved by a pixel when
-  it did. The cover itself carries no filter. `MacPlayerArtworkView` is the one current-track cover, above the
+  outside the app and silently drops any it cannot send there: a
+  `CIFilter` subclass or Core Image's masked blur never shows, and
+  `backgroundFilters` on a plain layer never render on the Mac. The
+  progressive blur is therefore Core Animation's own private `variableBlur`
+  filter (`MacVariableBlur`, made through `NSClassFromString("CAFilter")`),
+  one on the bar's song and its actions and one on the cover, each with an
+  alpha mask image of the web's four stacked blurs' combined radius, cut to
+  that layer's edges in the bar so the two blur as one strip (`MacBarBlur`).
+  They stay attached at radius 0 and the hover animates only the radius:
+  adding or removing a filter changes how Core Animation draws the layer,
+  and the cover moved by a pixel when it did. The progress line and its
+  times sit in the bar's `overlay` (`MacBarOverlayView`), which the player
+  stacks above the cover on the bar's frame and moves with the bar's glass,
+  so the times show over the cover as on the web. `MacPlayerArtworkView` is the one current-track cover, above the
   bar and the surface: it moves between the bar's slot and the open player's
   (the playback column's cover, shrinking while paused on its own spring);
   never add a second current-track image. The background is the cover's color

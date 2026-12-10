@@ -13,8 +13,8 @@ import QuartzCore
 /// It draws the iPad's layout at `PlayerBarLayout.scale`, so the glass and
 /// everything in it shrink together. The cover is not drawn here: the
 /// player's one `MacPlayerArtworkView` sits over the slot, and `overlay`,
-/// which the player puts above the cover, holds the progress line and the
-/// blur behind its expanded scrubber.
+/// which the player puts above the cover, holds the progress line so its
+/// times show over the cover.
 final class MacPlayerBarView: NSView {
     private let context: AppContext
     private let state: NowPlayingState
@@ -34,8 +34,8 @@ final class MacPlayerBarView: NSView {
     private let queue: MacPlayerButton
     private let devices: MacPlayerButton
     private let progress: MacMiniProgressView
-    /// The progress line and its blur, laid out in this view's coordinates;
-    /// the player keeps it on the bar's frame, above the cover.
+    /// The progress line, laid out in this view's coordinates; the player
+    /// keeps it on the bar's frame, above the cover.
     let overlay: MacBarOverlayView
     private var trackingArea: NSTrackingArea?
 
@@ -82,10 +82,14 @@ final class MacPlayerBarView: NSView {
         queue = MacPlayerButton(symbol: "list.bullet", size: 17 * s)
         devices = MacPlayerButton(symbol: "hifispeaker.and.homepod", size: 16 * s)
         progress = MacMiniProgressView(context: context, scale: s)
-        overlay = MacBarOverlayView(progress: progress, scale: s)
+        overlay = MacBarOverlayView(progress: progress)
         super.init(frame: .zero)
         wantsLayer = true
         trackControls.wantsLayer = true
+        trackControls.layerUsesCoreImageFilters = true
+        CALayer.performWithoutAnimation {
+            trackControls.layer?.filters = MacBarBlur.filters(top: 0, bottom: PlayerBarLayout.height)
+        }
         play.feedback = .dim(scale: 0.9)
         for mode in [shuffle, repeatButton] { mode.offColor = .secondaryLabelColor }
         for view in [shuffle, previous, play, next, repeatButton] { addSubview(view) }
@@ -285,10 +289,7 @@ final class MacPlayerBarView: NSView {
         let songWidth = max(actionsTrailing + PlayerBarLayout.actionSpacing - PlayerBarLayout.clusterSpacing, 0)
         songArea.frame = CGRect(x: 0, y: 0, width: songWidth * s, height: height * s)
 
-        // The overlay shares this view's coordinates: the blur covers the
-        // song, its actions and the cover's slot, the progress line runs
-        // along their bottom.
-        overlay.blur.frame = trackControls.frame
+        // The overlay shares this view's coordinates.
         let progressHeight = MacMiniProgressView.height(isExpanded: true, scale: s)
         progress.frame = CGRect(
             x: trackControls.frame.minX, y: bounds.height - progressHeight,
@@ -356,10 +357,9 @@ final class MacPlayerBarView: NSView {
         let showsScrubber = target == .scrubber
         // As the web bar: the song dims and blurs behind the times.
         let fade = PlayerBarHoverTarget.timing(animated: animated)
-        trackControls.layer?.animate(
-            "opacity", to: showsScrubber ? PlayerBarHoverTarget.dimmedOpacity : Float(1), fade
-        )
-        overlay.blur.setVisible(showsScrubber, fade)
+        let layer = trackControls.layer
+        layer?.animate("opacity", to: showsScrubber ? PlayerBarHoverTarget.dimmedOpacity : Float(1), fade)
+        layer?.animate(MacBarBlur.keyPath, to: showsScrubber ? MacBarBlur.radius : 0, fade)
         progress.setExpanded(showsScrubber, animated: animated)
         songArea.isInteractive = !showsScrubber
         onHoverChange?(target)
@@ -382,20 +382,17 @@ extension PlayerBarHoverTarget {
     }
 }
 
-/// What the bar draws above the player's cover: the blur behind the
-/// expanded scrubber, then the progress line with its times. The player
-/// keeps it on the bar's frame with the bar's motion; the bar lays out its
-/// content in its own coordinates. Only the scrubber takes clicks.
+/// What the bar draws above the player's cover: the progress line with its
+/// times, so they show over the cover as on the web. The player keeps it on
+/// the bar's frame with the bar's motion; the bar lays out its content in
+/// its own coordinates. Only the scrubber takes clicks.
 final class MacBarOverlayView: NSView {
-    let blur: MacBarBlurView
     private let progress: MacMiniProgressView
 
-    init(progress: MacMiniProgressView, scale: CGFloat) {
+    init(progress: MacMiniProgressView) {
         self.progress = progress
-        blur = MacBarBlurView(scale: scale)
         super.init(frame: .zero)
         wantsLayer = true
-        addSubview(blur)
         addSubview(progress)
     }
 
@@ -415,17 +412,17 @@ final class MacBarOverlayView: NSView {
     override func accessibilityChildren() -> [Any]? { progress.isHidden ? [] : [progress] }
 }
 
-/// The web bar's progressive blur behind the expanded scrubber: four
-/// backdrop blurs over the song and the cover, each stronger one masked to
-/// start lower, so they soften from none near the top to most behind the
-/// times and the scrubber. Built-in `CIGaussianBlur` background filters,
-/// since Core Animation renders filters outside the app and drops any it
-/// cannot send there. They stay attached at their radius, and the hover
-/// fades the layers in and out: a layer at no opacity is not drawn, and a
-/// filter added or removed changes how what it covers is drawn.
-final class MacBarBlurView: NSView {
-    /// Each blur's radius, in the bar's layout units, and where its mask
-    /// ramps from clear to full, as fractions of the bar's height.
+/// The web bar's progressive blur behind the expanded scrubber, as one
+/// `MacVariableBlur` on the song (with its actions) and one on the cover,
+/// each masked by its own edges in the bar so the two blur as one strip.
+/// The web stacks four masked backdrop blurs, each stronger one starting
+/// lower; the mask follows their combined radius down the bar.
+enum MacBarBlur {
+    static let name = "strip"
+    static var keyPath: String { MacVariableBlur.keyPath(name) }
+
+    /// The web's blurs: radius, and where each one's mask ramps from clear
+    /// to full, as fractions of the bar's height.
     private static let bands: [(radius: CGFloat, clear: CGFloat, full: CGFloat)] = [
         (0.75, 0.10, 0.30),
         (1.5, 0.25, 0.45),
@@ -433,65 +430,30 @@ final class MacBarBlurView: NSView {
         (6, 0.55, 0.82),
     ]
 
-    private let blurs: [CALayer]
-    private let masks: [CAGradientLayer]
-
-    init(scale: CGFloat) {
-        var blurs: [CALayer] = []
-        var masks: [CAGradientLayer] = []
-        for band in Self.bands {
-            let blur = CALayer()
-            if let filter = CIFilter(name: "CIGaussianBlur") {
-                filter.name = "blur"
-                filter.setValue(band.radius * scale, forKey: kCIInputRadiusKey)
-                blur.backgroundFilters = [filter]
-            }
-            blur.opacity = 0
-            let mask = CAGradientLayer()
-            mask.colors = [NSColor.clear.cgColor, NSColor.black.cgColor]
-            mask.locations = [NSNumber(value: Double(band.clear)), NSNumber(value: Double(band.full))]
-            blur.mask = mask
-            blurs.append(blur)
-            masks.append(mask)
+    /// The stacked blurs' radius at `fraction` of the bar's height: blurs
+    /// on top of each other add up as the root of their squares.
+    private static func combined(at fraction: CGFloat) -> CGFloat {
+        let squares = bands.reduce(CGFloat(0)) { sum, band in
+            let ramp = min(max((fraction - band.clear) / (band.full - band.clear), 0), 1)
+            return sum + pow(band.radius * ramp, 2)
         }
-        self.blurs = blurs
-        self.masks = masks
-        super.init(frame: .zero)
-        wantsLayer = true
-        layerUsesCoreImageFilters = true
-        for blur in blurs { layer?.addSublayer(blur) }
+        return squares.squareRoot()
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
+    private static let fullRadius = combined(at: 1)
 
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func isAccessibilityElement() -> Bool { false }
-    override func accessibilityChildren() -> [Any]? { [] }
+    /// The radius at the bottom, in points of the drawn bar.
+    static var radius: CGFloat { fullRadius * PlayerBarLayout.scale }
 
-    override func layout() {
-        super.layout()
-        CALayer.performWithoutAnimation {
-            for (blur, mask) in zip(blurs, masks) {
-                blur.frame = bounds
-                mask.frame = blur.bounds
-                // The masks run down from the top, whichever way the layers
-                // draw.
-                let top: CGFloat = blur.contentsAreFlipped() ? 0 : 1
-                mask.startPoint = CGPoint(x: 0.5, y: top)
-                mask.endPoint = CGPoint(x: 0.5, y: 1 - top)
-            }
+    /// The filter for a layer from `top` to `bottom` of the bar, in its
+    /// layout units, or none where the system lacks it.
+    static func filters(top: CGFloat, bottom: CGFloat) -> [Any]? {
+        let height = PlayerBarLayout.height
+        let mask = MacVariableBlur.mask { position in
+            combined(at: (top + (bottom - top) * position) / height) / fullRadius
         }
-    }
-
-    /// Fades the blur in behind the scrubber, or out.
-    func setVisible(_ visible: Bool, _ timing: MacAnimation) {
-        for blur in blurs {
-            blur.animate("opacity", to: Float(visible ? 1 : 0), timing)
-        }
+        guard let mask, let filter = MacVariableBlur.filter(name: name, mask: mask) else { return nil }
+        return [filter]
     }
 }
 
