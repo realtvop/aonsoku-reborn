@@ -136,7 +136,7 @@ private struct GlobalPresentationsModifier: ViewModifier {
                     Text(t("playlist.form.delete.description"))
                 }
                 .alert(
-                    t("playlist.form.removeSong.title", count: router.playlistSongRemoval?.indexes.count ?? 1),
+                    t("playlist.form.removeSong.title", count: router.playlistSongRemoval?.entries.count ?? 1),
                     isPresented: isConfirmingSongRemoval,
                     presenting: router.playlistSongRemoval
                 ) { removal in
@@ -152,15 +152,17 @@ private struct GlobalPresentationsModifier: ViewModifier {
 
     private func remove(_ removal: PlaylistSongRemoval) {
         router.playlistSongRemoval = nil
-        let isSingle = removal.indexes.count == 1
+        let isSingle = removal.entries.count == 1
         Task {
             do {
-                try await playlists.remove(indexes: removal.indexes, from: removal.playlistId)
+                try await playlists.remove(removal.entries, from: removal.playlistId)
                 toasts.success(
                     isSingle
                         ? "playlist.form.removeSong.toast.success_one"
                         : "playlist.form.removeSong.toast.success_other"
                 )
+            } catch is PlaylistChangedError {
+                toasts.show(.key("playlist.form.changed"), style: .error)
             } catch {
                 toasts.show(
                     error: error,

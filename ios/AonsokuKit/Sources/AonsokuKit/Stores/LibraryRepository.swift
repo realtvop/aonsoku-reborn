@@ -237,6 +237,15 @@ public final class LibraryRepository: @unchecked Sendable {
         })
     }
 
+    /// The playlist as the server has it now, never the local copy, which
+    /// it replaces.
+    public func refreshedPlaylist(id: String) async throws -> PlaylistDetail {
+        guard id != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
+        return try await coreRequest {
+            try await coreLibrary().refreshPlaylist(.init(id: id)).mediaValue
+        }
+    }
+
     public func cachedPlaylist(id: String) async -> PlaylistDetail? {
         guard let client = try? await coreLibrary(),
               let songs = try? await corePlaylistSongs(id: id, client: client) else { return nil }

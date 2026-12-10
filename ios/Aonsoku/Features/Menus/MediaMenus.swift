@@ -79,7 +79,7 @@ struct SongMenuItems: View {
         if case let .playlist(id, index) = context {
             Section {
                 Button(role: .destructive) {
-                    router.playlistSongRemoval = PlaylistSongRemoval(playlistId: id, indexes: [index])
+                    router.playlistSongRemoval = PlaylistSongRemoval(playlistId: id, index: index, songId: song.id)
                 } label: {
                     Label(t("options.playlist.removeSong"), systemImage: "text.badge.minus")
                 }

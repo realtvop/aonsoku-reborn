@@ -456,6 +456,29 @@ private struct FavoriteRequest {
 
 // MARK: - Playlists
 
+/// A position in a playlist and the song the user saw there.
+public struct PlaylistEntry: Hashable, Sendable {
+    public let index: Int
+    public let songId: String
+
+    public init(index: Int, songId: String) {
+        self.index = index
+        self.songId = songId
+    }
+}
+
+/// The playlist no longer holds the songs where the user saw them, so
+/// nothing was changed.
+public struct PlaylistChangedError: Error, Sendable {
+    public init() {}
+}
+
+/// The playlist was created, but its description or visibility was not
+/// saved.
+public struct PlaylistSettingsNotSavedError: Error, Sendable {
+    public let playlist: Playlist
+}
+
 /// The user's playlists and playlist editing.
 @MainActor
 @Perceptible
@@ -466,6 +489,8 @@ public final class PlaylistsStore {
     public private(set) var revision = 0
 
     @PerceptionIgnored public let repository: LibraryRepository
+    /// Follows edits to downloaded playlists.
+    @PerceptionIgnored public weak var downloads: DownloadsStore?
     @PerceptionIgnored private var loadGeneration: UInt64 = 0
 
     public init(repository: LibraryRepository) {
@@ -499,7 +524,9 @@ public final class PlaylistsStore {
         revision += 1
     }
 
-    /// Creates a playlist, optionally with songs, and returns it.
+    /// Creates a playlist, optionally with songs, and returns it. Throws
+    /// `PlaylistSettingsNotSavedError` when the playlist was created but
+    /// its description or visibility could not be set.
     @discardableResult
     public func create(
         name: String,
@@ -514,10 +541,16 @@ public final class PlaylistsStore {
         }
 
         if !(comment ?? "").isEmpty || isPublic {
-            try await repository.updatePlaylist(
-                id: created.id,
-                changes: PlaylistChanges(comment: comment, isPublic: isPublic)
-            )
+            do {
+                try await repository.updatePlaylist(
+                    id: created.id,
+                    changes: PlaylistChanges(comment: comment, isPublic: isPublic)
+                )
+            } catch {
+                await reload()
+                revision += 1
+                throw PlaylistSettingsNotSavedError(playlist: created)
+            }
             created.comment = comment
             created.isPublic = isPublic
         }
@@ -546,6 +579,9 @@ public final class PlaylistsStore {
         try await repository.deletePlaylist(id: playlistId)
         playlists.removeAll { $0.id == playlistId }
         revision += 1
+        if let downloads {
+            Task { await downloads.playlistDeleted(playlistId) }
+        }
     }
 
     /// Appends songs. Returns the ids that were already in the playlist and
@@ -569,21 +605,43 @@ public final class PlaylistsStore {
             id: playlistId,
             changes: PlaylistChanges(songIdsToAdd: newIds)
         )
+        await reload()
         revision += 1
+        followDownload(of: playlistId)
         return skipped
     }
 
-    /// Removes the entries at `indexes` (positions in the playlist).
-    public func remove(indexes: [Int], from playlistId: String) async throws {
+    /// Removes `entries`. The server's playlist is read first: unless each
+    /// position still holds the song the user saw there, nothing is removed,
+    /// the playlists reload and `PlaylistChangedError` is thrown.
+    public func remove(_ entries: [PlaylistEntry], from playlistId: String) async throws {
         guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
-        let values = Array(Set(indexes)).sorted()
-        guard !values.isEmpty else { return }
+        var expected: [Int: String] = [:]
+        for entry in entries { expected[entry.index] = entry.songId }
+        guard !expected.isEmpty else { return }
+        let songs = try await repository.refreshedPlaylist(id: playlistId).songs
+        let isUnchanged = expected.allSatisfy { index, songId in
+            songs.indices.contains(index) && songs[index].id == songId
+        }
+        guard isUnchanged else {
+            await reload()
+            revision += 1
+            throw PlaylistChangedError()
+        }
         try await repository.updatePlaylist(
             id: playlistId,
-            changes: PlaylistChanges(songIndexesToRemove: values)
+            changes: PlaylistChanges(songIndexesToRemove: expected.keys.sorted())
         )
         await reload()
         revision += 1
+        followDownload(of: playlistId)
+    }
+
+    /// Brings a downloaded playlist's download in step with an edit, without
+    /// holding up the edit.
+    private func followDownload(of playlistId: String) {
+        guard let downloads else { return }
+        Task { await downloads.playlistEdited(playlistId) }
     }
 }
 

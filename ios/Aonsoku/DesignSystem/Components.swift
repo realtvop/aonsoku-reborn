@@ -753,7 +753,8 @@ struct SongRow: View {
                     Button {
                         router.playlistSongRemoval = PlaylistSongRemoval(
                             playlistId: id,
-                            indexes: [index]
+                            index: index,
+                            songId: song.id
                         )
                     } label: {
                         Label(t("options.playlist.removeSong"), systemImage: "minus.circle")

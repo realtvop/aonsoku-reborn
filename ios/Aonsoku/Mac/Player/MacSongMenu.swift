@@ -76,7 +76,7 @@ struct MacSongMenu {
             if case let .playlist(id, index) = menuContext {
                 sections.append([
                     MacMenuItem(t("options.playlist.removeSong"), symbol: "text.badge.minus") {
-                        router.playlistSongRemoval = PlaylistSongRemoval(playlistId: id, indexes: [index])
+                        router.playlistSongRemoval = PlaylistSongRemoval(playlistId: id, index: index, songId: song.id)
                     },
                 ])
             }

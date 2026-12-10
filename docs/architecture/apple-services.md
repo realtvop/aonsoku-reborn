@@ -187,6 +187,16 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   User avatars load through `ArtworkProvider`: decoded memory first, then a
   sufficiently sized, decodable file in the shared image cache, then an
   authenticated avatar download. Existing files with unknown sizes are reusable.
+- `PlaylistsStore` reloads its list after every edit and after each library
+  sync (`AppModel.librarySyncCompleted`). Song removals carry the song ID seen
+  at each position (`PlaylistEntry`); the store reads the playlist from the
+  server first (`Library.refreshPlaylist`) and, if a position holds another
+  song, removes nothing, reloads and throws `PlaylistChangedError`
+  (`playlist.form.changed`). A created playlist whose description or
+  visibility fails to save throws `PlaylistSettingsNotSavedError`. Edits to a
+  downloaded playlist go to `DownloadsStore.playlistEdited` (marker song list,
+  added songs downloaded, removed songs released unless another download
+  keeps them) and a deletion to `playlistDeleted`.
 - `AppModel` persists an iOS library-owner identity (primary server URL plus
   username). Sign-out resets observable account stores while retaining
   same-account offline data; activating a different account first clears
