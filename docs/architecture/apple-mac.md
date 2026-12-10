@@ -250,10 +250,10 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   changes every frame has the window's constraint engine lay the player out
   again every frame. The player is hidden once it has closed, and blur filters
   sit on the bar's song and lyric lines only while they blur, since an idle
-  Core Image filter still renders its layer offscreen. The cover takes no
-  filter at all: while the scrubber hides it, a copy blurred by 3pt (drawn once
-  per image and size) fades in over it as it fades out, because a filtered
-  cover was drawn offscreen and moved. `MacPlayerArtworkView` is the one current-track cover, above the
+  Core Image filter still renders its layer offscreen. The cover keeps its
+  blur filter at radius 0 all the time and animates only the radius (to 3pt as
+  it fades for the scrubber, as the SwiftUI bar did): adding or removing the
+  filter changes how Core Animation draws it, and the cover moved when it did. `MacPlayerArtworkView` is the one current-track cover, above the
   bar and the surface: it moves between the bar's slot and the open player's
   (the playback column's cover, shrinking while paused on its own spring);
   never add a second current-track image. The background is the cover's color

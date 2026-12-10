@@ -1,6 +1,5 @@
 import AonsokuKit
 import AppKit
-import CoreImage
 import QuartzCore
 
 /// The player's one cover (`PlayerArtwork`): the song's, a station's badge,
@@ -15,12 +14,6 @@ final class MacPlayerArtworkView: NSView {
     private let body = CALayer()
     private let clip = CALayer()
     private let image = CALayer()
-    /// The cover blurred, faded in over it while the scrubber hides it. A
-    /// layer filter would have Core Animation draw the cover offscreen, and
-    /// the cover moved while it did.
-    private let blurred = CALayer()
-    private var blurredKey: BlurKey?
-    private var sourceImage: NSImage?
     private let placeholder = CALayer()
     private let placeholderMask = CALayer()
     private var placeholderSymbolSize = CGSize.zero
@@ -41,12 +34,6 @@ final class MacPlayerArtworkView: NSView {
     private var imageSize: CGSize?
     private var hover: PlayerBarHoverTarget = .none
 
-    private struct BlurKey: Equatable {
-        let image: ObjectIdentifier
-        let size: CGSize
-        let scale: CGFloat
-    }
-
     private enum Content: Equatable {
         case song(coverId: String?, isPreview: Bool)
         case radio(name: String)
@@ -57,9 +44,17 @@ final class MacPlayerArtworkView: NSView {
         self.context = context
         super.init(frame: .zero)
         wantsLayer = true
+        layerUsesCoreImageFilters = true
         layer?.masksToBounds = false
         body.masksToBounds = false
         body.shadowColor = NSColor.black.cgColor
+        // The scrubber's blur, always there at 0 rather than added for the
+        // hover: adding or removing a filter changes how Core Animation
+        // draws the cover, and the cover moved when it did.
+        let blur = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
+        blur.name = "blur"
+        blur.setValue(0, forKey: kCIInputRadiusKey)
+        body.filters = [blur]
         layer?.addSublayer(body)
         clip.masksToBounds = true
         clip.cornerCurve = .continuous
@@ -69,10 +64,6 @@ final class MacPlayerArtworkView: NSView {
         image.masksToBounds = true
         image.cornerCurve = .continuous
         image.opacity = 0
-        blurred.contentsGravity = .resize
-        blurred.masksToBounds = true
-        blurred.cornerCurve = .continuous
-        blurred.opacity = 0
         placeholder.mask = placeholderMask
         placeholderMask.contentsGravity = .resizeAspect
         radio.startPoint = CGPoint(x: 1, y: 0)
@@ -93,7 +84,7 @@ final class MacPlayerArtworkView: NSView {
         hoverSymbol.mask = hoverMask
         hoverMask.contentsGravity = .resizeAspect
         hoverShade.addSublayer(hoverSymbol)
-        for sublayer in [placeholder, radio, image, blurred, badge, hoverShade] { clip.addSublayer(sublayer) }
+        for sublayer in [placeholder, radio, image, badge, hoverShade] { clip.addSublayer(sublayer) }
         setSymbols()
         applyColors()
 
@@ -166,47 +157,8 @@ final class MacPlayerArtworkView: NSView {
         hoverShade.animate("opacity", to: Float(target == .artwork ? 1 : 0), timing)
         let hidden = target == .scrubber
         body.animate("opacity", to: Float(hidden ? 0 : 1), timing)
-        // The SwiftUI bar blurred the cover by 3pt as it faded.
-        let blurs = hidden && animated && !reduceMotion && prepareBlurred()
-        blurred.animate("opacity", to: Float(blurs ? 1 : 0), timing)
-    }
-
-    /// Draws the blurred cover for its size in the bar, once per image and
-    /// size. False when there is no cover to blur.
-    private func prepareBlurred() -> Bool {
-        guard let sourceImage, image.frame.width > 0, image.frame.height > 0 else { return false }
-        let scale = window?.backingScaleFactor ?? 2
-        let key = BlurKey(image: ObjectIdentifier(sourceImage), size: image.frame.size, scale: scale)
-        if key == blurredKey { return blurred.contents != nil }
-        blurredKey = key
-        let result = Self.blur(sourceImage, size: image.frame.size, scale: scale, radius: 3)
-        CALayer.performWithoutAnimation {
-            blurred.contents = result.map { $0.layerContents(forContentsScale: scale) }
-            blurred.contentsScale = scale
-        }
-        return result != nil
-    }
-
-    private static let blurContext = CIContext(options: [.cacheIntermediates: false])
-
-    /// `source` drawn at `size` points and blurred by `radius` points, its
-    /// edges clamped so that the blur stays opaque to the corners.
-    private static func blur(_ source: NSImage, size: CGSize, scale: CGFloat, radius: CGFloat) -> NSImage? {
-        var rect = CGRect(origin: .zero, size: source.size)
-        guard let cgImage = source.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { return nil }
-        let pixels = CGRect(
-            x: 0, y: 0,
-            width: max((size.width * scale).rounded(), 1), height: max((size.height * scale).rounded(), 1)
-        )
-        let input = CIImage(cgImage: cgImage)
-        let scaled = input.transformed(by: CGAffineTransform(
-            scaleX: pixels.width / input.extent.width, y: pixels.height / input.extent.height
-        ))
-        let output = scaled.clampedToExtent()
-            .applyingGaussianBlur(sigma: Double(radius * scale))
-            .cropped(to: pixels)
-        guard let result = blurContext.createCGImage(output, from: pixels) else { return nil }
-        return NSImage(cgImage: result, size: size)
+        // As the SwiftUI bar: blurred by 3pt as it fades, together.
+        body.animate("filters.blur.inputRadius", to: CGFloat(hidden && !reduceMotion ? 3 : 0), timing)
     }
 
     /// A cover that is not square sits whole in the middle of the clip's fill.
@@ -215,8 +167,6 @@ final class MacPlayerArtworkView: NSView {
         let frame = ArtworkFit.frame(of: imageSize ?? bounds.size, in: bounds)
         image.frame = frame
         image.cornerRadius = ArtworkFit.cornerRadius(clip.cornerRadius, for: frame)
-        blurred.frame = frame
-        blurred.cornerRadius = image.cornerRadius
     }
 
     private func layoutContent() {
@@ -319,10 +269,6 @@ final class MacPlayerArtworkView: NSView {
                 image.contents = nil
             }
             imageSize = platformImage?.size
-            sourceImage = platformImage
-            blurredKey = nil
-            blurred.contents = nil
-            blurred.opacity = 0
             layoutImage()
             // The note shows while the cover loads or when there is none.
             if case .song = content { placeholder.isHidden = platformImage != nil }
