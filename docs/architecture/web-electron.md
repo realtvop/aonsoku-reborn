@@ -307,6 +307,24 @@ switch enabled. Favorite Songs has a localized queue source name and a null
 source ID. Remote playback sends `play_at_index` with track IDs, and Handoff
 includes the actual context queue.
 
+## Web and Electron playlist order
+
+`PlaylistOptions` (detail-page menu, sidebar context menu, list rows) shows
+Edit order (`ReorderPlaylistOption`) for editable playlists (not Favorite
+Songs; owner is the current user or unset) with at least two songs. It opens
+`PlaylistReorderDialog` (`src/app/components/playlist/reorder-dialog.tsx`),
+mounted once by the base layout and opened through `reorder-store.ts`. The
+dialog loads the playlist fresh and sorts it with @dnd-kit drag handles
+(pointer, touch, keyboard); rows are keyed by position + song ID, so repeated
+songs work. Save calls `playlists.reorder` (`src/service/playlists.ts`), which
+reads the playlist again: if the new list is not a permutation of the
+server's entries it writes nothing and throws `PlaylistChangedError`
+(`playlist.form.changed`); an unchanged order sends nothing; otherwise one
+`createPlaylist?playlistId=…&songId=…` replaces the tracks (Subsonic has no
+move endpoint). The Dexie copy is refreshed and the dialog invalidates the
+`playlists` queries. On Electron the request goes through the main-process
+bridge, which keeps the repeated `songId` parameters.
+
 ## Web layout after iPad
 
 Web and Electron follow the native iPad layout where the platforms allow it
