@@ -57,7 +57,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     private var sentFeedback = false
     private var settleLink: PlayerFrameLink!
     private var lastCurrentId: String?
-    private var rowsVisible = true
+    private var rowsVisible = false
 
     /// The compact layout shows the playing song's row; the wide one rests
     /// on a row above the upcoming songs.
@@ -66,6 +66,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
             guard showsCurrentTrack != oldValue else { return }
             fade.top = showsCurrentTrack ? 24 : 0
             fade.update(bounds: bounds)
+            updateRowVisibility(animated: false)
             rebuild()
         }
     }

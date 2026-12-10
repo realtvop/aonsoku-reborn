@@ -257,9 +257,8 @@ final class NowPlayingContentView: UIView {
         // the same spring and frames.
         if animated, !usesWideLayout { onArtworkChange?(PlayerMotion.presentation) }
         applyPanelState(previous: previous, animated: animated)
+        // Publish the new cover destination from the next layout pass.
         setNeedsLayout()
-        layoutIfNeeded()
-        onArtworkChange?(nil)
     }
 
     /// The next page change closes the wide panel without sliding.
@@ -315,8 +314,6 @@ final class NowPlayingContentView: UIView {
         queuePanel.isActive = panel == .queue && isPresented
         panels.isUserInteractionEnabled = panel != nil
         panels.accessibilityElementsHidden = panel == nil
-        queuePanel.isUserInteractionEnabled = panel == .queue
-        queuePanel.accessibilityElementsHidden = panel != .queue
         headerArtworkButton.isHidden = !(compact && panel == .lyrics)
 
         let rise = compact ? PlayerRevealTiming.panelRise : 0
@@ -327,6 +324,9 @@ final class NowPlayingContentView: UIView {
         PlayerContentReveal.apply(
             to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide, animated: animated
         )
+        // The compact table stays mounted for row reveals. Only Queue owns its touches.
+        queuePanel.isUserInteractionEnabled = panel == .queue
+        queuePanel.accessibilityElementsHidden = panel != .queue
         let metadataDelay = enteringFromCover ? PlayerRevealTiming.metadataEntranceDelay : 0
         let metadataRise = panel == nil ? PlayerRevealTiming.coverMetadataRise : 0
         PlayerContentReveal.apply(
@@ -526,14 +526,7 @@ final class NowPlayingContentView: UIView {
         )
         place(coverTitle, titleFrame)
 
-        let footerTop: CGFloat = if isFooterHidden {
-            area.maxY
-        } else if shownPanel == nil {
-            titleFrame.minY
-        } else {
-            controlsFrame.minY
-        }
-        contentArea = CGRect(x: area.minX, y: top, width: area.width, height: max(footerTop - top, 0))
+        contentArea = CGRect(x: area.minX, y: top, width: area.width, height: max(titleFrame.minY - top, 0))
         metadataHeight = headerTitle.preferredHeight
         let layout = NowPlayingCompactLayout(
             bounds: contentArea, titleHeight: 0, headerMetadataHeight: metadataHeight
@@ -541,10 +534,15 @@ final class NowPlayingContentView: UIView {
         coverRect = layout.cover
         headerArtworkButton.frame = layout.headerArtwork
         place(headerTitle, layout.headerMetadata)
-        panels.frame = contentArea
-        let panelBounds = CGRect(origin: .zero, size: contentArea.size)
+        // Keep the queue viewport fixed through page changes. Only lyrics
+        // can extend below the normal top edge of the controls.
+        let queueHeight = max(controlsFrame.minY - top, 0)
+        let panelHeight = isFooterHidden ? max(area.maxY - top, 0) : queueHeight
+        panels.frame = CGRect(x: area.minX, y: top, width: area.width, height: panelHeight)
+        let panelBounds = CGRect(origin: .zero, size: panels.bounds.size)
         place(lyricsPanel, panelBounds.inset(by: UIEdgeInsets(top: metadataHeight + 16, left: 0, bottom: 0, right: 0)))
-        place(queuePanel, panelBounds.insetBy(dx: inset, dy: 0))
+        let queueBounds = CGRect(x: 0, y: 0, width: panelBounds.width, height: queueHeight)
+        place(queuePanel, queueBounds.insetBy(dx: inset, dy: 0))
         queuePanel.currentHeaderHeight = max(NowPlayingMetrics.headerArtworkSide, metadataHeight)
     }
 

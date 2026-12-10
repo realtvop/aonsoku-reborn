@@ -563,6 +563,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `NowPlayingState.panel` is the single page selection and derives the
   artwork destination synchronously; the full player asks for the cover's
   move before its layout changes, so the move starts where the cover is.
+  A page switch inside the open player schedules layout, and that pass
+  reports the updated artwork geometry.
   The player opens with the selected page already in place. Lyrics/queue
   panels exist before their first switch; lyrics preserve scrolling and
   hidden lyrics stop following playback. Hidden content loses hit testing
@@ -580,7 +582,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   The compact queue (`QueuePanelView`) is one `UITableView` matching the
   progress bar width and extending directly to its top edge: history, a
   current-track metadata row with the cover's slot, then the upcoming
-  section with pinned mode/title controls. Cover/lyrics metadata stays
+  section with pinned mode/title controls. Its viewport keeps those bounds
+  across page changes. Rows start hidden in the compact layout and follow
+  queue activation, with interaction and accessibility limited to the
+  selected queue page. Cover/lyrics metadata stays
   mounted but is invisible, noninteractive and accessibility-hidden while
   the queue owns that row, so scrolling also starts on its buttons. The sole
   artwork follows the slot's scroll frame frame by frame during dragging and
