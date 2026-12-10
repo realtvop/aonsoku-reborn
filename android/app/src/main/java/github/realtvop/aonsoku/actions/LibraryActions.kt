@@ -165,6 +165,33 @@ class LibraryActions(
         onFailed = onFailed,
     ) { library.updatePlaylist(id, name, comment, isPublic) }
 
+    /**
+     * Saves a new order of the playlist [id]. [onChanged] runs instead of
+     * [onDone] when it changed elsewhere and nothing was saved.
+     */
+    fun reorderPlaylist(
+        id: String,
+        songIds: List<String>,
+        onDone: () -> Unit = {},
+        onChanged: () -> Unit = {},
+        onFailed: () -> Unit = {},
+    ) {
+        scope.launch {
+            val saved = runSuspendCatching { library.reorderPlaylist(id, songIds) }.getOrElse {
+                toaster.error(strings().t("playlist.reorder.toast.error"))
+                onFailed()
+                return@launch
+            }
+            if (saved) {
+                toaster.success(strings().t("playlist.reorder.toast.success"))
+                onDone()
+            } else {
+                toaster.error(strings().t("playlist.form.changed"))
+                onChanged()
+            }
+        }
+    }
+
     fun deletePlaylist(id: String, onDone: () -> Unit = {}) = mutate(
         success = { strings().t("playlist.form.delete.toast.success") },
         failure = { strings().t("playlist.form.delete.toast.error") },

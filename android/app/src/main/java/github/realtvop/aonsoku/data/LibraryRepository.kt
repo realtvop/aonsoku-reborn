@@ -24,6 +24,7 @@ import github.realtvop.aonsoku.sdk.generated.ArtistQuery
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.GenreQuery
 import github.realtvop.aonsoku.sdk.generated.LibraryClient
+import github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind
 import github.realtvop.aonsoku.sdk.generated.LibraryDeletePlaylistPayload
 import github.realtvop.aonsoku.sdk.generated.LibraryGetHomePayload
 import github.realtvop.aonsoku.sdk.generated.LibraryRefreshAlbumPayload
@@ -32,9 +33,12 @@ import github.realtvop.aonsoku.sdk.generated.LibraryRefreshHomeSectionPayload
 import github.realtvop.aonsoku.sdk.generated.LibraryRefreshHomeSectionPayloadSection
 import github.realtvop.aonsoku.sdk.generated.LibraryRefreshPlaylistPayload
 import github.realtvop.aonsoku.sdk.generated.LibraryRememberSongsPayload
+import github.realtvop.aonsoku.sdk.generated.LibraryReorderPlaylistError
+import github.realtvop.aonsoku.sdk.generated.LibraryReorderPlaylistErrorException
 import github.realtvop.aonsoku.sdk.generated.LibrarySearch
 import github.realtvop.aonsoku.sdk.generated.PlaylistCreate
 import github.realtvop.aonsoku.sdk.generated.PlaylistQuery
+import github.realtvop.aonsoku.sdk.generated.PlaylistReorder
 import github.realtvop.aonsoku.sdk.generated.PlaylistSongsQuery
 import github.realtvop.aonsoku.sdk.generated.PlaylistUpdate
 import github.realtvop.aonsoku.sdk.generated.SearchOptions
@@ -685,6 +689,28 @@ class LibraryRepository(
             remote { fetchPlaylist(id).entry }?.let { return it }
         }
         return localPlaylistSongs(id)
+    }
+
+    /** The playlist as the server has it now; it also becomes the local copy. */
+    suspend fun freshPlaylist(id: String): Playlist = fetchPlaylist(id)
+
+    /**
+     * Saves [songIds] as the order of the playlist [id] in one write. The core
+     * writes nothing unless they are the server's songs in another order:
+     * the result is false when the playlist changed elsewhere, and its fresh
+     * copy (already saved) is shown.
+     */
+    suspend fun reorderPlaylist(id: String, songIds: List<String>): Boolean {
+        val saved = try {
+            library().reorderPlaylist(PlaylistReorder(id = id, songIds = songIds))
+            true
+        } catch (error: LibraryReorderPlaylistErrorException) {
+            val kind = (error.error as? LibraryReorderPlaylistError.LibraryError)?.kind
+            if (kind != LibraryCountAlbumsErrorLibraryErrorKind.PlaylistChanged) throw error
+            false
+        }
+        notifyChanged(LibraryChange.Playlists)
+        return saved
     }
 
     suspend fun song(id: String): Song? {

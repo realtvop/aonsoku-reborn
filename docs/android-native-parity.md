@@ -17,8 +17,8 @@ differs, what it adds, and what can only be checked on a device.
   artist's tracks, search), favorites, and radios.
 - **Search** and the **detail pages** for albums, artists, and playlists.
 - **Menus**: play, play next, add last, pin, like, download and remove
-  download, add to playlist, playlist and radio forms, delete confirmations,
-  go to artist or album, and song info.
+  download, add to playlist, playlist and radio forms, a playlist's order
+  editor, delete confirmations, go to artist or album, and song info.
 - **Player**: mini player; full player with the playing view, lyrics, the
   per-song lyrics page, and the queue; sleep timer, color intensity, like,
   shuffle, repeat, volume, and ReplayGain. While a song waits for audio,
@@ -82,8 +82,8 @@ cross-device use.
   change the volume without the system's volume panel. The web app asks its
   native host for the same while its full player is open.
 - The mini player and the full player say which device is being controlled.
-- Screen readers move rows of the queue and of the lyric source list with
-  "Move up" and "Move down" actions.
+- Screen readers move rows of the queue, of a playlist's order editor and
+  of the lyric source list with "Move up" and "Move down" actions.
 
 ## To check on a device
 

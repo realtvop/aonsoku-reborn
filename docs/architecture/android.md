@@ -331,6 +331,17 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   - Lazy list keys must be unique: lists that may repeat a song (album
     tracks and playlists) key by index + id, and id-keyed lists are
     de-duplicated before they reach a lazy layout.
+  - "Edit order" in the playlist menu (`PlaylistOrderAction`) shows for a
+    playlist the user may change (not Favorite Songs; theirs or without an
+    owner) with at least two songs and opens `PlaylistOrderRoute`
+    (`ui/detail/PlaylistOrderScreen.kt`). The editor loads the playlist from
+    the server, drags rows by their handles with `ui/components/Reorder.kt`
+    (rows keyed by loaded position + id; "Move up"/"Move down" for screen
+    readers), and Save sends the whole order once through
+    `LibraryActions.reorderPlaylist` and the core's `Library.reorderPlaylist`.
+    An unchanged order sends nothing. When the playlist changed elsewhere the
+    core writes nothing, `playlist.form.changed` is shown and the editor
+    reloads; pages reload on `LibraryChange.Playlists` either way.
 - `ui/settings/`: `SettingsScreen` shows the grouped settings categories, or the
   page `SettingsRoute.page` names (`SettingsCategory`: general, appearance,
   audio, lyrics, server, storage, cross-device, and companion in its own
