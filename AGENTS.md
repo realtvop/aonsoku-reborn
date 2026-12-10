@@ -174,8 +174,9 @@ pnpm --filter @aonsoku/coordination-worker test
   metadata. There is no native Subsonic client; signed media URLs are built
   host-side.
 - **iOS / macOS**: `AonsokuKit.AppServices` owns services; `AppModel` creates
-  `@Perceptible` stores that SwiftUI pages read and the UIKit/AppKit shell and
-  player observe through `observe {}`. Core song playback goes through
+  `@Perceptible` stores that SwiftUI pages and the Mac's SwiftUI shell read
+  and the UIKit/AppKit shell, windows and players observe through
+  `observe {}`. Core song playback goes through
   the Queue/Playback RPCs with an `AudioService`-backed executor; radio stays
   native. Metadata sync is `LibrarySyncStore` over the core's `Sync.run`.
   The core is mandatory: there is no native Subsonic client or `core == nil`

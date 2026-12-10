@@ -1,18 +1,21 @@
 # Apple app UI (iOS / iPadOS)
 
-SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. The macOS target shares these screens (apple-mac.md); services live in AonsokuKit (apple-services.md).
+The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS target shares the pages (apple-mac.md); services live in AonsokuKit (apple-services.md).
 
 ## App shell, navigation, pages and Now Playing
 
-- **Native iOS**: `ios/Aonsoku.xcodeproj` builds the iOS 16+ SwiftUI app and
-  links the local `ios/AonsokuKit` Swift package. The app does not load the
-  shared `src/` SPA or Capacitor. SwiftUI owns presentation; `AonsokuKit` owns
+- **Native iOS**: `ios/Aonsoku.xcodeproj` builds the iOS 16+ app and links
+  the local `ios/AonsokuKit` Swift package. The app does not load the
+  shared `src/` SPA or Capacitor. The lifecycle, the shell, the menus and
+  the player are UIKit (`ios/Aonsoku/iOS/`); the pages are SwiftUI, hosted
+  in the shell's stacks with `hostedPage` (`HostedPage`). `AonsokuKit` owns
   networking, persistence, playback, sync, downloads, coordination, settings,
   and observable stores. See `docs/ios-native-app.md`. `AonsokuKit` also
   compiles and tests natively on macOS 15 (see apple-services.md),
-  and the macOS app target shares the screens (see apple-mac.md).
-  Startup restores local settings and the session before the first SwiftUI
-  frame, opening Home directly for signed-in users or Login otherwise,
+  and the macOS app target shares the pages (see apple-mac.md).
+  Startup restores local settings and the session while
+  `RootViewController` shows only the theme's page color, then opens Home
+  directly for signed-in users or Login otherwise,
   without a separate in-app splash screen. Home shows theme-colored featured
   card and album-shelf skeletons for individual missing Home sections. Home
   restores an account/server-scoped `home.snapshot.v1` preference before its
@@ -108,9 +111,17 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   The album footer loads only other albums by the primary artist for its
   recommendation shelf. Its localized title and adjacent chevron open the
   artist detail page through the router, with the hit area limited to that label.
-  On iOS 26+, iPhone uses SwiftUI `TabView` with a search-role tab, scroll-down
-  minimization and the native bottom accessory. iPad uses
-  `PadTabBarController` in UIKit `.tabSidebar` mode with
+  The signed-in shell is UIKit (`iOS/Shell/`). `MainShellController` holds
+  it under the player and picks it by system and window: from iOS 26
+  `TabShellController`, one `UITabBarController`; before, `LegacySplitShell`
+  in a regular-width iPad window and `LegacyTabShell` elsewhere. Every tab
+  or sidebar row has its own `RouteStackController`, a
+  `UINavigationController` that follows the router's path for that tab
+  (`follow(_:animated:)`) and whose root and pages are hosted SwiftUI
+  (`ShellEnvironment.makeRoot(for:)`, `makePage(for:in:)`).
+  On iOS 26+, iPhone has Home, Library and a `UISearchTab`, minimizes the
+  tab bar on scroll down and docks the mini player in the native bottom
+  accessory. iPad uses the same controller in UIKit `.tabSidebar` mode with
   `sidebar.preferredLayout = .overlap`, so tab content renders full-bleed
   underneath the translucent Liquid Glass sidebar. In landscape, a view pinned
   to UIKit's `contentLayoutGuide` is laid out inside the sidebar's animation
@@ -128,27 +139,34 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   Home, Library and Search
   stay in the top bar and in compact windows. In top-bar
   mode, the active sidebar category or playlist appears immediately before
-  Search. A pushed page uses that slot for a temporary title tab with the
-  existing stack. A link, `dismiss()`, `navigate(to:)` or a tap on the stack's
-  own tab moves the stack between the two tabs before SwiftUI pushes or pops
-  (`Router.tabPathObserver`), so the bar changes along with the page. The
-  Back button, its menu and keys work the same way, although SwiftUI reports
-  their pops to the router only once done: a `UINavigationController` pop hook
-  (`NavigationPops`) turns such a pop into `Router.popPath(of:toDepth:)`, so
-  the router goes back first, the stack moves at once and SwiftUI pops it,
-  as for a tap on the tab. A pop a gesture drives goes ahead in UIKit. Only an
-  active gesture in the page that goes, or a pan or pinch elsewhere in the
-  stack's view (its bar aside) or around it, counts: the Back button's own
-  touch, which its glass, SwiftUI's host and the window follow too, never
-  does. An update SwiftUI makes in the middle of a switch waits until the
-  switch is done instead of undoing it. A swipe back retitles the tab
-  once the finger lets the page go and moves the stack to its root's tab once
-  it is done, since moving it earlier would cancel the gesture.
+  Search. A pushed page uses that slot for a temporary title tab, which
+  takes over the existing stack: `TabShellController` moves the tab's
+  `RouteStackController` into the title tab's container and back, so its
+  pages and swipe back survive. A link, `dismiss()`, `navigate(to:)` or a
+  tap on the stack's own tab changes the router's path; the shell's update
+  switches between the two tabs first and only then has the stack push or
+  pop, so the stack moves while no transition runs and the bar changes
+  along with the page. The Back button, its menu and keys work the same
+  way, although a stack reports a pop it makes itself to the router only
+  once done: the stack's pop overrides first ask the shell
+  (`RouteStackShell.stack(_:shouldTakeOverPopTo:)`), which turns such a pop
+  into `Router.popPath(of:toDepth:)`, so the router goes back first, the
+  stack moves at once and pops there, as for a tap on the tab. A pop a
+  gesture drives goes ahead in UIKit, and the stack tells the router once it
+  is done. Only an active gesture in the page that goes, or a pan or pinch
+  elsewhere in the stack's view (its bar aside) or around it, counts: the
+  Back button's own touch, which its glass, the page's host and the window
+  follow too, never does. An update that arrives in the middle of a switch
+  waits until the switch is done instead of undoing it. A swipe back
+  retitles the tab once the finger lets the page go and moves the stack to
+  its root's tab once it is done, since moving it earlier would cancel the
+  gesture.
   The open sidebar starts with Search and Home, followed by Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
   actions for owned playlists. It hides the Library overview row. The sidebar's
   Edit mode orders and hides Library categories (UIKit `allowsHiding` tabs in a
-  reorderable group on iOS 26+, an `EditButton` list before).
+  reorderable group on iOS 26+; before, the `LegacySplitShell` sidebar's Edit
+  button, which shows a checkmark on each category it keeps).
   `ContentSettings.libraryOrder` and `hiddenLibraryCategories` store that layout
   (Radio keeps `hideRadiosSection`);
   the app's settings override UIKit's own saved customization, and the Library
@@ -157,9 +175,12 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   while a sheet dims the open sidebar appears once the sheet closes, so its row
   gets the sidebar's monochrome styling. Opening it over a pushed Library page
   preserves that page. Playlist tabs and hosts are cached by playlist ID.
-  On iOS 16–18, regular-width iPad uses `NavigationSplitView` with matching
-  sections, while iPhones and compact iPad windows use classic tabs with
-  layout-only mini-player insets.
+  On iOS 16–18, regular-width iPad uses `LegacySplitShell`, a
+  `UISplitViewController` whose collection-view sidebar has the matching
+  sections and whose detail column shows the selected row's stack, while
+  iPhones and compact iPad windows use `LegacyTabShell`, a classic
+  `UITabBarController` with Home, Library and Search, whose stacks end above
+  a layout-only mini-player slot.
   Both iPad sidebars show playlist cover thumbnails from the shared artwork
   cache, with a playlist symbol when artwork is unavailable. Top-level Library
   links select the corresponding row.
@@ -171,7 +192,8 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   tab and transfers the selected sidebar stack into Library at compact width.
   At regular iPad width, manual tab selection resets both the previous and
   newly selected tab paths to root.
-  Only the selected stack publishes the artwork destination. The search text
+  Only the selected stack's player slot reports where the collapsed player
+  docks. The search text
   lives in `Router.searchText` (Return counts `searchSubmissions`); `SearchView`
   owns the query and attaches the field through `appSearchField`, so no other
   page gains one. Typing debounces and submitting searches immediately. Pages
@@ -181,33 +203,40 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   the bar while the list scrolls
   (`appPinnedTopBar`), and the search field of the Mac window's toolbar
   (`MacFilterField`).
-  `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
-  and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the full viewport. On iPhone, compact
-  iPad, iPadOS sidebar mode, and Login, `AppTabStack` and Login use
-  `appStatusBarBlur` to hide the native top scroll edge and draw a fading blur
-  inside the window's top safe area when that inset is positive, using a native
-  `.soft` `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on
-  earlier releases. On iPadOS 26+ in top-bar mode, `appStatusBarBlur` enables
-  the native `.soft` top scroll edge effect across the top bar and
-  `appSafeAreaBar(edge: .top)` uses `safeAreaBar(edge: .top)` so pinned bars
-  extend that blur instead of reserving unblurred space. The navigation controls
+  `ShellEnvironment` holds a window's `PadNavigationChromeState`,
+  `TabWindowState` and `NowPlayingState` outside the stacks; every hosted page
+  of the stacks (`ShellPage`) reads the first two from its environment. The
+  tab controller, its containers and the stacks keep clear backgrounds, so
+  content fills the full viewport. Each `RouteStackController` draws a
+  `StatusBarBlurView` above its pages and bar: a fading blur inside the
+  window's top safe area when that inset is positive, using a native `.soft`
+  `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on earlier
+  releases, while its pages hide their native top scroll edge
+  (`appStatusBarScrollEdges`). Login draws the same blur itself
+  (`appStatusBarBlur`). On iPadOS 26+ in top-bar mode, the stack hides its
+  blur and its pages enable the native `.soft` top scroll edge effect across
+  the top bar instead, and `appSafeAreaBar(edge: .top)` uses
+  `safeAreaBar(edge: .top)` so pinned bars extend that blur instead of
+  reserving unblurred space. The navigation controls
   have a transparent bar background. On iPadOS 26+, top-bar Library lists align
   the top of their native navigation button row with the floating tab capsule.
   The navigation bar extends below its buttons. Lists reclaim
   that vertical space on the stack's top view controller (`additionalSafeAreaInsets.top`).
   Both follow the stack's own push or pop, not the router's path: the bar moves
   along with the transition, following a swipe back as the finger moves (the
-  pop hook starts it), and only the page that comes gets the space.
+  stack reports the pop as it begins), and only the page that comes gets the
+  space.
   The player retains its bottom scroll edge effect.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
   titles and subtitles while keeping `AccountButton` on root pages. Opening the
   sidebar draws a leading Poppins heading over the existing navigation band
-  for Home and Library lists (`PadTabBarController` observes the active
-  `UINavigationBar` frame and normalizes transient top-bar offsets so the
-  heading aligns on first open). Large headings align visually with the
+  for Home and Library lists (`TabShellController` observes the shown
+  stack's `UINavigationBar` frame and publishes its band as
+  `PadNavigationChromeState.sidebarTitleBand`, moved up to the top safe area
+  while a transient top-bar offset still holds the bar lower, so the heading
+  aligns on first open). Large headings align visually with the
   sidebar's top buttons. Each heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
@@ -257,12 +286,13 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   sidebar buttons; in top-bar mode, it sits directly below the floating tab bar.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
-  iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
-  the sidebar rows' body text size. The UIKit footer includes its actual bottom
-  safe-area inset in its fitting height and keeps the row above it. It uses
-  a native `UILabel` for the name so the sidebar list's system `.soft` bottom
-  scroll edge effect can blur scrolling menu text beneath it. The older
-  split-view sidebar uses a material behind the row.
+  iOS 26+; before, a bar over the bottom of the `LegacySplitShell` sidebar,
+  whose list insets its content by the bar's height). The account name uses
+  the sidebar rows' body text size. The iOS 26 footer includes its actual
+  bottom safe-area inset in its fitting height and keeps the row above it. It
+  uses a native `UILabel` for the name so the sidebar list's system `.soft`
+  bottom scroll edge effect can blur scrolling menu text beneath it. The
+  older split-view sidebar uses a thick material behind the row.
   Album, artist and
   playlist detail bars show only navigation controls in both modes and keep a
   header-aware toolbar color scheme.

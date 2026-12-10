@@ -23,7 +23,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   Shared list rows install swipe menus through `appSwipeActions`, which
   enables them on iOS and iPadOS only. On macOS, row actions are available
   through menus and other desktop controls.
-  The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
+  The app has one main window (`MacMainWindowController`,
+  `MacWindowID.main`), made once: closing it only orders it out. `Router(style:
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, Discovery
   while a Companion Server is set up, the library's categories, All
   Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
@@ -60,13 +61,13 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   selected section is saved under `mac.sidebar.section` in the user defaults
   (`MacShellController.sectionStorageKey`), the window
   frame under the autosave name `AonsokuMainWindow`. `Router.openSettings` calls
-  `settingsWindowOpener` when the shell set one, so shared pages open the
+  `settingsWindowOpener`, which `MacAppDelegate` sets, so shared pages open the
   Settings window instead of the account sheet. The Settings window has a
   Companion Server tab (`MacSettingsTab.companion`, shown with an account),
   the counterpart of the account sheet's row: one row whose Open in
   Discovery button calls `Router.openCompanion(.settings)`, saves the
   section for a main window that reopens, and brings the main window
-  forward (`MacAppDelegate.openMainWindow`). The server is set up on
+  forward (`MacAppDelegate.showMainWindow`). The server is set up on
   Discovery's root, which is the connect form without one, and managed on
   its Settings page in the main window.
   `Router.showsDiscoverySection`, kept by `MacSidebar`, tells
@@ -353,43 +354,52 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   alive while hidden; queue changes reach it on a later turn of the main queue,
   never inside its own callbacks, and wait while a drag or a menu runs, since
   AppKit reports those as reentrant table operations.
-  The menu bar is `Mac/Shell/MacCommands`: File (New Playlist ⌘N), Edit
-  (Search… ⌘F opens Search and focuses its field), View (Show/Hide Now Playing
-  ⌃⌘I, Lyrics ⌥⌘L, Queue ⌥⌘U, Go to Current Song ⌘L for its album, Back ⌘[ and
-  Forward ⌘], beside the system sidebar item), Playback (Play/Pause Space, Next
-  ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←, volume ⌘↑/⌘↓, Shuffle, Repeat
-  off/all/one through `PlayerStore.setRepeatMode`, Like, the sleep timer), Library
-  (Sync Now ⌘R, Cancel), Window (only the main window among the windows to
-  open) and Help (the repository, Native Player Debug…), titled
-  through the Localizer. SwiftUI
-  rebuilds `Commands` for an observed object but not for a Perceptible store
-  read inside a menu, so `MacCommandState` mirrors what titles and enablement
-  need under `withObservationTracking`. It also fills a submenu's items only
-  when that menu opens, so the Playback shortcuts (`MacPlaybackShortcut`, shared
-  with their menu items) and Go to Current Song, Back and Forward
-  (`MacNavigationShortcut`) are matched and performed by `MacKeyRouting`, a local
-  key monitor, rather than by possibly stale menu items. While a text view is
-  first responder the Playback keys go straight to its window instead, so Space
-  and Command-arrows edit the text; sheets and panels keep Space for their
+  The menu bar is AppKit (`Mac/App/MacMainMenu`, installed by
+  `MacAppDelegate`): the app menu (About, Settings… ⌘,, Services, Hide, Quit),
+  File (New Playlist ⌘N, Close), Edit (the text commands, then Search… ⌘F,
+  which opens Search and focuses its field), View (Show/Hide Now Playing ⌃⌘I,
+  Lyrics ⌥⌘L, Queue ⌥⌘U, Go to Current Song ⌘L for its album, Back ⌘[ and
+  Forward ⌘], Enter Full Screen ⌃⌘F), Playback (Play/Pause Space, Next ⌘→,
+  Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←, volume ⌘↑/⌘↓, Shuffle, Repeat
+  off/all/one through `PlayerStore.setRepeatMode`, Like, the sleep timer),
+  Library (Sync Now ⌘R, and Cancel while a sync runs), Window (Minimize, Zoom,
+  the main window, the only window it lists, and Bring All to Front) and Help
+  (the repository, Native Player Debug…). The app's items are titled through
+  the Localizer and retitled when the language changes; the system's keep the
+  system's titles (`MacSystemMenuText`). AppKit asks `validateMenuItem(_:)` as
+  a menu opens and before a key equivalent acts, so titles, check marks and
+  enablement are read from the stores at that moment, and the menu items
+  themselves carry every shortcut. Go to Current Song, Back and Forward act
+  only while the main window is key with no sheet, and Back and Forward not
+  over Now Playing. The main menu (`MacMenuBar`) declines Space and
+  Command-arrows while a text view is first responder, so they reach it and
+  edit the text, and Space in sheets and panels, which keep it for their
   buttons.
-  Settings (⌘,) is a `Settings` scene showing `Mac/Settings/MacSettingsView`: a
-  toolbar-tabbed window (`TabView`) with native system-styled grouped `Form`
-  panes (General, Appearance, Playback, Lyrics, and when signed in: Server,
-  Storage with its Cache Manager sheet, and Cross-Device). `MacSettingsSceneRoot`
-  applies the preferred color scheme and `ThemeContext` without overriding
-  `.tint`, keeping native macOS controls on `AccentColor`, and omits mobile-only
-  rows such as haptic feedback and the disabled iOS library-caching toggle.
+  Settings (⌘,) is an AppKit window (`MacSettingsWindowController` in
+  `Mac/App/MacSecondaryWindows`): an `NSTabViewController` with toolbar tabs
+  whose panes stay SwiftUI, native system-styled grouped forms
+  (`MacSettingsForm`): General, Appearance, Playback, Lyrics, and when signed
+  in Server, Storage with its Cache Manager sheet, Cross-Device and Companion
+  Server. Panes switch at once, and the last one chosen comes back
+  (`mac.settings.tab`). Each pane is a `MacSettingsPane`: the window takes the
+  theme's appearance (`ThemeRuntime.apply(to:)`) and `MacSettingsRoot` the
+  matching `ThemeContext`, without overriding `.tint`, keeping native macOS
+  controls on `AccentColor`. The panes omit mobile-only rows such as haptic
+  feedback and the disabled iOS library-caching toggle.
   `Router.openSettings` maps requested pages to tabs (and opens the Cache
-  Manager sheet for `.cacheManager`, or opens the standalone `MacAboutView`
-  window `MacWindowID.about` for `.about` and Aonsoku ▸ About Aonsoku). Help ▸
-  Native Player Debug… opens `Mac/Debug/MacDebugView` (window `MacWindowID.debug`), which
+  Manager sheet for `.cacheManager`), or calls `aboutWindowOpener` for
+  `.about`, which opens the About window (`MacAboutWindowController`, window
+  `MacWindowID.about`, showing `MacAboutView`) as Aonsoku ▸ About Aonsoku does.
+  Help ▸ Native Player Debug… opens `Mac/Debug/MacDebugView` (window
+  `MacWindowID.debug`, `MacDebugWindowController`), which
   replaces iOS's shake gesture: Playback (what plays, transport, the queues),
   Info (buffer, connection, memory, version) and Logs (level, source and text
   filters, Copy and ⌘C, Clear), read every two seconds from `DebugDataProvider`
   and `NativeLogger`. `MacAppDelegate` keeps the app and playback running when
   the main window closes (`applicationShouldTerminateAfterLastWindowClosed` is
-  false), reopens the window from the Dock through the `openWindow` action the
-  window registered, gives the Dock menu what plays with Play/Pause, Next,
+  false), brings the same main window back from the Dock
+  (`applicationShouldHandleReopen`) and Window ▸ Aonsoku
+  (`showMainWindow`), gives the Dock menu what plays with Play/Pause, Next,
   Previous and Like, and forwards activation to
   `AppLifecycleService.didBecomeActive` and `AppModel.didBecomeActive`.
   Resigning never goes to `didEnterBackground`: a Mac app keeps playing and
@@ -440,15 +450,19 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   A new iOS-only file in a shared folder breaks the Mac build until it gets
   the same exception and, when shared code uses it, a Mac counterpart with the
   same name; the player's platform-neutral pieces stay shared in
-  `Shared/Player/`. `Mac/Shell/MacSharedChrome.swift` provides page headings and soft
-  scroll edges. Shared artwork zoom and iPad pointer highlights are iOS-only.
+  `Shared/Player/`. `Mac/Shell/MacSharedChrome.swift` is the Mac's side of
+  the iPad chrome the shared pages call (`PadNavigationChromeState`, page
+  headings that report the toolbar's title) and holds the stack pages'
+  window-toolbar pieces (`MacStackPage`, `MacPageToolbar`, `MacFilterField`)
+  and the Now Playing chevron. Shared artwork zoom and iPad pointer
+  highlights are iOS-only; their modifiers do nothing on a Mac.
   Mac-only files live in `ios/Aonsoku/Mac/`: `App/` (`MacAppDelegate`, the entry
   point; the main, Settings, About and Debug window controllers; the main menu;
   `MacRootViewController`, which crossfades restoring, sign-in and the shell
   and asks about account switches; toasts), `Bridge/` (`MacHostedPage`),
-  `Shell/` (the SwiftUI split view, sidebar, stacks and account menu, the
-  controller hosting them under the player with the Now Playing chevron,
-  desktop migration),
+  `Shell/` (the SwiftUI split view, sidebar, stacks and account menu, their
+  window-toolbar and sheet chrome, the back swipe, the controller hosting
+  them under the player with the Now Playing chevron, desktop migration),
   `Settings/` (the Settings panes, Cache Manager sheet and `MacAboutView`),
   `Library/` (song table and playlist columns), `Player/` (the AppKit player),
   `Debug/` (the Native Player Debug window, and the DEBUG-only snapshot mode),
