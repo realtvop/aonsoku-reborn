@@ -2868,6 +2868,14 @@ data class PlaylistQuery(
 )
 
 @Serializable
+data class PlaylistReorder(
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("songIds")
+    val songIds: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
 data class PlaylistSongsQuery(
     @SerialName("id")
     val id: kotlin.String,
@@ -4978,6 +4986,8 @@ sealed interface CoordinationWithdrawSnapshotError {
 
 @Serializable
 enum class LibraryCountAlbumsErrorLibraryErrorKind {
+    @SerialName("playlistChanged")
+    PlaylistChanged,
     @SerialName("readOnlyPlaylist")
     ReadOnlyPlaylist,
     @SerialName("storage")
@@ -5450,6 +5460,27 @@ sealed interface LibraryRememberSongsError {
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryRememberSongsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryReorderPlaylistError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryReorderPlaylistError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryReorderPlaylistError
 }
 
 @Serializable
@@ -8375,6 +8406,18 @@ class LibraryRememberSongsErrorException(val error: LibraryRememberSongsError) :
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): LibraryRememberSongsErrorException =
             LibraryRememberSongsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryReorderPlaylistErrorException.Serializer::class)
+class LibraryReorderPlaylistErrorException(val error: LibraryReorderPlaylistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryReorderPlaylistErrorException> {
+        private val delegate = LibraryReorderPlaylistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryReorderPlaylistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryReorderPlaylistErrorException =
+            LibraryReorderPlaylistErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

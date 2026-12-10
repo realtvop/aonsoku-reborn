@@ -27,6 +27,17 @@ enum Layout {
         sizeClass == .regular ? 180 : 160
     }
 
+    /// Whether the songs of a playlist the user may edit move by dragging
+    /// them on its page, as on a Mac. On touch screens (iPhone and iPad) the
+    /// Edit playlist form puts them in order instead.
+    static var movesPlaylistSongsInPlace: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     static let shelfSpacing: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
     /// The corner radius of a cover `side` points across, the one rule for
@@ -661,6 +672,8 @@ struct SongRow: View {
     var isLast = false
     var isSelected = false
     var isListRow = true
+    /// The row also moves within its list (`onMove`).
+    var isMovable = false
     let play: () -> Void
 
     @Environment(PlayerStore.self) private var player
@@ -765,7 +778,7 @@ struct SongRow: View {
                     SongDownloadSwipeAction(song: song)
                 }
             }
-            .appDraggableSongs { [song] }
+            .appDraggableSongs(movesInList: isMovable) { [song] }
             .onHover { isHovered = $0 }
         }
     }

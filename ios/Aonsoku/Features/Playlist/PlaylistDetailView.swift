@@ -5,7 +5,9 @@ import SwiftUI
 /// A playlist, laid out like the web's playlist page: the cover, name and
 /// description over a band of the cover's color, Shuffle, Play and the
 /// download button, then the songs in playlist order and their total
-/// length. On iOS and iPadOS, a row swipe offers song removal.
+/// length. On iOS and iPadOS, a row swipe offers song removal. On a Mac and
+/// at regular iPad width, the songs of the user's own playlist move by
+/// dragging them, and each drop is saved.
 struct PlaylistDetailView: View {
     let playlistId: String
 
@@ -18,6 +20,16 @@ struct PlaylistDetailView: View {
     @State private var selection = Set<SongRowTag>()
     /// Favorite songs Delete is about to unlike, until the user confirms.
     @State private var pendingUnlike: [String]?
+    /// Where each song was when the playlist was read. With the song's ID it
+    /// keys its row, which keeps it as the row moves; a song can repeat.
+    @State private var rowKeys: [Int] = []
+    /// A dragged order waiting for the save in flight.
+    @State private var pendingOrder: [Song]?
+    /// While dragged orders are saved, the songs in the order the server
+    /// last took, which a failed save brings back.
+    @State private var savedOrder: [Song]?
+    /// Dragged orders are being saved, so a reload keeps the page's order.
+    @State private var isSavingOrder = false
     #if os(macOS)
     @AppStorage("mac.playlist.columns.v1") private var storedSongColumns = Data()
     @State private var songListWidth: CGFloat = 0
@@ -32,6 +44,7 @@ struct PlaylistDetailView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(Router.self) private var router
     @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -77,6 +90,31 @@ struct PlaylistDetailView: View {
 
     private var isEditable: Bool {
         !isFavorites && isOwned
+    }
+
+    /// The page shows the playlist in its own order, so on a wide page the
+    /// user's own songs move by dragging them.
+    private var movesSongsInPlace: Bool {
+        isEditable && songs.count > 1 && Layout.movesPlaylistSongsInPlace
+    }
+
+    private var moveAction: ((IndexSet, Int) -> Void)? {
+        guard movesSongsInPlace else { return nil }
+        return { offsets, destination in
+            moveSongs(from: offsets, to: destination)
+        }
+    }
+
+    private var rows: [PlaylistSongRowItem] {
+        let songs = songs
+        let keys = rowKeys.count == songs.count ? rowKeys : Array(songs.indices)
+        return songs.indices.map { index in
+            PlaylistSongRowItem(
+                position: index,
+                id: .init(key: keys[index], songId: songs[index].id),
+                song: songs[index]
+            )
+        }
     }
 
     /// Empty playlists show the placeholder, as on the web.
@@ -441,19 +479,21 @@ struct PlaylistDetailView: View {
             let layout = SongRowLayout.stacked
             let showsDuration = sizeClass == .regular
             #endif
-            // By position: a playlist can hold the same song twice.
-            ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
+            let isMovable = movesSongsInPlace
+            ForEach(rows) { row in
                 WithPerceptionTracking {
+                    let index = row.position
                     let tag = SongRowTag(position: index)
                     SongRow(
-                        song: song,
+                        song: row.song,
                         layout: layout,
                         showsDuration: showsDuration,
                         marksFavorite: !isFavorites,
                         context: isEditable ? .playlist(id: playlist.id, index: index) : .standard,
                         isFirst: index == 0,
                         isLast: index == songs.count - 1,
-                        isSelected: selection.contains(tag)
+                        isSelected: selection.contains(tag),
+                        isMovable: isMovable
                     ) {
                         play(playlist, startingAt: index, shuffle: false)
                     }
@@ -461,6 +501,7 @@ struct PlaylistDetailView: View {
                     .tag(tag)
                 }
             }
+            .onMove(perform: moveAction)
         } else {
             Group {
                 if detail == nil {
@@ -515,6 +556,79 @@ struct PlaylistDetailView: View {
         }
     }
 
+    // MARK: - Moving songs
+
+    /// Moves the dropped rows at once and saves the new order. A selection
+    /// holds positions, so it follows its songs to their new ones.
+    private func moveSongs(from offsets: IndexSet, to destination: Int) {
+        guard var moved = detail else { return }
+        let songs = moved.songs
+        guard !offsets.isEmpty,
+              offsets.allSatisfy({ songs.indices.contains($0) }),
+              (0...songs.count).contains(destination)
+        else { return }
+        // The position each row comes from.
+        var origins = Array(songs.indices)
+        origins.move(fromOffsets: offsets, toOffset: destination)
+        guard origins != Array(songs.indices) else { return }
+        let keys = rowKeys.count == songs.count ? rowKeys : Array(songs.indices)
+        moved.songs = origins.map { songs[$0] }
+        rowKeys = origins.map { keys[$0] }
+        detail = moved
+        if !selection.isEmpty {
+            let selected = Set(selection.map(\.position))
+            selection = Set(origins.indices.filter { selected.contains(origins[$0]) }.map(SongRowTag.init))
+        }
+        // A song moved beside the same song leaves the order as it was.
+        if moved.songs.map(\.id) != songs.map(\.id) {
+            saveOrder(moved.songs, replacing: songs)
+        }
+    }
+
+    /// Saves one order at a time: drops made while a save is in flight only
+    /// move the rows, and the latest order is sent once it ends.
+    private func saveOrder(_ order: [Song], replacing previous: [Song]) {
+        pendingOrder = order
+        guard !isSavingOrder else { return }
+        isSavingOrder = true
+        savedOrder = previous
+        Task { await savePendingOrders() }
+    }
+
+    private func savePendingOrders() async {
+        let id = playlistId
+        var failure: Error?
+        while let order = pendingOrder {
+            pendingOrder = nil
+            do {
+                try await playlists.saveDraggedOrder(id: id, songIds: order.map(\.id))
+                savedOrder = order
+            } catch {
+                failure = error
+                break
+            }
+        }
+        if let failure {
+            if failure is PlaylistChangedError {
+                toasts.show(.key("playlist.form.changed"), style: .error)
+            } else {
+                toasts.show(.key("playlist.reorder.toast.error"), style: .error)
+            }
+            // Takes back the moves the server did not take, those dropped
+            // during the save too, before the server's playlist arrives.
+            if let savedOrder, var reverted = detail {
+                reverted.songs = savedOrder
+                show(reverted)
+            }
+        }
+        pendingOrder = nil
+        savedOrder = nil
+        isSavingOrder = false
+        // Bumps `revision`: the page reads the playlist from the server
+        // again, which keeps the rows when it holds the saved order.
+        await playlists.finishDraggedOrder(id: id, saved: failure == nil)
+    }
+
     // MARK: - Loading
 
     /// Loads once per library sync and playlist edit, so returning to the
@@ -532,7 +646,7 @@ struct PlaylistDetailView: View {
     private func load() async -> Bool {
         let repository = app.repository
         if detail == nil, let cached = await repository.cachedPlaylist(id: playlistId) {
-            detail = cached
+            show(cached)
         }
         if detail == nil {
             phase = .loading
@@ -540,12 +654,11 @@ struct PlaylistDetailView: View {
         do {
             let loaded = try await repository.playlist(id: playlistId)
             guard !Task.isCancelled else { return false }
-            // Positions select songs; once the songs move, they would
-            // select others, which Delete would then remove.
-            if detail?.songs.map(\.id) != loaded.songs.map(\.id) {
-                selection.removeAll()
+            // The server may not have the dragged order yet. The end of the
+            // save reads the playlist again.
+            if !isSavingOrder {
+                show(loaded)
             }
-            detail = loaded
             phase = .loaded
             return true
         } catch {
@@ -559,4 +672,29 @@ struct PlaylistDetailView: View {
             return true
         }
     }
+
+    /// Shows `loaded`. Rows keep their keys while the songs keep their
+    /// order. Otherwise positions select other songs, which Delete would
+    /// then remove, so the selection clears.
+    private func show(_ loaded: PlaylistDetail) {
+        let ids = loaded.songs.map(\.id)
+        if detail?.songs.map(\.id) != ids || rowKeys.count != ids.count {
+            selection.removeAll()
+            rowKeys = Array(ids.indices)
+        }
+        detail = loaded
+    }
+}
+
+/// A song at its position on the page. Its ID is where it was read and the
+/// song's, so the row stays the same as it moves.
+private struct PlaylistSongRowItem: Identifiable {
+    struct ID: Hashable {
+        let key: Int
+        let songId: String
+    }
+
+    let position: Int
+    let id: ID
+    let song: Song
 }

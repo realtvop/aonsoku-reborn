@@ -293,13 +293,17 @@ extension View {
         #endif
     }
 
-    /// Shows a list's reordering handles at all times. A Mac list reorders by
-    /// dragging its rows.
-    func appAlwaysEditing() -> some View {
+    /// Shows a list's reordering handles at all times, when `isActive`. A Mac
+    /// list reorders by dragging its rows.
+    func appAlwaysEditing(_ isActive: Bool = true) -> some View {
         #if os(macOS)
         self
         #else
-        environment(\.editMode, .constant(.active))
+        transformEnvironment(\.editMode) { editMode in
+            if isActive {
+                editMode = .constant(.active)
+            }
+        }
         #endif
     }
 }
@@ -716,10 +720,22 @@ extension View {
         #endif
     }
 
-    /// Lets a row be dragged onto a playlist or the queue (macOS).
-    func appDraggableSongs(_ songs: @escaping () -> [Song]) -> some View {
+    /// Lets a row be dragged onto a playlist or the queue (macOS). A row that
+    /// also moves within its list (`onMove`) hands the songs to the list's own
+    /// drag instead, since a `draggable` row would no longer move.
+    @ViewBuilder
+    func appDraggableSongs(movesInList: Bool = false, _ songs: @escaping () -> [Song]) -> some View {
         #if os(macOS)
-        draggable(MacSongTransfer(songs: songs()))
+        if movesInList {
+            itemProvider {
+                let transfer = MacSongTransfer(songs: songs())
+                let provider = NSItemProvider()
+                provider.register(transfer)
+                return provider
+            }
+        } else {
+            draggable(MacSongTransfer(songs: songs()))
+        }
         #else
         self
         #endif

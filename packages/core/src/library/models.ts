@@ -17,7 +17,7 @@ export const FAVORITE_SONGS_NAME = "Favorite Songs";
 export class LibraryError extends Schema.TaggedError<LibraryError>()(
   "LibraryError",
   {
-    kind: Schema.Literals(["storage", "readOnlyPlaylist"]),
+    kind: Schema.Literals(["storage", "readOnlyPlaylist", "playlistChanged"]),
   },
 ) {}
 
@@ -146,6 +146,10 @@ export const PlaylistUpdate = Schema.Struct({
   isPublic: Schema.optional(Schema.Boolean),
   songIdsToAdd: Schema.optional(Schema.Array(Schema.String)),
   songIndexesToRemove: Schema.optional(Schema.Array(Schema.Int)),
+});
+export const PlaylistReorder = Schema.Struct({
+  id: Schema.String,
+  songIds: Schema.Array(Schema.String),
 });
 
 export const HomeSection = Schema.Literals([

@@ -314,6 +314,63 @@ export async function createWithDetails(
   return { playlist, settingsSaved };
 }
 
+export class PlaylistChangedError extends Error {
+  constructor(playlistId: string) {
+    super(`Playlist ${playlistId} changed on the server`);
+    this.name = "PlaylistChangedError";
+  }
+}
+
+function hasSameSongs(current: string[], next: string[]) {
+  if (current.length !== next.length) return false;
+
+  const counts = new Map<string, number>();
+  for (const id of current) counts.set(id, (counts.get(id) ?? 0) + 1);
+
+  for (const id of next) {
+    const count = counts.get(id);
+    if (!count) return false;
+    counts.set(id, count - 1);
+  }
+
+  return true;
+}
+
+/**
+ * Saves a new song order by replacing the playlist's songs through
+ * `createPlaylist?playlistId=` (Subsonic has no move endpoint). The playlist
+ * is read fresh first: when `songIds` is not a permutation of the server's
+ * current entries nothing is written and `PlaylistChangedError` is thrown
+ * (the fresh read has already refreshed the local copy). An unchanged order
+ * sends nothing. Callers invalidate the playlist queries.
+ */
+async function reorder(playlistId: string, songIds: string[]) {
+  if (playlistId === FAVORITES_PLAYLIST_ID)
+    throw new Error("Favorite Songs is read-only");
+
+  const current = await getOne(playlistId);
+  const currentIds = (current?.entry ?? []).map((song) => song.id);
+
+  if (!current || !hasSameSongs(currentIds, songIds)) {
+    throw new PlaylistChangedError(playlistId);
+  }
+
+  if (currentIds.every((id, index) => id === songIds[index])) return current;
+
+  const query = new URLSearchParams({ playlistId });
+  songIds.forEach((songId) => query.append("songId", songId));
+
+  await httpClient<SubsonicResponse>(`/createPlaylist?${query.toString()}`, {
+    method: "GET",
+  });
+
+  const [playlist] = await Promise.all([
+    getUpdated(playlistId),
+    refreshNative(playlistId),
+  ]);
+  return playlist;
+}
+
 export const playlists = {
   getAll,
   getOne,
@@ -321,4 +378,5 @@ export const playlists = {
   create,
   createWithDetails,
   update,
+  reorder,
 };

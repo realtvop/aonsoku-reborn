@@ -381,8 +381,8 @@ artists as ID3 artists), `getTopSongs`, `getRandomSongs`, `getSongsByGenre`,
 `getStarred`, `getPlaylists`, `getUser`, `getScanStatus` and `startScan` (the
 only non-idempotent one). They return cover art IDs and plain metadata, never
 signed URLs. Playlist writes go through `Library.createPlaylist`,
-`updatePlaylist` and `deletePlaylist`, scrobbles through Playback, and lyrics
-(including classic `getLyrics`) through `Lyrics.load`.
+`updatePlaylist`, `reorderPlaylist` and `deletePlaylist`, scrobbles through
+Playback, and lyrics (including classic `getLyrics`) through `Lyrics.load`.
 
 ## Library domain
 
@@ -402,7 +402,13 @@ migration imports them and the same transaction drops the staged tables.
 `AppModel` mirrors admitted credentials and pending switches for native services
 and erases native account data before confirming a core erase. Sign-out closes
 the core scope and drains the bridge. Metadata sync stages persist tier
-checkpoints and report progress through a cancellable stream. Home scopes
+checkpoints and report progress through a cancellable stream.
+`Library.reorderPlaylist` saves a new song order by replacing the playlist's
+songs (`createPlaylist?playlistId=` with every `songId`; Subsonic has no move
+endpoint). Under the library write lock it first refetches the playlist and
+writes only a permutation of the server's current entries; otherwise it stores
+the fresh copy and fails with `LibraryError` `playlistChanged`. An unchanged
+order sends nothing. Home scopes
 `home.snapshot.v1` to the primary address and username. Only a local carousel
 selection or a server fallback for an empty local library starts its 24-hour
 timer. Section refreshes preserve that timer. The Apple repository and Home

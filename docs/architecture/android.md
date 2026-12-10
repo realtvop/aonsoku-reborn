@@ -341,6 +341,28 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   - Lazy list keys must be unique: lists that may repeat a song (album
     tracks and playlists) key by index + id, and id-keyed lists are
     de-duplicated before they reach a lazy layout.
+  - A playlist's song order is edited in its Edit form
+    (`Overlay.PlaylistForm`, `ui/overlays/PlaylistDialogs.kt`); there is no
+    separate menu item or page. For a playlist the user may change (not
+    Favorite Songs; theirs or without an owner) with at least two songs
+    (`canEditOrder`), the edit form is a large modal sheet (85% of the
+    height, so the toasts at the top stay visible) whose one lazy column
+    holds the name, comment and public fields and then the songs. They load
+    from the server when the form opens (`PlaylistOrderState` in
+    `ui/overlays/PlaylistOrderList.kt`) and are dragged by their handles with
+    `ui/components/Reorder.kt` (rows keyed by loaded position + id; "Move
+    up"/"Move down" for screen readers). Creating a playlist, and editing
+    any other, stays an alert dialog. While the songs load, or when they
+    could not, Save sends only the fields.
+  - Save goes through `LibraryActions.editPlaylist`: the fields first (a
+    retry does not send them again unless they changed since they were
+    saved), then, only when the order differs from the loaded one, the whole
+    order once through the core's `Library.reorderPlaylist`. One toast tells
+    the outcome: `playlist.form.edit.toast.success` closes the form;
+    `playlist.form.edit.toast.error` (fields), `playlist.form.changed` (the
+    playlist changed elsewhere: the core writes nothing and the songs
+    reload) and `playlist.reorder.toast.error` (any other order failure)
+    keep it open. Pages reload on `LibraryChange.Playlists`.
 - `ui/settings/`: `SettingsScreen` shows the grouped settings categories, or the
   page `SettingsRoute.page` names (`SettingsCategory`: general, appearance,
   audio, lyrics, server, storage, cross-device, and companion in its own

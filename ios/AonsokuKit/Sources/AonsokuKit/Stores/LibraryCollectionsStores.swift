@@ -467,8 +467,8 @@ public struct PlaylistEntry: Hashable, Sendable {
     }
 }
 
-/// The playlist no longer holds the songs where the user saw them, so
-/// nothing was changed.
+/// The playlist changed on the server since the user saw it (songs moved,
+/// added or removed), so nothing was changed.
 public struct PlaylistChangedError: Error, Sendable {
     public init() {}
 }
@@ -572,6 +572,40 @@ public final class PlaylistsStore {
         )
         await reload()
         revision += 1
+    }
+
+    /// Saves a new order of the playlist's songs (`LibraryRepository.reorderPlaylist`).
+    /// The playlists reload either way, before `PlaylistChangedError` is
+    /// thrown.
+    public func reorder(id playlistId: String, songIds: [String]) async throws {
+        do {
+            try await repository.reorderPlaylist(id: playlistId, songIds: songIds)
+        } catch let error as PlaylistChangedError {
+            await reload()
+            revision += 1
+            throw error
+        }
+        await reload()
+        revision += 1
+        followDownload(of: playlistId)
+    }
+
+    /// Saves an order dragged on the playlist's page, and only that:
+    /// `revision` stays, so the page keeps its rows while more drags follow.
+    /// The page calls `finishDraggedOrder` after its last save, or the first
+    /// that fails (`PlaylistChangedError` when the server's songs changed).
+    public func saveDraggedOrder(id playlistId: String, songIds: [String]) async throws {
+        try await repository.reorderPlaylist(id: playlistId, songIds: songIds)
+    }
+
+    /// Ends a run of dragged orders: the playlists reload and open playlist
+    /// pages read the playlist again.
+    public func finishDraggedOrder(id playlistId: String, saved: Bool) async {
+        await reload()
+        revision += 1
+        if saved {
+            followDownload(of: playlistId)
+        }
     }
 
     public func delete(_ playlistId: String) async throws {

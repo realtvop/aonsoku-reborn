@@ -6706,6 +6706,33 @@ public struct PlaylistQuery: Codable, Sendable, Equatable {
     }
 }
 
+public struct PlaylistReorder: Codable, Sendable, Equatable {
+    public let id: String
+    public let songIds: [String]
+
+    public init(id: String, songIds: [String]) {
+        self.id = id
+        self.songIds = songIds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "id"
+        case field1 = "songIds"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .field0)
+        self.songIds = try container.decode([String].self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.id, forKey: .field0)
+        try container.encode(self.songIds, forKey: .field1)
+    }
+}
+
 public struct PlaylistSongsQuery: Codable, Sendable, Equatable {
     public let id: String
     public let limit: Int64?
@@ -12429,6 +12456,7 @@ public enum CoordinationWithdrawSnapshotError: Error, Codable, Sendable, Equatab
 }
 
 public enum LibraryCountAlbumsErrorLibraryErrorKind: String, Codable, Sendable, Equatable {
+    case playlistChanged = "playlistChanged"
     case readOnlyPlaylist = "readOnlyPlaylist"
     case storage = "storage"
 }
@@ -13421,6 +13449,53 @@ public struct LibraryRememberSongsPayload: Codable, Sendable, Equatable {
 }
 
 public enum LibraryRememberSongsError: Error, Codable, Sendable, Equatable {
+    case libraryError(kind: LibraryCountAlbumsErrorLibraryErrorKind)
+    case subsonicError(code: Int64? = nil, kind: LibraryCountAlbumsErrorSubsonicErrorKind, protocolVersion: String? = nil)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+        case field1 = "code"
+        case field2 = "protocolVersion"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "LibraryError":
+            self = .libraryError(
+                kind: try container.decode(LibraryCountAlbumsErrorLibraryErrorKind.self, forKey: .field0)
+            )
+        case "SubsonicError":
+            self = .subsonicError(
+                code: try container.decodeIfPresent(Int64.self, forKey: .field1),
+                kind: try container.decode(LibraryCountAlbumsErrorSubsonicErrorKind.self, forKey: .field0),
+                protocolVersion: try container.decodeIfPresent(String.self, forKey: .field2)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .libraryError(value0):
+            try container.encode("LibraryError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        case let .subsonicError(value0, value1, value2):
+            try container.encode("SubsonicError", forKey: .tag)
+            try container.encodeIfPresent(value0, forKey: .field1)
+            try container.encode(value1, forKey: .field0)
+            try container.encodeIfPresent(value2, forKey: .field2)
+        }
+    }
+}
+
+public enum LibraryReorderPlaylistError: Error, Codable, Sendable, Equatable {
     case libraryError(kind: LibraryCountAlbumsErrorLibraryErrorKind)
     case subsonicError(code: Int64? = nil, kind: LibraryCountAlbumsErrorSubsonicErrorKind, protocolVersion: String? = nil)
 

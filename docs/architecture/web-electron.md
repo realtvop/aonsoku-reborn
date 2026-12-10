@@ -334,6 +334,69 @@ change the native sync adapter fetches each loaded playlist whose `changed`
 or song count differs from the main-process list from the server instead of
 re-reading Dexie.
 
+## Web and Electron playlist order
+
+Both layouts save an order with `playlists.reorder`
+(`src/service/playlists.ts`), which reads the playlist again: if the new list
+is not a permutation of the server's entries it writes nothing and throws
+`PlaylistChangedError` (`playlist.form.changed`); an unchanged order sends
+nothing; otherwise one `createPlaylist?playlistId=…&songId=…` replaces the
+tracks (Subsonic has no move endpoint) and the Dexie copy is refreshed. On
+Electron the request goes through the main-process bridge, which keeps the
+repeated `songId` parameters, and the write calls `refreshNativePlaylists`
+like the other playlist writes. Neither touches the playing queue.
+
+**Desktop layout** (`useIsMobile()` false): the playlist page reorders by
+dragging its rows. `DataTable` (`src/app/components/ui/data-table.tsx`) has an
+opt-in `reorder` mode (`enabled`, `getItemId`, `getItemLabel`, `onReorder`)
+that the page passes only for editable playlists (`isPlaylistEditable`,
+never Favorite Songs); dragging is off while offline, with fewer than two
+songs, or while any column sort or filter is active. A mouse drags a row from
+anywhere once it moves 5 px (`TableRowPointerSensor`), so clicks,
+double-clicks, selection and context menus keep working; touch and pen drag
+from the grip in the row's leading cell (shown on hover with a mouse, always
+without one), which is also the keyboard activator (Space/Enter, arrows,
+Escape; the row's Enter-to-play and the table's arrow navigation stand down
+during a drag). Rows are keyed by position + song ID when first seen: a key
+follows its song object through moves and stays at its position when a
+reload brings the same song there, so repeated songs move on their own and
+rows are not remounted. Row selection holds positions, so it is remapped by
+key after every change and drops rows that are gone. A drop shows the new
+order at once and calls `usePlaylistDragOrder`
+(`src/app/hooks/use-playlist-drag-order.ts`), which writes the order into the
+detail query and saves it: one save per playlist at a time, drops made
+meanwhile only update the detail and the newest order is sent once when the
+save ends. Success shows no toast; the server's copy replaces the detail
+quietly (no refetch, so the page neither falls back to its skeleton nor loses
+scroll) and the playlist list is invalidated. A changed playlist shows
+`playlist.form.changed`, any other error `playlist.reorder.toast.error`; both
+reload the playlist from the server (the last confirmed copy if that fails).
+While a save runs, `isPlaylistOrderSaving` (`src/queries/playlists.ts`) keeps
+the Electron native sync adapter from replacing that detail.
+
+**Mobile layout**: there is no separate order item. The Edit playlist form
+(`CreatePlaylistDialog` in edit mode,
+`src/app/components/playlist/form-dialog.tsx`, opened from `PlaylistOptions`,
+which only offers Edit on editable playlists) shows, when `useIsMobile()` is
+true and the playlist had at least two songs, its songs below the name,
+comment and public fields in one scrolling area, so the dialog fits the
+screen. Create mode and the desktop layout show the fields only. The form is
+mounted each time the dialog opens; it loads the playlist fresh from the
+server the first time it shows the list and keeps that order if the layout
+changes. While the list loads, or if loading fails (an inline server or
+offline error), the fields still work and Save saves only them. The list
+(`PlaylistReorderList`, `reorder-list.tsx`) sorts with @dnd-kit drag handles
+(pointer, touch, keyboard; Escape cancels a drag before it closes the
+dialog); rows are keyed by position + song ID, so repeated songs move on
+their own. The form's one Save button updates the fields (skipped on a retry
+when they were saved and have not changed since), then calls
+`playlists.reorder` only when the order differs from the loaded one, and
+nothing moves while it saves. All succeeded: `playlist.form.edit.toast.success`
+once and the dialog closes. The fields failed: `playlist.form.edit.toast.error`.
+A changed playlist: `playlist.form.changed`, the detail and list queries are
+refreshed and the list reloads from the server. Any other order failure:
+`playlist.reorder.toast.error`. On every failure the form stays open.
+
 ## Web layout after iPad
 
 Web and Electron follow the native iPad layout where the platforms allow it

@@ -421,6 +421,10 @@ public struct LibraryClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Library.rememberSongs", payload: payload, errorType: LibraryRememberSongsError.self)
     }
 
+    public func reorderPlaylist(_ payload: PlaylistReorder) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Library.reorderPlaylist", payload: payload, errorType: LibraryReorderPlaylistError.self)
+    }
+
     public func search(_ payload: LibrarySearch) async throws -> LibrarySearchResult {
         return try await client.callUnary(tag: "Library.search", payload: payload, errorType: LibrarySearchError.self)
     }

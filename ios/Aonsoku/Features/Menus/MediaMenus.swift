@@ -434,8 +434,9 @@ struct AlbumMenuItems: View {
     }
 }
 
-/// The actions for a playlist. Editing and deleting are offered only for
-/// the user's own playlists.
+/// The actions for a playlist. Editing and deleting are offered only for the
+/// user's own playlists. Where the playlist's page does not move its songs by
+/// dragging, the Edit playlist form also puts them in order.
 struct PlaylistMenuItems: View {
     let playlist: Playlist
     var isDetailPage = false
@@ -483,7 +484,9 @@ struct PlaylistMenuItems: View {
                 if playlist.isEditable(by: session.account?.username) {
                     Section {
                         Button {
-                            router.present(.editPlaylist(playlist))
+                            router.present(.editPlaylist(
+                                playlist, editsOrder: !Layout.movesPlaylistSongsInPlace
+                            ))
                         } label: {
                             Label(t("options.playlist.edit"), systemImage: "pencil")
                         }

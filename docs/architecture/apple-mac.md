@@ -164,6 +164,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
   editors, an `AppEditorStack`, have Cancel and Save below their forms, on the
   theme's bar color rather than the sheet's material.
+  The Mac's Edit playlist form never lists the songs to put in order: the
+  playlist page moves them by dragging instead (`Layout.movesPlaylistSongsInPlace`
+  is always true), so `GlobalSheet.editPlaylist` comes with `editsOrder` false.
   The library's songs, a genre's, an artist's and the favorite ones are a `Table`
   (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
   song's menu on hover, the download mark, duration, artist, album, genre, favorite and
@@ -183,10 +186,16 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like,
   Download and Skip when shuffling for several), all through `appSelectionMenu`. Delete removes the
   selection from the user's own playlist, after the usual confirmation (a
-  playlist page drops its selection whenever its songs change), unlikes
+  playlist page drops its selection whenever a reload changes its songs, and
+  moves it with songs the user drags), unlikes
   it in Favorite Songs, after asking too, or removes it from Downloads
   (`appDeleteCommand`), and rows drag onto sidebar playlists
-  (`appDraggableSongs`). Inside such a list `SongRow` reads
+  (`appDraggableSongs`). On the page of the user's own playlist the rows also
+  move within the list (`onMove`, saved on each drop; see apple-ui.md). A
+  `draggable` row would stop the list from moving it, so there `SongRow`
+  (`isMovable`) hands the songs to the list's own drag through
+  `itemProvider`, registering the same `MacSongTransfer`; a drag of several
+  selected rows then carries all their songs. Inside such a list `SongRow` reads
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
   play button and its menu button on hover. Outside a list, as in an artist's
   popular songs, a Mac row plays on a click and shows them over a hover

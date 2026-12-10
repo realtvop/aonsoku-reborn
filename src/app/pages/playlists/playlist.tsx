@@ -17,6 +17,7 @@ import { DataTable } from "@/app/components/ui/data-table";
 import { useHasHover } from "@/app/hooks/use-input-mode";
 import { useFavoriteSongsPlaylist } from "@/app/hooks/use-library-favorites";
 import { useIsMobile } from "@/app/hooks/use-mobile";
+import { usePlaylistDragOrder } from "@/app/hooks/use-playlist-drag-order";
 import ErrorPage from "@/app/pages/error-page";
 import { songsColumns } from "@/app/tables/songs-columns";
 import {
@@ -24,11 +25,18 @@ import {
   useOfflineQuery,
 } from "@/lib/offlineQueryClient";
 import { subsonic } from "@/service/subsonic";
+import { useAppStore } from "@/store/app.store";
+import { useIsOnline } from "@/store/cache.store";
 import { usePlayerActions } from "@/store/player.store";
 import { ColumnFilter } from "@/types/columnFilter";
 import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
+import { ISong } from "@/types/responses/song";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
+import { isPlaylistEditable } from "@/utils/playlist-editable";
 import { queryKeys } from "@/utils/queryKeys";
+
+const getSongId = (song: ISong) => song.id;
+const getSongTitle = (song: ISong) => song.title;
 
 export default function Playlist() {
   const { playlistId } = useParams() as { playlistId: string };
@@ -46,6 +54,11 @@ export default function Playlist() {
     [hasHover],
   );
   const { setSongList } = usePlayerActions();
+  const username = useAppStore((state) => state.data.username);
+  const isOnline = useIsOnline();
+  const saveDraggedOrder = usePlaylistDragOrder(
+    isFavorites ? undefined : playlistId,
+  );
 
   const {
     data: realPlaylist,
@@ -94,6 +107,9 @@ export default function Playlist() {
   ];
 
   const coverArt = playlist.songCount > 0 ? playlist.coverArt : undefined;
+  const songs = playlist.entry ?? [];
+  // Desktop drags rows in place; the mobile layout keeps the Edit order dialog.
+  const canReorder = !isMobile && isPlaylistEditable(playlist, username);
 
   return (
     <div className="w-full" key={playlist.id}>
@@ -133,7 +149,7 @@ export default function Playlist() {
         ) : (
           <DataTable
             columns={columns}
-            data={playlist.entry ?? []}
+            data={songs}
             handlePlaySong={(row) =>
               setSongList(
                 playlist.entry,
@@ -146,6 +162,16 @@ export default function Playlist() {
             columnFilter={columnsToShow}
             noRowsMessage={emptyMessage}
             variant="modern"
+            reorder={
+              canReorder
+                ? {
+                    enabled: isOnline && songs.length > 1,
+                    getItemId: getSongId,
+                    getItemLabel: getSongTitle,
+                    onReorder: saveDraggedOrder,
+                  }
+                : undefined
+            }
           />
         )}
 

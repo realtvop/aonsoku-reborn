@@ -1427,7 +1427,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         delete.image = UIImage(systemName: "trash")
         let edit = UIContextualAction(style: .normal, title: t("options.playlist.edit")) {
             [weak self] _, _, complete in
-            self?.router.present(.editPlaylist(playlist))
+            self?.router.present(.editPlaylist(playlist, editsOrder: true))
             complete(true)
         }
         edit.image = UIImage(systemName: "pencil")

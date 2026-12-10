@@ -28,6 +28,7 @@ import {
   LibrarySong,
   PlaylistCreate,
   PlaylistQuery,
+  PlaylistReorder,
   PlaylistSongsQuery,
   PlaylistUpdate,
   SongQuery,
@@ -116,6 +117,7 @@ export const LibraryRpcs = RpcGroup.make(
     error,
   }),
   Rpc.make("Library.updatePlaylist", { payload: PlaylistUpdate, error }),
+  Rpc.make("Library.reorderPlaylist", { payload: PlaylistReorder, error }),
   Rpc.make("Library.deletePlaylist", { payload: { id: Schema.String }, error }),
   Rpc.make("Library.getHome", {
     payload: {
@@ -181,6 +183,8 @@ export const LibraryRpcHandlers = LibraryRpcs.toLayer(
         withClient((client) => library.createPlaylist(client, request)),
       "Library.updatePlaylist": (request) =>
         withClient((client) => library.updatePlaylist(client, request)),
+      "Library.reorderPlaylist": (request) =>
+        withClient((client) => library.reorderPlaylist(client, request)),
       "Library.deletePlaylist": ({ id }) =>
         withClient((client) => library.deletePlaylist(client, id)),
       "Library.getHome": (options) =>

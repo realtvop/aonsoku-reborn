@@ -279,6 +279,49 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `LibraryView`, `PlaylistsListView`, and iPad/Mac sidebars (excluded from
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
+  On a Mac (`Layout.movesPlaylistSongsInPlace`, true only there), the songs of
+  an editable playlist (not Favorite Songs, two songs or more) move by
+  dragging them on `PlaylistDetailView`: its `ForEach` has `onMove` there and
+  nil on iPhone and iPad, so a long press on a touch screen only opens the
+  row's menu. Rows
+  are keyed by position at load and song ID (`PlaylistSongRowItem`), so repeated
+  songs move on their own and a reload that keeps the order keeps the rows; the
+  Mac selection, which holds positions, follows its songs. A drop moves the rows
+  at once and saves with `PlaylistsStore.saveDraggedOrder`, one save at a time:
+  drops during a save only move the rows, and the latest order is sent once it
+  ends. That store call leaves `revision` alone, and reloads while saves run
+  keep the page's order, so the rows never jump back mid-sequence;
+  `finishDraggedOrder` then reloads the playlists and bumps `revision`, and the
+  page reads the playlist again without a toast. A failed save brings back the
+  last order the server took, toasts `playlist.form.changed` for
+  `PlaylistChangedError` or `playlist.reorder.toast.error` otherwise, and the
+  same reload brings the server's. The playing queue is not touched.
+  On touch screens (iPhone and iPad at any width) the Edit playlist form puts
+  them in order instead; there is no separate Edit order. Whoever presents
+  `GlobalSheet.editPlaylist` passes `editsOrder`: `PlaylistMenuItems` and the
+  Playlists swipe action pass `!Layout.movesPlaylistSongsInPlace`, the UIKit
+  sidebar menus and swipe action (iOS only) pass true.
+  `PlaylistEditorView` in `.edit(_:editsOrder:)` mode, for a playlist of two
+  songs or more, then shows the songs below the name, comment and
+  visibility sections: `onMove` rows (handles on iOS through
+  `appAlwaysEditing(_:)`, set on the form only then; rows without `onMove`
+  get none, so the fields edit as usual) keyed by position and song ID, so
+  repeated songs move on their own. They load with
+  `LibraryRepository.refreshedPlaylist` (`Library.refreshPlaylist`) when the
+  form opens; while they load or after a failure (a spinner, or
+  `ErrorStateView` with retry), Save sends only the fields. The form's one
+  Save calls `PlaylistsStore.update`, unless the fields equal the ones it
+  saved last (a retry does not send them again), then, only when the order
+  differs from the loaded one, `PlaylistsStore.reorder`
+  (`Library.reorderPlaylist`, one `createPlaylist?playlistId=` request). The
+  core writes nothing unless the songs are a permutation of the server's; the
+  repository maps its `playlistChanged` to `PlaylistChangedError`, and the
+  store reloads and bumps `revision` either way. All saved toasts
+  `playlist.form.edit.toast.success` once and closes; failed fields toast
+  `playlist.form.edit.toast.error`, `PlaylistChangedError` toasts
+  `playlist.form.changed` and reloads the songs, any other order failure
+  toasts `playlist.reorder.toast.error`, and the form stays open each time.
+  A changed order also stops the sheet from being swiped away.
   At regular iPad width, Search shows a full-width search field with no page
   heading. On iPadOS 26+ on the Search root, the empty navigation bar stays
   hidden in both sidebar and top-bar modes: with the sidebar open, the field

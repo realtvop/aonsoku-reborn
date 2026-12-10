@@ -4,6 +4,7 @@ import type {
 } from "@aonsoku/capacitor-native/data";
 import { queryClient } from "@/lib/queryClient";
 import { AonsokuNativeData } from "@/native/data/facade";
+import { isPlaylistOrderSaving } from "@/queries/playlists";
 import { coverKey } from "@/service/cache/cache-keys";
 import { playlists as playlistService } from "@/service/playlists";
 import { useCacheStore } from "@/store/cache.store";
@@ -41,6 +42,8 @@ async function refreshLoadedPlaylists(): Promise<void> {
       const shown = state.data as PlaylistWithEntries | null | undefined;
       if (typeof id !== "string" || id === FAVORITES_PLAYLIST_ID || !shown)
         return;
+      // A dragged order that is saving refreshes its playlist itself.
+      if (isPlaylistOrderSaving(id)) return;
       const summary = summaries.get(id);
       if (
         summary &&
@@ -49,7 +52,9 @@ async function refreshLoadedPlaylists(): Promise<void> {
       )
         return;
       try {
-        queryClient.setQueryData(queryKey, await playlistService.getOne(id));
+        const playlist = await playlistService.getOne(id);
+        if (isPlaylistOrderSaving(id)) return;
+        queryClient.setQueryData(queryKey, playlist);
       } catch (err) {
         console.warn(`[native-sync] failed to refresh playlist ${id}:`, err);
       }

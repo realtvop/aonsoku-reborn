@@ -360,7 +360,7 @@ they do not expose observable state.
 | `SettingsStore` | Every user setting (table below) with persistence and one-time migration from the former web-app preference keys. |
 | `LibraryRepository` | Async queries for albums, artists, songs, playlists, genres, radios, search, artist/album info; local database first when offline or synced, Subsonic otherwise. |
 | `FavoritesStore` | Optimistic starred state for songs, albums, and artists, shared by every screen. |
-| `PlaylistsStore` | Playlist list, reloaded after each edit and library sync, plus create, edit, delete, add songs, remove songs (only while each position still holds the song the user saw there on the server). Edits keep a downloaded playlist's download in step. |
+| `PlaylistsStore` | Playlist list, reloaded after each edit and library sync, plus create, edit, delete, add songs, remove songs (only while each position still holds the song the user saw there on the server), reorder songs. Edits keep a downloaded playlist's download in step. |
 | `PinnedHomeStore` | Albums and playlists pinned to Home. |
 | `PlayerStore` | Now playing item, progress, buffering, repeat/shuffle, queue sections, sleep timer, volume, queue replacement confirmation, remote playback target. |
 | `LyricsStore` | Lyrics for the current song from Navidrome, LRCLIB, or a custom server; synced lines, translations, romaji, per-song selection, offset, and disable state. |
@@ -653,6 +653,15 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
 - **Playlists**: New Playlist and then the playlists, as tiles or rows. Until the
   toolbar's menu picks one, a wide page has tiles and a phone rows. The menu also
   orders them by name or by when they changed, either way, and both are kept.
+  On a Mac, the songs of an owned playlist move by dragging them on its page,
+  and each drop is saved (`PlaylistsStore.saveDraggedOrder`, one save at a
+  time, the latest order last). On iPhone and iPad, the Edit playlist form of an owned
+  playlist with two songs or more lists them instead, read from the server
+  when it opens, below the name, description and visibility, and they move by
+  their handles. Its one Save sends the fields and then, when it changed, the
+  order in one request (`PlaylistsStore.reorder`). If the server's songs
+  changed meanwhile, nothing is written, `playlist.form.changed` shows and
+  the songs are read again.
 - **Detail screens**: album, artist, playlist and song info. On iOS and native
   macOS, the album footer shows only other albums by the primary artist. The
   localized “More from {{name}}” title and its adjacent chevron are the only

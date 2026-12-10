@@ -60,6 +60,7 @@ export function PlaylistOptions({
       name: playlist.name,
       comment: playlist.comment,
       public: playlist.public,
+      songCount: playlist.songCount,
     });
     setPlaylistDialogState(true);
   }

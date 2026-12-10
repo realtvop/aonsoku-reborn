@@ -23,12 +23,14 @@ import {
   type LibrarySearch,
   type PlaylistCreate,
   type PlaylistQuery,
+  type PlaylistReorder,
   PlaylistRow,
   type PlaylistSongsQuery,
   type PlaylistUpdate,
   type SongQuery,
   SongRow,
 } from "./models.ts";
+import { writePlaylistOrder } from "./playlist-reorder.ts";
 import { CoreSqlClient, statement } from "./sql-client.ts";
 import {
   insertSongIfAbsent,
@@ -563,6 +565,18 @@ const makeLibrary = Effect.gen(function* () {
     );
   }
 
+  function reorderPlaylist(
+    client: SubsonicService["Service"],
+    options: typeof PlaylistReorder.Type,
+  ) {
+    return writeLock.withPermit(
+      Effect.andThen(
+        writable(options.id),
+        writePlaylistOrder(client, options, putPlaylist),
+      ),
+    );
+  }
+
   function deletePlaylist(client: SubsonicService["Service"], id: string) {
     return writeLock.withPermit(
       Effect.gen(function* () {
@@ -641,6 +655,7 @@ const makeLibrary = Effect.gen(function* () {
     search,
     createPlaylist,
     updatePlaylist,
+    reorderPlaylist,
     deletePlaylist,
     withWriteLock: writeLock.withPermit,
   };
