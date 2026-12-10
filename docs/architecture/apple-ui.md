@@ -600,10 +600,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   its buttons. The same artwork follows the slot on every frame during
   dragging and deceleration.
   A persistent rectangular clip view bounds queue artwork to its viewport
-  vertically, while spanning the full player width so the cover's shadow can
-  extend into the page margins. It expands to the full surface on other
-  pages; never replace the artwork's clip or let a scrolling cover paint
-  over transport controls.
+  vertically (leaving 16pt of top shadow headroom while the header cover rests,
+  tightening to the viewport edge once scrolled), while spanning the full player
+  width so the cover's shadow can extend into the page margins. It expands to
+  the full surface on other pages; never replace the artwork's clip or let a
+  scrolling cover paint over transport controls.
   Every compact queue entry, including reopening fullscreen with Queue
   selected, positions the current track at the top. The queue registers a
   synchronous preparation callback (`NowPlayingState.prepareQueueForPresentation`)

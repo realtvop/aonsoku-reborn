@@ -689,10 +689,9 @@ final class NowPlayingContentView: UIView {
             let fromOutAlpha = transition.from == .lyrics ? transition.fromHeaderAlpha : transition.fromQueueAlpha
             let fromInAlpha = transition.to == .lyrics ? transition.fromHeaderAlpha : transition.fromQueueAlpha
             if transition.keepsHeaderInPlace {
-                let inPhase = phase(0.00...0.45)
-                let outPhase = phase(0.45...0.80)
-                incoming.setPagePresentation(offset: 0, opacity: playerMix(fromInAlpha, 1, inPhase))
-                outgoing.setPagePresentation(offset: 0, opacity: fromOutAlpha * (1 - outPhase))
+                let steadyAlpha = playerMix(max(fromOutAlpha, fromInAlpha), 1, phase(0.00...0.45))
+                incoming.setPagePresentation(offset: 0, opacity: steadyAlpha)
+                outgoing.setPagePresentation(offset: 0, opacity: 0)
             } else {
                 let out = phase(0.00...0.38)
                 outgoing.setPagePresentation(offset: 0, opacity: fromOutAlpha * (1 - out))
@@ -1037,9 +1036,16 @@ final class NowPlayingContentView: UIView {
                 x: 0, y: 8, width: viewport.width, height: max(side, metadataHeight)
             )
             let frame = CGRect(x: viewport.minX + row.minX, y: viewport.minY + row.midY - side / 2, width: side, height: side)
+            // Keep headroom above the resting header cover so its top shadow
+            // is never sliced off, tightening back to the viewport top once scrolled.
+            let scrollUp = max(viewport.minY + 8 - frame.minY, 0)
+            let topHeadroom = max(16 - scrollUp * 2, 0)
             return NowPlayingArtworkTarget(
                 frame: frame, shadow: NowPlayingMetrics.headerShadow,
-                clip: CGRect(x: bounds.minX, y: viewport.minY, width: bounds.width, height: viewport.height),
+                clip: CGRect(
+                    x: bounds.minX, y: viewport.minY - topHeadroom,
+                    width: bounds.width, height: viewport.height + topHeadroom
+                ),
                 isOffscreen: queuePanel.currentRowFrame != nil && !queuePanel.isCurrentRowVisible
             )
         }

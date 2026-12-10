@@ -1078,7 +1078,10 @@ private final class QueueCurrentCell: UITableViewCell {
     /// The current track's labels and actions keep their place while the
     /// list below them travels. The shared artwork uses this same fixed slot.
     func compensateForTableOffset(_ offset: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         layer.sublayerTransform = CATransform3DMakeTranslation(0, -offset, 0)
+        CATransaction.commit()
     }
 
     override func layoutSubviews() {
