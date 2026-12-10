@@ -639,7 +639,8 @@ final class MacMiniProgressView: NSView {
     }
 
     private static func font(scale: CGFloat) -> NSFont {
-        NSFont.monospacedDigitSystemFont(ofSize: PlatformFont.text(.caption).pointSize * scale, weight: .medium)
+        // The web bar's 11-point times.
+        NSFont.monospacedDigitSystemFont(ofSize: 11 * scale, weight: .medium)
     }
 
     private static func timesHeight(scale: CGFloat) -> CGFloat {
@@ -651,12 +652,10 @@ final class MacMiniProgressView: NSView {
     func setExpanded(_ expanded: Bool, animated: Bool) {
         guard expanded != isExpanded else { return }
         isExpanded = expanded
-        let reduceMotion = MacAnimation.reduceMotion
-        let timing: MacAnimation = animated
-            ? .easeInOut(PlayerBarHoverTarget.duration(reduceMotion: reduceMotion))
-            : .none
-        times.layer?.animate("opacity", to: Float(expanded ? 1 : 0), timing)
-        layoutTrack(timing: timing)
+        let fade: MacAnimation = animated ? .easeOut(PlayerBarHoverTarget.duration) : .none
+        times.layer?.animate("opacity", to: Float(expanded ? 1 : 0), fade)
+        // Reduce Motion sets the track's size at once.
+        layoutTrack(timing: MacAnimation.reduceMotion ? .none : fade)
     }
 
     private func clockChanged(_ clock: PlaybackClock) {
@@ -693,7 +692,7 @@ final class MacMiniProgressView: NSView {
     }
 
     /// The track: 2 points centered in the line's room, or 8 in the
-    /// scrubber's 24 at the bottom, at the bar's scale.
+    /// scrubber's 14 at the bottom, at the bar's scale.
     private func trackFrame(expanded: Bool) -> CGRect {
         let room = expanded ? scrubberHeight : Self.height(isExpanded: false, scale: scale)
         let thickness: CGFloat = (expanded ? 8 : 2) * scale

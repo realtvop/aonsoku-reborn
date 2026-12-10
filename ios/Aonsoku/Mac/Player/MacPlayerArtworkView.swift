@@ -6,9 +6,9 @@ import QuartzCore
 /// or a note while nothing plays. It is drawn once, above the floating bar
 /// and the full player, and moves between their slots; the player places it
 /// every frame. A Companion preview carries its badge. In the bar, the
-/// pointer over it shows the expansion icon, and it blurs away while the
-/// progress line is a scrubber. It takes no clicks: they reach the bar or
-/// the page beneath.
+/// pointer over it shows the expansion icon, and it dims and blurs with the
+/// song while the progress line is a scrubber. It takes no clicks: they
+/// reach the bar or the page beneath.
 final class MacPlayerArtworkView: NSView {
     private let context: AppContext
     private let body = CALayer()
@@ -48,13 +48,13 @@ final class MacPlayerArtworkView: NSView {
         layer?.masksToBounds = false
         body.masksToBounds = false
         body.shadowColor = NSColor.black.cgColor
-        // The scrubber's blur, always there at 0 rather than added for the
-        // hover: adding or removing a filter changes how Core Animation
-        // draws the cover, and the cover moved when it did.
-        let blur = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
-        blur.name = "blur"
-        blur.setValue(0, forKey: kCIInputRadiusKey)
-        body.filters = [blur]
+        // The scrubber's blur, the bar's progressive one placed by the
+        // cover's edges in the bar, always there at radius 0 rather than
+        // added for the hover: adding or removing a filter changes how Core
+        // Animation draws the cover, and the cover moved when it did.
+        let side = PlayerBarLayout.artworkSide
+        let top = (PlayerBarLayout.height - side) / 2
+        body.filters = [MacBarBlur.filter(top: top, bottom: top + side)]
         layer?.addSublayer(body)
         clip.masksToBounds = true
         clip.cornerCurve = .continuous
@@ -146,19 +146,15 @@ final class MacPlayerArtworkView: NSView {
     }
 
     /// The pointer over the bar: the expansion icon over the cover, or the
-    /// scrubber that hides it.
+    /// scrubber, which dims and blurs it with the song.
     func setHover(_ target: PlayerBarHoverTarget, animated: Bool) {
         guard target != hover else { return }
         hover = target
-        let reduceMotion = MacAnimation.reduceMotion
-        let timing: MacAnimation = animated
-            ? .easeInOut(PlayerBarHoverTarget.duration(reduceMotion: reduceMotion))
-            : .none
-        hoverShade.animate("opacity", to: Float(target == .artwork ? 1 : 0), timing)
-        let hidden = target == .scrubber
-        body.animate("opacity", to: Float(hidden ? 0 : 1), timing)
-        // As the SwiftUI bar: blurred by 3pt as it fades, together.
-        body.animate("filters.blur.inputRadius", to: CGFloat(hidden && !reduceMotion ? 3 : 0), timing)
+        let fade: MacAnimation = animated ? .easeOut(PlayerBarHoverTarget.duration) : .none
+        hoverShade.animate("opacity", to: Float(target == .artwork ? 1 : 0), fade)
+        let dimmed = target == .scrubber
+        body.animate("opacity", to: dimmed ? PlayerBarHoverTarget.dimmedOpacity : Float(1), fade)
+        body.animate(MacBarBlur.keyPath, to: dimmed ? MacBarBlur.radius : 0, MacBarBlur.timing(fade))
     }
 
     /// A cover that is not square sits whole in the middle of the clip's fill.

@@ -1,5 +1,6 @@
 import AonsokuKit
 import AppKit
+import CoreImage.CIFilterBuiltins
 import QuartzCore
 
 // The AppKit player's building blocks: Core Animation timing after the
@@ -148,6 +149,58 @@ extension CALayer {
     ) {
         animate("transform", to: NSValue(caTransform3D: transform(offset: offset, scale: scale, about: unitPoint)), timing)
         animate("opacity", to: opacity, timing)
+    }
+}
+
+/// A blur that grows down a layer: none above `inputClear`, easing to
+/// `inputRadius` at `inputFull`, as the web bar's progressive blur behind the
+/// scrubber's times. Every input is in one unit of the caller's, with
+/// `inputTop` and `inputBottom` the layer's edges in it, so layers of
+/// different sizes blur as one strip. It works from the image Core
+/// Animation hands it, whatever its pixel scale, and returns that image
+/// untouched at radius 0: keep it attached and animate the radius, since
+/// adding or removing a filter moves the layer by a pixel. The view drawing
+/// the layer sets `layerUsesCoreImageFilters`.
+nonisolated final class MacGradientBlurFilter: CIFilter {
+    @objc dynamic var inputImage: CIImage?
+    @objc dynamic var inputRadius: NSNumber = 0
+    @objc dynamic var inputTop: NSNumber = 0
+    @objc dynamic var inputBottom: NSNumber = 1
+    @objc dynamic var inputClear: NSNumber = 0
+    @objc dynamic var inputFull: NSNumber = 1
+
+    /// The key path that animates the radius of a filter named `name`.
+    static func radiusKeyPath(_ name: String) -> String { "filters.\(name).inputRadius" }
+
+    static func make(name: String, top: CGFloat, bottom: CGFloat, clear: CGFloat, full: CGFloat) -> MacGradientBlurFilter {
+        let filter = MacGradientBlurFilter()
+        filter.name = name
+        filter.inputTop = NSNumber(value: Double(top))
+        filter.inputBottom = NSNumber(value: Double(bottom))
+        filter.inputClear = NSNumber(value: Double(clear))
+        filter.inputFull = NSNumber(value: Double(full))
+        return filter
+    }
+
+    override var outputImage: CIImage? {
+        guard let image = inputImage else { return nil }
+        let extent = image.extent
+        let top = inputTop.doubleValue
+        let span = inputBottom.doubleValue - top
+        guard inputRadius.doubleValue > 0.01, span > 0, !extent.isInfinite, extent.height > 0 else { return image }
+        let unit = Double(extent.height) / span
+        // Core Image counts up from the bottom.
+        func y(_ value: Double) -> CGFloat { extent.maxY - CGFloat((value - top) * unit) }
+        let mask = CIFilter.smoothLinearGradient()
+        mask.point0 = CGPoint(x: extent.midX, y: y(inputClear.doubleValue))
+        mask.point1 = CGPoint(x: extent.midX, y: y(inputFull.doubleValue))
+        mask.color0 = CIColor.black
+        mask.color1 = CIColor.white
+        let blur = CIFilter.maskedVariableBlur()
+        blur.inputImage = image.clampedToExtent()
+        blur.mask = mask.outputImage?.cropped(to: extent)
+        blur.radius = Float(inputRadius.doubleValue * unit)
+        return blur.outputImage?.cropped(to: extent) ?? image
     }
 }
 

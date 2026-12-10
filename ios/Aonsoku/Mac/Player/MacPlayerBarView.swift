@@ -81,6 +81,9 @@ final class MacPlayerBarView: NSView {
         wantsLayer = true
         trackControls.wantsLayer = true
         trackControls.layerUsesCoreImageFilters = true
+        CALayer.performWithoutAnimation {
+            trackControls.layer?.filters = [MacBarBlur.filter(top: 0, bottom: PlayerBarLayout.height)]
+        }
         play.feedback = .dim(scale: 0.9)
         for mode in [shuffle, repeatButton] { mode.offColor = .secondaryLabelColor }
         for view in [shuffle, previous, play, next, repeatButton] { addSubview(view) }
@@ -346,12 +349,11 @@ final class MacPlayerBarView: NSView {
         guard target != hover else { return }
         hover = target
         let showsScrubber = target == .scrubber
-        let reduceMotion = MacAnimation.reduceMotion
-        let timing: MacAnimation = animated
-            ? .easeInOut(PlayerBarHoverTarget.duration(reduceMotion: reduceMotion))
-            : .none
-        trackControls.layer?.animate("opacity", to: Float(showsScrubber ? 0 : 1), timing)
-        trackControls.layer?.animateBlur(to: showsScrubber && !reduceMotion ? 3 : 0, timing)
+        // As the web bar: the song dims and blurs behind the times.
+        let fade: MacAnimation = animated ? .easeOut(PlayerBarHoverTarget.duration) : .none
+        let layer = trackControls.layer
+        layer?.animate("opacity", to: showsScrubber ? PlayerBarHoverTarget.dimmedOpacity : Float(1), fade)
+        layer?.animate(MacBarBlur.keyPath, to: showsScrubber ? MacBarBlur.radius : 0, MacBarBlur.timing(fade))
         progress.setExpanded(showsScrubber, animated: animated)
         songArea.isInteractive = !showsScrubber
         onHoverChange?(target)
@@ -362,6 +364,30 @@ final class MacPlayerBarView: NSView {
         // While the scrubber shows, the song and its actions take no clicks.
         if hover == .scrubber, let hit, hit !== progress, hit.isDescendant(of: trackControls) { return nil }
         return hit
+    }
+}
+
+// MARK: - Blur
+
+/// The progressive blur behind the expanded scrubber, after the web bar's:
+/// none near the bar's top, easing to its full radius behind the scrubber,
+/// in the bar's layout units. The song and the cover each carry it, placed
+/// by their edges in the bar, so they blur as one strip.
+enum MacBarBlur {
+    static let name = "strip"
+    static let radius: CGFloat = 7
+    static var keyPath: String { MacGradientBlurFilter.radiusKeyPath(name) }
+
+    static func filter(top: CGFloat, bottom: CGFloat) -> MacGradientBlurFilter {
+        MacGradientBlurFilter.make(
+            name: name, top: top, bottom: bottom,
+            clear: 6, full: PlayerBarLayout.height - PlayerBarLayout.scrubberHeight
+        )
+    }
+
+    /// Reduce Motion sets the blur at once while the song fades.
+    static func timing(_ fade: MacAnimation) -> MacAnimation {
+        MacAnimation.reduceMotion ? .none : fade
     }
 }
 
