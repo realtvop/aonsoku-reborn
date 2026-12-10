@@ -157,7 +157,7 @@ final class MacNowPlayingView: NSView {
             )
             devicesButton.tint = isRemote ? .theme(.primary) : .white.withAlphaComponent(0.7)
             devicesButton.setLabel(t("settings.crossDevice.title"))
-            routePicker.label = t("native.player.airplay")
+            routePicker.label = t("native.mac.player.airPlay")
             routePicker.isHidden = isRemote
             if panelChanged { sidePanel.show(panel, animated: true) }
             setActivity()
