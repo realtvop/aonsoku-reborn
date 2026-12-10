@@ -132,6 +132,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         self.context = context
         self.fill = fill
         super.init(frame: .zero)
+        isOpaque = false
         tableView.backgroundColor = .clear
         tableView.separatorStyle = .none
         tableView.showsVerticalScrollIndicator = false
@@ -501,9 +502,9 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     /// Only the list below the current song can follow the cover down.
     /// An unpinned table may contain History and disappears immediately.
     func snapshotUpcomingRows() -> (view: UIView, frame: CGRect)? {
-        guard isPinned, let row = currentRowFrame else { return nil }
+        guard reorderState == nil, isPinned, let row = currentRowFrame else { return nil }
         let top = row.maxY + 8
-        let frame = CGRect(x: bounds.minX, y: top, width: bounds.width, height: bounds.maxY - top)
+        let frame = CGRect(x: bounds.minX, y: top, width: bounds.width, height: max(bounds.maxY - top, 0))
         guard !frame.isEmpty,
               let snapshot = resizableSnapshotView(from: frame, afterScreenUpdates: false, withCapInsets: .zero)
         else { return nil }
@@ -528,6 +529,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         }
         let cell = tableView.dequeueReusableCell(withIdentifier: identifier, for: indexPath)
         cell.backgroundColor = .clear
+        cell.clipsToBounds = false
         cell.selectionStyle = .none
         configure(cell, at: indexPath)
         return cell
@@ -676,7 +678,8 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === reorderGesture else { return super.gestureRecognizerShouldBegin(gestureRecognizer) }
-        guard reorderState == nil, !tableView.isDragging, !tableView.isDecelerating else { return false }
+        guard pageRowsPresentation == nil, reorderState == nil,
+              !tableView.isDragging, !tableView.isDecelerating else { return false }
         let point = gestureRecognizer.location(in: tableView)
         guard let indexPath = tableView.indexPathForRow(at: point),
               case .entry = row(at: indexPath),
@@ -1200,6 +1203,7 @@ private final class QueueHeaderView: UITableViewHeaderFooterView {
 
     override init(reuseIdentifier: String?) {
         super.init(reuseIdentifier: reuseIdentifier)
+        clipsToBounds = false
         var background = UIBackgroundConfiguration.clear()
         background.backgroundColor = .clear
         backgroundConfiguration = background

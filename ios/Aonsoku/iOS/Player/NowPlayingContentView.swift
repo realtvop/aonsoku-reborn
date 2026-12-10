@@ -45,6 +45,7 @@ final class NowPlayingContentView: UIView {
     private let transport: TransportControlsView
     private let volume: PlayerVolumeView
     private let panels = UIView()
+    private let departingQueue = UIView()
     private let bottomBar = UIView()
     private let lyricsButton: NowPlayingPanelButton
     private let queueButton: NowPlayingPanelButton
@@ -61,7 +62,9 @@ final class NowPlayingContentView: UIView {
     private var lastIsRadio: Bool?
     private var lastSongId: String?
     private var coverRect: CGRect = .zero
+    private var displayedArtworkBottom: CGFloat = 0
     private var pageMetadataHandoff: PageMetadataHandoff?
+    private var queuePageMotion: QueuePageMotion?
     private var metadataHeight: CGFloat = 64
     private var columns = NowPlayingColumns(width: 0)
     private var slide = PlayerSpringValue([0], spring: PlayerMotion.wideSlide, epsilon: 0.05)
@@ -82,6 +85,7 @@ final class NowPlayingContentView: UIView {
             guard isPresented != oldValue else { return }
             lyricsControlsHidden = false
             finishPageMetadataHandoff()
+            finishQueuePageMotion()
             applyPanelState(animated: window != nil)
             updateLyricsLoad()
             setNeedsLayout()
@@ -171,7 +175,10 @@ final class NowPlayingContentView: UIView {
             bottomBar.addSubview(view)
         }
 
-        for view: UIView in [panels, headerArtworkButton, headerTitle, column, movingMetadata, bottomBar, grabber] {
+        departingQueue.clipsToBounds = true
+        departingQueue.isUserInteractionEnabled = false
+        departingQueue.accessibilityElementsHidden = true
+        for view: UIView in [panels, departingQueue, headerArtworkButton, headerTitle, column, movingMetadata, bottomBar, grabber] {
             addSubview(view)
         }
 
@@ -229,7 +236,7 @@ final class NowPlayingContentView: UIView {
             updateLyricsLoad()
         }
         if paused != isPaused {
-            if hasLaidOut, pageMetadataHandoff == nil { onArtworkChange?(PlayerMotion.pausedCover) }
+            if hasLaidOut, pageMetadataHandoff == nil, queuePageMotion == nil { onArtworkChange?(PlayerMotion.pausedCover) }
             isPaused = paused
             if hasLaidOut { onArtworkChange?(nil) }
         }
@@ -267,12 +274,14 @@ final class NowPlayingContentView: UIView {
         // in the playback column: it moves only with the column's slide, on
         // the same spring and frames.
         if animated, isExpanded, !usesWideLayout {
+            beginQueuePageMotion(from: previous)
             if previous == nil || panel == nil || pageMetadataHandoff != nil {
                 beginPageMetadataHandoff(from: previous)
             }
             onArtworkChange?(PlayerMotion.presentation)
         } else {
             finishPageMetadataHandoff()
+            finishQueuePageMotion()
         }
         applyPanelState(animated: animated)
         setNeedsLayout()
@@ -318,6 +327,68 @@ final class NowPlayingContentView: UIView {
 
     private var isFooterHidden: Bool {
         !usesWideLayout && shownPanel == .lyrics && lyricsControlsHidden
+    }
+
+    private enum QueuePageMotion {
+        case entering(from: QueuePanelView.RowsPresentation, reduceMotion: Bool)
+        case leaving(snapshot: UIView, artworkBottom: CGFloat)
+    }
+
+    private func beginQueuePageMotion(from previous: NowPlayingPanel?) {
+        let continuation: QueuePanelView.RowsPresentation?
+        if case let .leaving(snapshot, _) = queuePageMotion {
+            continuation = .init(offset: snapshot.frame.minY, opacity: snapshot.alpha)
+        } else {
+            continuation = nil
+        }
+        finishQueuePageMotion()
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        if shownPanel == .queue {
+            let rise = previous == nil ? min(80, bounds.height * 0.08) : min(44, bounds.height * 0.045)
+            var start = continuation ?? .init(offset: rise, opacity: 0)
+            if reduceMotion { start.offset = 0 }
+            queuePageMotion = .entering(from: start, reduceMotion: reduceMotion)
+            queuePanel.pageRowsPresentation = start
+        } else if previous == .queue, shownPanel == nil, !reduceMotion,
+                  let capture = queuePanel.snapshotUpcomingRows() {
+            // The live table can hide immediately, including any History.
+            departingQueue.frame = queuePanel.convert(capture.frame, to: self)
+            capture.view.frame = departingQueue.bounds
+            departingQueue.addSubview(capture.view)
+            queuePageMotion = .leaving(snapshot: capture.view, artworkBottom: displayedArtworkBottom)
+        }
+    }
+
+    private func updateQueuePageMotion(artwork: CGRect, progress: CGFloat?) {
+        displayedArtworkBottom = artwork.maxY
+        guard let motion = queuePageMotion else { return }
+        guard let progress, progress < 1 else {
+            finishQueuePageMotion()
+            return
+        }
+        switch motion {
+        case let .entering(from, reduceMotion):
+            let travel = pagePhase(progress, in: 0.54...1)
+            let fade = reduceMotion ? progress : pagePhase(progress, in: 0.68...0.98)
+            queuePanel.pageRowsPresentation = .init(
+                offset: playerMix(from.offset, 0, travel), opacity: playerMix(from.opacity, 1, fade)
+            )
+        case let .leaving(snapshot, artworkBottom):
+            let offset = max(artwork.maxY - artworkBottom, 0)
+            snapshot.center = CGPoint(x: departingQueue.bounds.midX, y: departingQueue.bounds.midY + offset)
+            snapshot.alpha = 1 - pagePhase(progress, in: 0.18...0.82)
+        }
+    }
+
+    private func finishQueuePageMotion() {
+        if case let .leaving(snapshot, _) = queuePageMotion { snapshot.removeFromSuperview() }
+        queuePageMotion = nil
+        queuePanel.pageRowsPresentation = nil
+    }
+
+    private func pagePhase(_ progress: CGFloat, in range: ClosedRange<CGFloat>) -> CGFloat {
+        let fraction = min(max((progress - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+        return fraction * fraction * (3 - 2 * fraction)
     }
 
     /// Reveals the selected panel. The artwork clock owns the metadata
@@ -427,16 +498,15 @@ final class NowPlayingContentView: UIView {
 
     /// One text image travels into the new row on the artwork spring. The
     /// real text takes over at rest, and actions fade in their own slots.
-    func updatePageMetadata(artwork: CGRect, progress: CGFloat?) {
+    func updatePageTransition(artwork: CGRect, progress: CGFloat?) {
+        updateQueuePageMotion(artwork: artwork, progress: progress)
         guard let handoff = pageMetadataHandoff else { return }
         guard let progress, progress < 1 else {
             finishPageMetadataHandoff()
             return
         }
         func phase(_ range: ClosedRange<CGFloat>) -> CGFloat {
-            if handoff.reduceMotion { return progress }
-            let fraction = min(max((progress - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
-            return fraction * fraction * (3 - 2 * fraction)
+            handoff.reduceMotion ? progress : pagePhase(progress, in: range)
         }
         let coverFade = phase(isCoverTitleShown ? 0.68...0.96 : 0.28...0.86)
         coverTitle.alpha = playerMix(handoff.coverAlpha, isCoverTitleShown ? 1 : 0, coverFade)
@@ -527,6 +597,7 @@ final class NowPlayingContentView: UIView {
         if wide != usesWideLayout || !hasLaidOut {
             usesWideLayout = wide
             finishPageMetadataHandoff()
+            finishQueuePageMotion()
             if state.usesWideLayout != wide { state.usesWideLayout = wide }
             lyricsControlsHidden = false
             columns = resizedColumns

@@ -549,12 +549,12 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   Favorite and More stay in their own slots and fade between rows. Repeated
   switches start with the displayed text's position. Direct compact Lyrics
   and Queue switches and Reduce Motion use in-place fades.
-  Compact lyrics, queue rows and section headers float up 24pt after a 140ms
-  delay, with a 380ms zero-bounce spring and fade. Outgoing lyrics fade
-  downward over 180ms (`PlayerContentReveal`, `PlayerRevealTiming`). The
-  reveal transforms rows and headers only, leaving the table, the current
-  song's cover slot and the viewport stationary. The content viewport clips
-  these effects above the fixed playback controls.
+  Compact lyrics float up 24pt after a 140ms delay, with a 380ms zero-bounce
+  spring and fade. Outgoing lyrics fade downward over 180ms
+  (`PlayerContentReveal`, `PlayerRevealTiming`). Compact queue rows and section
+  headers rise together as the cover approaches its slot, using the artwork
+  clock. The table, current-song cover slot and playback controls stay put.
+  The content viewport clips the moving rows and headers above the controls.
   Page buttons (`NowPlayingPanelButton`) animate their selection appearance
   while staying bottom-aligned. In the compact footer the outer glyphs (Lyrics,
   Queue) line up with the controls' edges and the middle buttons share the
@@ -582,9 +582,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   progress bar width and extending directly to its top edge: history, a
   current-track metadata row with the cover's slot, then the upcoming
   section with pinned mode/title controls. Rows start hidden in the compact
-  layout and follow queue activation. A pinned header fades as one group
-  with its background, while only its content moves. The entire table is
-  hidden when Queue is deselected, even if history is still scrolling.
+  layout and follow queue activation. A pinned header moves and fades with
+  its background. The entire live table hides when Queue is deselected, even
+  if history is still scrolling. Returning to the cover from a settled queue
+  briefly draws a clipped snapshot of the upcoming rows below the current
+  song. It falls and fades as the cover expands.
   Cover/lyrics metadata stays mounted. It gives up visibility, touches and
   accessibility while the queue owns that row, so scrolling also starts on
   its buttons. The same artwork follows the slot on every frame during
