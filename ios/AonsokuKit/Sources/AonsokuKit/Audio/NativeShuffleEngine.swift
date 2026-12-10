@@ -30,12 +30,26 @@ class NativeShuffleEngine {
         return fresh + recent
     }
 
+    /// A random start, avoiding recent starts. With `isEligible`, only
+    /// eligible indices are picked, unless none or all of them are.
     func pickRandomStartIndex(
         count: Int,
         startHistory: [String],
-        getId: (Int) -> String
+        getId: (Int) -> String,
+        isEligible: ((Int) -> Bool)? = nil
     ) -> Int {
         guard count > 0 else { return 0 }
+
+        if let isEligible {
+            let eligible = (0..<count).filter(isEligible)
+            if !eligible.isEmpty, eligible.count < count {
+                return eligible[pickRandomStartIndex(
+                    count: eligible.count,
+                    startHistory: startHistory,
+                    getId: { getId(eligible[$0]) }
+                )]
+            }
+        }
 
         let historySet = Set(startHistory)
         let maxAttempts = min(count, startHistory.count + 10)

@@ -2,8 +2,8 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// Haptics, ReplayGain and the play history size, like the web player and
-/// audio settings.
+/// Haptics, ReplayGain, shuffle and the play history size, like the web
+/// player and audio settings.
 struct PlaybackSettingsView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
@@ -64,6 +64,15 @@ struct PlaybackSettingsView: View {
                         Text(t("settings.audio.replayGain.group"))
                     } footer: {
                         Text(t(replayGain.enabled ? "settings.audio.replayGain.defaultGain.info" : "settings.audio.replayGain.description"))
+                    }
+
+                    Section {
+                        Toggle(
+                            t("settings.audio.shuffle.skipInPlaylists.label"),
+                            isOn: settings.binding(\.playback.shuffleSkipInPlaylists)
+                        )
+                    } header: {
+                        Text(t("settings.audio.shuffle.group"))
                     }
 
                     Section {

@@ -99,9 +99,41 @@ struct MacSongMenu {
                     router.present(.songInfo(song))
                 })
                 sections.append(library)
+                sections.append([skipInShuffleItem(song)])
                 sections.append([downloadItem(song)])
             }
             return sections
+        }
+    }
+
+    /// Checked when the song is marked; a song of a marked album shows it
+    /// checked and disabled.
+    private func skipInShuffleItem(_ song: Song) -> NSMenuItem {
+        let exclusions = context.shuffleExclusions
+        let songMarked = exclusions.isMarked(.song, id: song.id)
+        let albumMarked = song.albumId.map { exclusions.isMarked(.album, id: $0) } ?? false
+        let item = MacMenuItem(
+            t("options.skipInShuffle"), symbol: "forward.end", state: songMarked || albumMarked ? .on : .off
+        ) {
+            exclusions.set(.song, ids: [song.id], enabled: !songMarked)
+        }
+        if albumMarked {
+            // Without an action the item stays disabled in menus that
+            // enable their items automatically.
+            item.action = nil
+            item.isEnabled = false
+        }
+        return item
+    }
+
+    /// One check item for several songs: checked when every one is marked;
+    /// choosing it then unmarks them all, otherwise marks them all.
+    func skipInShuffleItem(_ songs: [Song]) -> NSMenuItem {
+        let exclusions = context.shuffleExclusions
+        let ids = songs.map(\.id)
+        let allMarked = peek { ids.allSatisfy { exclusions.isMarked(.song, id: $0) } }
+        return MacMenuItem(t("options.skipInShuffle"), symbol: "forward.end", state: allMarked ? .on : .off) {
+            exclusions.set(.song, ids: ids, enabled: !allMarked)
         }
     }
 

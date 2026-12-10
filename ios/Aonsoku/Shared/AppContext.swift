@@ -23,6 +23,7 @@ struct AppContext {
     var home: HomeStore { app.home }
     var pinned: PinnedHomeStore { app.pinned }
     var trackCovers: AlbumTrackCoverStore { app.trackCovers }
+    var shuffleExclusions: ShuffleExclusionStore { app.shuffleExclusions }
     var favorites: FavoritesStore { app.favorites }
     var playlists: PlaylistsStore { app.playlists }
     var radios: RadioStore { app.radios }
