@@ -900,6 +900,16 @@ class LibraryClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun reorderPlaylist(payload: PlaylistReorder): Unit {
+        client.callUnary(
+            tag = "Library.reorderPlaylist",
+            payload = payload,
+            payloadSerializer = PlaylistReorder.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = LibraryReorderPlaylistErrorException.Serializer,
+        )
+    }
+
     suspend fun search(payload: LibrarySearch): LibrarySearchResult =
         client.callUnary(
             tag = "Library.search",

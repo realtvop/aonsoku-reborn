@@ -376,6 +376,18 @@ function makeSubsonicService(routing: SessionRouting) {
           ),
           (response) => playlistDetail(object(response.playlist), items),
         ),
+      replacePlaylistSongs: (id: string, songIds: readonly string[]) =>
+        Effect.map(
+          send(
+            "createPlaylist",
+            [
+              ["playlistId", id],
+              ...songIds.map((songId) => ["songId", songId] as const),
+            ],
+            false,
+          ),
+          (response) => playlistDetail(object(response.playlist), items),
+        ),
       updatePlaylist: (
         id: string,
         changes: {

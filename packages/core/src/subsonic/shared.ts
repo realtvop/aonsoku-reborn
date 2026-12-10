@@ -153,6 +153,7 @@ const emptyResponseEndpoints = new Set([
   "star",
   "unstar",
   "setRating",
+  "createPlaylist",
   "updatePlaylist",
   "deletePlaylist",
   "createInternetRadioStation",
