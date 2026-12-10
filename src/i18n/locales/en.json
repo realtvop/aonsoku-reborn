@@ -757,7 +757,9 @@
         "continueConfirmTitle": "Continue playback here?",
         "continueConfirmDesc": "This will replace the active local playback on this device.",
         "currentLocal": "Current on this device",
-        "willContinue": "Will continue from {{name}}"
+        "willContinue": "Will continue from {{name}}",
+        "online": "Online",
+        "offline": "Offline"
       },
       "handoff": {
         "prepare": "Preparing track...",

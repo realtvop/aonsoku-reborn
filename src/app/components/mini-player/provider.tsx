@@ -6,8 +6,11 @@ import {
 import { useCurrentLyricLine } from "@/app/hooks/use-current-lyric-line";
 import { usePlaybackControls } from "@/app/hooks/use-playback-controls";
 import { useSystemVolume } from "@/app/hooks/use-system-volume";
+import { seekPlaybackTarget } from "@/player/playback/backend-registry";
+import { getNativeQueueController } from "@/player/queue-controller";
 import {
   usePlayerActions,
+  usePlayerBufferedProgress,
   usePlayerProgress,
   usePlayerStore,
   useSongColor,
@@ -45,6 +48,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
   const currentSong = usePlayerStore((s) => s.songlist.currentSong);
   const playerState = usePlayerStore((s) => s.playerState);
   const progress = usePlayerProgress();
+  const bufferedProgress = usePlayerBufferedProgress();
   const remoteProjection = useRemotePlaybackProjection();
   const smoothRemoteProgress = useSmoothRemoteProgress({
     active: remoteProjection.active,
@@ -98,6 +102,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
             }
           : null,
         progress: displayProgress,
+        bufferedProgress: remoteProjection.active ? 0 : bufferedProgress,
         duration: displayDuration,
         volume: displayVolume,
         mediaType: playerState.mediaType as "song" | "radio",
@@ -110,7 +115,19 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
         playPrevSong,
         toggleShuffle: () => toggleShuffle(),
         toggleLoop: () => toggleLoop(),
-        seek: (time) => setProgress(time, true),
+        seek: (time) => {
+          setProgress(time, true);
+          // The store only records a Web seek; the element has to move too.
+          if (
+            !remoteProjection.active &&
+            !getNativeQueueController() &&
+            playerState.audioPlayerRef
+          ) {
+            Promise.resolve(
+              seekPlaybackTarget(playerState.audioPlayerRef, time),
+            ).catch(() => {});
+          }
+        },
         setVolume: (v) => setVolume(v),
         starCurrentSong,
       },
@@ -124,6 +141,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
       isShuffleActive,
       loopState,
       cannotSkipNext,
+      bufferedProgress,
       canUsePreviousControl,
       displaySong,
       displayProgress,
