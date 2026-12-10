@@ -164,10 +164,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
   editors, an `AppEditorStack`, have Cancel and Save below their forms, on the
   theme's bar color rather than the sheet's material.
-  The playlist order editor is both: an `AppEditorStack` with
-  `appResizableSheet`, whose rows reorder by dragging. The Mac does not open it:
-  the playlist page moves its songs by dragging instead, and no menu offers
-  Edit order.
+  The Mac's Edit playlist form never lists the songs to put in order: the
+  playlist page moves them by dragging instead (`Layout.movesPlaylistSongsInPlace`
+  is always true), so `GlobalSheet.editPlaylist` comes with `editsOrder` false.
   The library's songs, a genre's, an artist's and the favorite ones are a `Table`
   (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
   song's menu on hover, the download mark, duration, artist, album, genre, favorite and

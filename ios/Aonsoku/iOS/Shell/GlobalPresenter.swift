@@ -264,7 +264,7 @@ private extension GlobalSheet {
     /// The sheets that open half high (`appResizableSheet()`).
     var isResizable: Bool {
         switch self {
-        case .songInfo, .addToPlaylist, .reorderPlaylist, .devices, .lyricsSettings: true
+        case .songInfo, .addToPlaylist, .devices, .lyricsSettings: true
         case .createPlaylist, .editPlaylist, .radioEditor: false
         }
     }

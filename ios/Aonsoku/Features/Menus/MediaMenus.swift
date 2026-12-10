@@ -434,9 +434,9 @@ struct AlbumMenuItems: View {
     }
 }
 
-/// The actions for a playlist. Editing, reordering (with two songs or more)
-/// and deleting are offered only for the user's own playlists. Where the
-/// playlist's page moves its songs by dragging, there is no Edit order.
+/// The actions for a playlist. Editing and deleting are offered only for the
+/// user's own playlists. Where the playlist's page does not move its songs by
+/// dragging, the Edit playlist form also puts them in order.
 struct PlaylistMenuItems: View {
     let playlist: Playlist
     var isDetailPage = false
@@ -485,16 +485,11 @@ struct PlaylistMenuItems: View {
                 if playlist.isEditable(by: session.account?.username) {
                     Section {
                         Button {
-                            router.present(.editPlaylist(playlist))
+                            router.present(.editPlaylist(
+                                playlist, editsOrder: !Layout.movesPlaylistSongsInPlace(sizeClass)
+                            ))
                         } label: {
                             Label(t("options.playlist.edit"), systemImage: "pencil")
-                        }
-                        if playlist.songCount >= 2, !Layout.movesPlaylistSongsInPlace(sizeClass) {
-                            Button {
-                                router.present(.reorderPlaylist(playlist))
-                            } label: {
-                                Label(t("options.playlist.reorder"), systemImage: "arrow.up.arrow.down")
-                            }
                         }
                         Button(role: .destructive) {
                             router.playlistPendingDeletion = playlist

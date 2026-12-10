@@ -656,11 +656,13 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
   On a Mac and a wide iPad, the songs of an owned playlist move by dragging
   them on its page (a long press lifts a row on iPad), and each drop is saved
   (`PlaylistsStore.saveDraggedOrder`, one save at a time, the latest order
-  last). On iPhone and a narrow iPad, an owned playlist with two songs or
-  more has Edit order in its menus instead: a sheet that reads the playlist
-  from the server, moves songs by dragging and saves the order in one request
-  (`PlaylistsStore.reorder`). If the server's songs changed meanwhile, nothing
-  is written and `playlist.form.changed` shows.
+  last). On iPhone and a narrow iPad, the Edit playlist form of an owned
+  playlist with two songs or more lists them instead, read from the server
+  when it opens, below the name, description and visibility, and they move by
+  their handles. Its one Save sends the fields and then, when it changed, the
+  order in one request (`PlaylistsStore.reorder`). If the server's songs
+  changed meanwhile, nothing is written, `playlist.form.changed` shows and
+  the songs are read again.
 - **Detail screens**: album, artist, playlist and song info. On iOS and native
   macOS, the album footer shows only other albums by the primary artist. The
   localized “More from {{name}}” title and its adjacent chevron are the only

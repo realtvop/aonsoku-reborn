@@ -3,10 +3,10 @@ import UIKit
 
 extension UIMenu {
     /// A sidebar playlist's context menu: play, shuffle and queue it, and
-    /// edit, reorder or delete it when the user may. `pinsAndDownloads` adds the row
-    /// `PlaylistMenuItems` starts with: pin to Home and download. Edit order
-    /// is left out when `movesSongsInPlace`: the playlist's page moves its
-    /// songs by dragging, as at regular width.
+    /// edit or delete it when the user may. `pinsAndDownloads` adds the row
+    /// `PlaylistMenuItems` starts with: pin to Home and download. Unless
+    /// `movesSongsInPlace` (the playlist's page moves its songs by dragging,
+    /// as at regular width), the edit form also puts the songs in order.
     static func sidebarPlaylist(
         _ playlist: Playlist,
         context: AppContext,
@@ -40,18 +40,12 @@ extension UIMenu {
         }
         if playlist.isEditable(by: app.session.account?.username) {
             let edit = UIAction(title: t("options.playlist.edit"), image: UIImage(systemName: "pencil")) { _ in
-                router.present(.editPlaylist(playlist))
+                router.present(.editPlaylist(playlist, editsOrder: !movesSongsInPlace))
             }
             let delete = UIAction(
                 title: t("options.playlist.delete"), image: UIImage(systemName: "trash"), attributes: .destructive
             ) { _ in router.playlistPendingDeletion = playlist }
-            var editing = [edit]
-            if playlist.songCount >= 2, !movesSongsInPlace {
-                editing.append(UIAction(
-                    title: t("options.playlist.reorder"), image: UIImage(systemName: "arrow.up.arrow.down")
-                ) { _ in router.present(.reorderPlaylist(playlist)) })
-            }
-            sections.append(UIMenu(options: .displayInline, children: editing + [delete]))
+            sections.append(UIMenu(options: .displayInline, children: [edit, delete]))
         }
         return UIMenu(children: sections)
     }

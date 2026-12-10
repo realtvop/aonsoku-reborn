@@ -1420,6 +1420,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     ) -> UISwipeActionsConfiguration? {
         guard let playlist = playlist(for: tab),
               playlist.isEditable(by: app.session.account?.username) else { return nil }
+        let editsOrder = isCompact(in: tabBarController)
         let delete = UIContextualAction(style: .destructive, title: t("options.playlist.delete")) {
             [weak self] _, _, complete in
             self?.router.playlistPendingDeletion = playlist
@@ -1428,7 +1429,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         delete.image = UIImage(systemName: "trash")
         let edit = UIContextualAction(style: .normal, title: t("options.playlist.edit")) {
             [weak self] _, _, complete in
-            self?.router.present(.editPlaylist(playlist))
+            self?.router.present(.editPlaylist(playlist, editsOrder: editsOrder))
             complete(true)
         }
         edit.image = UIImage(systemName: "pencil")

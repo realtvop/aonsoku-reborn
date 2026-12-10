@@ -293,13 +293,17 @@ extension View {
         #endif
     }
 
-    /// Shows a list's reordering handles at all times. A Mac list reorders by
-    /// dragging its rows.
-    func appAlwaysEditing() -> some View {
+    /// Shows a list's reordering handles at all times, when `isActive`. A Mac
+    /// list reorders by dragging its rows.
+    func appAlwaysEditing(_ isActive: Bool = true) -> some View {
         #if os(macOS)
         self
         #else
-        environment(\.editMode, .constant(.active))
+        transformEnvironment(\.editMode) { editMode in
+            if isActive {
+                editMode = .constant(.active)
+            }
+        }
         #endif
     }
 }

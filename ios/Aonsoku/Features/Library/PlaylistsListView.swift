@@ -97,7 +97,9 @@ struct PlaylistsListView: View {
                                 }
                                 .tint(.red)
                                 Button {
-                                    router.present(.editPlaylist(playlist))
+                                    router.present(.editPlaylist(
+                                        playlist, editsOrder: !Layout.movesPlaylistSongsInPlace(sizeClass)
+                                    ))
                                 } label: {
                                     Label(t("options.playlist.edit"), systemImage: "pencil")
                                 }
