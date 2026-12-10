@@ -566,8 +566,9 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   section where the sidebar lists it, otherwise it uncovers or pushes
   `.companion` on the current stack, then pushes the page asked for (nothing
   for `.discover`). Without a server the root is the connect form, so the
-  account row opens `.discover`. Files keeps its folder only while its page
-  is open.
+  account row opens `.discover`. Files keeps its folder (path, filter,
+  scope) in `CompanionToolPage`'s `@State`, so it stays while its page is
+  open, and titles the page after it, inline.
 - Search uses each platform's own field (`appFilterField(onSubmit:)`): the
   navigation drawer on iPhone, the full-width bar on a regular-width iPad,
   the toolbar search field on the Mac. On iPad, Discovery's heading keeps
@@ -627,7 +628,9 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   - a run: its tracks, under the workflow's name;
   - Files: the folder's audio files, under the folder's name.
 
-  Runs and Files keep `CompanionPreviewButton`. There is no preview bar,
+  Runs keeps `CompanionPreviewButton`; a Files row plays from its icon
+  (`CompanionFileIcon`, a play button under the pointer on the Mac) or from
+  a tap. There is no preview bar,
   and leaving the page keeps the music playing.
 - `CompanionItemView` (`AppRoute.companionItem`) is laid out as an album
   page:
@@ -653,9 +656,41 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
     with a duplicate policy;
   - cancel, retry and delete.
 
-  Files: breadcrumbs, a name filter, previews, tags with lyrics and the
-  `.lrc` sidecar, move or rename, move to trash, and a Navidrome scan.
-  Writes are hidden when the folder is read-only.
+  Files (`CompanionFilesView`, rows in `CompanionFileRow`) browses the
+  music folder in place, without a route per folder:
+  - a pinned path bar (`CompanionPathBar`) from the music folder down,
+    which a progress capsule replaces while a move or trash runs; ⌘↑ and
+    Show in Enclosing Folder (with the row scrolled to and highlighted)
+    go up;
+  - listings come from `CompanionStore.folder(_:)`/`loadFolder(_:)`, cached
+    per folder and query, so going back shows a folder at once; moves and
+    trashes drop their entries from every cached listing before the reload;
+  - rows: a kind icon (folder, audio with its cover, image, lyrics,
+    playlist, text, archive, video), the name, and size, date or the
+    audio's artist and codec. Tags come from `fileSummary`, at most three
+    at a time, cached per modification date. A regular width (620 pt and
+    up) shows columns (date, size, length) under a header that sorts;
+  - sort by name, date or size (`@AppStorage`), folders first; the field
+    filters the folder as you type, or searches below it (scope picker,
+    debounced); the server caps a listing at 500 and the footer says so;
+  - actions: Open/Play, Get Info or Edit Tags, Rename, Move… (a folder
+    picker, `CompanionMoveSheet`, that can name a new folder the move
+    creates), New Folder with Selection, Move to Trash with a
+    confirmation, a Navidrome scan. Several entries move or trash one
+    request at a time with progress; conflicts read "already exists".
+    Writes are hidden when the folder is read-only;
+  - iOS: a tap opens or plays, swipes trash, move and show info, a "…"
+    menu and a context menu on each row, and a Select mode with a bottom
+    bar for several entries. Mac: `AppList(selection:)` selects with
+    Shift/Command, double-click or Return opens, Delete trashes, and the
+    "…" button shows under the pointer beside the right-click menu;
+  - `CompanionFileInfoSheet`: the cover, name, format and Play, the tags
+    (`CompanionTagEditor` with a header and details, read-only when the
+    folder is), lyrics and the `.lrc` sidecar, and the file's size, date,
+    length, codec, bitrate, sample rate, bit depth, channels and path.
+  The server has no endpoint to make an empty folder, upload into the
+  library, page a listing past its limit, or preview non-audio files, so
+  Files offers none of these.
 - Settings (`CompanionSettingsView`, no title of its own): without a
   server only the connection form; with one, a list of pages pushed with
   `AppFormLink` (through the router on the Mac, like `AppNavigationLink`):
