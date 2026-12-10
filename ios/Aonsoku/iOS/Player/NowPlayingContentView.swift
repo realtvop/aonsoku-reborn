@@ -521,7 +521,7 @@ final class NowPlayingContentView: UIView {
         panels.accessibilityElementsHidden = panel == nil
         headerArtworkButton.isHidden = !(compact && panel == .lyrics)
 
-        if compactTransition == nil {
+        if compactTransition == nil, rotationTransition?.didSwitchLayout != true {
             let rise = compact ? PlayerRevealTiming.panelRise : 0
             let slide = compact ? 0 : PlayerRevealTiming.wideSlide
             PlayerContentReveal.apply(
@@ -531,6 +531,14 @@ final class NowPlayingContentView: UIView {
                 to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide,
                 animated: animated && panel == .queue
             )
+        } else if compactTransition == nil {
+            lyricsPanel.transform = .identity
+            lyricsPanel.alpha = panel == .lyrics ? 1 : 0
+            lyricsPanel.isUserInteractionEnabled = panel == .lyrics
+            lyricsPanel.accessibilityElementsHidden = panel != .lyrics
+            queuePanel.transform = .identity
+            // `rotationTransition` owns `queuePanel.alpha` when switching Wide <-> Compact on Queue.
+            if panel != .queue { queuePanel.alpha = 0 }
         } else {
             lyricsPanel.isUserInteractionEnabled = panel == .lyrics
             lyricsPanel.accessibilityElementsHidden = panel != .lyrics
@@ -565,13 +573,7 @@ final class NowPlayingContentView: UIView {
         )
         var snapshot: UIView?
         if isExpanded, panel == .queue, likelyWide != oldWide {
-            let captured = queuePanel.snapshotForRotation { [weak self] in
-                self?.queueTitle.setPagePresentation(offset: 0, opacity: 0)
-            }
-            if !oldWide {
-                queueTitle.setPagePresentation(offset: 0, opacity: isQueueTitleShown ? 1 : 0)
-            }
-            if let captured {
+            if let captured = queuePanel.snapshotForRotation() {
                 rotationDepartingQueue.frame = panels.convert(queuePanel.frame, to: self)
                 captured.frame = rotationDepartingQueue.bounds
                 rotationDepartingQueue.addSubview(captured)
@@ -596,16 +598,19 @@ final class NowPlayingContentView: UIView {
             UIView.animateKeyframes(
                 withDuration: coordinator.transitionDuration, delay: 0, options: [.calculationModeLinear]
             ) {
-                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.35) {
+                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.22) {
                     rotation.outgoingTitle?.alpha = 0
                     self.rotationDepartingQueue.alpha = 0
                 }
                 if switchesQueue {
-                    UIView.addKeyframe(withRelativeStartTime: 0.42, relativeDuration: 0.50) {
+                    UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.24) {
+                        self.queuePanel.alpha = 0
+                    }
+                    UIView.addKeyframe(withRelativeStartTime: 0.24, relativeDuration: 0.28) {
                         self.queuePanel.alpha = 1
                     }
                 }
-                UIView.addKeyframe(withRelativeStartTime: 0.52, relativeDuration: 0.43) {
+                UIView.addKeyframe(withRelativeStartTime: 0.32, relativeDuration: 0.33) {
                     rotation.incomingTitle?.alpha = 1
                 }
             }
@@ -838,13 +843,19 @@ final class NowPlayingContentView: UIView {
             transport.showsModeButtons = wide
             if switchedWide, rotationTransition != nil, shownPanel != nil {
                 rotationTransition?.didSwitchLayout = true
-                let compactTitle = shownPanel == .lyrics ? headerTitle : queueTitle
-                let outgoing = wide ? compactTitle : coverTitle
-                let incoming = wide ? coverTitle : compactTitle
+                // In Compact -> Wide Queue, `queueTitle` is captured inside
+                // `rotationDepartingQueue` so it fades out cleanly instead of
+                // vanishing when `rebuild()` drops `QueueCurrentCell`.
+                let outgoing: NowPlayingTitleRow? = if wide {
+                    shownPanel == .lyrics ? headerTitle : nil
+                } else {
+                    coverTitle
+                }
+                let incoming: NowPlayingTitleRow = wide ? coverTitle : (shownPanel == .lyrics ? headerTitle : queueTitle)
                 rotationTransition?.outgoingTitle = outgoing
                 rotationTransition?.incomingTitle = incoming
                 UIView.performWithoutAnimation {
-                    outgoing.setPagePresentation(offset: 0, opacity: 1)
+                    outgoing?.setPagePresentation(offset: 0, opacity: 1)
                     incoming.setPagePresentation(offset: 0, opacity: 0)
                     if shownPanel == .queue { queuePanel.alpha = 0 }
                 }
@@ -858,14 +869,33 @@ final class NowPlayingContentView: UIView {
         }
         if !canHideLyricsFooter { lyricsControlsHidden = false }
         hasLaidOut = true
-        column.transform = .identity
-        column.frame = bounds
-        if wide {
-            layoutWide(in: content)
+        let snapBoundsForRotation = rotationTransition != nil
+        if snapBoundsForRotation {
+            UIView.performWithoutAnimation {
+                column.transform = .identity
+                column.frame = bounds
+            }
         } else {
-            layoutCompact(in: content)
+            column.transform = .identity
+            column.frame = bounds
         }
-        if switchedWide, !wide, shownPanel == .queue {
+        if wide {
+            layoutWide(in: content, snapBounds: snapBoundsForRotation)
+        } else {
+            layoutCompact(in: content, snapBounds: snapBoundsForRotation)
+        }
+        if snapBoundsForRotation {
+            UIView.performWithoutAnimation {
+                self.controls.layoutIfNeeded()
+                self.coverTitle.layoutIfNeeded()
+                self.headerTitle.layoutIfNeeded()
+                self.panels.layoutIfNeeded()
+                self.bottomBar.layoutIfNeeded()
+                if switchedWide, !wide, self.shownPanel == .queue {
+                    self.queuePanel.prepareForPresentation()
+                }
+            }
+        } else if switchedWide, !wide, shownPanel == .queue {
             queuePanel.layoutIfNeeded()
             queuePanel.prepareForPresentation()
         }
@@ -886,44 +916,60 @@ final class NowPlayingContentView: UIView {
             + volume.sizeThatFits(CGSize(width: width, height: 0)).height
     }
 
-    private func layoutControls(in frame: CGRect) {
-        controls.frame = frame
-        let width = frame.width
-        let scrubberHeight = scrubber.sizeThatFits(CGSize(width: width, height: 0)).height
-        let transportHeight = transport.sizeThatFits(CGSize(width: width, height: 0)).height
-        let volumeHeight = volume.sizeThatFits(CGSize(width: width, height: 0)).height
-        scrubber.frame = CGRect(x: 0, y: 0, width: width, height: scrubberHeight)
-        transport.frame = CGRect(
-            x: 0, y: scrubberHeight + NowPlayingMetrics.transportPadding, width: width, height: transportHeight
-        )
-        volume.frame = CGRect(
-            x: 0, y: transport.frame.maxY + NowPlayingMetrics.transportPadding, width: width, height: volumeHeight
-        )
+    private func layoutControls(in frame: CGRect, snapBounds: Bool) {
+        let layoutInternal = {
+            self.controls.bounds = CGRect(origin: .zero, size: frame.size)
+            let width = frame.width
+            let scrubberHeight = self.scrubber.sizeThatFits(CGSize(width: width, height: 0)).height
+            let transportHeight = self.transport.sizeThatFits(CGSize(width: width, height: 0)).height
+            let volumeHeight = self.volume.sizeThatFits(CGSize(width: width, height: 0)).height
+            self.scrubber.frame = CGRect(x: 0, y: 0, width: width, height: scrubberHeight)
+            self.transport.frame = CGRect(
+                x: 0, y: scrubberHeight + NowPlayingMetrics.transportPadding, width: width, height: transportHeight
+            )
+            self.volume.frame = CGRect(
+                x: 0, y: self.transport.frame.maxY + NowPlayingMetrics.transportPadding,
+                width: width, height: volumeHeight
+            )
+        }
+        if snapBounds {
+            UIView.performWithoutAnimation(layoutInternal)
+            controls.center = CGPoint(x: frame.midX, y: frame.midY)
+        } else {
+            layoutInternal()
+            controls.center = CGPoint(x: frame.midX, y: frame.midY)
+        }
     }
 
-    /// Bounds and center only, so the view's reveal keeps its transform.
-    private func place(_ view: UIView, _ frame: CGRect) {
-        view.bounds = CGRect(origin: .zero, size: frame.size)
+    private func place(_ view: UIView, _ frame: CGRect, snapBounds: Bool = false) {
+        if snapBounds {
+            UIView.performWithoutAnimation {
+                view.bounds = CGRect(origin: .zero, size: frame.size)
+            }
+        } else {
+            view.bounds = CGRect(origin: .zero, size: frame.size)
+        }
         view.center = CGPoint(x: frame.midX, y: frame.midY)
     }
 
-    private func layoutStatus(in column: CGRect, top: CGFloat) -> CGFloat {
+    private func layoutStatus(in column: CGRect, top: CGFloat, snapBounds: Bool) -> CGFloat {
         let height = statusRow.preferredHeight
-        place(statusRow, CGRect(x: column.minX, y: top + 4, width: column.width, height: height))
+        place(statusRow, CGRect(x: column.minX, y: top + 4, width: column.width, height: height), snapBounds: snapBounds)
         return statusRow.isShown ? top + 4 + height : top
     }
 
-    private func layoutCompact(in content: CGRect) {
+    private func layoutCompact(in content: CGRect, snapBounds: Bool) {
         let width = min(content.width, NowPlayingMetrics.compactMaxWidth)
         let area = CGRect(x: content.midX - width / 2, y: content.minY, width: width, height: content.height)
         let inset = NowPlayingMetrics.playbackInset
         layoutGrabber(CGRect(x: area.minX, y: area.minY, width: area.width, height: NowPlayingMetrics.grabberHeight))
-        let top = layoutStatus(in: area, top: area.minY + NowPlayingMetrics.grabberHeight)
+        let top = layoutStatus(in: area, top: area.minY + NowPlayingMetrics.grabberHeight, snapBounds: snapBounds)
 
         // The footer: page buttons at the bottom, the controls above them and
         // the cover page's title above those.
         let barHeight: CGFloat = 18 + 44 + 10
-        bottomBar.frame = CGRect(x: area.minX, y: area.maxY - barHeight, width: area.width, height: barHeight)
+        let barFrame = CGRect(x: area.minX, y: area.maxY - barHeight, width: area.width, height: barHeight)
+        place(bottomBar, barFrame, snapBounds: snapBounds)
         // The outer glyphs line up with the controls' edges; the middle
         // buttons share the space between them.
         let buttons = [lyricsButton, routeButton, devicesButton, queueButton] as [UIView]
@@ -931,19 +977,19 @@ final class NowPlayingContentView: UIView {
         let last = Self.footerButtonX(glyphTrailing: area.width - inset, glyph: queueButton.glyphWidth)
         let step = max(last - first, 0) / CGFloat(buttons.count - 1)
         for (index, button) in buttons.enumerated() {
-            button.frame = CGRect(x: first + CGFloat(index) * step, y: 18, width: 44, height: 44)
+            place(button, CGRect(x: first + CGFloat(index) * step, y: 18, width: 44, height: 44), snapBounds: snapBounds)
         }
         let controlsWidth = max(area.width - inset * 2, 0)
         let controlsHeight = controlsHeight(width: controlsWidth)
         let controlsFrame = CGRect(
-            x: area.minX + inset, y: bottomBar.frame.minY - controlsHeight, width: controlsWidth, height: controlsHeight
+            x: area.minX + inset, y: barFrame.minY - controlsHeight, width: controlsWidth, height: controlsHeight
         )
-        layoutControls(in: controlsFrame)
+        layoutControls(in: controlsFrame, snapBounds: snapBounds)
         let titleHeight = coverTitle.preferredHeight
         let titleFrame = CGRect(
             x: area.minX + inset, y: controlsFrame.minY - 8 - 6 - titleHeight, width: controlsWidth, height: titleHeight
         )
-        place(coverTitle, titleFrame)
+        place(coverTitle, titleFrame, snapBounds: snapBounds)
 
         let footerTop: CGFloat = if isFooterHidden {
             area.maxY
@@ -960,15 +1006,19 @@ final class NowPlayingContentView: UIView {
         coverRect = layout.cover
         coverSwipeArea.frame = coverRect.union(titleFrame)
         headerArtworkButton.frame = layout.headerArtwork
-        place(headerTitle, layout.headerMetadata)
-        panels.frame = contentArea
+        place(headerTitle, layout.headerMetadata, snapBounds: snapBounds)
+        place(panels, contentArea, snapBounds: snapBounds)
         let panelBounds = CGRect(origin: .zero, size: contentArea.size)
-        place(lyricsPanel, panelBounds.inset(by: UIEdgeInsets(top: metadataHeight + 16, left: 0, bottom: 0, right: 0)))
-        place(queuePanel, panelBounds.insetBy(dx: inset, dy: 0))
+        place(
+            lyricsPanel,
+            panelBounds.inset(by: UIEdgeInsets(top: metadataHeight + 16, left: 0, bottom: 0, right: 0)),
+            snapBounds: snapBounds
+        )
+        place(queuePanel, panelBounds.insetBy(dx: inset, dy: 0), snapBounds: snapBounds)
         queuePanel.currentHeaderHeight = max(NowPlayingMetrics.headerArtworkSide, metadataHeight)
     }
 
-    private func layoutWide(in content: CGRect) {
+    private func layoutWide(in content: CGRect, snapBounds: Bool) {
         let grabberHeight = NowPlayingMetrics.grabberHeight
         let footerHeight = NowPlayingMetrics.wideFooterHeight
         layoutGrabber(CGRect(x: content.minX, y: content.minY, width: content.width, height: grabberHeight))
@@ -977,18 +1027,18 @@ final class NowPlayingContentView: UIView {
             width: columns.playbackWidth, height: max(content.height - grabberHeight - footerHeight, 0)
         )
         let inset = NowPlayingMetrics.playbackInset
-        let top = layoutStatus(in: playback, top: playback.minY)
+        let top = layoutStatus(in: playback, top: playback.minY, snapBounds: snapBounds)
         let innerWidth = max(playback.width - inset * 2, 0)
         let controlsHeight = controlsHeight(width: innerWidth)
         let controlsFrame = CGRect(
             x: playback.minX + inset, y: playback.maxY - controlsHeight, width: innerWidth, height: controlsHeight
         )
-        layoutControls(in: controlsFrame)
+        layoutControls(in: controlsFrame, snapBounds: snapBounds)
         let titleHeight = coverTitle.preferredHeight
         let titleFrame = CGRect(
             x: playback.minX + inset, y: controlsFrame.minY - 8 - 6 - titleHeight, width: innerWidth, height: titleHeight
         )
-        place(coverTitle, titleFrame)
+        place(coverTitle, titleFrame, snapBounds: snapBounds)
         let coverArea = CGRect(
             x: playback.minX + inset, y: top + 12, width: innerWidth, height: max(titleFrame.minY - top - 24, 0)
         )
@@ -999,27 +1049,28 @@ final class NowPlayingContentView: UIView {
             x: content.minX + columns.panelCenterX - columns.panelWidth / 2, y: playback.minY,
             width: columns.panelWidth, height: playback.height
         )
-        panels.frame = panelFrame
+        place(panels, panelFrame, snapBounds: snapBounds)
         let panelBounds = CGRect(origin: .zero, size: panelFrame.size)
-        place(lyricsPanel, panelBounds)
-        place(queuePanel, panelBounds.insetBy(dx: NowPlayingMetrics.widePanelInset, dy: 0))
+        place(lyricsPanel, panelBounds, snapBounds: snapBounds)
+        place(queuePanel, panelBounds.insetBy(dx: NowPlayingMetrics.widePanelInset, dy: 0), snapBounds: snapBounds)
 
         // Both groups sit the same distance in from the window's sides: the
         // first glyph on the left lines up with the split playback column's
         // title and controls, the last glyph on the right mirrors it.
-        bottomBar.frame = CGRect(
+        let barFrame = CGRect(
             x: content.minX, y: content.maxY - footerHeight, width: content.width, height: footerHeight
         )
+        place(bottomBar, barFrame, snapBounds: snapBounds)
         let edge = columns.outerMargin + inset
         let y = (footerHeight - 44) / 2
         let leading = Self.footerButtonX(glyphLeading: edge, glyph: Self.routeGlyphWidth)
         let trailing = Self.footerButtonX(glyphTrailing: content.width - edge, glyph: queueButton.glyphWidth)
-        routeButton.frame = CGRect(x: leading, y: y, width: 44, height: 44)
-        devicesButton.frame = CGRect(x: leading + 52, y: y, width: 44, height: 44)
-        queueButton.frame = CGRect(x: trailing, y: y, width: 44, height: 44)
-        lyricsButton.frame = CGRect(x: trailing - 52, y: y, width: 44, height: 44)
+        place(routeButton, CGRect(x: leading, y: y, width: 44, height: 44), snapBounds: snapBounds)
+        place(devicesButton, CGRect(x: leading + 52, y: y, width: 44, height: 44), snapBounds: snapBounds)
+        place(queueButton, CGRect(x: trailing, y: y, width: 44, height: 44), snapBounds: snapBounds)
+        place(lyricsButton, CGRect(x: trailing - 52, y: y, width: 44, height: 44), snapBounds: snapBounds)
         headerArtworkButton.frame = .zero
-        place(headerTitle, .zero)
+        place(headerTitle, .zero, snapBounds: snapBounds)
     }
 
     /// A 44-point footer button whose centered glyph starts at `glyphLeading`.

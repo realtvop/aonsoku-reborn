@@ -511,11 +511,9 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
 
     /// Captures the whole visible queue list for a Wide <-> Compact rotation
     /// crossfade before `showsCurrentTrack` rebuilds the table.
-    func snapshotForRotation(hidingCurrentMetadata: () -> Void) -> UIView? {
+    func snapshotForRotation() -> UIView? {
         guard reorderState == nil, !bounds.isEmpty else { return nil }
-        let needsUpdate = showsCurrentTrack && isCurrentRowVisible
-        if needsUpdate { hidingCurrentMetadata() }
-        return resizableSnapshotView(from: bounds, afterScreenUpdates: needsUpdate, withCapInsets: .zero)
+        return resizableSnapshotView(from: bounds, afterScreenUpdates: false, withCapInsets: .zero)
     }
 
     /// Captures the leaving queue before it hides: when pinned at the current

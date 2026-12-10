@@ -51,6 +51,8 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     private var windowGeometry: (size: CGSize, insets: UIEdgeInsets)?
     private var isRotating = false
     private var isApplyingRotationLayout = false
+    private var didPlaceRotationArtwork = false
+    private var rotationArtworkFrom: ArtworkGeometry?
 
     /// Opening, closing, or a cancelled pan returning.
     private var transition: Transition?
@@ -206,7 +208,9 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             return
         }
         isRotating = true
+        didPlaceRotationArtwork = false
         let wasArtworkHidden = artworkClip.isHidden
+        rotationArtworkFrom = displayed?.artwork
         content.beginRotationTransition(to: size)
         coordinator.animate(alongsideTransition: { _ in
             self.isApplyingRotationLayout = true
@@ -219,7 +223,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
                 UIView.animateKeyframes(
                     withDuration: coordinator.transitionDuration, delay: 0, options: [.calculationModeLinear]
                 ) {
-                    UIView.addKeyframe(withRelativeStartTime: 0.42, relativeDuration: 0.50) {
+                    UIView.addKeyframe(withRelativeStartTime: 0.22, relativeDuration: 0.30) {
                         self.artworkClip.alpha = 1
                     }
                 }
@@ -230,7 +234,10 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         }, completion: { _ in
             self.isRotating = false
             self.isApplyingRotationLayout = false
+            self.didPlaceRotationArtwork = false
+            self.rotationArtworkFrom = nil
             self.artworkClip.alpha = 1
+            UIView.performWithoutAnimation { self.artwork.transform = .identity }
             self.content.finishRotationTransition()
             self.noteWindowGeometry()
             self.applyGeometry()
@@ -604,11 +611,41 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             progress: artworkProgress
         )
 
-        artworkClip.frame = geometry.artworkClip
-        artwork.place(
-            geometry.artwork.frame.offsetBy(dx: -geometry.artworkClip.minX, dy: -geometry.artworkClip.minY),
-            cornerRadius: geometry.artwork.radius, shadowRadius: geometry.artwork.shadow
-        )
+        if animatesWithUIKit, let from = rotationArtworkFrom, !UIAccessibility.isReduceMotionEnabled {
+            let to = geometry.artwork
+            let fromSide = max(from.frame.width, 1)
+            let toSide = max(to.frame.width, 1)
+            let maxSide = max(fromSide, toSide)
+            let startScale = fromSide / maxSide
+            let endScale = toSide / maxSide
+            UIView.performWithoutAnimation {
+                self.artworkClip.frame = full
+                self.artwork.transform = .identity
+                self.artwork.place(
+                    CGRect(x: from.frame.midX - maxSide / 2, y: from.frame.midY - maxSide / 2, width: maxSide, height: maxSide),
+                    cornerRadius: from.radius * (maxSide / fromSide),
+                    shadowRadius: from.shadow * (maxSide / fromSide)
+                )
+                self.artwork.layoutIfNeeded()
+                self.artwork.transform = startScale == 1 ? .identity : CGAffineTransform(scaleX: startScale, y: startScale)
+            }
+            artwork.transform = endScale == 1 ? .identity : CGAffineTransform(scaleX: endScale, y: endScale)
+            artwork.place(
+                CGRect(x: to.frame.midX - maxSide / 2, y: to.frame.midY - maxSide / 2, width: maxSide, height: maxSide),
+                cornerRadius: to.radius * (maxSide / toSide),
+                shadowRadius: to.shadow * (maxSide / toSide)
+            )
+            rotationArtworkFrom = nil
+            didPlaceRotationArtwork = true
+        } else if isApplyingRotationLayout, didPlaceRotationArtwork {
+            // Artwork is already animating on its uniform scale transform for this rotation.
+        } else {
+            artworkClip.frame = geometry.artworkClip
+            artwork.place(
+                geometry.artwork.frame.offsetBy(dx: -geometry.artworkClip.minX, dy: -geometry.artworkClip.minY),
+                cornerRadius: geometry.artwork.radius, shadowRadius: geometry.artwork.shadow
+            )
+        }
         artworkClip.isHidden = !artworkVisible || stage.alpha == 0
         if !animatesWithUIKit {
             CATransaction.commit()

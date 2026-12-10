@@ -229,12 +229,15 @@ final class PlayerArtworkView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    /// The image's frame, corner radius and shadow, all at once.
+    /// The image's frame, corner radius and shadow, all at once. Uses `bounds`
+    /// and `center` so an active scale transform on the artwork never skews its
+    /// internal layout.
     func place(_ frame: CGRect, cornerRadius: CGFloat, shadowRadius: CGFloat) {
-        let frame = CGRect(
-            x: frame.minX, y: frame.minY, width: max(frame.width, 0), height: max(frame.height, 0)
-        )
-        if self.frame != frame { self.frame = frame }
+        let size = CGSize(width: max(frame.width, 0), height: max(frame.height, 0))
+        let targetBounds = CGRect(origin: .zero, size: size)
+        let targetCenter = CGPoint(x: frame.midX, y: frame.midY)
+        if bounds != targetBounds { bounds = targetBounds }
+        if center != targetCenter { center = targetCenter }
         let radius = max(cornerRadius, 0)
         let shadow = max(shadowRadius, 0)
         let needsClipLayout = radius != self.cornerRadius || shadow != self.shadowRadius || clip.frame != bounds
