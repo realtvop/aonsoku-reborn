@@ -193,6 +193,7 @@ class AppGraph(
         scope = scope,
         library = library,
         player = player,
+        offline = offline,
         settings = settings,
         toaster = toaster,
         strings = ::strings,

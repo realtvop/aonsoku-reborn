@@ -159,6 +159,9 @@ data class SongPage(val songs: List<Song>, val total: Int, val hasMore: Boolean)
 /** Complete membership can be used to remove tracks from a smart download. */
 data class SongMembership(val songs: List<Song>, val complete: Boolean)
 
+/** The song the user saw at [index] of a playlist. */
+data class PlaylistEntry(val index: Int, val songId: String)
+
 sealed interface PinnedEntry {
     val playedAt: Long
 
@@ -772,21 +775,36 @@ class LibraryRepository(
         notifyChanged(LibraryChange.Library)
     }
 
+    /**
+     * Creates a playlist, then saves its comment and visibility (always sent,
+     * so the server's default never applies). Once the server has created it
+     * the playlist exists whatever fails next; the result is false when its
+     * comment and visibility could not be saved.
+     */
     suspend fun createPlaylist(
         name: String,
-        comment: String = "",
-        isPublic: Boolean = false,
+        comment: String,
+        isPublic: Boolean,
         songIds: List<String> = emptyList(),
-    ): Playlist? {
+    ): Boolean {
         val client = library()
-        val id = client.createPlaylist(PlaylistCreate(name, songIds)) ?: return null
-        if (comment.isNotEmpty() || isPublic) {
-            client.updatePlaylist(PlaylistUpdate(id = id, comment = comment, isPublic = isPublic))
+        val created = client.createPlaylist(PlaylistCreate(name, songIds))
+        try {
+            // Some servers answer without the playlist: it is the newest one of that name.
+            val id = created ?: remote { newestPlaylistNamed(name) }
+            return id != null && remote {
+                client.updatePlaylist(
+                    PlaylistUpdate(id = id, comment = comment.ifEmpty { null }, isPublic = isPublic),
+                )
+            } != null
+        } finally {
+            notifyChanged(LibraryChange.Playlists)
         }
-        notifyChanged(LibraryChange.Playlists)
-        return client.queryPlaylists(PlaylistQuery(ids = listOf(id))).firstOrNull()?.toModel()
-            ?.copy(entry = localPlaylistSongs(id, client))
     }
+
+    private suspend fun newestPlaylistNamed(name: String): String? =
+        fetchPlaylists().filter { it.name == name }
+            .maxByOrNull { parseIsoTimestamp(it.created) ?: 0L }?.id
 
     suspend fun updatePlaylist(id: String, name: String, comment: String, isPublic: Boolean) =
         updatePlaylist(PlaylistUpdate(id = id, rpcName = name, comment = comment, isPublic = isPublic))
@@ -795,8 +813,20 @@ class LibraryRepository(
         if (songIds.isNotEmpty()) updatePlaylist(PlaylistUpdate(id = id, songIdsToAdd = songIds))
     }
 
-    suspend fun removeFromPlaylist(id: String, indexes: List<Int>) {
-        if (indexes.isNotEmpty()) updatePlaylist(PlaylistUpdate(id = id, songIndexesToRemove = indexes.map(Int::toLong)))
+    /**
+     * Removes [entries] from the playlist [id] once the server's copy shows
+     * they still hold the songs the user saw. When one does not, nothing is
+     * removed, the fresh copy (already saved) is shown, and the result is false.
+     */
+    suspend fun removeFromPlaylist(id: String, entries: List<PlaylistEntry>): Boolean {
+        if (entries.isEmpty()) return true
+        val songs = library().refreshPlaylist(LibraryRefreshPlaylistPayload(id)).songs
+        if (entries.any { songs.getOrNull(it.index)?.id != it.songId }) {
+            notifyChanged(LibraryChange.Playlists)
+            return false
+        }
+        updatePlaylist(PlaylistUpdate(id = id, songIndexesToRemove = entries.map { it.index.toLong() }))
+        return true
     }
 
     private suspend fun updatePlaylist(update: PlaylistUpdate) {

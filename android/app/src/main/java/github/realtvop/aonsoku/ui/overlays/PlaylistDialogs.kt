@@ -166,12 +166,12 @@ fun DeletePlaylistDialog(overlay: Overlay.DeletePlaylist, controller: OverlayCon
 fun RemoveFromPlaylistDialog(overlay: Overlay.RemoveFromPlaylist, controller: OverlayController) {
     val graph = LocalAppGraph.current
     ConfirmDialog(
-        title = plural("playlist.form.removeSong.title", overlay.indexes.size),
+        title = plural("playlist.form.removeSong.title", overlay.entries.size),
         description = t("playlist.form.removeSong.description"),
         onDismiss = controller::dismiss,
         onConfirm = {
             controller.dismiss()
-            graph.actions.removeFromPlaylist(overlay.playlistId, overlay.indexes)
+            graph.actions.removeFromPlaylist(overlay.playlistId, overlay.entries)
         },
     )
 }

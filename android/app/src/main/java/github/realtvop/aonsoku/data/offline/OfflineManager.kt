@@ -236,6 +236,45 @@ class OfflineManager(
         scope.launch(session ?: return) { runSuspendCatching { removeSongs(songIds) } }
     }
 
+    /** Songs were added to the playlist [playlistId]: a download of it takes them in. */
+    fun followPlaylistAdditions(playlistId: String, songIds: List<String>) {
+        if (songIds.isEmpty()) return
+        scope.launch(session ?: return) {
+            val downloaded = runSuspendCatching {
+                cache.hasCollection(AudioCacheService.TYPE_PLAYLIST, playlistId)
+            }.getOrDefault(false)
+            if (!downloaded) return@launch
+            val added = songIds.toSet()
+            // The core saved the edited playlist; its songs are listed offline from the library.
+            runSuspendCatching {
+                repository.remember(
+                    repository.localPlaylistSongs(playlistId).filter { it.id in added }.distinctBy { it.id },
+                )
+            }
+            runSuspendCatching {
+                mutations.withLock {
+                    val client = offline()
+                    for (id in added) {
+                        if (cache.cached.value[id]?.source != AudioCacheSource.Explicit) {
+                            client.enqueue(request(id, DownloadPriority.Explicit))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The playlist [playlistId] was deleted, so it is no longer listed as
+     * downloaded. Downloads do not record which collection asked for them, so
+     * its songs stay as the user's downloads.
+     */
+    fun forgetPlaylistDownload(playlistId: String) {
+        scope.launch(session ?: return) {
+            runSuspendCatching { cache.forgetCollection(AudioCacheService.TYPE_PLAYLIST, playlistId) }
+        }
+    }
+
     private fun request(collection: Pair<String, String>?, load: suspend () -> List<Song>) {
         scope.launch(session ?: return) {
             val songs = runSuspendCatching { load() }.getOrDefault(emptyList()).distinctBy { it.id }

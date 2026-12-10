@@ -7,6 +7,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import github.realtvop.aonsoku.data.PlaylistEntry
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Album
 import github.realtvop.aonsoku.data.model.Artist
@@ -22,9 +23,9 @@ import github.realtvop.aonsoku.ui.devices.DevicesSheet
 /** Menus, pickers, and dialogs that can be opened from anywhere in the app. */
 sealed interface Overlay {
     /**
-     * Options of a song. [playlistId] and [playlistIndex] are set on a
-     * playlist page and add "remove from playlist"; [queueRemove] is set for
-     * queue entries and adds "remove from queue".
+     * Options of a song. [playlistId] and [playlistIndex] are set on the
+     * page of a playlist the user may edit and add "remove from playlist";
+     * [queueRemove] is set for queue entries and adds "remove from queue".
      */
     data class SongMenu(
         val song: Song,
@@ -57,7 +58,8 @@ sealed interface Overlay {
 
     data class DeletePlaylist(val playlist: Playlist, val onDeleted: (() -> Unit)? = null) : Overlay
 
-    data class RemoveFromPlaylist(val playlistId: String, val indexes: List<Int>) : Overlay
+    /** Removes [entries] (positions with the songs the user saw there) from a playlist. */
+    data class RemoveFromPlaylist(val playlistId: String, val entries: List<PlaylistEntry>) : Overlay
 
     data class RadioForm(val radio: Radio? = null) : Overlay
 
