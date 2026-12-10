@@ -244,8 +244,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   times above it that seeks on release; it collapses once the pointer leaves
   that scrubber, even onto its times, and stays while dragging. Meanwhile the
   song, its actions and the cover dim to 0.6, take no clicks and blur
-  progressively (`MacBarBlur`), over 150ms ease-out; Reduce Motion sets the
-  blur and the track at once. Hovering the cover shows the expansion icon.
+  progressively, over 150ms ease-out; Reduce Motion switches at once. The
+  track, colors and 11-point times follow the web's `progress.tsx`.
+  Hovering the cover shows the expansion icon.
   Opening slides the full-window surface up from the bottom while the content
   rises 44 points, grows from 96% and fades in and the bar recedes; closing
   reverses it, and Reduce Motion crossfades in place. A display link drives the
@@ -255,13 +256,18 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   changes every frame has the window's constraint engine lay the player out
   again every frame. The player is hidden once it has closed, and blur filters
   sit on the lyric lines only while they blur, since an idle Core Image filter
-  still renders its layer offscreen. The bar's song and the cover keep their
-  progressive blur (`MacGradientBlurFilter`, a `CIMaskedVariableBlur` under a
-  smooth gradient worked out from the image Core Animation hands it, each
-  placed by its own edges in the bar so the two blur as one strip) attached
-  at radius 0 all the time and animate only the radius: adding or removing a
-  filter changes how Core Animation draws the layer, and the cover moved when
-  it did. `MacPlayerArtworkView` is the one current-track cover, above the
+  still renders its layer offscreen. Core Animation renders layer filters
+  outside the app and silently drops any it cannot send there, so only
+  built-in Core Image filters work: a `CIFilter` subclass never shows. The
+  progressive blur is therefore the web's: the bar's `overlay`
+  (`MacBarOverlayView`), which the player stacks above the cover on the
+  bar's frame and moves with the bar's glass, holds `MacBarBlurView` (four
+  layers with a named `CIGaussianBlur` background filter of growing radius,
+  each masked by a `CAGradientLayer` band that starts lower) and above it
+  the progress line and its times. The filters stay attached and the hover
+  fades only the layers' opacity: adding or removing a filter changes how
+  Core Animation draws what it covers, and the cover moved by a pixel when
+  it did. The cover itself carries no filter. `MacPlayerArtworkView` is the one current-track cover, above the
   bar and the surface: it moves between the bar's slot and the open player's
   (the playback column's cover, shrinking while paused on its own spring);
   never add a second current-track image. The background is the cover's color

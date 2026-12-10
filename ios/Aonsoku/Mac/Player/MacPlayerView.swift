@@ -71,6 +71,8 @@ final class MacPlayerView: NSView {
         surface.layer?.addSublayer(fill)
         surface.addSubview(nowPlaying)
         addSubview(artwork)
+        // The progress line and the scrubber's blur, above the cover.
+        addSubview(bar.overlay)
         bar.onHoverChange = { [weak self] target in self?.artwork.setHover(target, animated: true) }
         nowPlaying.onSlotsChange = { [weak self] in self?.slotsChanged() }
         observeStores()
@@ -367,7 +369,8 @@ final class MacPlayerView: NSView {
                 layer.opacity = Float(content.opacity)
             }
             let recede = PlayerMotion.RecedingBar(progress: p, reduceMotion: reduceMotion)
-            if let layer = barGlass.layer {
+            // The bar's overlay, above the cover, moves with the glass.
+            for layer in [barGlass.layer, bar.overlay.layer].compactMap({ $0 }) {
                 layer.transform = layer.transform(offset: CGPoint(x: 0, y: recede.offsetY), scale: recede.scale)
                 layer.opacity = dock == nil ? 0 : Float(recede.opacity)
             }
@@ -399,8 +402,11 @@ final class MacPlayerView: NSView {
             barGlass.isHidden = false
             barGlass.frame = dock.frame
             barGlass.cornerRadius = dock.frame.height / 2
+            bar.overlay.isHidden = false
+            bar.overlay.frame = dock.frame
         } else {
             barGlass.isHidden = true
+            bar.overlay.isHidden = true
         }
         nowPlaying.layoutSubtreeIfNeeded()
         slotsChanged()
@@ -425,14 +431,14 @@ final class MacPlayerView: NSView {
         if isPresented { return super.hitTest(point) ?? self }
         // While it closes, the sliding player takes no clicks.
         guard let dock, !dock.isCovered, !barGlass.isHidden, barGlass.frame.contains(local) else { return nil }
-        return barGlass.hitTest(local)
+        return bar.overlay.hitTest(local) ?? barGlass.hitTest(local)
     }
 
     override func isAccessibilityElement() -> Bool { false }
 
     override func accessibilityChildren() -> [Any]? {
         if isPresented { return [nowPlaying] }
-        return dock == nil ? [] : [bar]
+        return dock == nil ? [] : [bar, bar.overlay]
     }
 }
 
