@@ -179,7 +179,7 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   collapses on scroll at compact iOS widths, the Search page's full-width
   `FullWidthSearchBar` in a regular-width iPad window, where it stays below
   the bar while the list scrolls
-  (`appPinnedTopBar`), and a field in a Mac window's toolbar.
+  (`appPinnedTopBar`), and a capsule in a Mac page's SwiftUI top bar.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the full viewport. On iPhone, compact

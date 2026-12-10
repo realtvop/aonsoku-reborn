@@ -89,47 +89,45 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The window uses `.windowToolbarStyle(.unified)` and `fullSizeContentView` with
-  a hidden title, a transparent toolbar background, and no top scroll edge
-  effect or separator on either column. `MacSplitViewChrome` keeps a `52pt` top
-  safe area on both columns so rows scroll visibly underneath it. The unified
-  toolbar places AppKit's traffic lights in their concentric sidebar position
-  in a window. In native full screen the signed-in shell suppresses AppKit's
-  detached toolbar and shows three standard AppKit buttons at the same sidebar
-  offsets, centered in the same `52pt` strip. `MacTitlebarPassThrough` keeps
-  SwiftUI controls interactive outside the traffic lights in both modes. The
-  sidebar drag strip and Now Playing close button reserve `92pt` in both modes.
+  The window uses a unified `NSToolbar` and `fullSizeContentView` with a
+  hidden title and a transparent titlebar. The toolbar (`MacShellToolbar`)
+  holds only window-level items: the tracking separator over the sidebar's
+  edge. `MacTopStrip` keeps a `52pt` top safe area on both columns so rows
+  scroll visibly underneath it. The unified toolbar places AppKit's traffic
+  lights in their concentric sidebar position in a window. In native full
+  screen the shell hides AppKit's detached titlebar window
+  (`MacFullScreenTitlebar`) and shows three standard AppKit buttons
+  (`MacFullScreenWindowControls`) at the same sidebar offset, centered in the
+  same strip. `MacTitlebarPassThrough` swizzles the titlebar container's
+  `hitTest(_:)` so clicks in the strip outside the traffic lights reach the
+  detail column's SwiftUI top bars (and the whole strip while Now Playing
+  covers the window); over the sidebar the titlebar still moves and zooms
+  the window. While Now Playing covers the window, `MacCloseNowPlayingBar`
+  (SwiftUI, hosted over the player) shows the round glass chevron that
+  closes it `92pt` in, with a drag strip after it.
   Login keeps its native toolbar, including the language menu.
-  `MacStackPage`, `MacPageToolbar`, and `MacFilterField` publish the page's
-  inline title, actions and filter to the window's `NSToolbar`
-  (`MacShellToolbar`) through `MacTopBarPublisher`, which changes them after
-  the page's update, never inside it: a change there updates the page again,
-  forever. A publisher takes down only what it put up itself, since a page
-  that rebuilds its content drops the old publisher after the new one has
-  published. The toolbar sets the title where the SwiftUI top bar did, at the
-  page margin or past Back, and closes Now Playing with a round glass
-  chevron. Back and the title are one item, never hidden from page to page,
-  and the actions item shrinks to nothing rather than hide: `NSToolbar`
-  scales an item in and out as it shows or hides it, and lays it out at its
-  old width meanwhile. Back follows the top page (`MacTopBar.showsBack`), so
-  it changes with the title; the title fades only as the page's own scrolls
-  in or out. The item is as wide as the label's cell (the label's intrinsic
-  width leaves out its padding and truncates), and may narrow below that, so
-  a long title truncates at its tail when the window is too narrow instead of
-  leaving the toolbar. The filter item still hides, as a search item keeps
-  its width while shown. An album page never puts its name in the toolbar
-  (`MacTopBar.hidesTitle`, set from the `.album` route): its header's title
-  scrolls away with Back and the actions left. While the toolbar shows a
-  title and the page's content has scrolled under it, the detail column
-  fades in `MacScrollEdgeView` behind the strip: a `.headerView` blur tinted
-  with the page color that fades out below the strip and never takes the
-  mouse, standing in for the scroll edge the pages hide. A page whose header
-  names it (artist, playlist, Companion item: `macInlinePageTitle` marks the
-  title `revealsOnScroll`) shows it with its title. For the others the
-  detail controller watches the bounds of the top page's own scroll view,
-  the one as tall as the page under the strip, since SwiftUI builds and
-  replaces it at will. Home and album pages show no title, so no blur;
-  Songs' table starts below the strip.
+  Each page draws its own top bar in SwiftUI, as the SwiftUI shell did:
+  `MacStackPage` puts Back (`14pt` into the column, over pages past a
+  section's first, from `MacTopBar.showsBack`), the inline title (at the
+  page margin, or past Back) and `MacWindowDragStrip` (drag, double-click to
+  zoom) up to the trailing controls; `MacPageToolbar` and `MacFilterField`
+  lay the actions and the `200pt` filter capsule over the strip's trailing
+  end (`MacTopBarTrailingWidthKey`, `macTopBarTrailingInset`). Buttons and
+  menus are the SwiftUI glass `MacTopBarButtonStyle`/`MacTopBarMenuStyle`
+  (`macTopBarControlStyle`). Find on Discovery's root focuses its field
+  (`Router.filterFocusRequests`). The bar leaves while Now Playing covers the
+  page. Pushes and pops replace the page at once, so the bar never scales or
+  truncates its title from page to page. An album page never shows its name
+  in the bar (`MacTopBar.hidesTitle`, set from the `.album` route). A page
+  whose header names it (artist, playlist, Companion item) reveals its title
+  with `macInlinePageTitle` as the header scrolls away.
+  From macOS 26 the bar is the page's `safeAreaBar` in place of the window's
+  top safe area, at the same `52pt`, so content starts where it did; while
+  it shows a title, `scrollEdgeEffectStyle(.soft, for: .top)` lets the
+  system draw its soft scroll edge under the bar once content scrolls
+  beneath it. Untitled bars (Home, albums) hide the top edge effect. Before
+  macOS 26 the bar is an overlay, without a blur. `padTransparentNavigationChrome`
+  hides the top edge effect only outside the stacks.
   Only Home shows a large heading
   below the safe area (rendered natively inside `HomeView`'s scroll view so it
   scrolls smoothly through the transparent safe area); other pages and

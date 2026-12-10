@@ -4,12 +4,11 @@ import AppKit
 import SwiftUI
 
 /// One page of a section's stack: a section's root page or a route, still
-/// the shared SwiftUI page, on the page color. Its top bar carries what the
-/// page puts in the window's toolbar.
+/// the shared SwiftUI page, on the page color, which draws its own top bar
+/// (`MacStackPage`).
 final class MacPage: NSViewController {
     /// Nil for the section's root page.
     let route: AppRoute?
-    let topBar: MacTopBar
     private let host: NSHostingController<AnyView>
 
     init(route: AppRoute?, section: SidebarSection, shell: MacShellEnvironment) {
@@ -18,7 +17,6 @@ final class MacPage: NSViewController {
         var isAlbum = false
         if case .album = route { isAlbum = true }
         let topBar = MacTopBar(showsBack: route != nil, hidesTitle: isAlbum)
-        self.topBar = topBar
         let page = MacPage.content(route: route, section: section, context: shell.context)
             .padPlayerBarInset()
             .appStackPage()

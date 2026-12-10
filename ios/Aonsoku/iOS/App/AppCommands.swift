@@ -107,12 +107,6 @@ final class AppCommandsState {
                 input: "f", modifierFlags: .command
             ),
         ]))
-        sidebar.append(UIMenu(options: .displayInline, children: [
-            UIKeyCommand(
-                title: "Native Player Debug…", action: #selector(AppDelegate.showPlayerDebug(_:)),
-                input: "d", modifierFlags: [.command, .alternate]
-            ),
-        ]))
         let navigation = UIMenu(identifier: navigationIdentifier, options: .displayInline, children: sidebar)
         if builder.menu(for: .sidebar) != nil {
             builder.replace(menu: .sidebar, with: navigation)
@@ -159,8 +153,15 @@ final class AppCommandsState {
         ])
         builder.insertSibling(playback, afterMenu: .view)
 
+        // Native Player Debug sits in Help, as on the Mac, and takes no
+        // shortcut: iPadOS keeps ⌥⌘D for the Dock.
         builder.replaceChildren(ofMenu: .help) { _ in
-            [UICommand(title: "GitHub", action: #selector(AppDelegate.openRepository(_:)))]
+            [
+                UICommand(title: "GitHub", action: #selector(AppDelegate.openRepository(_:))),
+                UIMenu(options: .displayInline, children: [
+                    UICommand(title: "Native Player Debug…", action: #selector(AppDelegate.showPlayerDebug(_:))),
+                ]),
+            ]
         }
     }
 

@@ -21,9 +21,6 @@ final class MacStackController: NSViewController {
     private(set) var pages: [MacPage] = []
     private var swipe: BackSwipe?
 
-    /// The page on top changed.
-    var onTopPageChange: ((MacPage) -> Void)?
-
     private struct BackSwipe {
         let top: MacPage
         let below: MacPage
@@ -97,7 +94,6 @@ final class MacStackController: NSViewController {
         page.view.frame = view.bounds
         page.view.autoresizingMask = [.width, .height]
         if page.view.superview !== view { view.addSubview(page.view) }
-        onTopPageChange?(page)
     }
 
     // MARK: Back swipe
