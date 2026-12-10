@@ -355,7 +355,7 @@ final class MacPlayerBarView: NSView {
         guard target != hover else { return }
         hover = target
         let showsScrubber = target == .scrubber
-        // As the web bar: the song dims and blurs behind the times.
+        // The song dims and blurs behind the times.
         let fade = PlayerBarHoverTarget.timing(animated: animated)
         let layer = trackControls.layer
         layer?.animate("opacity", to: MacBarBlur.opacity(blurred: showsScrubber), fade)
@@ -376,9 +376,9 @@ final class MacPlayerBarView: NSView {
 // MARK: - Overlay
 
 extension PlayerBarHoverTarget {
-    /// The web bar's 150ms ease-out; Reduce Motion switches at once.
+    /// The SwiftUI bar's ease-in-out, shorter with Reduce Motion.
     @MainActor static func timing(animated: Bool) -> MacAnimation {
-        animated && !MacAnimation.reduceMotion ? .easeOut(duration) : .none
+        animated ? .easeInOut(duration(reduceMotion: MacAnimation.reduceMotion)) : .none
     }
 }
 
@@ -432,8 +432,9 @@ enum MacBarBlur {
         return filter
     }
 
+    /// As the SwiftUI bar: 3 points, and none with Reduce Motion.
     static func radius(blurred: Bool) -> CGFloat {
-        blurred ? 3 : 0
+        blurred && !MacAnimation.reduceMotion ? 3 : 0
     }
 
     static func opacity(blurred: Bool) -> Float {

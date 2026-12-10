@@ -34,10 +34,10 @@ nonisolated struct PlayerBarLayout: Equatable {
     /// After the titles, before the song's actions.
     static let songTrailing: CGFloat = 6
     /// The band at the bottom of the song's area where the pointer turns the
-    /// progress line into a scrubber, as the web bar's.
-    static let scrubberHoverBand: CGFloat = 12
-    /// The expanded scrubber's height, below its times, as the web bar's.
-    static let scrubberHeight: CGFloat = 14
+    /// progress line into a scrubber.
+    static let scrubberHoverBand: CGFloat = 13
+    /// The expanded scrubber's height, times included.
+    static let scrubberHeight: CGFloat = 24
 
     /// With a home indicator the bar rests on the bottom safe-area edge: the
     /// indicator is centered in that inset, so its gap to the bar matches its
@@ -129,16 +129,16 @@ nonisolated enum PlayerBarHoverTarget: Hashable, Sendable {
     case artwork
     case scrubber
 
-    /// The web bar's 150ms ease-out.
-    static let duration: Double = 0.15
+    static func duration(reduceMotion: Bool) -> Double {
+        reduceMotion ? 0.12 : 0.2
+    }
     /// The song and its cover behind the scrubber's times.
     static let dimmedOpacity: Float = 0.6
 
     /// The target under `point`, in the song area's coordinates from its top
-    /// left: the cover is at its leading edge, centered in `height`. As on
-    /// the web, the band at the bottom expands the scrubber, and it stays
-    /// only while the pointer is over the band or the expanded scrubber:
-    /// moving up onto its times collapses it.
+    /// left: the cover is at its leading edge, centered in `height`. The
+    /// scrubber stays while the pointer is anywhere over the song area, so
+    /// moving up to its times does not collapse it.
     static func resolve(
         point: CGPoint?,
         height: CGFloat,
@@ -148,14 +148,10 @@ nonisolated enum PlayerBarHoverTarget: Hashable, Sendable {
         current: PlayerBarHoverTarget
     ) -> PlayerBarHoverTarget {
         guard let point else { return .none }
-        if canScrub {
-            let band = current == .scrubber
-                ? max(PlayerBarLayout.scrubberHoverBand, PlayerBarLayout.scrubberHeight)
-                : PlayerBarLayout.scrubberHoverBand
-            if point.y >= height - band { return .scrubber }
-        }
+        if canScrub, current == .scrubber { return .scrubber }
         let artwork = CGRect(x: 0, y: (height - artworkSide) / 2, width: artworkSide, height: artworkSide)
         if hasMedia, artwork.contains(point) { return .artwork }
+        if canScrub, point.y >= height - PlayerBarLayout.scrubberHoverBand { return .scrubber }
         return .none
     }
 }

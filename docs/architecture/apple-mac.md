@@ -244,15 +244,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   content there. The Mac `padPlayerBarInset()` only keeps what a page centers
   above the bar.
   For songs with a known duration, `MacMiniProgressView` is a thin progress line
-  under the song using the selected device's clock. As on the web, the bottom
-  12 units of the song area (`PlayerBarHoverTarget.resolve`, in the bar's
-  layout units) turn it into a 14-unit scrubber with elapsed and remaining
-  times above it that seeks on release; it collapses once the pointer leaves
-  that scrubber, even onto its times, and stays while dragging. Meanwhile the
-  song, its actions and the cover take no clicks, dim to 0.6 and blur
-  evenly by 3 points (`MacBarBlur`), over 150ms ease-out; Reduce Motion
-  switches at once. The
-  track, colors and 11-point times follow the web's `progress.tsx`.
+  under the song using the selected device's clock. As in the SwiftUI bar,
+  the bottom 13 units of the song area (`PlayerBarHoverTarget.resolve`, in
+  the bar's layout units) turn it into an 8-unit track in a 24-unit
+  scrubber with caption-size elapsed and remaining times above it that
+  seeks on release; it stays while the pointer is anywhere over the song
+  area or dragging, over a 0.2s ease-in-out (0.12s with Reduce Motion).
+  Meanwhile the song, its actions and the cover take no clicks, dim to 0.6
+  and blur evenly by 3 points (`MacBarBlur`; no blur with Reduce Motion).
   Hovering the cover shows the expansion icon.
   Opening slides the full-window surface up from the bottom while the content
   rises 44 points, grows from 96% and fades in and the bar recedes; closing
