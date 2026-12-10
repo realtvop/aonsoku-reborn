@@ -128,8 +128,12 @@ export class WebQueueController implements QueueController {
     this.#getActions().appendToContextQueue(songs);
   }
 
-  removeFromQueue(id: string, tier?: "context" | "user"): void {
-    this.#getActions().removeSongFromQueue(id, tier);
+  removeFromQueue(
+    id: string,
+    tier?: "context" | "user",
+    queueIndex?: number,
+  ): void {
+    this.#getActions().removeSongFromQueue(id, tier, queueIndex);
   }
 
   reorderQueue(fromIndex: number, toIndex: number): void {

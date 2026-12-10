@@ -4,7 +4,6 @@ import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { EllipsisVertical, GripVertical, PlayIcon } from "lucide-react";
 import { CSSProperties, forwardRef } from "react";
-import { useHaptic } from "@/app/hooks/use-haptic";
 import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { CacheButton } from "@/app/components/table/cache-button";
@@ -16,6 +15,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
+import { useHaptic } from "@/app/hooks/use-haptic";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ISong } from "@/types/responses/song";
@@ -29,6 +29,7 @@ interface QueueItemRowProps {
   onPlay: () => void;
   style?: CSSProperties;
   tier?: "context" | "user";
+  queueIndex?: number;
   hideDownload?: boolean;
   hideDuration?: boolean;
   hideDropdownButton?: boolean;
@@ -84,6 +85,7 @@ export const QueueItemRow = forwardRef<
     dragAttributes,
     dragListeners,
     tier,
+    queueIndex,
     hideDownload,
     hideDuration,
     hideDropdownButton,
@@ -103,6 +105,9 @@ export const QueueItemRow = forwardRef<
   const content = (
     <div
       ref={ref}
+      data-queue-tier={tier}
+      data-queue-index={queueIndex}
+      data-song-id={song.id}
       className={clsx([
         "group/queuerow flex items-center w-full h-16 text-sm rounded-md px-3 gap-2 cursor-pointer",
         "hover-supported:bg-muted",
@@ -203,7 +208,12 @@ export const QueueItemRow = forwardRef<
                 align="end"
                 onClick={(e) => e.stopPropagation()}
               >
-                <QueueMenuOptions variant="dropdown" song={song} />
+                <QueueMenuOptions
+                  variant="dropdown"
+                  song={song}
+                  tier={tier}
+                  queueIndex={queueIndex}
+                />
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -225,7 +235,14 @@ export const QueueItemRow = forwardRef<
 
   return (
     <ContextMenuProvider
-      options={<QueueMenuOptions variant="context" song={song} tier={tier} />}
+      options={
+        <QueueMenuOptions
+          variant="context"
+          song={song}
+          tier={tier}
+          queueIndex={queueIndex}
+        />
+      }
     >
       {content}
     </ContextMenuProvider>
