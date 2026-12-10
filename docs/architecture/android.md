@@ -431,12 +431,15 @@ previews); `data/companion/` mirrors the iOS store.
   with the same id; `CompanionItemRoute` is a provider page in the detail
   pages' style (`DetailPage`, `DetailHeader`; Play is the first track
   list's previews; an album's tracks numbered without covers; no
-  Download). A tap opens a result's page when its provider has one,
-  otherwise plays it; holding it opens `Overlay.CompanionResultMenu` (go to
-  artist, the source link). Page loads go through `companionResult`, which
-  treats an answer dropped for an old connection as no answer.
-- `CompanionPreviewButton` plays its page's `CompanionPreviewList` and shows
-  the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
+  Download). Result rows are laid out like `SongRow` (two lines, the
+  playing preview marked on its cover or number, a menu button). A tap opens
+  a result's page when its provider has one, otherwise plays its page's
+  `CompanionPreviewList` from it; the menu button or holding it opens
+  `Overlay.CompanionResultMenu` (go to artist, the source link). Page loads
+  go through `companionResult`, which treats an answer dropped for an old
+  connection as no answer.
+- `CompanionPreviewButton` (on tiles) plays its page's `CompanionPreviewList`
+  and shows the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
   marks a preview's cover in the mini player, the full player's artwork, the
   queue header (`CurrentSongRow`) and queue rows: the Discover icon in a
   theme-primary circle, a fifth of the cover's width kept within 14–36 dp,

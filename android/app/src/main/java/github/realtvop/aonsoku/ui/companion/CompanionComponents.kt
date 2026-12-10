@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -44,7 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -272,9 +275,10 @@ private fun rememberResultActions(
 }
 
 /**
- * A result as a row: an optional chart position or track number, its art,
- * title, artist and album, then provider, quality, length and whether the
- * library has it, and its preview button.
+ * A result as a row, laid out like `SongRow`: an optional chart position or
+ * track number, its art, title, then artist and album, provider, quality,
+ * length and whether the library has it, and its menu. A tap opens its page
+ * or plays its preview; the preview playing is marked as `SongRow` marks it.
  */
 @Composable
 fun CompanionResultRow(
@@ -289,14 +293,15 @@ fun CompanionResultRow(
     val actions = rememberResultActions(result, companion, previews)
     val haptics = LocalHapticFeedback.current
     val song = remember(result) { result.previewSong }
-    val isCurrent = song != null && rememberSongPlayback(song.id) != SongPlayback.Idle
+    val playback = if (song != null) rememberSongPlayback(song.id) else SongPlayback.Idle
+    val isCurrent = playback != SongPlayback.Idle
     // An album's own track list leaves the album out.
-    val subtitle = if (showsArtwork) result.subtitle else result.artist?.takeIf { it.isNotBlank() }
-    val details = listOfNotNull(
+    val subtitle = listOfNotNull(
+        if (showsArtwork) result.subtitle else result.artist?.takeIf { it.isNotBlank() },
         companion.providerName(result.provider).takeIf { showsProvider },
         result.qualityHint?.takeIf { it.isNotBlank() },
         result.durationSec?.takeIf { it > 0 }?.let { formatClock(it.roundToInt()) },
-    ).joinToString(" · ")
+    ).filter { it.isNotBlank() }.joinToString(" · ")
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -310,26 +315,45 @@ fun CompanionResultRow(
                 },
             )
             .defaultMinSize(minHeight = 60.dp)
-            .padding(start = 16.dp, end = if (song != null) 4.dp else 16.dp),
+            .padding(start = 16.dp, end = if (actions.menu != null) 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
-            Text(
-                text = leading,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 28.dp),
-            )
+            Box(modifier = Modifier.widthIn(min = 28.dp), contentAlignment = Alignment.Center) {
+                if (isCurrent && !showsArtwork) {
+                    PlaybackMark(playback, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                } else {
+                    Text(
+                        text = leading,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
             Spacer(Modifier.width(12.dp))
         }
         if (showsArtwork) {
-            CoverImage(
-                art = result.coverArt,
-                modifier = Modifier.size(48.dp),
-                kind = result.coverKind,
-                shape = if (result.type == CompanionItemType.Artist) CircleShape else MaterialTheme.shapes.small,
-            )
+            val shape = if (result.type == CompanionItemType.Artist) CircleShape else MaterialTheme.shapes.small
+            Box(modifier = Modifier.size(48.dp)) {
+                CoverImage(
+                    art = result.coverArt,
+                    modifier = Modifier.size(48.dp),
+                    kind = result.coverKind,
+                    shape = shape,
+                )
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(shape)
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PlaybackMark(playback, color = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
             Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -340,21 +364,12 @@ fun CompanionResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (details.isNotEmpty() || result.inLibrary) {
+            if (subtitle.isNotEmpty() || result.inLibrary) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (details.isNotEmpty()) {
+                    if (subtitle.isNotEmpty()) {
                         Text(
-                            text = details,
-                            style = MaterialTheme.typography.labelSmall,
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -363,12 +378,12 @@ fun CompanionResultRow(
                     }
                     if (result.inLibrary) {
                         Text(
-                            text = if (details.isNotEmpty()) {
+                            text = if (subtitle.isNotEmpty()) {
                                 " · ${t("companion.discover.inLibrary")}"
                             } else {
                                 t("companion.discover.inLibrary")
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = StatusColors.Done,
                             maxLines = 1,
                         )
@@ -376,7 +391,26 @@ fun CompanionResultRow(
                 }
             }
         }
-        if (song != null) CompanionPreviewButton(song = song, list = previews)
+        actions.menu?.let { menu ->
+            IconButton(onClick = menu) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = t("playlist.buttons.options", "name" to result.title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The current song's mark, as `SongRow` draws it: bars, or a spinner while it buffers. */
+@Composable
+private fun PlaybackMark(playback: SongPlayback, color: Color, modifier: Modifier = Modifier) {
+    if (playback == SongPlayback.Buffering) {
+        LoadingIndicator(modifier = modifier, color = color)
+    } else {
+        NowPlayingBars(animate = playback == SongPlayback.Playing, color = color, modifier = modifier)
     }
 }
 
