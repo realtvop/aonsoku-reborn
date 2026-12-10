@@ -27,6 +27,7 @@ struct SongMenuItems: View {
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
     @Environment(DownloadsStore.self) private var downloads
+    @Environment(ShuffleExclusionStore.self) private var shuffleExclusions
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
@@ -118,8 +119,23 @@ struct SongMenuItems: View {
             }
         }
         Section {
+            // A song of a marked album is skipped whatever its own mark.
+            let albumMarked = song.albumId.map { shuffleExclusions.isMarked(.album, id: $0) } ?? false
+            Toggle(isOn: albumMarked ? .constant(true) : skipsInShuffle) {
+                Label(t("options.skipInShuffle"), systemImage: "forward.end")
+            }
+            .disabled(albumMarked)
+        }
+        Section {
             songDownloadButton
         }
+    }
+
+    private var skipsInShuffle: Binding<Bool> {
+        Binding(
+            get: { shuffleExclusions.isMarked(.song, id: song.id) },
+            set: { shuffleExclusions.set(.song, ids: [song.id], enabled: $0) }
+        )
     }
 
     @ViewBuilder
@@ -159,6 +175,7 @@ struct SongSelectionMenuItems: View {
     @Environment(PlayerStore.self) private var player
     @Environment(FavoritesStore.self) private var favorites
     @Environment(DownloadsStore.self) private var downloads
+    @Environment(ShuffleExclusionStore.self) private var shuffleExclusions
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
@@ -231,6 +248,19 @@ struct SongSelectionMenuItems: View {
                 }
             }
         }
+        let libraryIds = songs.filter { !$0.isCompanionPreview }.map(\.id)
+        if !libraryIds.isEmpty {
+            Section {
+                // Checked when every song is marked; choosing it then
+                // unmarks them all, otherwise marks them all.
+                Toggle(isOn: Binding(
+                    get: { libraryIds.allSatisfy { shuffleExclusions.isMarked(.song, id: $0) } },
+                    set: { shuffleExclusions.set(.song, ids: libraryIds, enabled: $0) }
+                )) {
+                    Label(t("options.skipInShuffle"), systemImage: "forward.end")
+                }
+            }
+        }
         if let playlistRemoval {
             Section {
                 Button(role: .destructive) {
@@ -288,6 +318,7 @@ struct AlbumMenuItems: View {
     @Environment(PlayerStore.self) private var player
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(AlbumTrackCoverStore.self) private var trackCovers
+    @Environment(ShuffleExclusionStore.self) private var shuffleExclusions
     @Environment(DownloadsStore.self) private var downloads
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
@@ -342,11 +373,14 @@ struct AlbumMenuItems: View {
                         Label(t("options.goto.artist"), systemImage: "music.mic")
                     }
                 }
-                if trackCovers.policy.useAlbumCover {
-                    Section {
+                Section {
+                    if trackCovers.policy.useAlbumCover {
                         Toggle(isOn: usesTrackCovers) {
                             Label(t("options.alwaysUseTrackCovers"), systemImage: "photo.on.rectangle")
                         }
+                    }
+                    Toggle(isOn: skipsInShuffle) {
+                        Label(t("options.skipInShuffle"), systemImage: "forward.end")
                     }
                 }
             }
@@ -360,6 +394,13 @@ struct AlbumMenuItems: View {
         Binding(
             get: { trackCovers.usesTrackCovers(albumId: album.id) },
             set: { trackCovers.setUsesTrackCovers($0, albumId: album.id) }
+        )
+    }
+
+    private var skipsInShuffle: Binding<Bool> {
+        Binding(
+            get: { shuffleExclusions.isMarked(.album, id: album.id) },
+            set: { shuffleExclusions.set(.album, ids: [album.id], enabled: $0) }
         )
     }
 

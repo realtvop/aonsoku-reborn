@@ -14,6 +14,7 @@ const DATABASES = [
 const PRIVATE_PREFERENCES = [
   "pinned_home_store",
   "album_track_covers_store",
+  "shuffle_exclusions_store",
   "player_history",
   "albums-list-artist-id",
   "albums-list-artist-name",

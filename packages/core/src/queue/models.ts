@@ -61,6 +61,17 @@ export const QueueSong = Schema.Struct({
 });
 export type QueueSong = typeof QueueSong.Type;
 
+/**
+ * What the next shuffle leaves out (`Queue.setShuffleSkip`): the account's
+ * marked songs and albums, and whether playlists honour them on this device.
+ */
+export const QueueShuffleSkip = Schema.Struct({
+  songIds: Schema.Array(Schema.String),
+  albumIds: Schema.Array(Schema.String),
+  skipInPlaylists: Schema.Boolean,
+});
+export type QueueShuffleSkip = typeof QueueShuffleSkip.Type;
+
 export const QueueContextState = Schema.Struct({
   songs: Schema.Array(QueueSong),
   currentIndex: Schema.Int,

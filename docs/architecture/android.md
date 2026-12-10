@@ -68,6 +68,12 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   only pure arithmetic needed before an RPC: a shuffled start index that avoids
   recent starts, the replacement-confirmation predicate and removal of one
   context song; the core owns the queue, its shuffle order and history.
+  `QueuePlanner.shuffleSkipApplies` ports the core rule (album never,
+  playlist only with `shuffleSkipInPlaylists`, anything else including
+  Favorite Songs always): when it applies, the local and remote shuffled start
+  index is picked among songs that are not marked, and the shuffled "play
+  next" of the replacement confirmation leaves the marked songs out, unless
+  every song is marked.
 - The legacy audio cache (`audio/AudioCacheService`, `AppServices.audioCache`)
   no longer downloads anything. The Offline domain of the core downloads and
   keeps audio; the service only keeps what the earlier Android versions
@@ -197,6 +203,17 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   core's `watchAlbumTrackCovers` for the session, toggled from the album
   menu. Queued songs bake the decision into `QueueSong.coverArtId`, and
   offline cover downloads include the track covers of those albums.
+- Skip when shuffling: `AppGraph.shuffleExclusions`
+  (`data/ShuffleExclusions.kt`) mirrors the core's `watchShuffleExclusions`
+  (marked song and album ids) for the session the same way and writes with
+  `setShuffleExclusions`, reloading on failure. The song menu and the
+  current-song menu (never for Companion previews) and the album menu have a
+  "Skip when shuffling" check item; a song of a marked album shows it checked
+  and disabled. The per-device `AppSettings.shuffleSkipInPlaylists` (Audio
+  settings, off by default) lets playlist shuffles skip too. `PlayerController`
+  pushes both sets and the setting to `Queue.setShuffleSkip` whenever they
+  change and after every session start (each account queue starts with
+  nothing skipped); the core leaves the marked songs out at each shuffle.
 - `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
   the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and

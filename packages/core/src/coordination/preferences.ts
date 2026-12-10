@@ -25,6 +25,13 @@ export const PREFERENCE_PUSH_LIMIT = 1000;
  */
 export const ALBUM_TRACK_COVERS_NAMESPACE = "albumTrackCovers";
 
+/**
+ * Songs and albums left out of shuffled queues. Key: `song:<id>` or
+ * `album:<id>` (`shuffleExclusionKey`); value: `true` (null once removed).
+ * Whether playlists honour them stays a per-device setting.
+ */
+export const SHUFFLE_EXCLUSIONS_NAMESPACE = "shuffleExclusions";
+
 /** One entry as the server holds it. A `null` value is a tombstone. */
 export interface PreferenceEntryWire {
   namespace: string;
@@ -180,6 +187,35 @@ export function preferenceKeys(
     .filter(([, entry]) => matches(entry.value))
     .map(([key]) => key)
     .sort();
+}
+
+/**
+ * The `SHUFFLE_EXCLUSIONS_NAMESPACE` key of a song or album. The kind is part
+ * of the key because some servers reuse numeric ids across songs and albums.
+ */
+export function shuffleExclusionKey(
+  kind: "song" | "album",
+  id: string,
+): string {
+  return `${kind}:${id}`;
+}
+
+/** The songs and albums a shuffle-exclusions document marks, sorted. */
+export function shuffleExclusionsOf(document: PreferenceDocument): {
+  songIds: string[];
+  albumIds: string[];
+} {
+  const songIds: string[] = [];
+  const albumIds: string[] = [];
+  for (const key of preferenceKeys(document, (value) => value === true)) {
+    const separator = key.indexOf(":");
+    const id = key.slice(separator + 1);
+    if (separator < 1 || !id) continue;
+    const kind = key.slice(0, separator);
+    if (kind === "song") songIds.push(id);
+    else if (kind === "album") albumIds.push(id);
+  }
+  return { songIds, albumIds };
 }
 
 /** Edits the server has not accepted yet, oldest first. */

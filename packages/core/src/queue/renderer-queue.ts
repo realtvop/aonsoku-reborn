@@ -9,6 +9,7 @@ import {
   pushToHistory,
   reshuffleUpcoming,
   shuffleWithGapAvoidance,
+  withoutShuffleSkipped,
 } from "./shuffle-engine.ts";
 
 export enum RendererLoopState {
@@ -24,8 +25,16 @@ export type RendererQueueSource =
 export type RendererQueueSong = {
   id: string;
   album?: string;
+  albumId?: string | null;
   starred?: string;
 };
+
+/**
+ * Whether a shuffle leaves the song out. Callers pass one only when the rule
+ * applies to the queue's source (`shuffleSkipApplies`); see
+ * `isSkippedInShuffle`.
+ */
+export type RendererShuffleSkip<Song> = (song: Song) => boolean;
 
 export interface RendererContextQueue<Song> {
   songs: Song[];
@@ -87,6 +96,11 @@ function buildLinearQueue<Song>(songs: Song[], index: number): Song[] {
   return songs.slice(index);
 }
 
+/**
+ * The context queue for `songs` played from `index`, current song first.
+ * Shuffled, `isSkipped` songs are left out of it, except the current one
+ * and unless every other song is skipped.
+ */
 export function buildContextQueueSongs<Song extends RendererQueueSong>(
   songs: Song[],
   index: number,
@@ -96,6 +110,7 @@ export function buildContextQueueSongs<Song extends RendererQueueSong>(
     items: Song[],
     history: string[],
   ) => Song[] = shuffleWithGapAvoidance,
+  isSkipped?: RendererShuffleSkip<Song>,
 ): Song[] {
   if (songs.length === 0) return [];
 
@@ -106,7 +121,9 @@ export function buildContextQueueSongs<Song extends RendererQueueSong>(
 
   if (!shuffle || ordered.length <= 1) return ordered;
 
-  const [currentSong, ...upcoming] = ordered;
+  const [currentSong, ...upcoming] = isSkipped
+    ? withoutShuffleSkipped(ordered, isSkipped, 0)
+    : ordered;
   return [currentSong, ...shuffleFn(upcoming, [])];
 }
 
@@ -165,6 +182,7 @@ export function rebuildContextQueueForLoopState<
     items: Song[],
     history: string[],
   ) => Song[] = shuffleWithGapAvoidance,
+  isSkipped?: RendererShuffleSkip<Song>,
 ): void {
   const currentSong = getCurrentSong(state);
   if (!currentSong) return;
@@ -181,6 +199,7 @@ export function rebuildContextQueueForLoopState<
     loopState,
     state.isShuffleActive,
     shuffleFn,
+    isSkipped,
   );
   state.contextQueue.currentIndex = 0;
   state.sourceQueue.songs = [...sourceSongs];
@@ -283,6 +302,7 @@ export function dedupAgainstExisting<Song extends RendererQueueSong>(
 export function applyShuffleOn<Song extends RendererQueueSong, Radio>(
   state: RendererSongList<Song, Radio>,
   loopState: RendererLoopState = RendererLoopState.Off,
+  isSkipped?: RendererShuffleSkip<Song>,
 ): void {
   const { contextQueue } = state;
   if (contextQueue.songs.length + state.userQueue.songs.length <= 1) return;
@@ -304,6 +324,8 @@ export function applyShuffleOn<Song extends RendererQueueSong, Radio>(
     sourceIndex,
     loopState,
     true,
+    undefined,
+    isSkipped,
   );
   contextQueue.currentIndex = 0;
   state.sourceQueue.songs = [...sourceSongs];
@@ -451,14 +473,24 @@ export function hasAnySongs<Song extends RendererQueueSong, Radio>(
 export function reshuffleContextForWrap<Song extends RendererQueueSong, Radio>(
   state: RendererSongList<Song, Radio>,
   lastPlayedSongId: string | undefined,
+  isSkipped?: RendererShuffleSkip<Song>,
 ): void {
   if (!state.isShuffleActive || state.contextQueue.songs.length <= 1) return;
 
-  const [first, ...upcoming] = state.contextQueue.songs;
+  const songs = isSkipped
+    ? withoutShuffleSkipped(state.contextQueue.songs, isSkipped)
+    : state.contextQueue.songs;
+  const [first, ...upcoming] = songs;
   state.contextQueue.songs = [
     first,
     ...reshuffleUpcoming(upcoming, state.shuffleHistory, lastPlayedSongId),
   ];
+  if (isSkipped) {
+    state.contextQueue.currentIndex = clampQueueIndex(
+      state.contextQueue.currentIndex,
+      songs.length,
+    );
+  }
 }
 
 export function trimQueueToWindow<Song>(

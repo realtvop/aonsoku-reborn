@@ -236,6 +236,26 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   stores). `SongArtwork`, the player palette, queued songs (`QueueSong`),
   CarPlay (through an `AlbumTrackCoverSnapshot`), the Now Playing widget and
   cover pre-caching use it; items already queued keep their baked cover id.
+- "Skip when shuffling" marks (`ShuffleExclusionStore`,
+  `Stores/ShuffleExclusionStore.swift`) mirror the core's
+  `watchShuffleExclusions` the same way (started in `activate()`, reset with
+  the account stores; `set(_:ids:enabled:)` writes several ids in one
+  `setShuffleExclusions` call, shows the change at once and rolls back with a
+  toast on failure). The device setting
+  `PlaybackSettings.shuffleSkipInPlaylists` (imported from the web
+  `settings.shuffle.skipInPlaylists`) is not synced. `AppModel` hands both to
+  the core with `PlayerStore.setCoreShuffleSkip` (`Queue.setShuffleSkip`)
+  after `player.start()` and on every change, because the core starts each
+  account's queue with nothing skipped; the core then drops marked songs at
+  each shuffle. Swift only picks the shuffled start song:
+  `NativeShuffleEngine.pickRandomStartIndex(isEligible:)` with `ShuffleSkip`,
+  whose `applies(to:)` mirrors the core's `shuffleSkipApplies` (albums never,
+  playlists with the setting, Favorites, artists, genres and no source
+  always), for local starts and for the index sent to a remote device. The
+  menu item is a check in `SongMenuItems`, `SongSelectionMenuItems`,
+  `AlbumMenuItems`, the UIKit `PlayerMenus` and the AppKit `MacSongMenu` and
+  queue selection menu; a song of a marked album shows it checked and
+  disabled, and Companion previews never get it.
 ## Companion Server
 
 - `CompanionStore` (`Companion/CompanionStore.swift`, `@Perceptible`,

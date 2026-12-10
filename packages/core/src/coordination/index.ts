@@ -13,6 +13,8 @@ export {
   CoordinationEvent,
   CoordinationProjection,
   CoordinationRepeatMode,
+  CoordinationShuffleExclusionKind,
+  CoordinationShuffleExclusions,
   CoordinationState,
   decodeRemoteCommand,
   encodeRemoteCommand,

@@ -4,9 +4,11 @@ import type {
   NativeQueueSong,
   NativeQueueSourceId,
   NativeSetContextQueueOptions,
+  NativeShuffleSkipOptions,
 } from "@aonsoku/audio-contract";
 import {
   type HandoffQueueState,
+  makeShuffleSkip,
   QueueEngine,
   type QueueMutationResult,
   type QueueSong,
@@ -191,6 +193,11 @@ export class DesktopQueueEngine {
   setShuffleActive(active: boolean): void {
     nativeLogger.debug(`shuffle ${active ? "on" : "off"}`, "queue-engine");
     this.#notifyContents(this.#mutate((engine) => engine.setShuffle(active)));
+  }
+
+  /** What later shuffles (and the repeat-all wrap) skip; reorders nothing. */
+  setShuffleSkip(options: NativeShuffleSkipOptions): void {
+    this.#engine.setShuffleSkip(makeShuffleSkip(options));
   }
 
   markAsShuffled(originalSongs: NativeQueueSong[]): void {

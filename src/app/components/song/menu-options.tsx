@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { OptionsButtons } from "@/app/components/options/buttons";
+import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
 import { useOptions } from "@/app/hooks/use-options";
 import { useSongStarMutation } from "@/app/hooks/use-song-star-mutation";
@@ -161,6 +162,8 @@ export function SongMenuOptions({
           />
         ))}
       {libraryCaching && <ContextMenuSeparator />}
+      <SkipInShuffleItem variant={variant} songs={[song]} />
+      <ContextMenuSeparator />
       <OptionsButtons.SongInfo
         variant={variant}
         onClick={(e) => {

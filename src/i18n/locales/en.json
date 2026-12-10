@@ -470,7 +470,8 @@
     "downloadPlaylist": "Download playlist",
     "downloadArtist": "Download artist",
     "removeDownload": "Remove download",
-    "alwaysUseTrackCovers": "Always use track covers"
+    "alwaysUseTrackCovers": "Always use track covers",
+    "skipInShuffle": "Skip when shuffling"
   },
   "radios": {
     "label": "Radio",
@@ -970,6 +971,12 @@
         "motionSpeed": "Motion speed",
         "motionSpeedInfo": "One seamless loop at 24 FPS: 0.5× / 0.75× / 1× / 1.5× / 2× corresponds to 12 / 8 / 6 / 4 / 3 seconds. Static and quick-motion fallbacks are unchanged.",
         "motionDefault": "Current default"
+      },
+      "shuffle": {
+        "group": "Shuffle",
+        "skipInPlaylists": {
+          "label": "Also skip when shuffling playlists"
+        }
       }
     },
     "privacy": {

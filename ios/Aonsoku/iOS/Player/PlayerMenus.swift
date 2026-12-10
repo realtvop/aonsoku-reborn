@@ -182,8 +182,23 @@ enum PlayerMenus {
         }
         return [
             UIMenu(options: .displayInline, children: details),
+            UIMenu(options: .displayInline, children: [skipInShuffle(song, context: context)]),
             UIMenu(options: .displayInline, children: [download]),
         ]
+    }
+
+    /// Checked when the song is marked; a song of a marked album shows it
+    /// checked and disabled.
+    private static func skipInShuffle(_ song: Song, context: AppContext) -> UIAction {
+        let exclusions = context.shuffleExclusions
+        let songMarked = peek({ exclusions.isMarked(.song, id: song.id) })
+        let albumMarked = song.albumId.map { id in peek({ exclusions.isMarked(.album, id: id) }) } ?? false
+        return UIAction(
+            title: context.t("options.skipInShuffle"), image: UIImage(systemName: "forward.end"),
+            attributes: albumMarked ? .disabled : [], state: songMarked || albumMarked ? .on : .off
+        ) { _ in
+            exclusions.set(.song, ids: [song.id], enabled: !songMarked)
+        }
     }
 }
 

@@ -10,6 +10,7 @@ import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.api.ApiException
 import github.realtvop.aonsoku.data.companion.CompanionRepository
 import github.realtvop.aonsoku.data.companion.CompanionStationPlayer
@@ -133,6 +134,9 @@ class AppGraph(
 
     /** Albums of the account whose songs keep their own covers. */
     val trackCovers = AlbumTrackCovers(client = ::accountClient, scope = scope)
+
+    /** Songs and albums of the account left out of shuffles. */
+    val shuffleExclusions = ShuffleExclusions(client = ::accountClient, scope = scope)
     val library = LibraryRepository(
         core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
@@ -183,6 +187,7 @@ class AppGraph(
         strings = ::strings,
         client = ::accountClient,
         trackCoverAlbumIds = trackCovers.albumIds,
+        shuffleExclusions = shuffleExclusions,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -260,6 +265,7 @@ class AppGraph(
         network.scheduleCheck(0)
         sync.onSessionStarted()
         trackCovers.start()
+        shuffleExclusions.start()
         offline.start()
         player.connect()
         coordination.start()
@@ -368,6 +374,7 @@ class AppGraph(
         sync.onSessionEnded()
         coordination.end()
         trackCovers.stop()
+        shuffleExclusions.stop()
         offline.stop()
         companionStation.stop()
         companion.reset()

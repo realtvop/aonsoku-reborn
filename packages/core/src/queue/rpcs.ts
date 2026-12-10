@@ -6,6 +6,7 @@ import {
   QueueError,
   QueueFullState,
   QueueMutationResult,
+  QueueShuffleSkip,
   QueueSong,
   QueueSourceId,
   QueueTier,
@@ -73,6 +74,7 @@ export const QueueRpcs = RpcGroup.make(
     ...Mutation,
     payload: { originalSongs: Songs },
   }),
+  Rpc.make("Queue.setShuffleSkip", { payload: QueueShuffleSkip }),
   Rpc.make("Queue.peekNextDeterministic", {
     success: Schema.NullOr(QueueSong),
   }),
@@ -110,6 +112,8 @@ function handlers(
     "Queue.setLoopState": ({ loopState }) => use((queue) => queue.setLoopState(loopState)),
     "Queue.setShuffle": ({ active }) => use((queue) => queue.setShuffle(active)),
     "Queue.markAsShuffled": ({ originalSongs }) => use((queue) => queue.markAsShuffled(originalSongs)),
+    "Queue.setShuffleSkip": (skip) =>
+      use((queue) => queue.setShuffleSkip(skip)),
     "Queue.peekNextDeterministic": () => use((queue) => queue.peekNextDeterministic),
     "Queue.needsReplacementConfirmation": () => use((queue) => queue.needsReplacementConfirmation),
     "Queue.exportHandoffState": () => use((queue) => queue.exportHandoffState),

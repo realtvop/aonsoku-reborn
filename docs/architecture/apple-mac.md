@@ -180,8 +180,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   from the page edges and use the system foreground for text and controls on
   selected songs. A click selects. A double-click or Return plays from the first
   selected row. The right-click menu is `SongSelectionMenuItems` (Play, then the song's own
-  menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
-  Download for several), all through `appSelectionMenu`. Delete removes the
+  menu for one song, or Play Next, Add to Queue, Add to Playlist, Like,
+  Download and Skip when shuffling for several), all through `appSelectionMenu`. Delete removes the
   selection from the user's own playlist, after the usual confirmation, unlikes
   it in Favorite Songs, after asking too, or removes it from Downloads
   (`appDeleteCommand`), and rows drag onto sidebar playlists

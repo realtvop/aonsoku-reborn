@@ -2,6 +2,7 @@ import { Table } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { OptionsButtons } from "@/app/components/options/buttons";
+import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 
 import {
   ContextMenuItem,
@@ -195,6 +196,12 @@ export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
           )}
         </>
       )}
+      <ContextMenuSeparator />
+      <SkipInShuffleItem
+        variant="context"
+        songs={songs}
+        onToggled={() => table.resetRowSelection()}
+      />
       {rows.length > 1 && (
         <>
           <ContextMenuSeparator />

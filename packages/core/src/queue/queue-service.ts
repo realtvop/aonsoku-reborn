@@ -5,6 +5,7 @@ import {
   QueueError,
   type QueueFullState,
   type QueueMutationResult,
+  type QueueShuffleSkip,
   type QueueSong,
   type UserQueuePosition,
 } from "./models.ts";
@@ -13,6 +14,7 @@ import {
   QueueEngine,
   type SetContextQueueOptions,
 } from "./queue-engine.ts";
+import { makeShuffleSkip } from "./shuffle-engine.ts";
 
 export function makeQueueService(random?: () => number) {
   return Effect.gen(function* () {
@@ -75,6 +77,11 @@ export function makeQueueService(random?: () => number) {
       setShuffle: (active: boolean) => mutate(() => engine.setShuffle(active)),
       markAsShuffled: (originalSongs: readonly QueueSong[]) =>
         mutate(() => engine.markAsShuffled(originalSongs)),
+      // Applies from the next shuffle; the queue itself is left as it is.
+      setShuffleSkip: (skip: QueueShuffleSkip) =>
+        mutations.withPermit(
+          Effect.sync(() => engine.setShuffleSkip(makeShuffleSkip(skip))),
+        ),
       peekNextDeterministic: Effect.sync(() => engine.peekNextDeterministic()),
       canNextManual: Effect.sync(() => engine.canNextManual()),
       needsReplacementConfirmation: Effect.sync(() =>

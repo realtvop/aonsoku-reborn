@@ -196,12 +196,18 @@ fun CheckActionItem(
     label: String,
     checked: Boolean,
     onToggle: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val dismiss = LocalSheetDismiss.current
+    val contentColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = checked, role = Role.Checkbox) { dismiss(onToggle) }
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox) { dismiss(onToggle) }
             .height(52.dp)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -210,13 +216,13 @@ fun CheckActionItem(
             icon,
             contentDescription = null,
             modifier = Modifier.size(22.dp),
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = contentColor,
         )
         Spacer(Modifier.width(20.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -226,7 +232,7 @@ fun CheckActionItem(
             Icon(
                 Icons.Rounded.Check,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else contentColor,
                 modifier = Modifier.size(20.dp),
             )
         }

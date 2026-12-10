@@ -17,6 +17,7 @@ import { MetadataSyncObserver } from "@/app/observers/metadata-sync-observer";
 import { MiniPlayerSyncObserver } from "@/app/observers/mini-player-sync-observer";
 import { NativeAuthObserver } from "@/app/observers/native-auth-observer";
 import { NativeRemoteCommandObserver } from "@/app/observers/native-remote-command-observer";
+import { NativeShuffleSkipObserver } from "@/app/observers/native-shuffle-skip-observer";
 import { NetworkMonitorObserver } from "@/app/observers/network-monitor";
 import { NowPlayingLikeObserver } from "@/app/observers/now-playing-like-observer";
 import { SmartDownloadObserver } from "@/app/observers/smart-download-observer";
@@ -73,6 +74,7 @@ function App() {
       <AndroidBackButtonObserver />
       <NativeAuthObserver />
       <NativeRemoteCommandObserver />
+      <NativeShuffleSkipObserver />
 
       <CoordinationObserver />
       <VolumeHUDObserver />

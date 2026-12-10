@@ -93,6 +93,9 @@ public struct SettingsMigration: Sendable {
             if let value = bool(player, ["settings", "coverArt", "useAlbumCoverForSongs"]) {
                 settings.playback.useAlbumCoverForSongs = value
             }
+            if let value = bool(player, ["settings", "shuffle", "skipInPlaylists"]) {
+                settings.playback.shuffleSkipInPlaylists = value
+            }
             if let value = bool(player, ["settings", "hapticFeedback", "hapticFeedbackEnabled"]) {
                 settings.playback.hapticFeedback = value
             }

@@ -44,6 +44,7 @@ export {
   useRemoteControlState,
   useReplayGainActions,
   useReplayGainState,
+  useShuffleSettings,
   useSongColor,
   useUserQueue,
   useVolumeSettings,

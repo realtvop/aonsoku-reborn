@@ -34,6 +34,7 @@ import type {
   NativeSetContextQueueOptions,
   NativeSetSleepTimerOptions,
   NativeSetSystemVolumeOptions,
+  NativeShuffleSkipOptions,
   NativeSleepTimerRemainingResult,
   NativeSystemVolumeResult,
   NativeUpdateContextQueueOptions,
@@ -355,6 +356,19 @@ export class NativeAudioService implements AonsokuAudioApi {
       this.#queueEngine.markAsShuffled(options.originalSongs);
       this.#persistPlaybackState();
     });
+  }
+
+  setShuffleSkip(options: NativeShuffleSkipOptions): Promise<void> {
+    const ids = (value: unknown) =>
+      Array.isArray(value)
+        ? value.filter((id): id is string => typeof id === "string" && !!id)
+        : [];
+    this.#queueEngine.setShuffleSkip({
+      songIds: ids(options?.songIds),
+      albumIds: ids(options?.albumIds),
+      skipInPlaylists: options?.skipInPlaylists === true,
+    });
+    return Promise.resolve();
   }
 
   setQueue(options: NativeAudioQueueOptions): Promise<void> {

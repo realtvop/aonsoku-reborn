@@ -110,6 +110,7 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
             }
             ActionDivider()
             DownloadAction(song)
+            ShuffleSkipAction(song)
             ActionDivider()
             ActionItem(
                 icon = Icons.Rounded.Info,

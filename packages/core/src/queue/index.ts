@@ -2,6 +2,7 @@ export type {
   HandoffQueueState,
   QueueFullState,
   QueueMutationResult,
+  QueueShuffleSkip,
   QueueSong,
 } from "./models.ts";
 export { QueueEngine } from "./queue-engine.ts";
@@ -12,7 +13,13 @@ export {
   fisherYatesInPlace,
   getMaxShuffleHistory,
   getMaxShuffleStartHistory,
+  isSkippedInShuffle,
+  makeShuffleSkip,
+  NO_SHUFFLE_SKIP,
   pickRandomStartIndex,
   pushToHistory,
+  type ShuffleSkip,
+  shuffleSkipApplies,
   shuffleWithGapAvoidance,
+  withoutShuffleSkipped,
 } from "./shuffle-engine.ts";

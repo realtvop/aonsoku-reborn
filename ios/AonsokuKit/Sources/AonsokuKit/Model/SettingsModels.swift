@@ -112,17 +112,23 @@ public struct PlaybackSettings: Codable, Hashable, Sendable {
     public var useAlbumCoverForSongs = false
     /// Requests an estimated Content-Length for streaming and downloads.
     public var estimateContentLength = true
+    /// Leaves songs marked "Skip when shuffling" out of shuffled playlists
+    /// too (web `settings.shuffle.skipInPlaylists`). Favorites always skip
+    /// them; albums never do.
+    public var shuffleSkipInPlaylists = false
 
     public init(
         hapticFeedback: Bool = true,
         autoOpenNowPlaying: Bool = false,
         useAlbumCoverForSongs: Bool = false,
-        estimateContentLength: Bool = true
+        estimateContentLength: Bool = true,
+        shuffleSkipInPlaylists: Bool = false
     ) {
         self.hapticFeedback = hapticFeedback
         self.autoOpenNowPlaying = autoOpenNowPlaying
         self.useAlbumCoverForSongs = useAlbumCoverForSongs
         self.estimateContentLength = estimateContentLength
+        self.shuffleSkipInPlaylists = shuffleSkipInPlaylists
     }
 
     public init(from decoder: Decoder) throws {
@@ -135,6 +141,7 @@ public struct PlaybackSettings: Codable, Hashable, Sendable {
             default: d.useAlbumCoverForSongs
         )
         estimateContentLength = c.value(.estimateContentLength, default: d.estimateContentLength)
+        shuffleSkipInPlaylists = c.value(.shuffleSkipInPlaylists, default: d.shuffleSkipInPlaylists)
     }
 }
 

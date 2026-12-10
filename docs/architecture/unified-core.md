@@ -124,6 +124,37 @@ and position on first core restore. Apple imports the queue the old native
 player left in `playbackState`/`queueState` (or that the desktop migration
 adopted) once, through `LegacyPlaybackState`, and clears it afterwards.
 
+Skip in shuffle. `Queue.setShuffleSkip(QueueShuffleSkip {songIds, albumIds,
+skipInPlaylists})` stores what the session's queue leaves out of its next
+shuffle; it never reorders the queue or publishes state. Hosts push it
+whenever the account's marks (`Coordination.watchShuffleExclusions`) or the
+device's "skip in playlists" setting change, and again after each account
+session starts: every admitted account, and the signed-out state, has its
+own queue, which starts with nothing skipped. A song is skipped when its id
+or album id is marked and `shuffleSkipApplies` to the queue's source: never
+for an album or radio, for a playlist only with `skipInPlaylists`, always
+otherwise (no source, artist, genre, and the Favorites playlist
+`__aonsoku_favorites__`). `setShuffle(true)` drops skipped entries from the
+whole context, played ones included, except the current entry, then
+shuffles the upcoming part as before; the user queue is never filtered, and
+when every other entry would go nothing is filtered.
+`originalContextSongs` keeps the full list, so unshuffle restores skipped
+songs in place, and `updateContextQueue` while shuffled keeps the entries
+only the original holds (an update that adds the same song back takes its
+place). A change of marks or setting never reorders a shuffled queue; it
+applies from the next `setShuffle(true)` and at the repeat-all wrap
+reshuffle, which in core mode also brings back left-out songs that are no
+longer skipped (desktop mode only drops newly skipped ones, since the
+Electron renderer rebuilds its own context). The core keeps whatever entry
+is current, so hosts pick a shuffled start among eligible songs
+(`pickRandomStartIndex`'s `isEligible`). Web and the Electron renderer
+apply the same rule through the optional `isSkipped` predicate of
+`buildContextQueueSongs`, `applyShuffleOn`,
+`rebuildContextQueueForLoopState`, `reshuffleContextForWrap` and
+`transitionSetSongList`, built from `makeShuffleSkip` and
+`isSkippedInShuffle` when `shuffleSkipApplies` to their source. Handoff
+keeps the sender's order as it is.
+
 ## Lyrics domain
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
@@ -414,12 +445,22 @@ account observers and calls Playback.clear while the core account is still open.
 
 `Coordination.setAlbumTrackCover`, `getAlbumTrackCovers` and the
 `watchAlbumTrackCovers` stream serve the account's "Always use track covers"
-albums whether or not coordination is configured. The document is one
-`kv_snapshots` row (`coordination.preferences.albumTrackCovers.v1`, see
-`preference-store.ts`); it moves with kept account data and is erased with
-the account. The service always adds `PREFERENCES` to `hello`, decodes
+albums whether or not coordination is configured.
+`Coordination.setShuffleExclusions({kind: "song" | "album", ids, enabled})`,
+`getShuffleExclusions` and the `watchShuffleExclusions` stream
+(`CoordinationShuffleExclusions {songIds, albumIds}`) do the same for the
+songs and albums left out of shuffles; one call marks or clears many ids,
+and an empty or over-long key fails the whole call with `bad_message`.
+Each namespace is one `kv_snapshots` row
+(`coordination.preferences.albumTrackCovers.v1`,
+`coordination.preferences.shuffleExclusions.v1`, see
+`preference-store.ts`); they move with kept account data and are erased with
+the account. The core never feeds the exclusions to the queue itself: hosts
+watch them and push them with `Queue.setShuffleSkip` (see "Queue domain").
+The service always adds `PREFERENCES` to `hello`, decodes
 `welcome.negotiated` and `preferences_changed`, and runs one preference
-sync at a time in the account scope (coordination.md, "Account
+sync at a time in the account scope, pushing then pulling each namespace in
+turn (coordination.md, "Account
 preferences"); a 404/405 marks the connection unsupported until the next
 welcome, other failures retry on the heartbeat tick.
 

@@ -18,6 +18,7 @@ import type {
   NativeReorderContextQueueOptions,
   NativeSetContextQueueOptions,
   NativeSetSystemVolumeOptions,
+  NativeShuffleSkipOptions,
   NativeUpdateContextQueueOptions,
 } from "./definitions";
 import { NATIVE_AUDIO_PLUGIN_NAME } from "./definitions";
@@ -62,6 +63,10 @@ export class AonsokuNativeAudioWeb
 
   markAsShuffled(_options: NativeMarkAsShuffledOptions): Promise<void> {
     return Promise.reject(createNativeAudioUnavailableError("markAsShuffled"));
+  }
+
+  setShuffleSkip(_options: NativeShuffleSkipOptions): Promise<void> {
+    return Promise.reject(createNativeAudioUnavailableError("setShuffleSkip"));
   }
 
   setQueue(_options: NativeAudioQueueOptions): Promise<void> {

@@ -15,6 +15,7 @@ import {
   RendererLoopState,
   type RendererQueueSong,
   type RendererQueueSource,
+  type RendererShuffleSkip,
   type RendererSongList,
   trimQueueToWindow,
 } from "./renderer-queue.ts";
@@ -410,6 +411,7 @@ export function transitionSetSongList<Song extends RendererQueueSong, Radio>(
     history: string[],
     idFn: (i: number) => string,
   ) => number,
+  isSkipped?: RendererShuffleSkip<Song>,
 ): RendererQueueTransition<Song, Radio> {
   index = Math.max(0, Math.min(index, newSongs.length - 1));
   const next = cloneSonglist(songlist);
@@ -422,6 +424,7 @@ export function transitionSetSongList<Song extends RendererQueueSong, Radio>(
       RendererLoopState.Off,
       true,
       shuffleFn,
+      isSkipped,
     );
     const updatedStartHistory = [
       ...existingStartHistory.slice(-99),
