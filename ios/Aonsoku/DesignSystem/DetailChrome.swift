@@ -213,7 +213,6 @@ struct DetailBand: View {
                 }
                 .frame(height: Self.fadeHeight)
             }
-            .animation(.smooth(duration: 0.6), value: palette)
             .accessibilityHidden(true)
         }
     }

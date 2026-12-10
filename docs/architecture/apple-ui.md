@@ -136,8 +136,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   never draws a frame with the sidebar counted twice (UIKit's and ours), and
   the correction never waits for an unrelated animation to carry it. A
   portrait window keeps the full content width while the sidebar floats over
-  it. The artwork palette is set without `withAnimation`; `DetailBand`
-  animates its own colors, so the palette's arrival never animates layout.
+  it. The artwork palette and the detail band
+  show the cover's color at once, with no fade of their own: the page's
+  opening transition carries it in, and the palette's arrival never
+  animates layout.
   Before scene deactivation, the tab controller captures the selected page's
   vertical scroll position. It corrects UIKit's inset-driven offset changes
   synchronously through reactivation so the app switcher snapshot and the live
