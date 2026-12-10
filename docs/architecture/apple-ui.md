@@ -545,11 +545,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   the cover slots above those controls. The metadata stays mounted.
   Between the cover and a compact panel, the artwork clock drives the metadata
   handoff. The large title and actions track the displayed cover's bottom edge
-  vertically, with the destination title fading in as the cover approaches
-  its slot. Repeated switches begin from the displayed cover and the current
-  title opacities. Compact lyrics and queue titles crossfade in place when
-  switching directly between those panels. Reduce Motion fades the titles
-  in place.
+  vertically. The compact title rises and fades into its header during the
+  end of the large title's rise. Repeated switches begin from the displayed
+  cover and the current title positions and opacities. Compact lyrics and queue
+  titles crossfade in place when switching directly between those panels.
+  Reduce Motion fades the titles in place.
   Compact lyrics, queue rows and section headers float up 24pt after a 140ms
   delay, with a 380ms zero-bounce spring and fade; outgoing content fades
   downward over 180ms (`PlayerContentReveal`, `PlayerRevealTiming`). The

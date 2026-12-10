@@ -347,8 +347,8 @@ final class NowPlayingContentView: UIView {
         // Keep an outgoing marquee in motion until the handoff has faded it out.
         coverTitle.isMarqueeActive = isCoverTitleShown || (pageMetadataHandoff?.coverAlpha ?? 0) > 0
         coverTitle.accessibilityElementsHidden = !isCoverTitleShown
-        headerTitle.isMarqueeActive = isHeaderTitleShown || (pageMetadataHandoff?.headerAlpha ?? 0) > 0
-        queueTitle.isMarqueeActive = isQueueTitleShown || (pageMetadataHandoff?.queueAlpha ?? 0) > 0
+        headerTitle.isMarqueeActive = isHeaderTitleShown || (pageMetadataHandoff?.header.alpha ?? 0) > 0
+        queueTitle.isMarqueeActive = isQueueTitleShown || (pageMetadataHandoff?.queue.alpha ?? 0) > 0
         if pageMetadataHandoff != nil {
             headerTitle.isUserInteractionEnabled = isHeaderTitleShown
             headerTitle.accessibilityElementsHidden = !isHeaderTitleShown
@@ -369,31 +369,37 @@ final class NowPlayingContentView: UIView {
 
     private struct PageMetadataHandoff {
         let coverAlpha: CGFloat
-        let headerAlpha: CGFloat
-        let queueAlpha: CGFloat
+        let header: CompactMetadataPose
+        let queue: CompactMetadataPose
         let titleAnchor: CGFloat?
         let reduceMotion: Bool
     }
 
+    private struct CompactMetadataPose {
+        let alpha: CGFloat
+        let offset: CGFloat
+    }
+
     private func beginPageMetadataHandoff() {
-        func takeOpacity(of view: UIView) -> CGFloat {
-            if pageMetadataHandoff != nil { return view.alpha }
-            let alpha = view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
-            view.layer.removeAllAnimations()
-            view.alpha = alpha
-            return alpha
+        func takePose(of view: UIView) -> CompactMetadataPose {
+            if pageMetadataHandoff == nil {
+                let alpha = view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
+                view.layer.removeAllAnimations()
+                view.alpha = alpha
+            }
+            let offset = view.alpha > 0 ? view.transform.ty : PlayerRevealTiming.panelRise
+            return CompactMetadataPose(alpha: view.alpha, offset: offset)
         }
         pageMetadataHandoff = PageMetadataHandoff(
-            coverAlpha: coverTitle.alpha, headerAlpha: takeOpacity(of: headerTitle),
-            queueAlpha: takeOpacity(of: queueTitle),
+            coverAlpha: coverTitle.alpha, header: takePose(of: headerTitle), queue: takePose(of: queueTitle),
             titleAnchor: coverTitle.alpha > 0 ? displayedArtworkBottom - coverTitle.transform.ty : nil,
             reduceMotion: UIAccessibility.isReduceMotionEnabled
         )
     }
 
     /// The large title and its actions travel with the live cover edge.
-    /// Fade the outgoing title first and reveal the destination once the
-    /// cover is close to its slot. A reversal starts from the visible alphas.
+    /// As the large title lifts out, the compact one rises into its slot.
+    /// A reversal starts from the titles' displayed positions and opacities.
     func updatePageMetadata(artworkBottom: CGFloat, progress: CGFloat?) {
         displayedArtworkBottom = artworkBottom
         guard let handoff = pageMetadataHandoff else { return }
@@ -407,16 +413,24 @@ final class NowPlayingContentView: UIView {
             let anchor = isCoverTitleShown ? playerMix(from, restingBottom, progress) : from
             coverTitle.transform = CGAffineTransform(translationX: 0, y: artworkBottom - anchor)
         }
-        func opacity(from: CGFloat, visible: Bool, fadeOut: ClosedRange<CGFloat>) -> CGFloat {
-            if handoff.reduceMotion { return playerMix(from, visible ? 1 : 0, progress) }
-            let range: ClosedRange<CGFloat> = visible ? 0.68...0.96 : fadeOut
+        func phase(_ range: ClosedRange<CGFloat>) -> CGFloat {
+            if handoff.reduceMotion { return progress }
             let fraction = min(max((progress - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
-            let eased = fraction * fraction * (3 - 2 * fraction)
-            return playerMix(from, visible ? 1 : 0, eased)
+            return fraction * fraction * (3 - 2 * fraction)
         }
-        coverTitle.alpha = opacity(from: handoff.coverAlpha, visible: isCoverTitleShown, fadeOut: 0.28...0.86)
-        headerTitle.alpha = opacity(from: handoff.headerAlpha, visible: isHeaderTitleShown, fadeOut: 0...0.52)
-        queueTitle.alpha = opacity(from: handoff.queueAlpha, visible: isQueueTitleShown, fadeOut: 0...0.52)
+        let coverFade = phase(isCoverTitleShown ? 0.68...0.96 : 0.28...0.86)
+        coverTitle.alpha = playerMix(handoff.coverAlpha, isCoverTitleShown ? 1 : 0, coverFade)
+
+        func placeCompactTitle(_ title: UIView, from pose: CompactMetadataPose, visible: Bool) {
+            // Begin rising during the tail of the large title's motion.
+            let fade = phase(visible ? 0.60...0.95 : 0...0.52)
+            let travel = phase(visible ? 0.60...1 : 0...0.52)
+            let offset = handoff.reduceMotion ? 0 : playerMix(pose.offset, 0, travel)
+            title.transform = CGAffineTransform(translationX: 0, y: offset)
+            title.alpha = playerMix(pose.alpha, visible ? 1 : 0, fade)
+        }
+        placeCompactTitle(headerTitle, from: handoff.header, visible: isHeaderTitleShown)
+        placeCompactTitle(queueTitle, from: handoff.queue, visible: isQueueTitleShown)
     }
 
     private func finishPageMetadataHandoff() {
