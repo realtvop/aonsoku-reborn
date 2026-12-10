@@ -41,12 +41,15 @@ const MODIFIERS = [restrictToVerticalAxis];
 
 interface PlaylistReorderListProps {
   items: PlaylistReorderItem[];
+  /** Nothing moves while the order saves. */
+  disabled?: boolean;
   onChange: (items: PlaylistReorderItem[]) => void;
   onDraggingChange: (dragging: boolean) => void;
 }
 
 export function PlaylistReorderList({
   items,
+  disabled = false,
   onChange,
   onDraggingChange,
 }: PlaylistReorderListProps) {
@@ -83,6 +86,7 @@ export function PlaylistReorderList({
       <SortableContext
         items={items.map((item) => item.key)}
         strategy={verticalListSortingStrategy}
+        disabled={disabled}
       >
         <div className="flex flex-col gap-0.5">
           {items.map((item) => (

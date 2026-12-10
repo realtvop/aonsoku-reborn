@@ -374,15 +374,28 @@ reload the playlist from the server (the last confirmed copy if that fails).
 While a save runs, `isPlaylistOrderSaving` (`src/queries/playlists.ts`) keeps
 the Electron native sync adapter from replacing that detail.
 
-**Mobile layout**: `PlaylistOptions` (detail-page menu, sidebar context menu,
-list rows) shows Edit order (`ReorderPlaylistOption`, hidden on the desktop
-layout) for editable playlists with at least two songs. It opens
-`PlaylistReorderDialog` (`src/app/components/playlist/reorder-dialog.tsx`),
-mounted once by the base layout and opened through `reorder-store.ts`. The
-dialog loads the playlist fresh and sorts it with @dnd-kit drag handles
-(pointer, touch, keyboard); rows are keyed by position + song ID, so repeated
-songs work. Save calls `playlists.reorder` and the dialog invalidates the
-`playlists` queries.
+**Mobile layout**: there is no separate order item. The Edit playlist form
+(`CreatePlaylistDialog` in edit mode,
+`src/app/components/playlist/form-dialog.tsx`, opened from `PlaylistOptions`,
+which only offers Edit on editable playlists) shows, when `useIsMobile()` is
+true and the playlist had at least two songs, its songs below the name,
+comment and public fields in one scrolling area, so the dialog fits the
+screen. Create mode and the desktop layout show the fields only. The form is
+mounted each time the dialog opens; it loads the playlist fresh from the
+server the first time it shows the list and keeps that order if the layout
+changes. While the list loads, or if loading fails (an inline server or
+offline error), the fields still work and Save saves only them. The list
+(`PlaylistReorderList`, `reorder-list.tsx`) sorts with @dnd-kit drag handles
+(pointer, touch, keyboard; Escape cancels a drag before it closes the
+dialog); rows are keyed by position + song ID, so repeated songs move on
+their own. The form's one Save button updates the fields (skipped on a retry
+when they were saved and have not changed since), then calls
+`playlists.reorder` only when the order differs from the loaded one, and
+nothing moves while it saves. All succeeded: `playlist.form.edit.toast.success`
+once and the dialog closes. The fields failed: `playlist.form.edit.toast.error`.
+A changed playlist: `playlist.form.changed`, the detail and list queries are
+refreshed and the list reloads from the server. Any other order failure:
+`playlist.reorder.toast.error`. On every failure the form stays open.
 
 ## Web layout after iPad
 

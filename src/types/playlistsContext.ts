@@ -3,6 +3,8 @@ export interface PlaylistData {
   name: string;
   comment: string;
   public: boolean;
+  /** Shows the song order in the edit form on the mobile layout. */
+  songCount: number;
 }
 
 interface RemoveSongFromPlaylistData {

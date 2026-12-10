@@ -4,7 +4,6 @@ import { AccountDialogs } from "@/app/components/header/user-dropdown";
 import { Player } from "@/app/components/player/player";
 import { QueueReplacementConfirmationDialog } from "@/app/components/player/queue-replacement-confirmation-dialog";
 import { RemovePlaylistDialog } from "@/app/components/playlist/remove-dialog";
-import { PlaylistReorderDialog } from "@/app/components/playlist/reorder-dialog";
 import { SettingsHotkeyProvider } from "@/app/components/settings/hotkey-provider";
 import { SongInfoDialog } from "@/app/components/song/info-dialog";
 import { BottomNavigation } from "@/app/layout/bottom-navigation";
@@ -62,7 +61,6 @@ export default function BaseLayout() {
       <MainRoutes />
       <MemoSongInfoDialog />
       <MemoRemovePlaylistDialog />
-      <PlaylistReorderDialog />
       <MemoQueueReplacementConfirmationDialog />
       <AccountDialogs />
       <MemoMainDrawerPage />

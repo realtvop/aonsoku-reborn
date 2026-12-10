@@ -17,7 +17,6 @@ import {
 } from "@/types/responses/playlist";
 import { ISong } from "@/types/responses/song";
 import { isPlaylistEditable } from "@/utils/playlist-editable";
-import { ReorderPlaylistOption } from "./reorder-option";
 
 interface PlaylistOptionsProps {
   playlist: PlaylistWithEntries | Playlist;
@@ -61,6 +60,7 @@ export function PlaylistOptions({
       name: playlist.name,
       comment: playlist.comment,
       public: playlist.public,
+      songCount: playlist.songCount,
     });
     setPlaylistDialogState(true);
   }
@@ -167,7 +167,6 @@ export function PlaylistOptions({
             }}
             disabled={disableEdit}
           />
-          <ReorderPlaylistOption variant={variant} playlist={playlist} />
           <OptionsButtons.RemovePlaylist
             variant={variant}
             onClick={(e) => {
