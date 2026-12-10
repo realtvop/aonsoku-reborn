@@ -11,6 +11,9 @@ struct NowPlayingArtworkTarget: Equatable {
     var clip: CGRect?
     /// The current-track row has scrolled out of the queue.
     var isOffscreen = false
+    /// The wide playback column's slide, already in `frame`. The cover's
+    /// own moves are measured without it, so it never trails the column.
+    var slide: CGFloat = 0
 }
 
 /// Now Playing's pages, modeled on Apple Music: the cover over its own
@@ -249,8 +252,10 @@ final class NowPlayingContentView: UIView {
         }
         suppressesSlide = false
         // Ask for the cover's move before the layout changes its place, so
-        // the move starts where the cover is.
-        if animated { onArtworkChange?(PlayerMotion.presentation) }
+        // the move starts where the cover is. The wide cover keeps its slot
+        // in the playback column: it moves only with the column's slide, on
+        // the same spring and frames.
+        if animated, !usesWideLayout { onArtworkChange?(PlayerMotion.presentation) }
         applyPanelState(previous: previous, animated: animated)
         setNeedsLayout()
         layoutIfNeeded()
@@ -426,15 +431,21 @@ final class NowPlayingContentView: UIView {
         let wide = NowPlayingMetrics.usesWideLayout(
             size: content.size, isRegularWidth: traitCollection.horizontalSizeClass == .regular
         )
+        let resizedColumns = NowPlayingColumns(width: content.width)
         if wide != usesWideLayout || !hasLaidOut {
             usesWideLayout = wide
             if state.usesWideLayout != wide { state.usesWideLayout = wide }
             lyricsControlsHidden = false
-            columns = NowPlayingColumns(width: content.width)
+            columns = resizedColumns
             slide.snap(to: [Double(columns.playbackOffset(isSplit: wide && shownPanel != nil))])
             slideLink.isEnabled = false
             transport.showsModeButtons = wide
             applyPanelState(previous: shownPanel, animated: false)
+        } else if wide, resizedColumns != columns {
+            // A resize within the wide layout puts the column at once.
+            columns = resizedColumns
+            slide.snap(to: [Double(columns.playbackOffset(isSplit: shownPanel != nil))])
+            slideLink.isEnabled = false
         }
         hasLaidOut = true
         column.transform = .identity
@@ -534,7 +545,6 @@ final class NowPlayingContentView: UIView {
     }
 
     private func layoutWide(in content: CGRect) {
-        columns = NowPlayingColumns(width: content.width)
         let grabberHeight = NowPlayingMetrics.grabberHeight
         let footerHeight = NowPlayingMetrics.wideFooterHeight
         layoutGrabber(CGRect(x: content.minX, y: content.minY, width: content.width, height: grabberHeight))
@@ -600,7 +610,8 @@ final class NowPlayingContentView: UIView {
         if usesWideLayout {
             let rect = PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused)
             return NowPlayingArtworkTarget(
-                frame: rect.offsetBy(dx: slideOffset, dy: 0), shadow: NowPlayingMetrics.coverShadow
+                frame: rect.offsetBy(dx: slideOffset, dy: 0), shadow: NowPlayingMetrics.coverShadow,
+                slide: slideOffset
             )
         }
         switch shownPanel {

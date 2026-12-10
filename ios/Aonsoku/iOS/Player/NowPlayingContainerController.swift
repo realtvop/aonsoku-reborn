@@ -364,13 +364,30 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         var frame: CGRect
         var radius: CGFloat
         var shadow: CGFloat
+        /// The wide playback column's slide, already in `frame`.
+        var slide: CGFloat = 0
 
         static func mix(_ from: Self, _ to: Self, _ progress: CGFloat) -> Self {
             Self(
                 frame: playerMix(from.frame, to.frame, progress),
                 radius: playerMix(from.radius, to.radius, progress),
-                shadow: playerMix(from.shadow, to.shadow, progress)
+                shadow: playerMix(from.shadow, to.shadow, progress),
+                slide: playerMix(from.slide, to.slide, progress)
             )
+        }
+
+        /// The cover's own move inside the open player (paused shrink, a new
+        /// page's place), mixed relative to the playback column and then
+        /// carried by its current slide, so the cover never trails it.
+        static func follow(_ from: Self, _ to: Self, _ progress: CGFloat) -> Self {
+            var mixed = mix(from.unslid, to.unslid, progress)
+            mixed.frame = mixed.frame.offsetBy(dx: to.slide, dy: 0)
+            mixed.slide = to.slide
+            return mixed
+        }
+
+        private var unslid: Self {
+            Self(frame: frame.offsetBy(dx: -slide, dy: 0), radius: radius, shadow: shadow)
         }
     }
 
@@ -468,7 +485,8 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             contentOffset: CGPoint(x: 0, y: dragOffset),
             fade: 1 - min(dragOffset / max(full.height, 1), 1), compactHidden: 1,
             artwork: ArtworkGeometry(
-                frame: frame, radius: PlayerArtworkGeometry.cornerRadius(side: frame.width), shadow: target.shadow
+                frame: frame, radius: PlayerArtworkGeometry.cornerRadius(side: frame.width), shadow: target.shadow,
+                slide: target.slide
             ),
             artworkClip: clip, pill: pill, dock: dock
         )
@@ -497,7 +515,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         if transition == nil, isExpanded {
             if let artworkFrom, artworkClock.isRunning {
                 let progress = artworkClock.progress()
-                geometry.artwork = .mix(artworkFrom.artwork, geometry.artwork, progress)
+                geometry.artwork = .follow(artworkFrom.artwork, geometry.artwork, progress)
                 geometry.artworkClip = playerMix(artworkFrom.clip, geometry.artworkClip, progress)
             } else {
                 artworkFrom = nil

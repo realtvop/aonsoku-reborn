@@ -441,7 +441,11 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   playback column keeps the same cover slot, song metadata, scrubber,
   transport and volume. It slides horizontally between centered and split
   positions on a velocity-preserving `PlayerSpringValue`, and the cover takes
-  the same offset and spring. On iPad the container uses the window's last
+  the same offset and spring. A wide page change starts no cover move of its
+  own: every slide frame places the cover from the column's current offset,
+  and the cover's own moves (the paused shrink) mix relative to the column,
+  so it stays locked above the title and controls, and snaps with the column
+  under Reduce Motion or a resize. On iPad the container uses the window's last
   active bounds and safe area when its view reports a conflicting aspect
   ratio during scene restoration. Window relayout is immediate. Opening or
   closing the side panel from the full-screen player's controls animates the
