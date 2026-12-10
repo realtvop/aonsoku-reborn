@@ -135,6 +135,21 @@ answer so mounted covers switch at once. Cover warmup (worker, main-thread
 fallback and Electron main) also caches the own covers of those albums'
 songs, falling back to `getAlbum` when the songs are not stored locally.
 
+"Skip when shuffling" marks songs and albums (song, album, fullscreen,
+queue and multi-select menus; never Companion previews). The marks live in
+`src/store/shuffle-exclusions.store.ts` (namespace `shuffleExclusions`,
+synced like the track covers and cleared by account reset); the device
+setting `settings.shuffle.skipInPlaylists` (Audio settings) stays in
+`player_store`. `src/player/shuffle-skip.ts` turns them into the core's
+`isSkipped` predicate for the queue's source (`shuffleSkipApplies`: never
+for an album, for a playlist only with the setting, always for Favorites
+and sourceless lists). Every renderer shuffle passes it: `setSongList`
+(the shuffled start is picked among eligible songs, also for remote
+senders), `toggleShuffle`, the repeat change while shuffled, the queue
+replacement dialog's "Play next", and the Electron `NativeQueueController`
+equivalents. The current song and the user queue are never filtered, and
+unshuffle restores the full list.
+
 ## Data Flow
 
 ```text

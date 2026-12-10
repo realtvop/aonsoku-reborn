@@ -1,3 +1,4 @@
+import { withoutShuffleSkipped } from "@aonsoku/core/queue";
 import type { PlaybackReplacementRequest } from "@/store/playback-replacement.store";
 import type { ISong } from "@/types/responses/song";
 import { shuffleWithGapAvoidance } from "@/utils/songListFunctions";
@@ -21,10 +22,17 @@ export function getReplacementPlayNextSongs(
   request: PlaybackReplacementRequest,
   shuffle: (songs: ISong[]) => ISong[] = (songs) =>
     shuffleWithGapAvoidance(songs, []),
+  isSkipped?: (song: ISong) => boolean,
 ): ISong[] {
   if (request.kind === "song") return [request.song];
   if (request.songs.length === 0) return [];
-  if (request.shuffle) return shuffle([...request.songs]);
+  if (request.shuffle) {
+    return shuffle(
+      isSkipped
+        ? withoutShuffleSkipped(request.songs, isSkipped)
+        : [...request.songs],
+    );
+  }
 
   const index = Math.max(
     0,

@@ -255,6 +255,14 @@ export function createInitialSettings(set: SetFn): IPlayerContext["settings"] {
         });
       },
     },
+    shuffle: {
+      skipInPlaylists: false,
+      setSkipInPlaylists: (value: boolean) => {
+        set((state) => {
+          state.settings.shuffle.skipInPlaylists = value;
+        });
+      },
+    },
   };
 }
 

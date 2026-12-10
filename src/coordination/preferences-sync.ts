@@ -22,12 +22,17 @@ import {
   preferenceSyncScope,
   preferencesChangeConcerns,
   rebasePreferenceDocument,
+  SHUFFLE_EXCLUSIONS_NAMESPACE,
 } from "@aonsoku/core/coordination-shared";
 import {
   subscribeAlbumTrackCoverEdits,
   useAlbumTrackCoversStore,
 } from "@/store/album-track-covers.store";
 import { useAppStore } from "@/store/app.store";
+import {
+  subscribeShuffleExclusionEdits,
+  useShuffleExclusionsStore,
+} from "@/store/shuffle-exclusions.store";
 import { CoordinationApiError } from "./httpClient";
 
 /** One namespace of account preferences as this device keeps it. */
@@ -55,6 +60,15 @@ export const albumTrackCoversPreferences: PreferenceNamespaceStore = {
   setDocument: (document) =>
     useAlbumTrackCoversStore.getState().actions.replaceDocument(document),
   subscribeLocalEdits: subscribeAlbumTrackCoverEdits,
+};
+
+export const shuffleExclusionsPreferences: PreferenceNamespaceStore = {
+  namespace: SHUFFLE_EXCLUSIONS_NAMESPACE,
+  isReady: () => useShuffleExclusionsStore.persist.hasHydrated(),
+  getDocument: () => useShuffleExclusionsStore.getState().document,
+  setDocument: (document) =>
+    useShuffleExclusionsStore.getState().actions.replaceDocument(document),
+  subscribeLocalEdits: subscribeShuffleExclusionEdits,
 };
 
 /**

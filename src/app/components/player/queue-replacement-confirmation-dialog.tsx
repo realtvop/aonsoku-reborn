@@ -12,8 +12,11 @@ import {
 } from "@/app/components/ui/alert-dialog";
 import { useCoordinationStore } from "@/coordination/store";
 import { getReplacementPlayNextSongs } from "@/player/queue-replacement";
+import { shuffleSkipPredicate } from "@/player/shuffle-skip";
 import { usePlaybackReplacementStore } from "@/store/playback-replacement.store";
+import { normalizeSourceId } from "@/store/player/queue-utils";
 import { usePlayerActions, usePlayerStore } from "@/store/player.store";
+import type { ISong } from "@/types/responses/song";
 
 export function QueueReplacementConfirmationDialog() {
   const { t } = useTranslation();
@@ -40,9 +43,16 @@ export function QueueReplacementConfirmationDialog() {
     if (!pending) return;
 
     if (choice === "next") {
-      const songs = getReplacementPlayNextSongs(pending);
       const sourceId =
         pending.kind === "songList" ? pending.sourceId : undefined;
+      const songs = getReplacementPlayNextSongs(
+        pending,
+        undefined,
+        shuffleSkipPredicate<ISong>(
+          normalizeSourceId(sourceId),
+          usePlayerStore.getState().settings.shuffle.skipInPlaylists,
+        ),
+      );
       const sourceName =
         pending.kind === "songList" ? pending.sourceName : undefined;
       setNextOnQueue(songs, sourceId, sourceName);

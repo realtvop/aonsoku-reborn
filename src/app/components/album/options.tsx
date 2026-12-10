@@ -17,6 +17,10 @@ import {
   usePinnedHomeActions,
 } from "@/store/pinned-home.store";
 import { usePlayerStore } from "@/store/player.store";
+import {
+  useAlbumSkippedInShuffle,
+  useShuffleExclusionsActions,
+} from "@/store/shuffle-exclusions.store";
 import { SingleAlbum } from "@/types/responses/album";
 
 interface AlbumOptionsProps {
@@ -36,6 +40,8 @@ export function AlbumOptions({ album }: AlbumOptionsProps) {
   );
   const usesTrackCovers = useAlbumUsesTrackCovers(album.id);
   const { setAlbumUsesTrackCovers } = useAlbumTrackCoversActions();
+  const skippedInShuffle = useAlbumSkippedInShuffle(album.id);
+  const { setAlbumSkipped } = useShuffleExclusionsActions();
 
   function handlePlayNext() {
     playNext(album.song, { albumId: album.id });
@@ -92,21 +98,27 @@ export function AlbumOptions({ album }: AlbumOptionsProps) {
           />
         )}
       </DropdownMenuGroup>
-      {useAlbumCoverForSongs && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuCheckboxItem
-              checked={usesTrackCovers}
-              onCheckedChange={(checked) =>
-                setAlbumUsesTrackCovers(album.id, checked === true)
-              }
-            >
-              {t("options.alwaysUseTrackCovers")}
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuGroup>
-        </>
-      )}
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuCheckboxItem
+          checked={skippedInShuffle}
+          onCheckedChange={(checked) =>
+            setAlbumSkipped(album.id, checked === true)
+          }
+        >
+          {t("options.skipInShuffle")}
+        </DropdownMenuCheckboxItem>
+        {useAlbumCoverForSongs && (
+          <DropdownMenuCheckboxItem
+            checked={usesTrackCovers}
+            onCheckedChange={(checked) =>
+              setAlbumUsesTrackCovers(album.id, checked === true)
+            }
+          >
+            {t("options.alwaysUseTrackCovers")}
+          </DropdownMenuCheckboxItem>
+        )}
+      </DropdownMenuGroup>
     </>
   );
 }
