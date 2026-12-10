@@ -119,6 +119,7 @@ struct CompanionFilesView: View {
                     ) {
                         toggle(entry)
                     }
+                    .themedRow(plain: true)
                     .tag(entry.path)
                 }
             }
