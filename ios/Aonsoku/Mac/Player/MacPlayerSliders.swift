@@ -631,20 +631,27 @@ final class MacMiniProgressView: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// The line's room under the cover, or the expanded scrubber's with
-    /// its times.
+    /// The thin line's room at the bottom of the song, or the expanded
+    /// scrubber's with its times above it, as the web bar's slider: 9 units,
+    /// or 14 under the times' 11.
     static func height(isExpanded: Bool, scale: CGFloat = 1) -> CGFloat {
-        let below = (PlayerBarLayout.height - PlayerBarLayout.artworkSide) / 2 * scale
-        return isExpanded ? PlayerBarLayout.scrubberHeight * scale + timesHeight(scale: scale) : below
+        isExpanded ? (PlayerBarLayout.scrubberHeight + timesBand) * scale : collapsedHeight * scale
     }
+
+    private static let collapsedHeight: CGFloat = 9
+    /// The times' line box: the web's 11-point text at a line height of 1.
+    private static let timesBand: CGFloat = 11
 
     private static func font(scale: CGFloat) -> NSFont {
         // The web bar's 11-point times.
-        NSFont.monospacedDigitSystemFont(ofSize: 11 * scale, weight: .medium)
+        NSFont.monospacedDigitSystemFont(ofSize: timesBand * scale, weight: .medium)
     }
 
-    private static func timesHeight(scale: CGFloat) -> CGFloat {
-        ceil(font(scale: scale).boundingRectForFont.height)
+    /// A time label's own height, its text centered on the times' line box
+    /// as CSS centers it.
+    private static func labelHeight(scale: CGFloat) -> CGFloat {
+        let font = font(scale: scale)
+        return ceil(font.ascender - font.descender + font.leading)
     }
 
     private var scrubberHeight: CGFloat { PlayerBarLayout.scrubberHeight * scale }
@@ -652,10 +659,10 @@ final class MacMiniProgressView: NSView {
     func setExpanded(_ expanded: Bool, animated: Bool) {
         guard expanded != isExpanded else { return }
         isExpanded = expanded
-        let fade: MacAnimation = animated ? .easeOut(PlayerBarHoverTarget.duration) : .none
+        // Reduce Motion switches at once.
+        let fade = PlayerBarHoverTarget.timing(animated: animated)
         times.layer?.animate("opacity", to: Float(expanded ? 1 : 0), fade)
-        // Reduce Motion sets the track's size at once.
-        layoutTrack(timing: MacAnimation.reduceMotion ? .none : fade)
+        layoutTrack(timing: fade)
     }
 
     private func clockChanged(_ clock: PlaybackClock) {
@@ -684,15 +691,19 @@ final class MacMiniProgressView: NSView {
 
     override func layout() {
         super.layout()
-        let height = Self.timesHeight(scale: scale)
-        times.frame = CGRect(x: 0, y: bounds.height - scrubberHeight - height, width: bounds.width, height: height)
-        elapsed.frame = CGRect(x: 0, y: 0, width: bounds.width / 2, height: height)
-        remaining.frame = CGRect(x: bounds.width / 2, y: 0, width: bounds.width / 2, height: height)
+        let band = Self.timesBand * scale
+        times.frame = CGRect(x: 0, y: bounds.height - scrubberHeight - band, width: bounds.width, height: band)
+        // Right on the scrubber; the text's box spills a little past the line
+        // box, unclipped.
+        let height = Self.labelHeight(scale: scale)
+        let y = (band - height) / 2
+        elapsed.frame = CGRect(x: 0, y: y, width: bounds.width / 2, height: height)
+        remaining.frame = CGRect(x: bounds.width / 2, y: y, width: bounds.width / 2, height: height)
         layoutTrack(timing: .none)
     }
 
-    /// The track: 2 points centered in the line's room, or 8 in the
-    /// scrubber's 14 at the bottom, at the bar's scale.
+    /// The track: 2 points centered in the line's 9, or 8 in the scrubber's
+    /// 14 at the bottom, at the bar's scale.
     private func trackFrame(expanded: Bool) -> CGRect {
         let room = expanded ? scrubberHeight : Self.height(isExpanded: false, scale: scale)
         let thickness: CGFloat = (expanded ? 8 : 2) * scale
@@ -724,10 +735,12 @@ final class MacMiniProgressView: NSView {
     }
 
     private func applyColors() {
-        track.fill = .labelColor.withAlphaComponent(isExpanded ? 0.22 : 0.16)
+        // The web bar's foreground at 20% and 90% expanded, 15% and 65% as a
+        // line, and its times at 80%.
+        track.fill = .labelColor.withAlphaComponent(isExpanded ? 0.2 : 0.15)
         fill.fill = .labelColor.withAlphaComponent(isExpanded ? 0.9 : 0.65)
-        elapsed.textColor = .labelColor
-        remaining.textColor = .labelColor
+        elapsed.textColor = .labelColor.withAlphaComponent(0.8)
+        remaining.textColor = .labelColor.withAlphaComponent(0.8)
     }
 
     // MARK: Scrubbing
