@@ -258,6 +258,7 @@
   "options": {
     "addLast": "添加到队列末尾",
     "alwaysUseTrackCovers": "总是使用曲目封面",
+    "dontSkipInShuffle": "随机播放时不跳过",
     "download": "下载",
     "downloadAlbum": "下载专辑",
     "downloadArtist": "下载艺术家",
@@ -282,6 +283,7 @@
     },
     "removeDownload": "移除下载",
     "removeFromQueue": "从队列中移除",
+    "skipInShuffle": "随机播放时跳过",
     "unlike": "取消喜欢",
     "unpin": "取消固定"
   },
@@ -640,6 +642,12 @@
         "motionSpeed": "Motion 运动速度",
         "motionSpeedInfo": "24 FPS 无缝循环：0.5× / 0.75× / 1× / 1.5× / 2× 对应 12 / 8 / 6 / 4 / 3 秒。静态与快速整体运动回退保持原样。",
         "motionDefault": "当前默认"
+      },
+      "shuffle": {
+        "group": "随机播放",
+        "skipInPlaylists": {
+          "label": "播放列表随机播放时也跳过"
+        }
       }
     },
     "content": {
