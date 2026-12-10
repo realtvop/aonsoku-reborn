@@ -8,6 +8,8 @@ import {
   CoordinationAlbumTrackCovers,
   CoordinationError,
   CoordinationEvent,
+  CoordinationShuffleExclusionKind,
+  CoordinationShuffleExclusions,
   CoordinationState,
   PlaybackSnapshot,
   RemoteCommand,
@@ -88,6 +90,23 @@ export const CoordinationRpcs = RpcGroup.make(
     error,
     stream: true,
   }),
+  Rpc.make("Coordination.setShuffleExclusions", {
+    payload: {
+      kind: CoordinationShuffleExclusionKind,
+      ids: Schema.Array(Schema.String),
+      enabled: Schema.Boolean,
+    },
+    error,
+  }),
+  Rpc.make("Coordination.getShuffleExclusions", {
+    success: CoordinationShuffleExclusions,
+    error,
+  }),
+  Rpc.make("Coordination.watchShuffleExclusions", {
+    success: CoordinationShuffleExclusions,
+    error,
+    stream: true,
+  }),
 );
 
 export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
@@ -137,6 +156,12 @@ export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
         coordination.getAlbumTrackCovers,
       "Coordination.watchAlbumTrackCovers": () =>
         coordination.watchAlbumTrackCovers,
+      "Coordination.setShuffleExclusions": ({ kind, ids, enabled }) =>
+        coordination.setShuffleExclusions(kind, ids, enabled),
+      "Coordination.getShuffleExclusions": () =>
+        coordination.getShuffleExclusions,
+      "Coordination.watchShuffleExclusions": () =>
+        coordination.watchShuffleExclusions,
     };
   }),
 );

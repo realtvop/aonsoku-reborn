@@ -568,6 +568,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
             errorSerializer = CoordinationGetAlbumTrackCoversErrorException.Serializer,
         )
 
+    suspend fun getShuffleExclusions(): CoordinationShuffleExclusions =
+        client.callUnary(
+            tag = "Coordination.getShuffleExclusions",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CoordinationShuffleExclusions.serializer(),
+            errorSerializer = CoordinationGetShuffleExclusionsErrorException.Serializer,
+        )
+
     suspend fun getState(): CoordinationState =
         client.callUnary(
             tag = "Coordination.getState",
@@ -657,6 +666,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun setShuffleExclusions(payload: CoordinationSetShuffleExclusionsPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.setShuffleExclusions",
+            payload = payload,
+            payloadSerializer = CoordinationSetShuffleExclusionsPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationSetShuffleExclusionsErrorException.Serializer,
+        )
+    }
+
     suspend fun targetReady(payload: CoordinationTargetReadyPayload): Unit {
         client.callUnary(
             tag = "Coordination.targetReady",
@@ -683,6 +702,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
             payloadSerializer = RpcVoid.serializer(),
             itemSerializer = CoordinationEvent.serializer(),
             errorSerializer = CoordinationWatchEventsErrorException.Serializer,
+        )
+
+    fun watchShuffleExclusions(): Flow<CoordinationShuffleExclusions> =
+        client.callStream(
+            tag = "Coordination.watchShuffleExclusions",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = CoordinationShuffleExclusions.serializer(),
+            errorSerializer = CoordinationWatchShuffleExclusionsErrorException.Serializer,
         )
 
     fun watchState(): Flow<CoordinationState> =

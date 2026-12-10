@@ -2151,6 +2151,22 @@ data class CoordinationProjection(
 )
 
 @Serializable
+enum class CoordinationShuffleExclusionKind {
+    @SerialName("album")
+    Album,
+    @SerialName("song")
+    Song,
+}
+
+@Serializable
+data class CoordinationShuffleExclusions(
+    @SerialName("albumIds")
+    val albumIds: kotlin.collections.List<kotlin.String>,
+    @SerialName("songIds")
+    val songIds: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
 enum class CoordinationStateConnectionState {
     @SerialName("authenticating")
     Authenticating,
@@ -4697,6 +4713,17 @@ sealed interface CoordinationGetAlbumTrackCoversError {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface CoordinationGetShuffleExclusionsError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationGetShuffleExclusionsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface CoordinationGetStateError {
     @Serializable
     @SerialName("CoordinationError")
@@ -4845,6 +4872,27 @@ sealed interface CoordinationSetAlbumTrackCoverError {
 }
 
 @Serializable
+data class CoordinationSetShuffleExclusionsPayload(
+    @SerialName("enabled")
+    val enabled: kotlin.Boolean,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>,
+    @SerialName("kind")
+    val kind: github.realtvop.aonsoku.sdk.generated.CoordinationShuffleExclusionKind,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationSetShuffleExclusionsError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationSetShuffleExclusionsError
+}
+
+@Serializable
 data class CoordinationTargetReadyPayload(
     @SerialName("autoplay")
     val autoplay: kotlin.Boolean? = null,
@@ -4883,6 +4931,17 @@ sealed interface CoordinationWatchEventsError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationWatchEventsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWatchShuffleExclusionsError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWatchShuffleExclusionsError
 }
 
 @Serializable
@@ -7889,6 +7948,18 @@ class CoordinationGetAlbumTrackCoversErrorException(val error: CoordinationGetAl
     }
 }
 
+@Serializable(with = CoordinationGetShuffleExclusionsErrorException.Serializer::class)
+class CoordinationGetShuffleExclusionsErrorException(val error: CoordinationGetShuffleExclusionsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationGetShuffleExclusionsErrorException> {
+        private val delegate = CoordinationGetShuffleExclusionsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationGetShuffleExclusionsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationGetShuffleExclusionsErrorException =
+            CoordinationGetShuffleExclusionsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationGetStateErrorException.Serializer::class)
 class CoordinationGetStateErrorException(val error: CoordinationGetStateError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationGetStateErrorException> {
@@ -7997,6 +8068,18 @@ class CoordinationSetAlbumTrackCoverErrorException(val error: CoordinationSetAlb
     }
 }
 
+@Serializable(with = CoordinationSetShuffleExclusionsErrorException.Serializer::class)
+class CoordinationSetShuffleExclusionsErrorException(val error: CoordinationSetShuffleExclusionsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationSetShuffleExclusionsErrorException> {
+        private val delegate = CoordinationSetShuffleExclusionsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationSetShuffleExclusionsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationSetShuffleExclusionsErrorException =
+            CoordinationSetShuffleExclusionsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationTargetReadyErrorException.Serializer::class)
 class CoordinationTargetReadyErrorException(val error: CoordinationTargetReadyError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationTargetReadyErrorException> {
@@ -8030,6 +8113,18 @@ class CoordinationWatchEventsErrorException(val error: CoordinationWatchEventsEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationWatchEventsErrorException =
             CoordinationWatchEventsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWatchShuffleExclusionsErrorException.Serializer::class)
+class CoordinationWatchShuffleExclusionsErrorException(val error: CoordinationWatchShuffleExclusionsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWatchShuffleExclusionsErrorException> {
+        private val delegate = CoordinationWatchShuffleExclusionsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWatchShuffleExclusionsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWatchShuffleExclusionsErrorException =
+            CoordinationWatchShuffleExclusionsErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

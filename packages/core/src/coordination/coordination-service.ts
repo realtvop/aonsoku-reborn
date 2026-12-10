@@ -28,6 +28,8 @@ import {
   CoordinationErrorCode,
   type CoordinationEvent,
   CoordinationProjection,
+  type CoordinationShuffleExclusionKind,
+  type CoordinationShuffleExclusions,
   type CoordinationState,
   decodeRemoteCommand,
   encodeRemoteCommand,
@@ -37,6 +39,7 @@ import {
 import {
   ALBUM_TRACK_COVERS_KEY,
   readPreferenceDocument,
+  SHUFFLE_EXCLUSIONS_KEY,
   writePreferenceDocument,
 } from "./preference-store.ts";
 import {
@@ -58,7 +61,10 @@ import {
   preferencesChangeConcerns,
   preferencesPullPath,
   rebasePreferenceDocument,
+  SHUFFLE_EXCLUSIONS_NAMESPACE,
   setPreference,
+  shuffleExclusionKey,
+  shuffleExclusionsOf,
 } from "./shared.ts";
 
 export const CoordinationConnectInput = Schema.Struct({
@@ -543,13 +549,53 @@ function makeAccountCoordination(
       );
     }
 
-    // Account preferences (preferences.ts). The album-track-cover document
-    // lives in the account's core storage whether or not coordination is
-    // configured. It syncs over `/v1/preferences` only while the current
+    // Account preferences (preferences.ts). Each namespace keeps one
+    // document in the account's core storage whether or not coordination is
+    // configured. They sync over `/v1/preferences` only while the current
     // connection negotiated `PREFERENCES`; otherwise edits stay pending.
     const preferenceLock = yield* Semaphore.make(1);
     const albumTrackCovers = yield* SubscriptionRef.make<readonly string[]>([]);
-    let preferenceDocument: PreferenceDocument | undefined;
+    const shuffleExclusions =
+      yield* SubscriptionRef.make<CoordinationShuffleExclusions>({
+        songIds: [],
+        albumIds: [],
+      });
+    /** One namespace's document, persisted under `key`. */
+    interface PreferenceSlot {
+      readonly namespace: string;
+      readonly key: string;
+      document: PreferenceDocument | undefined;
+      /** Hands the document's value to its watchers. */
+      readonly publish: (document: PreferenceDocument) => Effect.Effect<void>;
+    }
+    const trackCoverPreferences: PreferenceSlot = {
+      namespace: ALBUM_TRACK_COVERS_NAMESPACE,
+      key: ALBUM_TRACK_COVERS_KEY,
+      document: undefined,
+      publish: (document) => {
+        const albumIds = albumTrackCoverIds(document);
+        return sameIds(SubscriptionRef.getUnsafe(albumTrackCovers), albumIds)
+          ? Effect.void
+          : SubscriptionRef.set(albumTrackCovers, albumIds);
+      },
+    };
+    const shuffleExclusionPreferences: PreferenceSlot = {
+      namespace: SHUFFLE_EXCLUSIONS_NAMESPACE,
+      key: SHUFFLE_EXCLUSIONS_KEY,
+      document: undefined,
+      publish: (document) => {
+        const next = shuffleExclusionsOf(document);
+        const current = SubscriptionRef.getUnsafe(shuffleExclusions);
+        return sameIds(current.songIds, next.songIds) &&
+          sameIds(current.albumIds, next.albumIds)
+          ? Effect.void
+          : SubscriptionRef.set(shuffleExclusions, next);
+      },
+    };
+    const preferenceSlots = [
+      trackCoverPreferences,
+      shuffleExclusionPreferences,
+    ] as const;
     interface PreferenceTarget {
       readonly config: CoordinationConnectInput;
       readonly key: string;
@@ -564,47 +610,46 @@ function makeAccountCoordination(
     let preferenceSyncRunning = false;
     let preferenceSyncWanted = false;
 
-    function publishPreferences(document: PreferenceDocument) {
+    function publishPreferences(
+      slot: PreferenceSlot,
+      document: PreferenceDocument,
+    ) {
       return Effect.suspend(() => {
-        preferenceDocument = document;
-        const albumIds = albumTrackCoverIds(document);
-        return sameIds(SubscriptionRef.getUnsafe(albumTrackCovers), albumIds)
-          ? Effect.void
-          : SubscriptionRef.set(albumTrackCovers, albumIds);
+        slot.document = document;
+        return slot.publish(document);
       });
     }
 
     const { account } = credentials;
     // Callers hold preferenceLock.
-    const loadPreferences = Effect.suspend(() =>
-      preferenceDocument
-        ? Effect.succeed(preferenceDocument)
-        : storageResult(
-            readPreferenceDocument(sql, account, ALBUM_TRACK_COVERS_KEY),
-          ).pipe(Effect.tap(publishPreferences)),
-    );
-    const readPreferences = preferenceLock.withPermit(loadPreferences);
+    function loadPreferences(slot: PreferenceSlot) {
+      return Effect.suspend(() =>
+        slot.document
+          ? Effect.succeed(slot.document)
+          : storageResult(readPreferenceDocument(sql, account, slot.key)).pipe(
+              Effect.tap((document) => publishPreferences(slot, document)),
+            ),
+      );
+    }
+    function readPreferences(slot: PreferenceSlot) {
+      return preferenceLock.withPermit(loadPreferences(slot));
+    }
 
     /** Applies `change` to the document and persists it before publishing. */
     function changePreferences(
+      slot: PreferenceSlot,
       change: (document: PreferenceDocument) => PreferenceDocument,
     ) {
       return preferenceLock.withPermit(
         Effect.gen(function* () {
-          const document = yield* loadPreferences;
+          const document = yield* loadPreferences(slot);
           const next = change(document);
           if (next === document) return document;
           const now = yield* Clock.currentTimeMillis;
           yield* storageResult(
-            writePreferenceDocument(
-              sql,
-              account,
-              ALBUM_TRACK_COVERS_KEY,
-              next,
-              now,
-            ),
+            writePreferenceDocument(sql, account, slot.key, next, now),
           );
-          yield* publishPreferences(next);
+          yield* publishPreferences(slot, next);
           return next;
         }),
       );
@@ -643,52 +688,69 @@ function makeAccountCoordination(
       );
     }
 
-    const namespace = ALBUM_TRACK_COVERS_NAMESPACE;
-    const syncPreferencesOnce = Effect.gen(function* () {
-      const target = preferenceTarget;
-      if (!target || preferencesUnsupported) return;
-      preferenceRetry = false;
+    function syncPreferenceSlot(
+      target: PreferenceTarget,
+      slot: PreferenceSlot,
+    ) {
+      const { namespace } = slot;
       const live = () => preferenceTarget === target && !preferencesUnsupported;
       const inScope =
         (change: (document: PreferenceDocument) => PreferenceDocument) =>
         (document: PreferenceDocument) =>
           document.scope === target.scope ? change(document) : document;
-      let document = yield* changePreferences((stored) =>
-        rebasePreferenceDocument(stored, target.scope),
-      );
-      // Push this device's edits while the server keeps settling them.
-      while (live() && document.scope === target.scope) {
-        const operations = pendingPreferenceOperations(document, namespace);
-        if (operations.length === 0) break;
-        const response = decodePreferencePush(
-          yield* preferenceRequest(target, PREFERENCES_PATH, "POST", {
-            operations,
-          }),
+      return Effect.gen(function* () {
+        if (!live()) return;
+        let document = yield* changePreferences(slot, (stored) =>
+          rebasePreferenceDocument(stored, target.scope),
         );
-        if (!response) return yield* failure("bad_message");
-        document = yield* changePreferences(
-          inScope((stored) =>
-            applyPreferencePush(stored, namespace, operations, response),
-          ),
-        );
-        const settled = operations.some(({ key, operationId }) => {
-          const entry = document.entries[key];
-          return !entry?.pending || entry.operationId !== operationId;
-        });
-        if (!settled) break;
-      }
-      // Then catch up with the other devices' edits.
-      while (live() && document.scope === target.scope) {
-        const { cursor } = document;
-        const path = preferencesPullPath(namespace, cursor);
-        const response = decodePreferencePull(
-          yield* preferenceRequest(target, path, "GET", null),
-        );
-        if (!response) return yield* failure("bad_message");
-        document = yield* changePreferences(
-          inScope((stored) => applyPreferencePull(stored, namespace, response)),
-        );
-        if (!response.hasMore || document.cursor <= cursor) break;
+        // Push this device's edits while the server keeps settling them.
+        while (live() && document.scope === target.scope) {
+          const operations = pendingPreferenceOperations(document, namespace);
+          if (operations.length === 0) break;
+          const response = decodePreferencePush(
+            yield* preferenceRequest(target, PREFERENCES_PATH, "POST", {
+              operations,
+            }),
+          );
+          if (!response) return yield* failure("bad_message");
+          document = yield* changePreferences(
+            slot,
+            inScope((stored) =>
+              applyPreferencePush(stored, namespace, operations, response),
+            ),
+          );
+          const settled = operations.some(({ key, operationId }) => {
+            const entry = document.entries[key];
+            return !entry?.pending || entry.operationId !== operationId;
+          });
+          if (!settled) break;
+        }
+        // Then catch up with the other devices' edits.
+        while (live() && document.scope === target.scope) {
+          const { cursor } = document;
+          const path = preferencesPullPath(namespace, cursor);
+          const response = decodePreferencePull(
+            yield* preferenceRequest(target, path, "GET", null),
+          );
+          if (!response) return yield* failure("bad_message");
+          document = yield* changePreferences(
+            slot,
+            inScope((stored) =>
+              applyPreferencePull(stored, namespace, response),
+            ),
+          );
+          if (!response.hasMore || document.cursor <= cursor) break;
+        }
+      });
+    }
+
+    /** Pushes, then pulls, every namespace in turn. */
+    const syncPreferencesOnce = Effect.gen(function* () {
+      const target = preferenceTarget;
+      if (!target || preferencesUnsupported) return;
+      preferenceRetry = false;
+      for (const slot of preferenceSlots) {
+        yield* syncPreferenceSlot(target, slot);
       }
     });
 
@@ -1228,8 +1290,11 @@ function makeAccountCoordination(
             return;
           case "preferences_changed":
             if (
-              !preferenceDocument ||
-              preferencesChangeConcerns(preferenceDocument, namespace, message)
+              preferenceSlots.some(
+                ({ document, namespace }) =>
+                  !document ||
+                  preferencesChangeConcerns(document, namespace, message),
+              )
             )
               yield* requestPreferenceSync;
             return;
@@ -1438,23 +1503,32 @@ function makeAccountCoordination(
           Effect.andThen(forgetDevice),
           // The server dropped its copy: push everything again next time.
           Effect.andThen(
-            Effect.ignore(
-              changePreferences((document) =>
-                document.scope === null
-                  ? document
-                  : { ...document, scope: null },
-              ),
+            Effect.forEach(
+              preferenceSlots,
+              (slot) =>
+                Effect.ignore(
+                  changePreferences(slot, (document) =>
+                    document.scope === null
+                      ? document
+                      : { ...document, scope: null },
+                  ),
+                ),
+              { discard: true },
             ),
           ),
         ),
       ),
       watchState: SubscriptionRef.changes(state),
       watchEvents: Stream.fromPubSub(events),
-      getAlbumTrackCovers: Effect.map(readPreferences, (document) => ({
-        albumIds: albumTrackCoverIds(document),
-      })),
+      getAlbumTrackCovers: Effect.map(
+        readPreferences(trackCoverPreferences),
+        (document) => ({ albumIds: albumTrackCoverIds(document) }),
+      ),
       watchAlbumTrackCovers: Stream.unwrap(
-        Effect.as(readPreferences, SubscriptionRef.changes(albumTrackCovers)),
+        Effect.as(
+          readPreferences(trackCoverPreferences),
+          SubscriptionRef.changes(albumTrackCovers),
+        ),
       ).pipe(Stream.map((albumIds) => ({ albumIds }))),
       setAlbumTrackCover: (albumId: string, enabled: boolean) =>
         Effect.gen(function* () {
@@ -1462,11 +1536,51 @@ function makeAccountCoordination(
             return yield* failure("bad_message");
           }
           const now = yield* Clock.currentTimeMillis;
-          const document = yield* changePreferences((stored) =>
-            setPreference(stored, albumId, enabled ? true : null, {
-              now,
-              operationId: messageId(),
-            }),
+          const document = yield* changePreferences(
+            trackCoverPreferences,
+            (stored) =>
+              setPreference(stored, albumId, enabled ? true : null, {
+                now,
+                operationId: messageId(),
+              }),
+          );
+          if (hasPendingPreferences(document)) yield* requestPreferenceSync;
+        }),
+      getShuffleExclusions: Effect.map(
+        readPreferences(shuffleExclusionPreferences),
+        shuffleExclusionsOf,
+      ),
+      watchShuffleExclusions: Stream.unwrap(
+        Effect.as(
+          readPreferences(shuffleExclusionPreferences),
+          SubscriptionRef.changes(shuffleExclusions),
+        ),
+      ),
+      setShuffleExclusions: (
+        kind: CoordinationShuffleExclusionKind,
+        ids: readonly string[],
+        enabled: boolean,
+      ) =>
+        Effect.gen(function* () {
+          const keys = ids.map((id) => shuffleExclusionKey(kind, id));
+          if (
+            ids.some((id, index) => !id || !validPreferenceKey(keys[index]))
+          ) {
+            return yield* failure("bad_message");
+          }
+          if (keys.length === 0) return;
+          const now = yield* Clock.currentTimeMillis;
+          const document = yield* changePreferences(
+            shuffleExclusionPreferences,
+            (stored) =>
+              keys.reduce(
+                (next, key) =>
+                  setPreference(next, key, enabled ? true : null, {
+                    now,
+                    operationId: messageId(),
+                  }),
+                stored,
+              ),
           );
           if (hasPendingPreferences(document)) yield* requestPreferenceSync;
         }),
@@ -1770,6 +1884,18 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
     watchAlbumTrackCovers: watch((runtime) => runtime.watchAlbumTrackCovers),
     setAlbumTrackCover: (albumId: string, enabled: boolean) =>
       withRuntime((runtime) => runtime.setAlbumTrackCover(albumId, enabled)),
+    getShuffleExclusions: withRuntime(
+      (runtime) => runtime.getShuffleExclusions,
+    ),
+    watchShuffleExclusions: watch((runtime) => runtime.watchShuffleExclusions),
+    setShuffleExclusions: (
+      kind: CoordinationShuffleExclusionKind,
+      ids: readonly string[],
+      enabled: boolean,
+    ) =>
+      withRuntime((runtime) =>
+        runtime.setShuffleExclusions(kind, ids, enabled),
+      ),
     connect: (input: CoordinationConnectInput) =>
       withRuntime((runtime) => runtime.connect(input)),
     disconnect: withRuntime((runtime) => runtime.disconnect),

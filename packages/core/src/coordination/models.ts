@@ -218,6 +218,25 @@ export const CoordinationAlbumTrackCovers = Schema.Struct({
 export type CoordinationAlbumTrackCovers =
   typeof CoordinationAlbumTrackCovers.Type;
 
+/** What a shuffle exclusion marks: one song, or every song of an album. */
+export const CoordinationShuffleExclusionKind = Schema.Literals([
+  "song",
+  "album",
+]);
+export type CoordinationShuffleExclusionKind =
+  typeof CoordinationShuffleExclusionKind.Type;
+
+/**
+ * Songs and albums left out of shuffled queues, sorted. Account-scoped;
+ * synced when the server supports it.
+ */
+export const CoordinationShuffleExclusions = Schema.Struct({
+  songIds: Schema.Array(Schema.String),
+  albumIds: Schema.Array(Schema.String),
+});
+export type CoordinationShuffleExclusions =
+  typeof CoordinationShuffleExclusions.Type;
+
 export const CoordinationEvent = Schema.Union([
   Schema.TaggedStruct("remoteCommand", {
     messageId: Schema.String,

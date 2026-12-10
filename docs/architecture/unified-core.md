@@ -414,12 +414,22 @@ account observers and calls Playback.clear while the core account is still open.
 
 `Coordination.setAlbumTrackCover`, `getAlbumTrackCovers` and the
 `watchAlbumTrackCovers` stream serve the account's "Always use track covers"
-albums whether or not coordination is configured. The document is one
-`kv_snapshots` row (`coordination.preferences.albumTrackCovers.v1`, see
-`preference-store.ts`); it moves with kept account data and is erased with
-the account. The service always adds `PREFERENCES` to `hello`, decodes
+albums whether or not coordination is configured.
+`Coordination.setShuffleExclusions({kind: "song" | "album", ids, enabled})`,
+`getShuffleExclusions` and the `watchShuffleExclusions` stream
+(`CoordinationShuffleExclusions {songIds, albumIds}`) do the same for the
+songs and albums left out of shuffles; one call marks or clears many ids,
+and an empty or over-long key fails the whole call with `bad_message`.
+Each namespace is one `kv_snapshots` row
+(`coordination.preferences.albumTrackCovers.v1`,
+`coordination.preferences.shuffleExclusions.v1`, see
+`preference-store.ts`); they move with kept account data and are erased with
+the account. The core never feeds the exclusions to the queue itself: hosts
+watch them and push them with `Queue.setShuffleSkip` (see "Queue domain").
+The service always adds `PREFERENCES` to `hello`, decodes
 `welcome.negotiated` and `preferences_changed`, and runs one preference
-sync at a time in the account scope (coordination.md, "Account
+sync at a time in the account scope, pushing then pulling each namespace in
+turn (coordination.md, "Account
 preferences"); a 404/405 marks the connection unsupported until the next
 welcome, other failures retry on the heartbeat tick.
 
