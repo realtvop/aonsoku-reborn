@@ -297,7 +297,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   The first opening after launch shows the page last shown. The full player has the
   remote-control and sleep-timer capsules, the song with Favorite and More, the
   scrubber with the quality badge, the transport at 0.85, the volume, and
-  Lyrics, AirPlay (`LabeledRoutePickerView`), Devices and Queue. Its buttons
+  two Liquid Glass capsules (`MacGlassView`) 12 points from the bottom
+  corners, 44 tall with 36-point buttons inside: AirPlay
+  (`LabeledRoutePickerView`, gone while a remote plays) and Devices on the
+  left, Lyrics and Queue on the right, whose open page lights its circle
+  white. Its buttons
   press as the SwiftUI ones did (`MacPlayerButton.Feedback`): the transport
   and mode buttons light a circle and shrink, Favorite, More, Lyrics, Queue
   and Devices drop to 60% at once, the sleep capsule to 75%, and the floating
@@ -310,7 +314,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   player's (`MacCoverGroup`), at most 480 wide: the cover (at most the
   group's width and 480), the song 16 points below, then 28 to the scrubber,
   20 around a transport row at least 56 tall, the volume and 28 under it,
-  centered between the toolbar and the footer buttons. A short window shrinks
+  centered between the toolbar and the corner capsules' band. A short window shrinks
   the cover, never the gaps.
   The player view also hosts the global sheets and alerts (`globalPresentations`
   for the window and for Now Playing) without taking clicks.

@@ -6,8 +6,9 @@ import QuartzCore
 /// Now Playing on a Mac, laid out in every window as the web player's
 /// desktop layout: the cover over its own colors, shrinking while paused,
 /// the song with Favorite and More, the scrubber, transport and volume as one
-/// group in a playback column, lyrics or the queue in a side panel, and a
-/// footer for lyrics, AirPlay, Aonsoku devices and the queue.
+/// group in a playback column, lyrics or the queue in a side panel, and two
+/// Liquid Glass capsules in the bottom corners: AirPlay and Aonsoku devices
+/// on the left, lyrics and the queue on the right.
 ///
 /// It lays out the cover's slot and reports it (`slot(_:)`); `MacPlayerView`
 /// places the cover and slides the playback column aside for the panel.
@@ -17,6 +18,12 @@ final class MacNowPlayingView: NSView {
     /// panel: what is left of the iPad handle's 44 points under the SwiftUI
     /// player's 32-point title bar once the 52-point toolbar takes its place.
     private static let topSpace: CGFloat = 24
+    /// The corner capsules: their inset from the window's edges, their
+    /// height, and the space around the buttons inside them, so the
+    /// capsules and the lit circles are concentric with the window.
+    private static let capsuleInset: CGFloat = 12
+    private static let capsuleHeight: CGFloat = 44
+    private static let capsulePadding: CGFloat = 4
 
     private let context: AppContext
     private let state: NowPlayingState
@@ -30,6 +37,8 @@ final class MacNowPlayingView: NSView {
     private let queueButton: MacPanelButton
     private let devicesButton: MacPlayerButton
     private let routePicker = LabeledRoutePickerView()
+    private let outputGlass = MacGlassView()
+    private let panelGlass = MacGlassView()
     private let lyrics: MacLyricsPanel
     private let queue: MacQueuePanel
     private let sidePanel: MacSidePanel
@@ -78,7 +87,10 @@ final class MacNowPlayingView: NSView {
         addSubview(sidePanel)
         addSubview(playback)
         for view in [capsules, coverTitle, scrubber, transport, volume] as [NSView] { playback.addSubview(view) }
-        for view in [lyricsButton, routePicker, devicesButton, queueButton] as [NSView] { addSubview(view) }
+        addSubview(outputGlass)
+        addSubview(panelGlass)
+        for view in [routePicker, devicesButton] as [NSView] { outputGlass.contentView.addSubview(view) }
+        for view in [lyricsButton, queueButton] { panelGlass.contentView.addSubview(view) }
 
         routePicker.isRoutePickerButtonBordered = false
         routePicker.setRoutePickerButtonColor(.white.withAlphaComponent(0.65), for: .normal)
@@ -239,21 +251,29 @@ final class MacNowPlayingView: NSView {
             width: columns.panelWidth, height: max(columnBottom - panelTop, 0)
         )
 
-        // The footer lines up with the split columns' content.
-        let footer = NowPlayingColumns(width: bounds.width)
-        let footerY = bounds.height - NowPlayingMetrics.wideFooterHeight + (NowPlayingMetrics.wideFooterHeight - 44) / 2
-        var x = footer.outerMargin + NowPlayingMetrics.playbackInset
-        for button in [routePicker, devicesButton] as [NSView] {
-            button.frame = CGRect(x: x, y: footerY, width: 44, height: 44)
-            x += 44 + 8
-        }
-        var trailing = bounds.width - footer.outerMargin - NowPlayingMetrics.widePanelInset
-        for button in [queueButton, lyricsButton] {
-            trailing -= 44
-            button.frame = CGRect(x: trailing, y: footerY, width: 44, height: 44)
-            trailing -= 8
-        }
+        // The capsules sit in the bottom corners, in the footer's band.
+        let outputs = ([routePicker, devicesButton] as [NSView]).filter { !$0.isHidden }
+        placeCapsule(outputGlass, buttons: outputs, leading: true)
+        placeCapsule(panelGlass, buttons: [lyricsButton, queueButton], leading: false)
         onSlotsChange?()
+    }
+
+    /// Lays `buttons` in a row of circles inside `glass`, a capsule in the
+    /// bottom-leading or bottom-trailing corner.
+    private func placeCapsule(_ glass: MacGlassView, buttons: [NSView], leading: Bool) {
+        let pad = Self.capsulePadding
+        let side = Self.capsuleHeight - pad * 2
+        let width = CGFloat(buttons.count) * side + pad * 2
+        let x = leading ? Self.capsuleInset : bounds.width - Self.capsuleInset - width
+        glass.isHidden = buttons.isEmpty
+        glass.frame = CGRect(
+            x: x, y: bounds.height - Self.capsuleInset - Self.capsuleHeight,
+            width: width, height: Self.capsuleHeight
+        )
+        glass.cornerRadius = Self.capsuleHeight / 2
+        for (index, button) in buttons.enumerated() {
+            button.frame = CGRect(x: pad + CGFloat(index) * side, y: pad, width: side, height: side)
+        }
     }
 
     /// Where a toast's bottom edge centers over the open player: above the
