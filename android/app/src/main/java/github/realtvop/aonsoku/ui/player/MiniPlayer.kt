@@ -35,6 +35,7 @@ import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.player.PlayerState
+import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
@@ -159,12 +160,15 @@ private fun MiniArtwork(state: PlayerState) {
         }
         return
     }
-    CoverImage(
-        art = queueSongCoverArt(song),
-        modifier = Modifier.size(44.dp),
-        kind = CoverKind.Song,
-        shape = MaterialTheme.shapes.small,
-    )
+    Box(modifier = Modifier.size(44.dp)) {
+        CoverImage(
+            art = queueSongCoverArt(song),
+            modifier = Modifier.fillMaxSize(),
+            kind = CoverKind.Song,
+            shape = MaterialTheme.shapes.small,
+        )
+        if (state.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
+    }
 }
 
 @Composable

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -52,6 +53,9 @@ enum class CoverKind(val placeholder: ImageVector) {
     Song(Icons.Rounded.MusicNote),
     Artist(Icons.Rounded.Person),
     Playlist(Icons.AutoMirrored.Rounded.QueueMusic),
+
+    /** A Companion station. */
+    Station(Icons.Rounded.Radio),
 }
 
 /**

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
@@ -45,6 +46,8 @@ import github.realtvop.aonsoku.i18n.appLanguages
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
+import github.realtvop.aonsoku.ui.companion.COMPANION_SETTINGS_PAGE
+import github.realtvop.aonsoku.ui.companion.CompanionSettings
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.SettingsRoute
 import kotlinx.coroutines.launch
@@ -61,6 +64,7 @@ enum class SettingsCategory(val id: String, val titleKey: String, val icon: Imag
     Server("server", "settings.options.server", Icons.Rounded.Dns),
     Storage("storage", "settings.options.storage", Icons.Rounded.Storage),
     CrossDevice("cross-device", "settings.options.cross-device", Icons.Rounded.Share),
+    Companion(COMPANION_SETTINGS_PAGE, "settings.options.companion", Icons.Rounded.Hub),
     ;
 }
 
@@ -82,6 +86,7 @@ fun SettingsScreen(route: SettingsRoute) {
             SettingsCategory.Server -> ServerSettings()
             SettingsCategory.Storage -> StorageSettings()
             SettingsCategory.CrossDevice -> CrossDeviceSettings()
+            SettingsCategory.Companion -> CompanionSettings()
         }
     }
 }
@@ -93,6 +98,8 @@ private fun SettingsRoot() {
         "general" to listOf(SettingsCategory.General, SettingsCategory.Appearance),
         "playback" to listOf(SettingsCategory.Audio, SettingsCategory.Lyrics),
         "account" to listOf(SettingsCategory.Server, SettingsCategory.Storage, SettingsCategory.CrossDevice),
+        // The Companion Server belongs to the device, not to the account.
+        "device" to listOf(SettingsCategory.Companion),
     )
     SettingsPage(title = t("settings.label")) {
         for ((groupKey, categories) in groups) {

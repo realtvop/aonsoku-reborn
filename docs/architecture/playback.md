@@ -127,7 +127,8 @@ Key files:
   playing order all grow, and on Electron the native controller then sends
   the list to libmpv with `updateContextQueue`, which keeps the current song.
   Native Apple does the same through `Queue.updateContextQueue` in
-  `PlayerStore`; Android has no Companion screens, so it starts no station.
+  `PlayerStore`, and Android through `Queue.updateContextQueue` in
+  `CorePlayback.appendToContext` (`PlayerController.appendCompanionPreviews`).
   Special desktop volume behavior: the
   Electron bridge keeps the mobile `setSystemVolume` method name for contract
   parity, but it controls only the embedded player/libmpv volume and must not

@@ -231,7 +231,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   the web app's, a newer one replaces the one on screen, and a tap dismisses
   one. `ui/shell/MainShell` hosts the type-safe Navigation Compose graph
   (`ui/navigation/Routes.kt`) with one back stack per top-level tab and the
-  floating navigation bar (`FloatingNavBar`: Home/Library pill plus a detached
+  floating navigation bar (`FloatingNavBar`: Home/Library pill, with Discover
+  between them while a Companion Server is configured, plus a detached
   Search button), with the floating `ui/player/MiniPlayer` above it once
   something is loaded. Scrolling pages add `LocalFloatingBarsPadding` to
   their content padding. Going back, the page on top shrinks and then fades
@@ -315,8 +316,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
     de-duplicated before they reach a lazy layout.
 - `ui/settings/`: `SettingsScreen` shows the grouped settings categories, or the
   page `SettingsRoute.page` names (`SettingsCategory`: general, appearance,
-  audio, lyrics, server, storage, cross-device, aligned with the macOS
-  hierarchy; General also pushes `"language"` and legacy route IDs redirect;
+  audio, lyrics, server, storage, cross-device, and companion in its own
+  group, aligned with the macOS hierarchy; General also pushes `"language"` and legacy route IDs redirect;
   opened from the account sheet in
   `ui/shell/UserSheet.kt`, which also opens `AboutDialog`). Pages are built
   from `SettingsComponents.kt` (`SettingsPage` with `settingsSection` groups
@@ -416,6 +417,35 @@ previews); `data/companion/` mirrors the iOS store.
   `skip` feedback (left before 30 s or half its length) when three or fewer
   of its songs are left, stops refilling after two empty pages, and ends
   when anything else plays or the account changes.
+- Screens are in `ui/companion/`. `TopLevelTab.Discover` (`DiscoverRoute`)
+  shows in the floating bar only while a server is configured; when the
+  server is removed, `AppNavigator.closeTab` drops its back stack and goes
+  Home. `DiscoverScreen` is the web's Explore: the search field (submitted
+  with the keyboard's search key; the type and provider chips show only
+  while it has text) over the landing (`companionSection`: a shelf as a
+  `LazyRow` of tiles, artists round, a grid as rows of tiles, a list or
+  chart as rows, charts numbered, See all when the section has `more`;
+  then the Stations shelf), with pull to refresh; `CompanionUnavailable`
+  covers "not configured", "checking" and "unreachable or unauthorized".
+  `CompanionFeedRoute` (See all) appends each page's items to the sections
+  with the same id; `CompanionItemRoute` is a provider page in the detail
+  pages' style (`DetailPage`, `DetailHeader`; Play is the first track
+  list's previews; an album's tracks numbered without covers; no
+  Download). A tap opens a result's page when its provider has one,
+  otherwise plays it; holding it opens `Overlay.CompanionResultMenu` (go to
+  artist, the source link). Page loads go through `companionResult`, which
+  treats an answer dropped for an old connection as no answer.
+- `CompanionPreviewButton` plays its page's `CompanionPreviewList` and shows
+  the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
+  marks a preview's cover in the mini player, the full player's artwork, the
+  queue header (`CurrentSongRow`) and queue rows: the Discover icon in a
+  theme-primary circle, a fifth of the cover's width kept within 14–36 dp,
+  named by `companion.preview.label`.
+- Settings → Companion Server (`CompanionSettings`, `SettingsRoute("companion")`)
+  edits the address and token (the token is never kept in saved state; an
+  empty one keeps the saved token), with Connect, the status, Test, and
+  Disconnect behind `Overlay.CompanionDisconnect`, which stops a station
+  first.
 
 ## Tests
 
