@@ -606,14 +606,12 @@ struct AppList<Selection: Hashable, Content: View>: View {
         #else
         let list = List { content }
         if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
-            GeometryReader { proxy in
-                // SwiftUI extends the backing collection view into a safe area
-                // its edge touches. Leave one point of clearance so a docked
-                // sidebar's inset can't shift the swiped row a second time.
-                list
-                    .padding(.leading, proxy.safeAreaInsets.leading > 0 ? 1 : 0)
-                    .padding(.trailing, proxy.safeAreaInsets.trailing > 0 ? 1 : 0)
-            }
+            // SwiftUI extends the backing collection view into a safe area
+            // its edge touches, so a docked sidebar's inset would shift the
+            // rows a second time. Keep one point of clearance always: reading
+            // the safe area first left a new tab's first layout touching it,
+            // and its rows kept the doubled inset until the list reloaded.
+            list.padding(.horizontal, 1)
         } else {
             list
         }

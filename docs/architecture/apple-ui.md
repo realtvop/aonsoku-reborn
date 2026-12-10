@@ -94,10 +94,13 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   Album and playlist tracks use native plain `List` rows. On iOS and iPadOS,
   `SongRow`'s leading swipe actions queue a song next or last, and a full
   leading swipe queues it next. On iPadOS 26+,
-  `AppList` leaves one point of clearance at each horizontal safe-area edge
-  with an inset. This keeps SwiftUI's backing collection view inside the
-  content column beside a docked sidebar, so native `.swipeActions` reveal
-  the buttons next to the shifted row. Page backgrounds extend beneath the
+  `AppList` always leaves one point of clearance at both horizontal edges.
+  This keeps SwiftUI's backing collection view inside the content column
+  beside a docked sidebar, so native `.swipeActions` reveal the buttons next
+  to the shifted row and the rows never take the sidebar's inset twice. The
+  clearance does not wait for the safe area: a playlist opened from the open
+  sidebar is a new tab whose first layout would otherwise touch the inset,
+  and its rows kept the doubled inset until the list reloaded. Page backgrounds extend beneath the
   translucent sidebar. Shared song rows show
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end, which a list grouped by letter leaves out;
