@@ -566,9 +566,10 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   section where the sidebar lists it, otherwise it uncovers or pushes
   `.companion` on the current stack, then pushes the page asked for (nothing
   for `.discover`). Without a server the root is the connect form, so the
-  account row opens `.discover`. Files keeps its folder (path, filter,
-  scope) in `CompanionToolPage`'s `@State`, so it stays while its page is
-  open, and titles the page after it, inline.
+  account row opens `.discover`. Each folder of Files is a page of its own
+  (`.companionFolder(path:reveal:)` over `.companionPage(.files)`, the music
+  folder); its filter and scope live in that `CompanionToolPage`'s
+  `@State`, and the page is titled after the folder, inline.
 - Search uses each platform's own field (`appFilterField(onSubmit:)`): the
   navigation drawer on iPhone, the full-width bar on a regular-width iPad,
   the toolbar search field on the Mac. On iPad, Discovery's heading keeps
@@ -657,11 +658,14 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   - cancel, retry and delete.
 
   Files (`CompanionFilesView`, rows in `CompanionFileRow`) browses the
-  music folder in place, without a route per folder:
+  music folder one route per folder, so Back and the swipe back open the
+  parent. `Router.openCompanionFolder(_:revealing:)` sets the stack above
+  Files to a page for each folder down to the one asked for, keeping the
+  pages already open on the way:
   - a pinned path bar (`CompanionPathBar`) from the music folder down,
-    which a progress capsule replaces while a move or trash runs; ⌘↑ and
-    Show in Enclosing Folder (with the row scrolled to and highlighted)
-    go up;
+    which a progress capsule replaces while a move or trash runs; ⌘↑ goes
+    back to the parent, and Show in Enclosing Folder pushes the folder
+    with the row scrolled to and highlighted;
   - listings come from `CompanionStore.folder(_:)`/`loadFolder(_:)`, cached
     per folder and query, so going back shows a folder at once; moves and
     trashes drop their entries from every cached listing before the reload;

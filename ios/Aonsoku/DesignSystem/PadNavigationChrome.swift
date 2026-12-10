@@ -77,6 +77,7 @@ extension AppRoute {
         case .downloads: t("offline.badge.downloaded")
         case .companion: t("companion.title")
         case let .companionPage(page): t("companion.tabs.\(page.rawValue)")
+        case let .companionFolder(path, _): path.split(separator: "/").last.map(String.init) ?? t("companion.tabs.files")
         case .companionGeneral: t("companion.settings.sections.general")
         case .companionConnection: t("companion.settings.sections.connection")
         case .companionRun: t("companion.tabs.runs")

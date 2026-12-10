@@ -10,19 +10,21 @@ enum CompanionFileScope: Hashable {
     case subfolders
 }
 
-/// The Companion Server's music folder as a file browser. The path bar over
-/// the list opens the folders above; a folder row opens it, an audio row
-/// plays the folder's audio through the main player, and any other file
-/// shows its details. Rows sort by name, date or size, folders first, and
-/// the toolbar's field filters them by name, here or in every folder below.
-/// The menus, swipes and, on iOS, Select mode rename, move (with a folder
-/// picker), group into a new folder and move to the trash; a Mac list
-/// selects its rows itself, opens them with a double-click or Return and
-/// moves them to the trash with Delete. Writes are hidden while the music
-/// folder is read-only.
+/// A folder of the Companion Server's music folder as a file browser, one
+/// page per folder over the one above it, so Back and the swipe back open
+/// the parent. The path bar opens the folders above; a folder row pushes
+/// it, an audio row plays the folder's audio through the main player, and
+/// any other file shows its details. Rows sort by name, date or size,
+/// folders first, and the toolbar's field filters them by name, here or in
+/// every folder below. The menus, swipes and, on iOS, Select mode rename,
+/// move (with a folder picker), group into a new folder and move to the
+/// trash; a Mac list selects its rows itself, opens them with a
+/// double-click or Return and moves them to the trash with Delete. Writes
+/// are hidden while the music folder is read-only.
 struct CompanionFilesView: View {
     /// What the page shows, kept by `CompanionToolPage` while it is open.
     struct Folder {
+        /// The folder this page lists; empty for the music folder.
         var path = ""
         var draft = ""
         var scope = CompanionFileScope.folder
@@ -52,6 +54,7 @@ struct CompanionFilesView: View {
 
     @Environment(CompanionStore.self) private var companion
     @Environment(PlayerStore.self) private var player
+    @Environment(Router.self) private var router
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -72,7 +75,6 @@ struct CompanionFilesView: View {
             .refreshable { await load() }
             .task(id: query) { await load() }
             .task(id: searchKey) { await settleSearch() }
-            .appOnChange(of: folder.path) { selection = [] }
             .modifier(dialogs)
             .appPageToolbar {
                 ToolbarItemGroup(placement: .appTrailing) {
@@ -463,20 +465,20 @@ struct CompanionFilesView: View {
 
     // MARK: - Navigation
 
-    private func open(_ path: String) {
-        folder.draft = ""
-        folder.search = nil
-        folder.scope = .folder
-        folder.revealed = nil
-        folder.path = path
+    /// Opens `path` on the stack: pushes the folders down to it, or goes
+    /// back to it when it is above this one.
+    private func open(_ path: String, revealing reveal: String? = nil) {
         if isSelecting { setSelecting(false) }
+        if path == folder.path {
+            folder.revealed = reveal
+        } else {
+            router.openCompanionFolder(path, revealing: reveal)
+        }
     }
 
     private func openParent() {
         guard !folder.path.isEmpty else { return }
-        let name = folder.path
         open((folder.path as NSString).deletingLastPathComponent)
-        folder.revealed = name
     }
 
     /// A double-click or Return on a Mac list's selection: one entry opens
@@ -518,8 +520,7 @@ struct CompanionFilesView: View {
         case let .info(entry):
             inspecting = .init(entry)
         case let .reveal(entry):
-            open(entry.parentPath)
-            folder.revealed = entry.path
+            open(entry.parentPath, revealing: entry.path)
         case let .rename(entry):
             newName = entry.rpcName
             renaming = entry

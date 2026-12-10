@@ -1183,9 +1183,9 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         guard index <= path.count else { return false }
         switch path[index - 1] {
         case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
-        case .album, .artist, .playlist, .companion, .companionPage, .companionGeneral, .companionConnection,
-             .companionRun, .companionServerSettings, .companionPlugins, .companionPlugin, .companionWorkflow,
-             .companionFeed, .companionItem:
+        case .album, .artist, .playlist, .companion, .companionPage, .companionFolder, .companionGeneral,
+             .companionConnection, .companionRun, .companionServerSettings, .companionPlugins, .companionPlugin,
+             .companionWorkflow, .companionFeed, .companionItem:
             return false
         }
     }

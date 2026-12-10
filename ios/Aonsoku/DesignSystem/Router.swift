@@ -121,6 +121,10 @@ enum AppRoute: Hashable {
     /// Discovery's Runs, Files or Settings page, opened from its toolbar
     /// (never `.discover`, which is `.companion` itself).
     case companionPage(CompanionPage)
+    /// A folder below the music folder in Files, pushed over the folder
+    /// above it so Back and the swipe back open the parent. `reveal` is the
+    /// entry to bring into view once it lists.
+    case companionFolder(path: String, reveal: String?)
     /// Discovery's settings pages once a server is set up: whether it answers
     /// and what it offers, and the address and token that reach it.
     case companionGeneral
@@ -169,8 +173,9 @@ enum AppRoute: Hashable {
     /// stays: it is then the form that connects one again.
     var needsCompanionServer: Bool {
         switch self {
-        case .companionPage, .companionGeneral, .companionConnection, .companionRun, .companionServerSettings,
-             .companionPlugins, .companionPlugin, .companionWorkflow, .companionFeed, .companionItem:
+        case .companionPage, .companionFolder, .companionGeneral, .companionConnection, .companionRun,
+             .companionServerSettings, .companionPlugins, .companionPlugin, .companionWorkflow, .companionFeed,
+             .companionItem:
             true
         default: false
         }
@@ -378,8 +383,11 @@ final class Router {
     var companionPage: CompanionPage {
         get {
             let path = style == .sidebar ? sectionPaths[section] ?? [] : currentPath
-            if case let .companionPage(page) = path.last { return page }
-            return .discover
+            switch path.last {
+            case let .companionPage(page): return page
+            case .companionFolder: return .files
+            default: return .discover
+            }
         }
         set { openCompanion(newValue) }
     }
@@ -421,6 +429,36 @@ final class Router {
             } else {
                 navigate(to: .companion)
             }
+        }
+    }
+
+    /// Opens `folder` of the music folder in Files, on the stack that holds
+    /// Files: a page for each folder down to it over Files' own, keeping
+    /// the pages of the folders already open on the way, so Back always
+    /// opens the parent. A new page for `folder` brings `reveal` into view.
+    func openCompanionFolder(_ folder: String, revealing reveal: String? = nil) {
+        let path = style == .sidebar ? sectionPaths[section] ?? [] : currentPath
+        guard let root = path.lastIndex(of: .companionPage(.files)) else { return }
+        let open = Array(path[(root + 1)...])
+        var chain: [AppRoute] = []
+        var current = ""
+        let segments = folder.split(separator: "/")
+        for (index, segment) in segments.enumerated() {
+            current = current.isEmpty ? String(segment) : "\(current)/\(segment)"
+            if index < open.count, case let .companionFolder(openPath, _) = open[index], openPath == current {
+                chain.append(open[index])
+            } else {
+                chain.append(.companionFolder(path: current, reveal: index == segments.count - 1 ? reveal : nil))
+            }
+        }
+        let next = Array(path[...root]) + chain
+        switch style {
+        case .tabs:
+            guard next != currentPath else { return }
+            paths[selectedTab] = next
+            followPathsNow()
+        case .sidebar:
+            setSectionPath(next, for: section)
         }
     }
 

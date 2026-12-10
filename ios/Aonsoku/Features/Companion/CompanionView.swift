@@ -35,12 +35,18 @@ struct CompanionView: View {
     }
 }
 
-/// Runs, Files or Settings, as a page Discovery's toolbar pushes. Without a
-/// reachable server Runs and Files say so, with Settings one tap away.
+/// Runs, Files or Settings, as a page Discovery's toolbar pushes, or a
+/// folder Files pushes over the one above it. Without a reachable server
+/// Runs and Files say so, with Settings one tap away.
 struct CompanionToolPage: View {
     let page: CompanionPage
 
-    @State private var folder = CompanionFilesView.Folder()
+    @State private var folder: CompanionFilesView.Folder
+
+    init(page: CompanionPage, folder path: String = "", reveal: String? = nil) {
+        self.page = page
+        _folder = State(initialValue: CompanionFilesView.Folder(path: path, revealed: reveal))
+    }
 
     @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
@@ -116,7 +122,7 @@ private struct CompanionPagesToolbar: ViewModifier {
                 } macItems: {
                     HStack(spacing: 8) {
                         if let filter { CompanionProviderMenu(filter: filter) }
-                        links
+                        AppTopBarGroup { links }
                     }
                 }
                 .task {

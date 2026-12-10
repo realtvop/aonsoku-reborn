@@ -100,6 +100,8 @@ final class MacPage: NSViewController {
             CompanionView()
         case let .companionPage(page):
             CompanionToolPage(page: page)
+        case let .companionFolder(path, reveal):
+            CompanionToolPage(page: .files, folder: path, reveal: reveal)
         case .companionGeneral:
             CompanionGeneralView()
         case .companionConnection:
