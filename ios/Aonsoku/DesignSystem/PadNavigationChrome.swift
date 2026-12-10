@@ -293,6 +293,48 @@ private struct AppStatusBarBlurModifier: ViewModifier {
     }
 }
 
+/// `appTopBarsBlur()`: a blur from the window's top down past the page's
+/// top bars, where the system's soft scroll edge does not draw one.
+struct TopBarsBlurModifier: ViewModifier {
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let systemDrawsBlur: Bool = {
+                if #available(iOS 26, *) {
+                    return chrome?.isTopBarMode == true
+                }
+                return false
+            }()
+            content
+                .overlay(alignment: .top) {
+                    if !systemDrawsBlur {
+                        TopBarsBlur()
+                    }
+                }
+        }
+    }
+}
+
+private struct TopBarsBlur: View {
+    /// How far below the bars the blur fades out.
+    private static let fade: CGFloat = 28
+
+    var body: some View {
+        GeometryReader { geometry in
+            let frame = geometry.frame(in: .global)
+            let leading = max(0, geometry.safeAreaInsets.leading - frame.minX)
+            // The bars end where the page's safe area does.
+            let band = max(0, frame.minY + geometry.safeAreaInsets.top) + Self.fade
+            StatusBarBlurOverlay(leadingInset: leading, bandHeight: band, fadeLength: Self.fade * 2)
+                .frame(width: geometry.size.width, height: band)
+                .offset(y: -frame.minY)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct StatusBarBlur: View {
     var body: some View {
         GeometryReader { geometry in
@@ -309,6 +351,8 @@ private struct StatusBarBlur: View {
 
 private struct StatusBarBlurOverlay: UIViewRepresentable {
     let leadingInset: CGFloat
+    var bandHeight: CGFloat?
+    var fadeLength: CGFloat?
 
     func makeUIView(context: Context) -> StatusBarBlurView {
         StatusBarBlurView()
@@ -316,17 +360,23 @@ private struct StatusBarBlurOverlay: UIViewRepresentable {
 
     func updateUIView(_ view: StatusBarBlurView, context: Context) {
         view.leadingInset = leadingInset
+        view.bandHeight = bandHeight
+        view.fadeLength = fadeLength
         view.setNeedsLayout()
     }
 }
 
 /// A soft blur under the status bar, from `leadingInset` to the trailing
-/// edge. It covers the window's top safe area wherever it is placed.
+/// edge. It covers the window's top safe area wherever it is placed, or the
+/// top `bandHeight` points of the window, fading out over its last
+/// `fadeLength`.
 final class StatusBarBlurView: UIView {
     private let effectView: UIView
     private let fadeMask = UIView()
     private let gradient = CAGradientLayer()
     var leadingInset: CGFloat = 0
+    var bandHeight: CGFloat?
+    var fadeLength: CGFloat?
 
     init() {
         if #available(iOS 26, *) {
@@ -366,17 +416,26 @@ final class StatusBarBlurView: UIView {
         super.layoutSubviews()
         let x = min(max(0, leadingInset), bounds.width)
         // The window defines the blur band. A navigation bar can add its own inset.
-        guard let window, window.safeAreaInsets.top > 0, x < bounds.width else {
+        let height = bandHeight ?? window?.safeAreaInsets.top ?? 0
+        guard let window, height > 0, x < bounds.width else {
             effectView.isHidden = true
             return
         }
 
         let windowTop = window.convert(window.bounds.origin, to: self).y
-        let frame = CGRect(x: x, y: windowTop, width: bounds.width - x, height: window.safeAreaInsets.top)
+        let frame = CGRect(x: x, y: windowTop, width: bounds.width - x, height: height)
+        if #available(iOS 26, *), let edge = effectView as? StatusBarScrollEdgeEffectView {
+            // A taller band anchors the edge down to where its fade starts.
+            edge.anchorHeight = fadeLength.map { max(1, height - $0) }
+        }
         if effectView.frame != frame { effectView.frame = frame }
         if fadeMask.frame != effectView.bounds {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
+            if let fadeLength, height > 0 {
+                let start = NSNumber(value: Double(max(0, (height - fadeLength) / height)))
+                gradient.locations = [0, start, 1]
+            }
             fadeMask.frame = effectView.bounds
             gradient.frame = fadeMask.bounds
             // UIVisualEffectView copies its mask, so reapply it after a resize.
@@ -394,6 +453,11 @@ private final class StatusBarScrollEdgeEffectView: UIView {
     private let edgeContainer = UIView()
     private let edgeAnchorLabel = UILabel()
     private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
+    /// The height of the edge's element container; a third of the status
+    /// bar when nil.
+    var anchorHeight: CGFloat? {
+        didSet { if anchorHeight != oldValue { setNeedsLayout() } }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -453,7 +517,7 @@ private final class StatusBarScrollEdgeEffectView: UIView {
             scrollView.contentOffset = targetOffset
         }
 
-        let anchorHeight = max(1, statusBarHeight * 0.35)
+        let anchorHeight = self.anchorHeight ?? max(1, statusBarHeight * 0.35)
         let barFrame = CGRect(x: 0, y: 0, width: width, height: anchorHeight)
         if edgeContainer.frame != barFrame {
             edgeContainer.frame = barFrame

@@ -665,7 +665,10 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   - the path from the music folder down: at regular widths
     `CompanionPathCrumbs` beside Back (`appLeadingBarItem`; pinned under
     the Mac top bar), the last three folders with the ones above in a
-    menu; at compact widths a pinned, scrolling `CompanionPathBar`. A
+    menu; at compact widths a pinned, scrolling `CompanionPathBar`. Rows
+    blur away under the navigation bar and the pinned bars
+    (`appTopBarsBlur`, a taller `StatusBarBlurView` band) wherever the
+    system's soft scroll edge does not cover them. A
     progress capsule shows while a move or trash runs; ⌘↑ goes
     back to the parent, and Show in Enclosing Folder pushes the folder
     with the row scrolled to and highlighted;

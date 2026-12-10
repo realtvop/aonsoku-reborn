@@ -70,6 +70,7 @@ struct CompanionFilesView: View {
                     }
             }
             .overlay { states(entries) }
+            .appTopBarsBlur()
             .appPinnedTopBar { pathBar }
             .appSafeAreaBar(edge: .bottom) { selectionBar(entries) }
             .refreshable { await load() }

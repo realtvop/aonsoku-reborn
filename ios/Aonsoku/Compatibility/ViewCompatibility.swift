@@ -525,6 +525,21 @@ extension View {
     }
 }
 
+extension View {
+    /// A soft blur from the window's top down past the page's top bars,
+    /// fading out below them, so rows that scroll under the navigation bar
+    /// and the bars pinned under it blur away. Apply it inside those bars.
+    /// Where the system's scroll edge already blurs them (an iPad's top bar
+    /// on iOS 26) and on a Mac, whose top bar has its own, it adds nothing.
+    func appTopBarsBlur() -> some View {
+        #if os(iOS)
+        modifier(TopBarsBlurModifier())
+        #else
+        self
+        #endif
+    }
+}
+
 #if os(iOS)
 @available(iOS 26, *)
 private struct TopSafeAreaBar<Bar: View>: ViewModifier {
