@@ -543,18 +543,19 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   positions the column immediately and fades the right panel. On compact
   layouts, `NowPlayingCompactLayout` positions the cover/lyrics metadata and
   the cover slots above those controls. The metadata stays mounted.
-  Between the cover and a compact panel, a snapshot of the song title and
-  artist travels to the destination row on the artwork spring. The text
-  softens during the move before handing off to the live labels at rest.
-  Favorite and More stay in their own slots and fade between rows. Repeated
-  switches start with the displayed text's position. Direct compact Lyrics
-  and Queue switches and Reduce Motion use in-place fades.
+  On compact page changes, the native title and artist labels move only
+  vertically on the artwork spring. The departing title fades before the
+  arrival starts, so each frame draws at most one set of labels. Favorite
+  and More stay in their own slots and fade between rows. Reduce Motion
+  keeps the text in place.
   Compact lyrics float up 24pt after a 140ms delay, with a 380ms zero-bounce
   spring and fade. Outgoing lyrics fade downward over 180ms
   (`PlayerContentReveal`, `PlayerRevealTiming`). Compact queue rows and section
   headers rise together as the cover approaches its slot, using the artwork
-  clock. The table, current-song cover slot and playback controls stay put.
-  The content viewport clips the moving rows and headers above the controls.
+  clock. The table moves inside a fixed clipping viewport without changing
+  its scroll offset. The current-song cell compensates for the move so its artwork
+  slot and actions stay aligned. The viewport clips the moving list above
+  the fixed playback controls.
   Page buttons (`NowPlayingPanelButton`) animate their selection appearance
   while staying bottom-aligned. In the compact footer the outer glyphs (Lyrics,
   Queue) line up with the controls' edges and the middle buttons share the

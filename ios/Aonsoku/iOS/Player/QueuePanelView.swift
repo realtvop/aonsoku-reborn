@@ -69,8 +69,6 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     struct RowsPresentation: Equatable {
         var offset: CGFloat
         var opacity: CGFloat
-
-        var transform: CGAffineTransform { CGAffineTransform(translationX: 0, y: offset) }
     }
 
     /// The compact page spring supplies the same presentation for existing
@@ -133,7 +131,9 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         self.fill = fill
         super.init(frame: .zero)
         isOpaque = false
+        clipsToBounds = true
         tableView.backgroundColor = .clear
+        tableView.clipsToBounds = false
         tableView.separatorStyle = .none
         tableView.showsVerticalScrollIndicator = false
         tableView.contentInsetAdjustmentBehavior = .never
@@ -172,7 +172,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     override func layoutSubviews() {
         super.layoutSubviews()
         let resized = tableView.frame.size != bounds.size
-        tableView.frame = bounds
+        tableView.frame = bounds.offsetBy(dx: 0, dy: rowsPresentation.offset)
         fade.update(bounds: bounds)
         if resized {
             tableView.reloadData()
@@ -481,19 +481,23 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     private func updateRowPresentation() {
         let presentation = rowsPresentation
         UIView.performWithoutAnimation {
+            // Move the rendered table contents before the viewport clips
+            // them. UIKit still lays out and reuses cells at their own positions.
+            tableView.frame = bounds.offsetBy(dx: 0, dy: presentation.offset)
             for cell in tableView.visibleCells {
-                guard !(cell is QueueCurrentCell) else { continue }
-                apply(presentation, to: cell.contentView)
+                if let current = cell as? QueueCurrentCell {
+                    current.compensateForTableOffset(presentation.offset)
+                } else {
+                    apply(presentation, to: cell.contentView)
+                }
             }
             for section in sections.indices {
-                let header = tableView.headerView(forSection: section) as? QueueHeaderView
-                header?.apply(presentation)
+                tableView.headerView(forSection: section)?.alpha = presentation.opacity
             }
         }
     }
 
     private func apply(_ presentation: RowsPresentation, to view: UIView) {
-        view.transform = presentation.transform
         view.alpha = presentation.opacity
         view.isUserInteractionEnabled = isActive
         view.accessibilityElementsHidden = !isActive
@@ -529,7 +533,6 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         }
         let cell = tableView.dequeueReusableCell(withIdentifier: identifier, for: indexPath)
         cell.backgroundColor = .clear
-        cell.clipsToBounds = false
         cell.selectionStyle = .none
         configure(cell, at: indexPath)
         return cell
@@ -546,6 +549,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
             apply(rowsPresentation, to: cell.contentView)
         case .current:
             if let cell = cell as? QueueCurrentCell {
+                cell.compensateForTableOffset(rowsPresentation.offset)
                 cell.configure(
                     metadata: currentMetadata, height: currentHeaderHeight,
                     label: context.t("fullscreen.playing")
@@ -606,7 +610,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
                 fadesBelow: fadesBelow
             )
         }
-        header.apply(rowsPresentation)
+        header.alpha = rowsPresentation.opacity
         return header
     }
 
@@ -627,7 +631,8 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     }
 
     func tableView(_ tableView: UITableView, shouldHighlightRowAt indexPath: IndexPath) -> Bool {
-        switch row(at: indexPath) {
+        guard pageRowsPresentation == nil else { return false }
+        return switch row(at: indexPath) {
         case .history, .entry: true
         default: false
         }
@@ -1027,6 +1032,7 @@ private final class QueueCurrentCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
+        clipsToBounds = false
         coverButton.addAction(UIAction { [weak self] _ in self?.action?() }, for: .primaryActionTriggered)
         contentView.addSubview(coverButton)
     }
@@ -1044,6 +1050,12 @@ private final class QueueCurrentCell: UITableViewCell {
             contentView.addSubview(metadata)
         }
         setNeedsLayout()
+    }
+
+    /// The current track's labels and actions keep their place while the
+    /// list below them travels. The shared artwork uses this same fixed slot.
+    func compensateForTableOffset(_ offset: CGFloat) {
+        layer.sublayerTransform = CATransform3DMakeTranslation(0, -offset, 0)
     }
 
     override func layoutSubviews() {
@@ -1203,7 +1215,6 @@ private final class QueueHeaderView: UITableViewHeaderFooterView {
 
     override init(reuseIdentifier: String?) {
         super.init(reuseIdentifier: reuseIdentifier)
-        clipsToBounds = false
         var background = UIBackgroundConfiguration.clear()
         background.backgroundColor = .clear
         backgroundConfiguration = background
@@ -1260,18 +1271,11 @@ private final class QueueHeaderView: UITableViewHeaderFooterView {
         setNeedsLayout()
     }
 
-    func apply(_ presentation: QueuePanelView.RowsPresentation) {
-        alpha = presentation.opacity
-        contentView.transform = presentation.transform
-        fillView?.transform = presentation.transform
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
         // The fill stays inside the header's bounds: headers draw above
         // cells, so any overhang would cover the neighboring rows' covers.
-        fillView?.bounds = CGRect(origin: .zero, size: bounds.size)
-        fillView?.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        fillView?.frame = bounds
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         fillFade.frame = bounds
