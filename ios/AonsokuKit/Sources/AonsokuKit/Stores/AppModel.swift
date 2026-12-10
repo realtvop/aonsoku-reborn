@@ -34,6 +34,7 @@ public final class AppModel {
     @PerceptionIgnored public let home: HomeStore
     @PerceptionIgnored public let pinned: PinnedHomeStore
     @PerceptionIgnored public let trackCovers: AlbumTrackCoverStore
+    @PerceptionIgnored public let shuffleExclusions: ShuffleExclusionStore
     @PerceptionIgnored public let favorites: FavoritesStore
     @PerceptionIgnored public let playlists: PlaylistsStore
     @PerceptionIgnored public let radios: RadioStore
@@ -131,6 +132,10 @@ public final class AppModel {
             toasts: toasts,
             coreCoordination: session.afterCoreStartup(services.coreCoordination)
         )
+        shuffleExclusions = ShuffleExclusionStore(
+            toasts: toasts,
+            coreCoordination: session.afterCoreStartup(services.coreCoordination)
+        )
         favorites = FavoritesStore(repository: repository)
         playlists = PlaylistsStore(repository: repository)
         radios = RadioStore(repository: repository)
@@ -181,6 +186,7 @@ public final class AppModel {
             trackCoverAlbumIds: { trackCoverSnapshot.albumIds }
         )
         player.trackCovers = trackCovers
+        player.shuffleExclusions = shuffleExclusions
         sync.trackCovers = trackCovers
         coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
         coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
@@ -205,6 +211,9 @@ public final class AppModel {
         }
         settings.onChange { [weak self] old, new in
             self?.settingsChanged(from: old, to: new)
+        }
+        shuffleExclusions.onChange = { [weak self] in
+            self?.applyShuffleSkip()
         }
         sync.onSyncCompleted { [weak self] in
             self?.librarySyncCompleted()
@@ -485,8 +494,10 @@ public final class AppModel {
         }
         pinned.load()
         trackCovers.start()
+        shuffleExclusions.start()
         history.load()
         player.start()
+        applyShuffleSkip()
         observePlayback()
         sync.start()
         coordination.start()
@@ -735,6 +746,7 @@ public final class AppModel {
         home.reset()
         pinned.reset()
         trackCovers.reset()
+        shuffleExclusions.reset()
         favorites.reset()
         playlists.reset()
         radios.reset()
@@ -783,6 +795,9 @@ public final class AppModel {
             history.maxSize = new.history.maxSize
         }
         guard isActive else { return }
+        if old.playback.shuffleSkipInPlaylists != new.playback.shuffleSkipInPlaylists {
+            applyShuffleSkip()
+        }
         if old.cache.assetsQuota != new.cache.assetsQuota || old.cache.lruQuota != new.cache.lruQuota {
             Task { await downloads.enforceQuotas() }
         }
@@ -832,6 +847,12 @@ public final class AppModel {
             && isActive
             && smartDownloadsReady
             && smartDownloadsGeneration == generation
+    }
+
+    /// The core starts each account's queue with nothing skipped.
+    private func applyShuffleSkip() {
+        guard isActive else { return }
+        player.setCoreShuffleSkip()
     }
 
     private func applyReplayGain(_ replayGain: ReplayGainSettings) {

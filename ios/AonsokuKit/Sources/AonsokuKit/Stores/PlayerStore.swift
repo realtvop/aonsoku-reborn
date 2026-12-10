@@ -164,6 +164,9 @@ public final class PlayerStore {
     /// The account's track-cover albums; queue items bake the cover it picks.
     /// Set by the app model.
     @PerceptionIgnored public weak var trackCovers: AlbumTrackCoverStore?
+    /// The account's "Skip when shuffling" marks; the shuffled start song is
+    /// picked among the songs they leave in. Set by the app model.
+    @PerceptionIgnored public weak var shuffleExclusions: ShuffleExclusionStore?
 
     @PerceptionIgnored public let audio: AudioService
     @PerceptionIgnored public let repository: LibraryRepository
@@ -315,7 +318,7 @@ public final class PlayerStore {
     ) {
         selectionGeneration += 1
         guard !songs.isEmpty else { return }
-        let requestedIndex = index ?? (shuffle ? randomShuffleStartIndex(for: songs) : 0)
+        let requestedIndex = index ?? (shuffle ? randomShuffleStartIndex(for: songs, source: source) : 0)
         let clampedIndex = min(max(requestedIndex, 0), songs.count - 1)
 
         if !shuffle,
@@ -1134,12 +1137,24 @@ public final class PlayerStore {
         playbackStarts += 1
     }
 
-    private func randomShuffleStartIndex(for songs: [Song]) -> Int {
+    private func randomShuffleStartIndex(for songs: [Song], source: QueueSource?) -> Int {
         let history = target.isRemote ? [] : (lastSnapshot?.shuffleStartHistory ?? [])
+        let skip = shuffleSkip
+        let applies = skip.applies(to: source)
         return NativeShuffleEngine().pickRandomStartIndex(
             count: songs.count,
             startHistory: history,
-            getId: { songs[$0].id }
+            getId: { songs[$0].id },
+            isEligible: applies ? { !skip.skips(songId: songs[$0].id, albumId: songs[$0].albumId) } : nil
+        )
+    }
+
+    /// The marks and the setting a shuffle on this device follows.
+    private var shuffleSkip: ShuffleSkip {
+        ShuffleSkip(
+            songIds: shuffleExclusions?.songIds ?? [],
+            albumIds: shuffleExclusions?.albumIds ?? [],
+            skipInPlaylists: settings.settings.playback.shuffleSkipInPlaylists
         )
     }
 
@@ -1470,6 +1485,14 @@ extension PlayerStore {
 
     func setCoreReplayGain(_ settings: ReplayGainSettings) {
         runCore { playback, _ in try await playback.setReplayGainConfig(settings.coreSettings) }
+    }
+
+    /// Hands the current marks and setting to the core's queue, which keeps
+    /// them for the next shuffle. The core starts each account's queue with
+    /// nothing skipped, so this runs after `start()` and on every change.
+    func setCoreShuffleSkip() {
+        let skip = shuffleSkip.core
+        runCore { _, queue in try await queue.setShuffleSkip(skip) }
     }
 
     private func setLocalShuffle(_ enabled: Bool) {

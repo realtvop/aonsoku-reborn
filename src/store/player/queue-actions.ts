@@ -3,6 +3,10 @@ import type { PlaybackSnapshot } from "@/coordination/types";
 import { seekPlaybackTarget } from "@/player/playback/backend-registry";
 import { getNativeQueueController } from "@/player/queue-controller";
 import { shouldConfirmQueueReplacement } from "@/player/queue-replacement";
+import {
+  shuffleSkipPredicate,
+  shuffleStartEligibility,
+} from "@/player/shuffle-skip";
 import { usePlaybackReplacementStore } from "@/store/playback-replacement.store";
 import { useSleepTimerStore } from "@/store/sleep-timer.store";
 import { LanControlMessageType } from "@/types/lanControl";
@@ -307,6 +311,12 @@ export function createQueueActions(shared: SharedDeps) {
     ) => {
       if (!songlist || songlist.length === 0) return;
 
+      const isSkipped = shuffle
+        ? shuffleSkipPredicate<ISong>(
+            normalizeSourceId(sourceId),
+            get().settings.shuffle.skipInPlaylists,
+          )
+        : undefined;
       let targetIndex = index;
       if (shuffle && (targetIndex === null || targetIndex === undefined)) {
         const startHistory = get().songlist.shuffleStartHistory ?? [];
@@ -314,6 +324,8 @@ export function createQueueActions(shared: SharedDeps) {
           songlist.length,
           startHistory,
           (i) => songlist[i].id,
+          Math.random,
+          shuffleStartEligibility(songlist, isSkipped),
         );
       } else if (targetIndex === null || targetIndex === undefined) {
         targetIndex = 0;
@@ -428,6 +440,8 @@ export function createQueueActions(shared: SharedDeps) {
           targetIndex,
           get().playerState.loopState,
           true,
+          undefined,
+          isSkipped,
         );
         const updatedStartHistory = pushToHistory(
           startHistory,
@@ -922,8 +936,16 @@ export function createQueueActions(shared: SharedDeps) {
           applyShuffleOff(state.songlist, state.playerState.loopState);
         });
       } else {
+        const isSkipped = shuffleSkipPredicate<ISong>(
+          get().songlist.contextQueue.sourceId,
+          get().settings.shuffle.skipInPlaylists,
+        );
         set((state) => {
-          applyShuffleOn(state.songlist, state.playerState.loopState);
+          applyShuffleOn(
+            state.songlist,
+            state.playerState.loopState,
+            isSkipped,
+          );
         });
       }
     },

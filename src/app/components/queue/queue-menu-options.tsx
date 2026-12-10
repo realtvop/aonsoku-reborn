@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { OptionsButtons } from "@/app/components/options/buttons";
+import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
 import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
 import { useOptions } from "@/app/hooks/use-options";
@@ -104,7 +105,8 @@ export function QueueMenuOptions({
           <ContextMenuSeparator />
         </>
       )}
-
+      <SkipInShuffleItem variant={variant} songs={[song]} />
+      <ContextMenuSeparator />
       <OptionsButtons.SongInfo
         variant={variant}
         onClick={(e) => {

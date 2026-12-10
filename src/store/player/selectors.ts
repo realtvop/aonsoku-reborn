@@ -81,6 +81,9 @@ export const useHapticSettings = () =>
 export const usePipSettings = () =>
   usePlayerStore((state) => state.settings.pip);
 
+export const useShuffleSettings = () =>
+  usePlayerStore((state) => state.settings.shuffle);
+
 export const usePlayerSettings = () =>
   usePlayerStore((state) => state.settings);
 

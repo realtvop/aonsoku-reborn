@@ -186,6 +186,12 @@ interface IPipSettings {
   setAcceptBrowserPipRequest: (value: boolean) => void;
 }
 
+export interface IShuffleSettings {
+  /** Skip marked songs when shuffling playlists too (per device). */
+  skipInPlaylists: boolean;
+  setSkipInPlaylists: (value: boolean) => void;
+}
+
 export interface IPlayerSettings {
   volume: IVolumeSettings;
   fullscreen: IFullscreen;
@@ -196,6 +202,7 @@ export interface IPlayerSettings {
   colors: IColorsSettings;
   hapticFeedback: IHapticSettings;
   pip: IPipSettings;
+  shuffle: IShuffleSettings;
 }
 
 export interface IRemoteControlState {

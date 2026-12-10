@@ -12,6 +12,9 @@ const PREFERENCE_KEY_PATTERN = `${PREFERENCE_KEY_PREFIX}%`;
 /** The "Always use track covers" albums (`ALBUM_TRACK_COVERS_NAMESPACE`). */
 export const ALBUM_TRACK_COVERS_KEY = `${PREFERENCE_KEY_PREFIX}albumTrackCovers.v1`;
 
+/** Songs and albums left out of shuffles (`SHUFFLE_EXCLUSIONS_NAMESPACE`). */
+export const SHUFFLE_EXCLUSIONS_KEY = `${PREFERENCE_KEY_PREFIX}shuffleExclusions.v1`;
+
 const Row = Schema.Struct({ value: Schema.String });
 
 type Sql = CoreSqlClient["Service"];

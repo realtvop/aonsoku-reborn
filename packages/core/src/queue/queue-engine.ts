@@ -27,8 +27,13 @@ import { buildContextQueueSongs, RendererLoopState } from "./renderer-queue.ts";
 import {
   getMaxShuffleHistory,
   getMaxShuffleStartHistory,
+  isSkippedInShuffle,
+  NO_SHUFFLE_SKIP,
   pushToHistory,
+  type ShuffleSkip,
+  shuffleSkipApplies,
   shuffleWithGapAvoidance,
+  withoutShuffleSkipped,
 } from "./shuffle-engine.ts";
 
 export interface SetContextQueueOptions {
@@ -75,6 +80,7 @@ const EMPTY_STATE: QueueFullState = {
 
 export class QueueEngine {
   #state = EMPTY_STATE;
+  #shuffleSkip = NO_SHUFFLE_SKIP;
   readonly #random: () => number;
   readonly #desktop: boolean;
 
@@ -96,6 +102,15 @@ export class QueueEngine {
     state: HandoffQueueState & { readonly isRestored: boolean },
   ): void {
     this.#update(state);
+  }
+
+  /**
+   * Songs a shuffle leaves out: `setShuffle(true)`, and in core mode a
+   * rebuild of the shuffled queue when repeat changes. The queue as it
+   * stands is never reordered or filtered here.
+   */
+  setShuffleSkip(skip: ShuffleSkip): void {
+    this.#shuffleSkip = skip;
   }
 
   /**
@@ -353,10 +368,17 @@ export class QueueEngine {
     }
     if (!active) return this.#unshuffle();
 
-    const { contextQueue, userQueue, isInUserQueue, shuffleHistory } =
-      this.#state;
-    if (this.#desktop && contextQueue.songs.length <= 1) return this.#result();
+    const { userQueue, isInUserQueue, shuffleHistory } = this.#state;
+    if (this.#desktop && this.#state.contextQueue.songs.length <= 1) {
+      return this.#result();
+    }
 
+    // Skipped songs leave the whole context, played ones included; the
+    // current entry stays. `originalContextSongs` keeps them for unshuffle.
+    const contextQueue = this.#withoutSkipped(
+      this.#state.contextQueue,
+      this.#state.contextQueue.currentIndex,
+    );
     const upcomingIndex = contextQueue.currentIndex + 1;
     const headLength = Number(!this.#desktop && isInUserQueue);
     const pendingUserSongs = userQueue.slice(headLength);
@@ -378,7 +400,7 @@ export class QueueEngine {
                       ),
                     ],
             },
-            originalContextSongs: contextQueue.songs,
+            originalContextSongs: this.#state.contextQueue.songs,
           }
         : this.#rebuildContext(true, this.#state.loopState)),
       userQueue:
@@ -610,18 +632,29 @@ export class QueueEngine {
     return {
       contextQueue: {
         ...contextQueue,
-        songs: this.#playbackSongs(songs, start, loopState, shuffle),
+        songs: this.#playbackSongs(
+          songs,
+          start,
+          loopState,
+          shuffle,
+          contextQueue.sourceId,
+        ),
         currentIndex: 0,
       },
       originalContextSongs: songs,
     };
   }
 
+  /**
+   * The queue for `songs` played from `index`. Shuffled, songs skipped in
+   * shuffle for `sourceId` are left out, the current one kept.
+   */
   #playbackSongs(
     songs: readonly QueueSong[],
     index: number,
     loopState: LoopState,
     shuffle: boolean,
+    sourceId: QueueContextState["sourceId"] = null,
   ): QueueSong[] {
     return buildContextQueueSongs(
       [...songs],
@@ -634,6 +667,7 @@ export class QueueEngine {
           this.#state.shuffleHistory,
           this.#random,
         ),
+      shuffle ? this.#skipRule(sourceId) : undefined,
     );
   }
 
@@ -689,6 +723,43 @@ export class QueueEngine {
       shuffleHistory: [],
     });
     return this.#result(null, [contentsChanged("unshuffle")]);
+  }
+
+  /**
+   * Drops the songs a shuffle of this source skips, keeping `keepIndex`;
+   * returns `context` itself when nothing is skipped.
+   */
+  #withoutSkipped(
+    context: QueueContextState,
+    keepIndex?: number,
+  ): QueueContextState {
+    const isSkipped = this.#skipRule(context.sourceId);
+    if (!isSkipped) return context;
+    const indexes = withoutShuffleSkipped(
+      context.songs.map((_, index) => index),
+      (index) => isSkipped(context.songs[index]),
+      keepIndex,
+    );
+    if (indexes.length === context.songs.length) return context;
+    return {
+      ...context,
+      songs: indexes.map((index) => context.songs[index]),
+      currentIndex: Math.max(0, indexes.indexOf(context.currentIndex)),
+    };
+  }
+
+  /** Whether a shuffle of `sourceId` leaves a song out, if it leaves any. */
+  #skipRule(
+    sourceId: QueueContextState["sourceId"],
+  ): ((song: QueueSong) => boolean) | undefined {
+    const skip = this.#shuffleSkip;
+    if (
+      (skip.songIds.size === 0 && skip.albumIds.size === 0) ||
+      !shuffleSkipApplies(sourceId, skip.skipInPlaylists)
+    ) {
+      return undefined;
+    }
+    return (song) => isSkippedInShuffle(song, skip);
   }
 
   #recordPlayed(
@@ -845,26 +916,47 @@ function reconcileContextOrder(
   if (original.length === 0) return updated;
 
   const updatedIndices = matchSongOccurrences(previous, updated);
-  const placed = new Set<number>();
+  const carried = new Set(updatedIndices);
+  // Entries new to `updated`, by ID, first occurrence first.
+  const added = new Map<string, number[]>();
+  for (let index = updated.length - 1; index >= 0; index--) {
+    if (carried.has(index)) continue;
+    const { id } = updated[index];
+    const positions = added.get(id) ?? [];
+    positions.push(index);
+    added.set(id, positions);
+  }
+  const retained = new Set<number>();
   const reconciled: QueueSong[] = [];
-  matchSongOccurrences(original, previous).forEach((index, position) => {
+  const previousIndices = matchSongOccurrences(original, previous);
+  original.forEach((song, position) => {
+    const index = previousIndices[position];
     if (index === undefined) {
-      reconciled.push(original[position]);
+      // Left out of the shuffled order (skipped in shuffle): keep it for
+      // unshuffle, unless the update brings the song back.
+      const back = added.get(song.id)?.pop();
+      if (back === undefined) {
+        reconciled.push(song);
+      } else {
+        retained.add(back);
+        reconciled.push(updated[back]);
+      }
       return;
     }
     const nextIndex = updatedIndices[index];
-    if (nextIndex !== undefined && !placed.has(nextIndex)) {
-      placed.add(nextIndex);
+    if (nextIndex !== undefined && !retained.has(nextIndex)) {
+      retained.add(nextIndex);
       reconciled.push(updated[nextIndex]);
     }
   });
-  const ids = new Set(reconciled.map(({ id }) => id));
-  updated.forEach((song, index) => {
-    if (placed.has(index) || ids.has(song.id)) return;
-    ids.add(song.id);
-    reconciled.push(song);
-  });
-  return reconciled;
+  // Entries carried over but not matched are repeat-all copies: the source
+  // already holds them.
+  return [
+    ...reconciled,
+    ...updated.filter(
+      (_, index) => !retained.has(index) && !carried.has(index),
+    ),
+  ];
 }
 
 function restoreUserQueueOrder(state: HandoffQueueState): readonly QueueSong[] {

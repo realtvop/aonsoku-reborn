@@ -2,8 +2,8 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// Playback preferences: streaming estimation, ReplayGain, and play history
-/// size. Omits mobile haptic feedback.
+/// Playback preferences: streaming estimation, ReplayGain, shuffle, and play
+/// history size. Omits mobile haptic feedback.
 struct MacPlaybackSettingsTab: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
@@ -50,6 +50,15 @@ struct MacPlaybackSettingsTab: View {
                     Text(t("settings.audio.replayGain.group"))
                 } footer: {
                     Text(t(replayGain.enabled ? "settings.audio.replayGain.defaultGain.info" : "settings.audio.replayGain.description"))
+                }
+
+                Section {
+                    Toggle(
+                        t("settings.audio.shuffle.skipInPlaylists.label"),
+                        isOn: settings.binding(\.playback.shuffleSkipInPlaylists)
+                    )
+                } header: {
+                    Text(t("settings.audio.shuffle.group"))
                 }
 
                 Section {

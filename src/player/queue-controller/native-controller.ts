@@ -9,6 +9,10 @@ import type {
   NativeQueueSourceId,
 } from "@/native/audio/types";
 import {
+  shuffleSkipPredicate,
+  shuffleStartEligibility,
+} from "@/player/shuffle-skip";
+import {
   appendPlaybackQueueCycle,
   buildContextQueueSongs,
   findSongTier,
@@ -183,6 +187,12 @@ export class NativeQueueController implements QueueController {
     this.#queueSynced = true;
     if (!songs || songs.length === 0) return;
 
+    const isSkipped = shuffle
+      ? shuffleSkipPredicate<ISong>(
+          normalizeSourceId(sourceId),
+          usePlayerStore.getState().settings.shuffle.skipInPlaylists,
+        )
+      : undefined;
     let targetIndex = index;
     if (shuffle && (targetIndex === null || targetIndex === undefined)) {
       const startHistory =
@@ -191,6 +201,8 @@ export class NativeQueueController implements QueueController {
         songs.length,
         startHistory,
         (i) => songs[i].id,
+        Math.random,
+        shuffleStartEligibility(songs, isSkipped),
       );
     } else if (targetIndex === null || targetIndex === undefined) {
       targetIndex = 0;
@@ -260,6 +272,8 @@ export class NativeQueueController implements QueueController {
         clampedIndex,
         loopState,
         true,
+        undefined,
+        isSkipped,
       );
 
       const updatedStartHistory = pushToHistory(
@@ -476,6 +490,12 @@ export class NativeQueueController implements QueueController {
       });
     });
 
+    const isSkipped = enabled
+      ? shuffleSkipPredicate<ISong>(
+          usePlayerStore.getState().songlist.contextQueue.sourceId,
+          usePlayerStore.getState().settings.shuffle.skipInPlaylists,
+        )
+      : undefined;
     usePlayerStore.setState((state) => {
       if (enabled) {
         const currentSong = getCurrentSong(state.songlist);
@@ -493,6 +513,8 @@ export class NativeQueueController implements QueueController {
           currentIndex >= 0 ? currentIndex : 0,
           state.playerState.loopState,
           true,
+          undefined,
+          isSkipped,
         );
         state.songlist.contextQueue.currentIndex = 0;
         state.songlist.sourceQueue.songs = [...sourceSongs];
@@ -530,9 +552,16 @@ export class NativeQueueController implements QueueController {
         });
       });
 
+    const { songlist, settings } = usePlayerStore.getState();
+    const isSkipped = songlist.isShuffleActive
+      ? shuffleSkipPredicate<ISong>(
+          songlist.contextQueue.sourceId,
+          settings.shuffle.skipInPlaylists,
+        )
+      : undefined;
     usePlayerStore.setState((s) => {
       s.playerState.loopState = state;
-      rebuildContextQueueForLoopState(s.songlist, state);
+      rebuildContextQueueForLoopState(s.songlist, state, undefined, isSkipped);
     });
     this.#updateContextQueueOnNative();
   }

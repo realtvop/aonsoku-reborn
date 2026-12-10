@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { OptionsButtons } from "@/app/components/options/buttons";
+import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { SleepTimerMenuOptions } from "@/app/components/player/sleep-timer-menu-options";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
 import { DropdownMenuSeparator } from "@/app/components/ui/dropdown-menu";
@@ -54,6 +55,8 @@ export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
           <DropdownMenuSeparator />
         </>
       )}
+      <SkipInShuffleItem variant="dropdown" songs={[song]} />
+      <DropdownMenuSeparator />
       <OptionsButtons.SongInfo
         variant="dropdown"
         onClick={(e) => {

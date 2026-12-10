@@ -2,10 +2,12 @@ import type { Draft } from "immer";
 import clamp from "lodash/clamp";
 import { LanControlMessageType } from "@/types/lanControl";
 import type { IPlayerActions, IPlayerContext } from "@/types/playerContext";
+import type { ISong } from "@/types/responses/song";
 import { getPlaybackCapabilities } from "@/utils/capabilities";
 import { logger } from "@/utils/logger";
 import { setSystemVolume } from "@/utils/system-volume";
 import { getNativeQueueController } from "@/player/queue-controller";
+import { shuffleSkipPredicate } from "@/player/shuffle-skip";
 import { rebuildContextQueueForLoopState } from "./queue-utils";
 
 interface SharedDeps {
@@ -88,11 +90,19 @@ export function createPlaybackActions(shared: SharedDeps) {
       const newState = (loopState + 1) % (2 + 1);
 
       remoteSend(LanControlMessageType.TOGGLE_REPEAT);
+      const isSkipped = get().songlist.isShuffleActive
+        ? shuffleSkipPredicate<ISong>(
+            get().songlist.contextQueue.sourceId,
+            get().settings.shuffle.skipInPlaylists,
+          )
+        : undefined;
       set((state) => {
         state.playerState.loopState = newState as 0 | 1 | 2;
         rebuildContextQueueForLoopState(
           state.songlist,
           state.playerState.loopState,
+          undefined,
+          isSkipped,
         );
       });
     },

@@ -136,6 +136,13 @@ Key files:
   Native Apple does the same through `Queue.updateContextQueue` in
   `PlayerStore`, and Android through `Queue.updateContextQueue` in
   `CorePlayback.appendToContext` (`PlayerController.appendCompanionPreviews`).
+  "Skip when shuffling": the renderer builds its own filtered shuffles (see
+  web-electron.md) and `NativeShuffleSkipObserver` pushes the marks and the
+  `skipInPlaylists` setting to main with `setShuffleSkip` on start and on
+  every change; `DesktopQueueEngine.setShuffleSkip` hands them to the core
+  `QueueEngine`, so shuffles main runs itself (remote `set_shuffle`,
+  `play_album`/`play_playlist` with shuffle) skip the same songs. It only
+  stores the set and never reorders the queue.
   Special desktop volume behavior: the
   Electron bridge keeps the mobile `setSystemVolume` method name for contract
   parity, but it controls only the embedded player/libmpv volume and must not

@@ -26,6 +26,7 @@ import {
   albumTrackCoversPreferences,
   coordinationPreferenceScope,
   PreferenceSync,
+  shuffleExclusionsPreferences,
 } from "./preferences-sync";
 import {
   type CoordinationConfig,
@@ -131,7 +132,10 @@ export class CoordinationManager {
   private coordClient: CoordinationClient | null = null;
   private outbox = new HistoryOutbox();
   /// Account preferences synced through servers that support them.
-  private preferences = new PreferenceSync([albumTrackCoversPreferences]);
+  private preferences = new PreferenceSync([
+    albumTrackCoversPreferences,
+    shuffleExclusionsPreferences,
+  ]);
   private tokens: StoredDeviceTokens | null = null;
   private config: CoordinationConfig | null = null;
   private deviceId: DeviceId | null = null;

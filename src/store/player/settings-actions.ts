@@ -19,6 +19,7 @@ export function createSettingsActions(shared: SharedDeps) {
         state.settings.lyrics.preferSyncedLyrics = false;
         state.settings.hapticFeedback.hapticFeedbackEnabled = true;
         state.settings.pip.acceptBrowserPipRequest = false;
+        state.settings.shuffle.skipInPlaylists = false;
         state.settings.replayGain.values = {
           enabled: false,
           type: "track",

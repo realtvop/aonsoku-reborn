@@ -499,6 +499,9 @@ extension MacQueuePanel: NSMenuDelegate {
                 })
             }
             sections.append(items)
+            if !choices.contains(where: \.song.isCompanionPreview) {
+                sections.append([menus.skipInShuffleItem(choices.map(\.song))])
+            }
         }
         for section in sections where !section.isEmpty {
             if !menu.items.isEmpty { menu.addItem(.separator()) }

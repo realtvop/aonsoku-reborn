@@ -38,7 +38,7 @@ private val DEFAULT_GAIN_RANGE = -10..-1
 private val HISTORY_RANGE = 10..1000
 private const val HISTORY_STEP = 10
 
-/** Haptics, ReplayGain, and the play history. */
+/** Haptics, ReplayGain, shuffle, and the play history. */
 @Composable
 internal fun AudioSettings() {
     val graph = LocalAppGraph.current
@@ -108,6 +108,21 @@ internal fun AudioSettings() {
                         range = DEFAULT_GAIN_RANGE,
                     )
                 }
+            }
+        }
+
+        settingsSection(
+            key = "shuffle",
+            title = strings.t("settings.audio.shuffle.group"),
+        ) {
+            item {
+                SwitchSetting(
+                    title = t("settings.audio.shuffle.skipInPlaylists.label"),
+                    checked = settings.shuffleSkipInPlaylists,
+                    onCheckedChange = { enabled ->
+                        graph.settings.update { it.copy(shuffleSkipInPlaylists = enabled) }
+                    },
+                )
             }
         }
 

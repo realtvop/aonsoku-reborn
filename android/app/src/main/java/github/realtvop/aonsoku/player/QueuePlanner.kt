@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.player
 
 import kotlin.random.Random
 import github.realtvop.aonsoku.plugins.audio.QueueSong
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 
 /**
  * Pure arithmetic the player controller needs before it talks to the core.
@@ -10,16 +11,35 @@ import github.realtvop.aonsoku.plugins.audio.QueueSong
  * whether starting something new must ask first.
  */
 object QueuePlanner {
-    /** Random start for a shuffled list that avoids recently used starts. */
-    fun pickStartIndex(songs: List<QueueSong>, startHistory: List<String>): Int {
-        val count = songs.size
-        if (count <= 0) return 0
+    /**
+     * Random start for a shuffled list that avoids recently used starts. Only
+     * songs that are not [isSkipped] can start, unless every song is.
+     */
+    fun pickStartIndex(
+        songs: List<QueueSong>,
+        startHistory: List<String>,
+        isSkipped: (QueueSong) -> Boolean = { false },
+    ): Int {
+        if (songs.isEmpty()) return 0
+        val candidates = songs.indices.filterNot { isSkipped(songs[it]) }.ifEmpty { songs.indices.toList() }
         val recent = startHistory.toSet()
-        repeat(minOf(count, startHistory.size + 10)) {
-            val index = Random.nextInt(count)
+        repeat(minOf(candidates.size, startHistory.size + 10)) {
+            val index = candidates[Random.nextInt(candidates.size)]
             if (songs[index].id !in recent) return index
         }
-        return songs.indexOfFirst { it.id !in recent }.takeIf { it >= 0 } ?: Random.nextInt(count)
+        return candidates.firstOrNull { songs[it].id !in recent } ?: candidates[Random.nextInt(candidates.size)]
+    }
+
+    /**
+     * Whether a shuffle of a list started from [source] leaves out the songs
+     * marked "skip when shuffling" (the core's `shuffleSkipApplies`): never
+     * for an album or radio, for a playlist only with [skipInPlaylists], and
+     * always for anything else, Favorite Songs (a null source) included.
+     */
+    fun shuffleSkipApplies(source: QueueSource?, skipInPlaylists: Boolean): Boolean = when (source?.type) {
+        "album", "radio" -> false
+        "playlist" -> skipInPlaylists || source.id == FAVORITES_PLAYLIST_ID
+        else -> true
     }
 
     fun pushStartHistory(history: List<String>, id: String, queueSize: Int): List<String> =
@@ -38,10 +58,18 @@ object QueuePlanner {
         return isPlaying && remaining > 0
     }
 
-    /** Songs to enqueue when the user picks "play after this song" instead. */
-    fun replacementPlayNext(songs: List<QueueSong>, index: Int, shuffle: Boolean): List<QueueSong> {
+    /**
+     * Songs to enqueue when the user picks "play after this song" instead. A
+     * shuffle leaves out the songs that are [isSkipped], unless every song is.
+     */
+    fun replacementPlayNext(
+        songs: List<QueueSong>,
+        index: Int,
+        shuffle: Boolean,
+        isSkipped: (QueueSong) -> Boolean = { false },
+    ): List<QueueSong> {
         if (songs.isEmpty()) return emptyList()
-        if (shuffle) return songs.shuffled()
+        if (shuffle) return songs.filterNot(isSkipped).ifEmpty { songs }.shuffled()
         return songs.drop(index.coerceIn(0, songs.lastIndex))
     }
 

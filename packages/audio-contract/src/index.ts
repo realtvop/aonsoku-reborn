@@ -163,6 +163,16 @@ export interface NativeMarkAsShuffledOptions {
   originalSongs: NativeQueueSong[];
 }
 
+/**
+ * The songs and albums a shuffle leaves out (the account's "Skip when
+ * shuffling" marks) and this device's choice of skipping them in playlists.
+ */
+export interface NativeShuffleSkipOptions {
+  songIds: string[];
+  albumIds: string[];
+  skipInPlaylists: boolean;
+}
+
 export interface NativeAddToUserQueueOptions {
   songs: NativeQueueSong[];
   position: "next" | "last";
@@ -444,6 +454,8 @@ export interface AonsokuAudioApi {
   setRepeatMode(options: NativeAudioRepeatModeOptions): Promise<void>;
   setShuffle(options: NativeAudioShuffleOptions): Promise<void>;
   markAsShuffled(options: NativeMarkAsShuffledOptions): Promise<void>;
+  /** Stores what later shuffles skip; reorders nothing. */
+  setShuffleSkip(options: NativeShuffleSkipOptions): Promise<void>;
   setQueue(options: NativeAudioQueueOptions): Promise<void>;
   skipToNext(): Promise<void>;
   skipToPrevious(options?: NativeAudioSkipToPreviousOptions): Promise<void>;

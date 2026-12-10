@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.i18n.LocalStrings
 import github.realtvop.aonsoku.i18n.plural
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.sdk.generated.CoordinationShuffleExclusionKind
 import github.realtvop.aonsoku.settings.PinnedHomeItem
 import github.realtvop.aonsoku.theme.LikedColor
 import github.realtvop.aonsoku.ui.components.ActionDivider
@@ -167,6 +169,7 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
         }
         ActionDivider()
         DownloadAction(song)
+        ShuffleSkipAction(song)
         ActionDivider()
         ActionItem(
             icon = Icons.Rounded.Info,
@@ -207,6 +210,28 @@ private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayContr
     }
 }
 
+/**
+ * Marks [song] "skip when shuffling" or unmarks it. While its album is marked
+ * the song is skipped anyway, so the item shows checked and cannot change.
+ */
+@Composable
+internal fun ShuffleSkipAction(song: Song) {
+    val exclusions = LocalAppGraph.current.shuffleExclusions
+    val songIds by exclusions.songIds.collectAsStateWithLifecycle()
+    val albumIds by exclusions.albumIds.collectAsStateWithLifecycle()
+    val albumMarked = song.albumId?.let { it.isNotEmpty() && it in albumIds } == true
+    val marked = song.id in songIds
+    CheckActionItem(
+        icon = Icons.Rounded.Shuffle,
+        label = t("options.skipInShuffle"),
+        checked = marked || albumMarked,
+        enabled = !albumMarked,
+        onToggle = {
+            exclusions.set(CoordinationShuffleExclusionKind.Song, listOf(song.id), !marked)
+        },
+    )
+}
+
 /** Keeps [song] on the device, or lets go of the copy that is there or on its way. */
 @Composable
 internal fun DownloadAction(song: Song) {
@@ -237,6 +262,7 @@ fun AlbumMenuSheet(overlay: Overlay.AlbumMenu, controller: OverlayController) {
     val pinned = rememberPinned(pin)
     val settings by graph.settings.state.collectAsStateWithLifecycle()
     val trackCoverAlbumIds by graph.trackCovers.albumIds.collectAsStateWithLifecycle()
+    val shuffleSkipAlbumIds by graph.shuffleExclusions.albumIds.collectAsStateWithLifecycle()
 
     ActionSheet(
         onDismiss = controller::dismiss,
@@ -297,6 +323,19 @@ fun AlbumMenuSheet(overlay: Overlay.AlbumMenu, controller: OverlayController) {
                 onToggle = { graph.trackCovers.set(album.id, !useTrackCovers) },
             )
         }
+        val skipInShuffle = album.id in shuffleSkipAlbumIds
+        CheckActionItem(
+            icon = Icons.Rounded.Shuffle,
+            label = t("options.skipInShuffle"),
+            checked = skipInShuffle,
+            onToggle = {
+                graph.shuffleExclusions.set(
+                    CoordinationShuffleExclusionKind.Album,
+                    listOf(album.id),
+                    !skipInShuffle,
+                )
+            },
+        )
     }
 }
 
