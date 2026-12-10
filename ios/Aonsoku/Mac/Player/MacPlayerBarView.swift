@@ -87,9 +87,6 @@ final class MacPlayerBarView: NSView {
         wantsLayer = true
         trackControls.wantsLayer = true
         trackControls.layerUsesCoreImageFilters = true
-        CALayer.performWithoutAnimation {
-            trackControls.layer?.filters = MacBarBlur.filters(top: 0, bottom: PlayerBarLayout.height)
-        }
         play.feedback = .dim(scale: 0.9)
         for mode in [shuffle, repeatButton] { mode.offColor = .secondaryLabelColor }
         for view in [shuffle, previous, play, next, repeatButton] { addSubview(view) }
@@ -355,11 +352,11 @@ final class MacPlayerBarView: NSView {
         guard target != hover else { return }
         hover = target
         let showsScrubber = target == .scrubber
-        // As the web bar: the song dims and blurs behind the times.
+        // As the SwiftUI bar: the song blurs as it fades out behind the times.
         let fade = PlayerBarHoverTarget.timing(animated: animated)
         let layer = trackControls.layer
-        layer?.animate("opacity", to: showsScrubber ? PlayerBarHoverTarget.dimmedOpacity : Float(1), fade)
-        layer?.animate(MacBarBlur.keyPath, to: showsScrubber ? MacBarBlur.radius : 0, fade)
+        layer?.animate("opacity", to: showsScrubber ? MacBarBlur.hiddenOpacity : Float(1), fade)
+        layer?.animateBlur(to: MacBarBlur.radius(hidden: showsScrubber), fade)
         progress.setExpanded(showsScrubber, animated: animated)
         songArea.isInteractive = !showsScrubber
         onHoverChange?(target)
@@ -412,48 +409,17 @@ final class MacBarOverlayView: NSView {
     override func accessibilityChildren() -> [Any]? { progress.isHidden ? [] : [progress] }
 }
 
-/// The web bar's progressive blur behind the expanded scrubber, as one
-/// `MacVariableBlur` on the song (with its actions) and one on the cover,
-/// each masked by its own edges in the bar so the two blur as one strip.
-/// The web stacks four masked backdrop blurs, each stronger one starting
-/// lower; the mask follows their combined radius down the bar.
+/// The SwiftUI bar's hover, which the cover shares: the song and its
+/// actions blur by 3 points as they fade out behind the scrubber's times.
+/// With Reduce Motion they only fade. A uniform built-in Gaussian blur on
+/// layers that fade away: Core Animation draws only the filters it knows,
+/// and a filter on the song, inside the glass, draws it as a grey block
+/// that shows only while the song is not fully faded.
 enum MacBarBlur {
-    static let name = "strip"
-    static var keyPath: String { MacVariableBlur.keyPath(name) }
+    static let hiddenOpacity: Float = 0
 
-    /// The web's blurs: radius, and where each one's mask ramps from clear
-    /// to full, as fractions of the bar's height.
-    private static let bands: [(radius: CGFloat, clear: CGFloat, full: CGFloat)] = [
-        (0.75, 0.10, 0.30),
-        (1.5, 0.25, 0.45),
-        (3, 0.40, 0.62),
-        (6, 0.55, 0.82),
-    ]
-
-    /// The stacked blurs' radius at `fraction` of the bar's height: blurs
-    /// on top of each other add up as the root of their squares.
-    private static func combined(at fraction: CGFloat) -> CGFloat {
-        let squares = bands.reduce(CGFloat(0)) { sum, band in
-            let ramp = min(max((fraction - band.clear) / (band.full - band.clear), 0), 1)
-            return sum + pow(band.radius * ramp, 2)
-        }
-        return squares.squareRoot()
-    }
-
-    private static let fullRadius = combined(at: 1)
-
-    /// The radius at the bottom, in points of the drawn bar.
-    static var radius: CGFloat { fullRadius * PlayerBarLayout.scale }
-
-    /// The filter for a layer from `top` to `bottom` of the bar, in its
-    /// layout units, or none where the system lacks it.
-    static func filters(top: CGFloat, bottom: CGFloat) -> [Any]? {
-        let height = PlayerBarLayout.height
-        let mask = MacVariableBlur.mask { position in
-            combined(at: (top + (bottom - top) * position) / height) / fullRadius
-        }
-        guard let mask, let filter = MacVariableBlur.filter(name: name, mask: mask) else { return nil }
-        return [filter]
+    static func radius(hidden: Bool) -> CGFloat {
+        hidden && !MacAnimation.reduceMotion ? 3 : 0
     }
 }
 

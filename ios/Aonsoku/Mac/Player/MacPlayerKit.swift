@@ -151,52 +151,6 @@ extension CALayer {
     }
 }
 
-/// Core Animation's own variable blur, the private `CAFilter` type
-/// `variableBlur`: a blur whose radius at each point is `inputRadius` times
-/// the alpha of `inputMaskImage` there, stretched over the layer. Layer
-/// filters render outside the app, which draws only filters Core Animation
-/// knows: a `CIFilter` subclass or Core Image's masked blur never shows, and
-/// `backgroundFilters` on a plain layer never render on the Mac. Keep it
-/// attached and animate `keyPath(name)`, since adding or removing a filter
-/// moves the layer by a pixel.
-enum MacVariableBlur {
-    /// The filter, at radius 0, or nil where the system has no such filter.
-    static func filter(name: String, mask: CGImage) -> NSObject? {
-        guard let type = NSClassFromString("CAFilter") as? NSObject.Type else { return nil }
-        let make = NSSelectorFromString("filterWithType:")
-        guard type.responds(to: make),
-              let filter = type.perform(make, with: "variableBlur")?.takeUnretainedValue() as? NSObject
-        else { return nil }
-        filter.setValue(name, forKey: "name")
-        filter.setValue(0, forKey: "inputRadius")
-        filter.setValue(mask, forKey: "inputMaskImage")
-        filter.setValue(true, forKey: "inputNormalizeEdges")
-        return filter
-    }
-
-    /// The key path that animates the radius of a filter named `name`.
-    static func keyPath(_ name: String) -> String { "filters.\(name).inputRadius" }
-
-    /// A one-pixel-wide mask, `rows` tall, its top row first: each row's
-    /// alpha is `amount` at that row's middle, from 0 at the top to 1 at the
-    /// bottom of the image.
-    static func mask(rows: Int = 128, amount: (CGFloat) -> CGFloat) -> CGImage? {
-        let rows = max(rows, 2)
-        var pixels = [UInt8](repeating: 0, count: rows * 4)
-        for row in 0..<rows {
-            let alpha = min(max(amount((CGFloat(row) + 0.5) / CGFloat(rows)), 0), 1)
-            pixels[row * 4 + 3] = UInt8((alpha * 255).rounded())
-        }
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
-        return CGImage(
-            width: 1, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
-        )
-    }
-}
-
 extension NSView {
     /// The view's color resolved in its own appearance.
     func resolved(_ color: NSColor) -> CGColor {

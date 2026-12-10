@@ -971,9 +971,9 @@ html {
 
   /* And blur, progressively: four backdrop blurs over the song column, each
      masked to start lower, so the blur grows from none near the top to its
-     strongest behind the times and the scrubber, which paint above them
-     (MacBarBlur). Each layer fades itself: an ancestor's opacity would cut
-     off what its backdrop blur sees. */
+     strongest behind the times and the scrubber, which paint above them.
+     Each layer fades itself: an ancestor's opacity would cut off what its
+     backdrop blur sees. */
   .player-bar-blur {
     position: absolute;
     inset: 0;
