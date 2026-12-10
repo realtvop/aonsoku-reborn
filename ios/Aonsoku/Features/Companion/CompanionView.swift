@@ -119,11 +119,6 @@ private struct CompanionPagesToolbar: ViewModifier {
                     ToolbarItemGroup(placement: .appTrailing) {
                         links
                     }
-                } macItems: {
-                    HStack(spacing: 8) {
-                        if let filter { CompanionProviderMenu(filter: filter) }
-                        AppTopBarGroup { links }
-                    }
                 }
                 .task {
                     // The badge counts the runs the store knows.

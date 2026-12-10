@@ -300,7 +300,11 @@ private struct ScrollRevealedTitle: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             content
+                #if !os(macOS)
+                // A Mac stack's toolbar title is `MacStackPage`'s, revealed
+                // through `macInlinePageTitle` below.
                 .navigationTitle(title)
+                #endif
                 .appTitleDisplayMode(.inline)
                 .appShowNavigationBar()
                 .appToolbarColorScheme(barColorScheme)

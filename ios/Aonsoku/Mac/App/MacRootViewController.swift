@@ -119,6 +119,9 @@ final class MacRootViewController: NSViewController {
         self.screen = screen
         let next = makeController(for: screen)
         let previous = current
+        // SwiftUI keeps the title as visible as it was when its toolbar
+        // arrived in the window.
+        if let window = view.window { applyTitle(to: window, bridged: Self.bridges(next as? MacWindowChrome)) }
         addChild(next)
         next.view.frame = view.bounds
         next.view.autoresizingMask = [.width, .height]
@@ -131,6 +134,7 @@ final class MacRootViewController: NSViewController {
         guard animated, view.window?.isVisible == true else {
             previous.view.removeFromSuperview()
             previous.removeFromParent()
+            applyToolbar()
             return
         }
         next.view.alphaValue = 0
@@ -143,15 +147,41 @@ final class MacRootViewController: NSViewController {
             MainActor.assumeIsolated {
                 previous.view.removeFromSuperview()
                 previous.removeFromParent()
+                // A leaving SwiftUI toolbar may have put its own back.
+                self.applyToolbar()
             }
         }
     }
 
+    /// Shows the title of a first screen that bridges its toolbar before
+    /// `window` takes the screen.
+    func prepare(_ window: NSWindow) {
+        loadViewIfNeeded()
+        applyTitle(to: window, bridged: Self.bridges(chrome))
+    }
+
+    /// The screen's toolbar, or the one SwiftUI bridges from it.
     private func applyToolbar() {
         guard let window = view.window else { return }
-        let toolbar = chrome?.windowToolbar ?? emptyToolbar
-        if window.toolbar !== toolbar { window.toolbar = toolbar }
+        let bridged = Self.bridges(chrome)
+        applyTitle(to: window, bridged: bridged)
+        if !bridged {
+            let toolbar = chrome?.windowToolbar ?? emptyToolbar
+            if window.toolbar !== toolbar { window.toolbar = toolbar }
+        }
         chrome?.windowDidChangeFullScreen(window)
+    }
+
+    private static func bridges(_ chrome: MacWindowChrome?) -> Bool {
+        guard let chrome else { return false }
+        return chrome.windowToolbar == nil
+    }
+
+    /// A bridged toolbar shows its page's title; other screens show none.
+    private func applyTitle(to window: NSWindow, bridged: Bool) {
+        let visibility: NSWindow.TitleVisibility = bridged ? .visible : .hidden
+        if window.titleVisibility != visibility { window.titleVisibility = visibility }
+        if !bridged, window.title != AppInfo.name { window.title = AppInfo.name }
     }
 
     // MARK: Desktop migration
@@ -259,7 +289,7 @@ private final class MacLoginController: NSViewController, MacWindowChrome, NSToo
         }
     }
 
-    var windowToolbar: NSToolbar { toolbar }
+    var windowToolbar: NSToolbar? { toolbar }
 
     /// A full-screen window shows the toolbar on a bar of its own.
     func windowDidChangeFullScreen(_ window: NSWindow) {

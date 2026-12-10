@@ -5,14 +5,16 @@ import AppKit
 /// what it does as the window enters or leaves full screen.
 @MainActor
 protocol MacWindowChrome: AnyObject {
-    /// The screen's toolbar. A unified toolbar, even an empty one, puts the
-    /// traffic lights in their concentric sidebar position.
-    var windowToolbar: NSToolbar { get }
+    /// The screen's toolbar, or nil when SwiftUI bridges the screen's own
+    /// toolbar and title into the window. A unified toolbar, even an empty
+    /// one, puts the traffic lights in their concentric sidebar position.
+    var windowToolbar: NSToolbar? { get }
     func windowDidChangeFullScreen(_ window: NSWindow)
 }
 
 /// The one main window (`MacWindowID.main`): unified, transparent toolbar,
-/// full-size content with a hidden title, its frame saved as
+/// full-size content with a title only the signed-in shell's toolbar
+/// shows, its frame saved as
 /// `AonsokuMainWindow`. Closing it only orders it out, and the Dock and the
 /// Window menu bring the same window back.
 final class MacMainWindowController: NSWindowController, NSWindowDelegate {
@@ -43,6 +45,7 @@ final class MacMainWindowController: NSWindowController, NSWindowDelegate {
         root = MacRootViewController(context: context, presentation: presentation)
         super.init(window: window)
         window.delegate = self
+        root.prepare(window)
         window.contentViewController = root
         window.contentMinSize = Self.minimumSize
         window.setContentSize(Self.defaultSize)

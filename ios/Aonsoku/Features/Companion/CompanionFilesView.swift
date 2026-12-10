@@ -81,8 +81,6 @@ struct CompanionFilesView: View {
                 ToolbarItemGroup(placement: .appTrailing) {
                     WithPerceptionTracking { toolbarItems }
                 }
-            } macItems: {
-                HStack(spacing: 8) { toolbarItems }
             }
             .appLeadingBarItem(pathInNavigationBar) {
                 CompanionPathCrumbs(path: folder.path) { open($0) }

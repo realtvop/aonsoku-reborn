@@ -3,8 +3,9 @@
 Tracking document for branch `feat/uikit-appkit-rewrite`. The shell and the
 player of the iOS/iPadOS app move to UIKit. On the Mac only the player, the
 app's lifecycle, the windows and the menus are AppKit; the main window's shell
-(sidebar, section stacks, account menu, top bars) is SwiftUI, hosted in the
-AppKit window under the AppKit player. The pages stay shared SwiftUI views.
+(sidebar, section stacks, account menu) is SwiftUI, hosted in the AppKit
+window under the AppKit player, and its toolbar is the window's native one,
+bridged by SwiftUI. The pages stay shared SwiftUI views.
 Every experience and animation described in `docs/architecture/apple-ui.md`
 and `apple-mac.md` is kept; the workarounds those documents describe for
 SwiftUI defects are not carried over (see "Not carried over").
@@ -22,10 +23,20 @@ and stacks were replaced again by the original SwiftUI shell (`MacMainView`,
 `MacSidebar`, `MacAccountBar`), restored from before the swap and hosted by
 `MacShellController`, with the SwiftUI workarounds it came with
 (`sectionPath(for:)` guarding, `MacSidebarReclick`, `MacBackSwipe`,
-`MacSplitViewChrome`, `MacTitlebarPassThrough`). What the AppKit shell had
-added stays: pages change at once (the stacks disable their path's
-animation, the back swipe ends as the fingers lift), the page top bars in
-SwiftUI, Discovery's routes and toolbar.
+`MacSplitViewChrome`). What the AppKit shell had added stays: pages change
+at once (the stacks disable their path's animation, the back swipe ends as
+the fingers lift), Discovery's routes and toolbar.
+
+**Mac toolbar native (2026-12-09).** The page top bars that SwiftUI drew
+over the strip (`safeAreaBar`, glass buttons and menus, a window drag strip,
+the titlebar hit-test swizzle and the full-screen titlebar hiding) gave way
+to the window's own toolbar: the shell's hosting controller bridges SwiftUI's
+toolbar and title (`sceneBridgingOptions = [.toolbars, .title]`), and pages
+declare a `navigationTitle`, the stack's Back, `ToolbarItem`s and a
+`searchable(placement: .toolbar)` field through `MacStackPage`,
+`MacPageToolbar` and `MacFilterField`. The system draws and handles the
+items, their hit areas, the title, window dragging, the scroll edge effect
+and full screen.
 
 ## Ground rules
 
@@ -36,10 +47,10 @@ SwiftUI, Discovery's routes and toolbar.
   Mac); this bridge is permanent. Links in pages go through
   `router.navigate(to:)` (`AppNavigationLink`), never `NavigationLink`, since
   on iOS no SwiftUI navigation stack surrounds them (on the Mac the section
-  stacks are SwiftUI's, over the router's paths). On the Mac a page also draws
-  its own top bar (Back, inline title, actions, filter field: `MacStackPage`,
-  `MacPageToolbar`, `MacFilterField`) as SwiftUI page chrome; the window's
-  `NSToolbar` holds only window-level items.
+  stacks are SwiftUI's, over the router's paths). On the Mac a page's title,
+  actions and filter field go into the window's native toolbar through
+  `MacStackPage`, `MacPageToolbar` and `MacFilterField`, beside the stack's
+  system Back.
 - **Atomic commits.** One step (a shell, a player part, a page) per commit,
   `<type>(ios|mac): …`, pushed right away.
 - **Services untouched.** `AonsokuKit` keeps its stores and services; only
@@ -218,13 +229,13 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   menu (ping, Sync Now, Cancel, Settings, Sign Out); its width (200–320,
   saved) and that it never collapses.
 - Stacks: pushes, pops and section switches changing at once (no slide or
-  fade), Back in the page's SwiftUI top bar, ⌘[ and ⌘], two-finger swipe
+  fade), the system Back in the toolbar, ⌘[ and ⌘], two-finger swipe
   back with the previous page following the fingers and ending as they lift
-  (also with Reduce Motion), titles appearing as headings scroll away (never
-  on an album), page actions and filter fields in the top bar and their
-  glass press and hover, ⌘F, dragging and zooming the window from the empty
-  bar, and on macOS 26 the soft scroll edge under a titled bar once its
-  page scrolls.
+  (also with Reduce Motion), toolbar titles appearing as headings scroll
+  away (never on an album), page actions and the search field in the
+  toolbar, clickable over their whole glass, ⌘F, dragging and zooming the
+  window from the empty toolbar, the system's scroll edge under it, and
+  nothing of the page's toolbar over Now Playing.
 - Player overlay: bar placement as the sidebar resizes, clicks reaching the
   bar and the pages under the rest, drops on the sidebar, Now Playing open
   and close (chevron, Esc, ⌃⌘I), the keyboard returning to the covered page,
@@ -286,11 +297,11 @@ need, and that must not be rebuilt:
 - Mac: `MacCommandState` mirroring for stale `Commands`; shelves that do not
   snap because of the macOS 27 `List` crash; the carousel's hairline inset;
   building the queue list only while shown to avoid reentrant table updates;
-  the `MacKeyRouting` key monitor; `SuppressedFullScreenTitlebar` (now
-  `MacFullScreenTitlebar`). The shell's own workarounds (`sectionPath(for:)`
-  guarding, `MacSidebarReclick`, `MacTitlebarPassThrough`,
-  `MacSplitViewChrome`, the snapshot-based `MacBackSwipe`) came back with
-  the SwiftUI shell.
+  the `MacKeyRouting` key monitor. The shell's own workarounds
+  (`sectionPath(for:)` guarding, `MacSidebarReclick`, `MacSplitViewChrome`,
+  the snapshot-based `MacBackSwipe`) came back with the SwiftUI shell;
+  `SuppressedFullScreenTitlebar` and the titlebar hit-test swizzle went with
+  the self-drawn top bar.
 
 ## Risks
 

@@ -34,11 +34,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   section only, since SwiftUI also empties the path of a stack it takes down.
   The signed-in window's content is SwiftUI: `Mac/Shell/MacMainView`, a
   `NavigationSplitView` of `MacSidebar` and the selected section's
-  `NavigationStack` (system Back hidden by `appStackPage`), hosted by
+  `NavigationStack`, hosted by
   `MacShellController` in the AppKit window under the AppKit player
   (`MacPlayerView`). Only the player, the app's lifecycle, the windows and the
-  menus are AppKit. The page's top bar shows Back while the section has a
-  previous page. Forward is available in
+  menus are AppKit. The window toolbar shows the stack's system Back while
+  the section has a previous page. Forward is available in
   the View menu and via ⌘] while the section has pages Back left.
   The sidebar stays open and users can resize it from 200 to 320 points. The
   toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
@@ -72,12 +72,13 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `Router.showsDiscoverySection`, kept by `MacSidebar`, tells
   `openCompanion` whether to select the Discovery section and push the
   page asked for, or to push `AppRoute.companion` on the current one.
-  Discovery's top bar holds the providers filter menu, Runs, Files and
-  Settings (`AppRoute.companionPage`, with their counts) and the search
-  field. Return in the field searches (`MacFilterField`'s `onSubmit`). Esc or the field's button
+  Discovery's toolbar holds the providers filter menu, Runs, Files and
+  Settings (`AppRoute.companionPage`, with their counts, one
+  `ToolbarItemGroup`) and the search field. Return in the field searches
+  (`MacFilterField`'s `onSubmit(of: .search)`). Esc or the field's button
   clears it, which brings the landing back. On Discovery's root ⌘F puts the
   cursor in that field (`Router.filterFocusRequests`, which
-  `MacFilterField` follows) instead of opening Search. Discovery's rows
+  `MacFilterField` follows with `searchFocused`) instead of opening Search. Discovery's rows
   show their "…" menu under the pointer, right-click opens the same menu,
   and tiles highlight under the pointer. The See All titles and the item
   page's artist link take the pointing hand (`appLinkPointer`). Shelves and
@@ -94,63 +95,51 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The window uses a unified `NSToolbar` and `fullSizeContentView` with a
-  hidden title and a transparent titlebar. The toolbar is empty
-  (`MacEmptyToolbar`): SwiftUI's toolbar does not reach the window
-  (`sceneBridgingOptions = []`). `MacSplitViewChrome` keeps SwiftUI's split
-  view from collapsing the sidebar, locking its item again whenever SwiftUI sets
-  it up anew, and gives both columns a `52pt` top safe area so rows scroll
-  visibly underneath it. The unified toolbar places AppKit's traffic
-  lights in their concentric sidebar position in a window. In native full
-  screen the shell hides AppKit's detached titlebar window
-  (`MacFullScreenTitlebar`) and shows three standard AppKit buttons
-  (`MacFullScreenWindowControls`) at the same sidebar offset, centered in the
-  same strip. `MacTitlebarPassThrough` swizzles the titlebar container's
-  `hitTest(_:)` so clicks in the strip outside the traffic lights reach the
-  SwiftUI shell: the pages' top bars, the sidebar's `MacWindowDragStrip`
-  (drag, double-click to zoom) and, while Now Playing covers the window, its
-  chevron. While Now Playing covers the window, `MacCloseNowPlayingBar`
-  (SwiftUI, hosted over the player) shows the round glass chevron that
-  closes it `92pt` in, with a drag strip after it.
+  The window uses a unified toolbar and `fullSizeContentView` with a
+  transparent titlebar. The signed-in shell's toolbar is SwiftUI's, bridged
+  into the window (`sceneBridgingOptions = [.toolbars, .title]` on the
+  shell's hosting controller; `MacWindowChrome.windowToolbar` is nil), so
+  the system draws and handles everything in it: the Liquid Glass items and
+  their hit areas, Back, the title, window dragging and double-click on the
+  empty toolbar, the scroll edge effect under it and full screen. SwiftUI
+  keeps the title as visible as it was when its toolbar arrived in the
+  window, so `MacRootViewController` shows the title before a bridged screen
+  arrives (`prepare(_:)` for the first one) and hides it, with the app's
+  name, for the other screens, which keep their own `NSToolbar`. A page
+  with no title or actions would take the toolbar away, and the traffic
+  lights and the page's top with it, so `MacMainView` keeps a flexible
+  `ToolbarSpacer` in it (an invisible item before macOS 26).
+  `MacSplitViewChrome` keeps SwiftUI's split view from collapsing the
+  sidebar, locking its item again whenever SwiftUI sets it up anew; both
+  columns reach under the toolbar.
   Login keeps its native toolbar, including the language menu.
-  Each page draws its own top bar in SwiftUI, as the SwiftUI shell did:
-  `MacStackPage` puts Back (`14pt` into the column, over pages past a
-  section's first, from `MacTopBar.showsBack`), the inline title (at the
-  page margin, or past Back) and `MacWindowDragStrip` (drag, double-click to
-  zoom) up to the trailing controls; `MacPageToolbar` and `MacFilterField`
-  lay the actions and the `200pt` filter capsule over the strip's trailing
-  end (`MacTopBarTrailingWidthKey`, `macTopBarTrailingInset`). Buttons and
-  menus are the SwiftUI glass `MacTopBarButtonStyle`/`MacTopBarMenuStyle`
-  (`macTopBarControlStyle`). Find on Discovery's root focuses its field
-  (`Router.filterFocusRequests`). The bar leaves while Now Playing covers the
-  page. Pushes and pops replace the page at once, so the bar never scales or
-  truncates its title from page to page. An album page never shows its name
-  in the bar (`MacTopBar.hidesTitle`, set from the `.album` route). A page
-  whose header names it (artist, playlist, Companion item) reveals its title
-  with `macInlinePageTitle` as the header scrolls away.
-  From macOS 26 the bar is the page's `safeAreaBar` in place of the window's
-  top safe area, at the same `52pt`, so content starts where it did; while
-  it shows a title, `scrollEdgeEffectStyle(.soft, for: .top)` lets the
-  system draw its soft scroll edge under the bar once content scrolls
-  beneath it. Untitled bars (Home, albums) hide the top edge effect. Before
-  macOS 26 the bar is an overlay, without a blur. `padTransparentNavigationChrome`
-  hides the top edge effect only outside the stacks.
-  Only Home shows a large heading
-  below the safe area (rendered natively inside `HomeView`'s scroll view so it
-  scrolls smoothly through the transparent safe area); other pages and
-  scroll-revealed detail headers show left-aligned small titles beside Back (or
-  at the leading page margin) in the top bar. `appFilterField` is a capsule
-  at the top bar's trailing end, cleared by Esc; Search has the iPad's full-width
-  field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
+  `MacStackPage` sets the page's `navigationTitle` from the title it reports
+  (`MacTopBarTitle`): `padSidebarPageHeading`, `macInlinePageTitle` for a
+  page whose header names it (artist, playlist, Companion item), revealed
+  as the header scrolls away, and `padListNavigationChrome` after either.
+  Home shows no title (its large heading scrolls inside `HomeView`), nor
+  does an album page (`MacTopBar.hidesTitle`, set from the `.album` route).
+  Pages add their actions with `appPageAction` or `appPageToolbar`, the
+  iPad's `ToolbarItem`s at `.appTrailing` (`.primaryAction` on a Mac);
+  the system groups a `ToolbarItemGroup` in one glass capsule.
+  `appFilterField` is the toolbar's search field
+  (`searchable(placement: .toolbar)`); Search has the iPad's full-width
+  field over its page, cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
   taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
-  bar, or swapping the genres for the results would rebuild the field and drop
+  toolbar, or swapping the genres for the results would rebuild the field and drop
   the cursor. Selected again, the page is built anew but searches the field's
   text at once, showing the last results (`Router.lastSearch`) meanwhile.
-  Pages add their actions with `appPageAction` or `appPageToolbar`, whose
-  items step aside while Now Playing covers the page. Widths set with
-  `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
-  top bar never gets a background of its own (`appToolbarColorScheme` does
-  nothing on a Mac), so pages and tinted headers scroll beneath its items.
+  While Now Playing covers the window, the toolbar stays but shows nothing
+  over the player: `MacPageToolbar` leaves the page's items out,
+  `MacStackPage` empties the title and hides Back, and `MacFilterField`
+  puts its `searchable` on a view behind the page that it leaves out, so the
+  page is not rebuilt. `MacCloseNowPlayingBar` (SwiftUI, hosted over the
+  player by `MacCloseBarHost`) shows the round glass chevron that closes it
+  `92pt` in, in the toolbar's strip, whose empty part still drags the window.
+  Pushes and pops replace the page at once; the toolbar changes its items
+  as the system does. `padTransparentNavigationChrome` hides the top edge
+  effect only outside the stacks. Widths set with
+  `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
@@ -306,7 +295,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   and mode buttons light a circle and shrink, Favorite, More, Lyrics, Queue
   and Devices drop to 60% at once, the sleep capsule to 75%, and the floating
   bar's buttons dim and shrink on a spring. The window's
-  toolbar stays above it with only a light chevron that closes it, the covered
+  toolbar stays above it with only a light chevron that closes it (the
+  page's toolbar items, title, Back and search field step aside), the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
   player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
   the capsules and the side panel start 24 points under the 52-point
@@ -439,8 +429,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `MacRootViewController`, which crossfades restoring, sign-in and the shell
   and asks about account switches; toasts), `Bridge/` (`MacHostedPage`),
   `Shell/` (the SwiftUI split view, sidebar, stacks and account menu, the
-  controller hosting them under the player, the titlebar pieces, desktop
-  migration),
+  controller hosting them under the player with the Now Playing chevron,
+  desktop migration),
   `Settings/` (the Settings panes, Cache Manager sheet and `MacAboutView`),
   `Library/` (song table and playlist columns), `Player/` (the AppKit player),
   `Debug/` (the Native Player Debug window, and the DEBUG-only snapshot mode),

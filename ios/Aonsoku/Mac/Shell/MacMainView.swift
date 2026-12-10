@@ -35,28 +35,35 @@ struct MacMainView: View {
                         .id(router.section)
                 }
                 .background {
-                    MacSplitViewChrome(topSafeArea: MacToolbarLayout.height)
+                    MacSplitViewChrome()
                         .allowsHitTesting(false)
                 }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { _ in
                     columnChanged()
                 }
             }
-            .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .toolbar {
+                // A page with no title or actions would take the toolbar
+                // away, and the traffic lights and the page's top with it.
+                if #available(macOS 26, *) {
+                    ToolbarSpacer(.flexible)
+                } else {
+                    ToolbarItem(placement: .navigation) {
+                        Color.clear
+                            .frame(width: 1, height: 1)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
         }
     }
 }
 
-/// Keeps the sidebar open and gives both native columns consistent transparent
-/// top safe area in both windowed and full-screen modes.
+/// Keeps the sidebar open, with both columns reaching under the toolbar.
 private struct MacSplitViewChrome: NSViewRepresentable {
-    let topSafeArea: CGFloat
-
     func makeNSView(context: Context) -> SplitViewReader { SplitViewReader() }
 
     func updateNSView(_ view: SplitViewReader, context: Context) {
-        view.topSafeArea = topSafeArea
         view.updateColumns()
     }
 
@@ -65,14 +72,10 @@ private struct MacSplitViewChrome: NSViewRepresentable {
     }
 
     final class SplitViewReader: NSView {
-        var topSafeArea: CGFloat = 0
         private weak var lockedItem: NSSplitViewItem?
         private var observations: [NSKeyValueObservation] = []
-        private var safeAreaObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
         private var windowObservers: [NSObjectProtocol] = []
         private weak var observedWindow: NSWindow?
-        private var isUpdatingInsets = false
-        private let originalTopInsets = NSMapTable<NSView, NSNumber>.weakToStrongObjects()
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -96,11 +99,6 @@ private struct MacSplitViewChrome: NSViewRepresentable {
                 if !item.allowsFullHeightLayout {
                     item.allowsFullHeightLayout = true
                 }
-                if item.viewController.isViewLoaded {
-                    let view = item.viewController.view
-                    observeSafeArea(of: view)
-                    updateTopInset(of: view)
-                }
             }
             guard let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) else { return }
             Self.lock(sidebar)
@@ -116,9 +114,7 @@ private struct MacSplitViewChrome: NSViewRepresentable {
         }
 
         func detach() {
-            restoreTopInsets()
             observations.removeAll()
-            safeAreaObservations.removeAll()
             removeWindowObservers()
         }
 
@@ -150,51 +146,6 @@ private struct MacSplitViewChrome: NSViewRepresentable {
             }
             windowObservers.removeAll()
             observedWindow = nil
-        }
-
-        private func observeSafeArea(of view: NSView) {
-            let key = ObjectIdentifier(view)
-            guard safeAreaObservations[key] == nil else { return }
-            safeAreaObservations[key] = view.observe(\.safeAreaInsets) { [weak self] observed, _ in
-                MainActor.assumeIsolated {
-                    self?.updateTopInset(of: observed)
-                }
-            }
-        }
-
-        func restoreTopInsets() {
-            topSafeArea = 0
-            for view in originalTopInsets.keyEnumerator().allObjects.compactMap({ $0 as? NSView }) {
-                updateTopInset(of: view)
-            }
-        }
-
-        private func updateTopInset(of view: NSView) {
-            guard !isUpdatingInsets else { return }
-            isUpdatingInsets = true
-            defer { isUpdatingInsets = false }
-
-            var insets = view.additionalSafeAreaInsets
-            let originalTop = originalTopInsets.object(forKey: view)
-            let target: CGFloat
-            if topSafeArea > 0 {
-                if originalTop == nil {
-                    originalTopInsets.setObject(NSNumber(value: Double(insets.top)), forKey: view)
-                }
-                let inherited = max(0, view.safeAreaInsets.top - insets.top)
-                // The unified toolbar can report an inset taller than the
-                // transparent strip, even though no background covers it.
-                target = topSafeArea - inherited
-            } else if let originalTop {
-                target = CGFloat(originalTop.doubleValue)
-                originalTopInsets.removeObject(forKey: view)
-            } else {
-                return
-            }
-            if abs(insets.top - target) > 0.5 {
-                insets.top = target
-                view.additionalSafeAreaInsets = insets
-            }
         }
 
         private func splitController() -> NSSplitViewController? {
@@ -249,7 +200,7 @@ private struct MacSectionRoot: View {
             page
                 .padPlayerBarInset()
                 .appStackPage()
-                .environment(\.macTopBar, MacTopBar(showsBack: false, hidesTitle: false))
+                .environment(\.macTopBar, MacTopBar(hidesTitle: false))
         }
     }
 

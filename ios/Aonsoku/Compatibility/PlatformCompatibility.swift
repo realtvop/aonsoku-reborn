@@ -378,10 +378,9 @@ extension View {
 
     /// A field that narrows what the page lists: a navigation drawer that
     /// collapses on scroll, a full-width field pinned in a regular-width iPad
-    /// window, or a capsule at the trailing end of the Mac window's top bar.
-    /// `onSubmit` runs on Return, for a field that searches rather than
-    /// filters as it is typed in. Apply it outside the page's toolbar so
-    /// actions leave room for the field.
+    /// window, or the search field of the Mac window's toolbar. `onSubmit`
+    /// runs on Return, for a field that searches rather than filters as it is
+    /// typed in.
     @ViewBuilder
     func appFilterField(
         _ isEnabled: Bool = true, text: Binding<String>, prompt: String, onSubmit: (() -> Void)? = nil
@@ -457,8 +456,8 @@ extension EnvironmentValues {
 // MARK: - Navigation chrome
 
 extension View {
-    /// A page of the main window's stacks. The Mac toolbar owns Back and
-    /// places the page's items at the trailing end.
+    /// A page of the main window's stacks. On a Mac its title and the
+    /// stack's Back show in the window toolbar.
     func appStackPage() -> some View {
         #if os(macOS)
         modifier(MacStackPage())
@@ -467,14 +466,13 @@ extension View {
         #endif
     }
 
-    /// A page's actions, in the navigation bar or a Mac window's top bar. They
-    /// step aside while Now Playing covers the page.
-    func appPageToolbar<Items: ToolbarContent, MacItems: View>(
-        @ToolbarContentBuilder _ items: @escaping () -> Items,
-        @ViewBuilder macItems: @escaping () -> MacItems
+    /// A page's actions, in the navigation bar or a Mac window's toolbar.
+    /// They step aside while Now Playing covers the page.
+    func appPageToolbar<Items: ToolbarContent>(
+        @ToolbarContentBuilder _ items: @escaping () -> Items
     ) -> some View {
         #if os(macOS)
-        modifier(MacPageToolbar(items: macItems))
+        modifier(MacPageToolbar(items: items))
         #else
         toolbar(content: items)
         #endif
@@ -486,23 +484,7 @@ extension View {
                 item()
                     .tint(nil)
             }
-        } macItems: {
-            item()
         }
-    }
-}
-
-/// Page actions that share one glass capsule in a Mac window's top bar, as
-/// the items of one `ToolbarItemGroup` do in a navigation bar.
-struct AppTopBarGroup<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        #if os(macOS)
-        MacTopBarGroup(content: content)
-        #else
-        HStack { content() }
-        #endif
     }
 }
 

@@ -180,16 +180,6 @@ struct CompanionWorkflowView: View {
                 ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking { menu.tint(nil) }
                 }
-            } macItems: {
-                WithPerceptionTracking {
-                    HStack(spacing: 8) {
-                        if isEditable {
-                            checkButton
-                            saveButton
-                        }
-                        menu
-                    }
-                }
             }
             .task {
                 if loaded == nil { await load() }

@@ -248,8 +248,9 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
   before every Xcode build.
 - The iOS shell and player are UIKit in `ios/Aonsoku/iOS/` (iOS only). On the
   Mac (`ios/Aonsoku/Mac/`, Mac only) the player, lifecycle, windows and menus
-  are AppKit, and the main window's shell (sidebar, section stacks, top bars)
-  is SwiftUI hosted under the AppKit player. Both players sit over
+  are AppKit, and the main window's shell (sidebar, section stacks) is
+  SwiftUI hosted under the AppKit player, its toolbar the window's native one
+  bridged from SwiftUI. Both players sit over
   platform-neutral models in `Shared/` that never import UIKit or AppKit. Pages are SwiftUI, shared by
   both targets and hosted with `hostedPage`; a page goes native only for a
   SwiftUI defect it cannot work around. See `docs/apple-uikit-appkit-rewrite.md`.
