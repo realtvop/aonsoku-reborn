@@ -17,7 +17,7 @@ cross-device remote control and handoff. It ships as:
 | Electron desktop | `electron/` + `src/` renderer | Main process owns network, data, libmpv audio |
 | Android | `android/` | Kotlin, Jetpack Compose, Material 3 Expressive (no WebView, no Capacitor) |
 | iOS / iPadOS 16+ | `ios/Aonsoku` + `ios/AonsokuKit` | UIKit shell and player, SwiftUI pages, over the AonsokuKit Swift package |
-| macOS 15 | `ios/Aonsoku` (`AonsokuMac` target) | AppKit shell and player; shares the iOS SwiftUI pages with an iPad-like layout |
+| macOS 15 | `ios/Aonsoku` (`AonsokuMac` target) | AppKit app, windows, menus and player; SwiftUI main-window shell; shares the iOS SwiftUI pages with an iPad-like layout |
 
 A shared TypeScript **unified core** (`packages/core`) runs inside QuickJS on
 Android and Apple, and is imported directly by Web and Electron.
@@ -43,7 +43,8 @@ Android and Apple, and is imported directly by Web and Electron.
   plus `:sdk-kotlin` from `native/`.
 - `ios/` — `Aonsoku.xcodeproj` (targets `Aonsoku`, `AonsokuMac` and the
   iOS `AonsokuWidget` extension), `Aonsoku/` (app sources: `iOS/` the UIKit
-  shell and player, `Mac/` the AppKit ones, `Shared/` their platform-neutral
+  shell and player, `Mac/` the AppKit player, windows and menus with the
+  SwiftUI main-window shell, `Shared/` their platform-neutral
   models, `Features/` and `DesignSystem/` the shared SwiftUI pages;
   `Features/Companion/` the Companion screens), `AonsokuWidget/` and `AonsokuWidgetShared/` (widget sources and
   what the app and widget share), `AonsokuKit/` (services,
@@ -245,9 +246,11 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
   and before first opening the Xcode project. The `Aonsoku` and `AonsokuMac`
   scheme pre-actions then rebuild the bundle (`scripts/build-core-bundle.sh`)
   before every Xcode build.
-- The shell and player are native: UIKit in `ios/Aonsoku/iOS/` (iOS only),
-  AppKit in `ios/Aonsoku/Mac/` (Mac only), over platform-neutral models in
-  `Shared/` that never import UIKit or AppKit. Pages are SwiftUI, shared by
+- The iOS shell and player are UIKit in `ios/Aonsoku/iOS/` (iOS only). On the
+  Mac (`ios/Aonsoku/Mac/`, Mac only) the player, lifecycle, windows and menus
+  are AppKit, and the main window's shell (sidebar, section stacks, top bars)
+  is SwiftUI hosted under the AppKit player. Both players sit over
+  platform-neutral models in `Shared/` that never import UIKit or AppKit. Pages are SwiftUI, shared by
   both targets and hosted with `hostedPage`; a page goes native only for a
   SwiftUI defect it cannot work around. See `docs/apple-uikit-appkit-rewrite.md`.
 - `Compatibility/`, `DesignSystem/`, `Features/`, `Resources/` and `Shared/`

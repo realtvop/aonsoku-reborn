@@ -1,8 +1,10 @@
 # Apple apps: SwiftUI → UIKit / AppKit rewrite
 
 Tracking document for branch `feat/uikit-appkit-rewrite`. The shell and the
-player of the iOS/iPadOS app move to UIKit and those of the macOS app to
-AppKit; the pages stay shared SwiftUI views hosted in the native stacks.
+player of the iOS/iPadOS app move to UIKit. On the Mac only the player, the
+app's lifecycle, the windows and the menus are AppKit; the main window's shell
+(sidebar, section stacks, account menu, top bars) is SwiftUI, hosted in the
+AppKit window under the AppKit player. The pages stay shared SwiftUI views.
 Every experience and animation described in `docs/architecture/apple-ui.md`
 and `apple-mac.md` is kept; the workarounds those documents describe for
 SwiftUI defects are not carried over (see "Not carried over").
@@ -15,6 +17,16 @@ AppKit only when it hits a SwiftUI defect that cannot be fixed in SwiftUI;
 otherwise its look and interaction are improved in SwiftUI, as Discovery's
 were.
 
+**Mac shell back to SwiftUI (2026-12-09).** The AppKit split view, sidebar
+and stacks were replaced again by the original SwiftUI shell (`MacMainView`,
+`MacSidebar`, `MacAccountBar`), restored from before the swap and hosted by
+`MacShellController`, with the SwiftUI workarounds it came with
+(`sectionPath(for:)` guarding, `MacSidebarReclick`, `MacBackSwipe`,
+`MacSplitViewChrome`, `MacTitlebarPassThrough`). What the AppKit shell had
+added stays: pages change at once (the stacks disable their path's
+animation, the back swipe ends as the fingers lift), the page top bars in
+SwiftUI, Discovery's routes and toolbar.
+
 ## Ground rules
 
 - **Always shippable.** Every commit builds both targets
@@ -23,7 +35,8 @@ were.
   view (`hostedPage(_:context:)`: `HostedPage` on iOS, `MacHostedPage` on the
   Mac); this bridge is permanent. Links in pages go through
   `router.navigate(to:)` (`AppNavigationLink`), never `NavigationLink`, since
-  no SwiftUI navigation stack surrounds them. On the Mac a page also draws
+  on iOS no SwiftUI navigation stack surrounds them (on the Mac the section
+  stacks are SwiftUI's, over the router's paths). On the Mac a page also draws
   its own top bar (Back, inline title, actions, filter field: `MacStackPage`,
   `MacPageToolbar`, `MacFilterField`) as SwiftUI page chrome; the window's
   `NSToolbar` holds only window-level items.
@@ -43,7 +56,7 @@ were.
 |---|---|---|
 | `ios/Aonsoku/Shared/` | both | Platform-neutral UI support: observation (`observe {}` over Perception), platform type aliases, theme → `UIColor`/`NSColor`, fonts, artwork image loading, view models pulled out of SwiftUI screens, Core Animation pieces |
 | `ios/Aonsoku/iOS/` | iOS | UIKit app: lifecycle, shell, player, the hosting bridge |
-| `ios/Aonsoku/Mac/` | Mac | AppKit app: lifecycle, windows, menus, shell, player, the hosting bridge; Mac-only SwiftUI pages and settings panes |
+| `ios/Aonsoku/Mac/` | Mac | AppKit app: lifecycle, windows, menus, player, the hosting bridge; the main window's SwiftUI shell; Mac-only SwiftUI pages and settings panes |
 | `Compatibility/`, `DesignSystem/`, `Features/` | both | The SwiftUI pages, their components and the `app`-prefixed modifiers that keep them free of platform branches |
 
 ## Conventions
@@ -61,7 +74,8 @@ were.
 - **Navigation.** `Router` stays the single authority (paths per tab or
   sidebar section, presented layers). Each stack's controller follows its
   path and reports user pops (back button, swipe, menu) back to the router
-  through `UINavigationControllerDelegate` / the Mac stack controller.
+  through `UINavigationControllerDelegate`; on the Mac the SwiftUI stacks
+  read and set it through `Router.sectionPath(for:)`.
 - **Theme.** Theme tokens resolve to dynamic `UIColor`/`NSColor`
   (`.theme(_:)`) that follow the selected light/dark theme and the window's
   appearance; theme changes propagate without each view re-reading
@@ -87,7 +101,7 @@ Status: ☐ to do · ◐ in progress · ☑ done.
 | 0 | Plan (this document) | ☑ | ☑ |
 | 1 | Foundation: `Shared/` and `iOS/` groups, observation, context, theme colors, fonts, artwork loading, hosting bridge | ☑ | ☑ |
 | 2 | Lifecycle: app/scene delegates (`UIApplicationMain`, `NSApplicationMain`), root sign-in/main crossfade, windows, menus (`UIMenuBuilder`, `NSMenu`), Settings/About/Debug windows on the Mac | ☑ | ☑ |
-| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ |
+| 3 | Navigation shell: tabs / sidebar / split view, stacks driven by `Router`, toolbars, global alerts and sheets, toasts, account sheet | ☑ | ☑ (shell back in SwiftUI; alerts, sheets and toasts AppKit-hosted) |
 | 4 | Player: mini player, iPad/Mac bar, Now Playing presentation with the single shared artwork, transport, sliders, lyrics, queue, sleep timer | ☑ | ☑ |
 | 5 | Pages: stay SwiftUI; a page goes native only for a SwiftUI defect it cannot work around (none so far). Discovery redesigned in SwiftUI (browse, search, item and feed pages; Runs, Files and Settings pushed from its toolbar) | ☑ | ☑ |
 | 6 | Remove the SwiftUI shell and player code the native ones replaced, their workarounds and membership exceptions; update `apple-ui.md`, `apple-mac.md`, `AGENTS.md` | ◐ | ◐ |
@@ -269,14 +283,14 @@ need, and that must not be rebuilt:
   delay touches); the iOS 16 animatable-progress completion endpoint; the
   explicitly injected environment of the separately hosted menu preview;
   `.id(router.selectedTab)` rebuilds.
-- Mac: `sectionPath(for:)` guarding against SwiftUI emptying paths;
-  `MacCommandState` mirroring for stale `Commands`; `MacSidebarReclick`;
-  shelves that do not snap because of the macOS 27 `List` crash; the
-  carousel's hairline inset; building the queue list only while shown to
-  avoid reentrant table updates; `MacTitlebarPassThrough`; the `MacKeyRouting`
-  key monitor; `MacSplitViewChrome` relocking SwiftUI's split view and
-  patching its safe area; the snapshot-based `MacBackSwipe` scroll monitor;
-  `SuppressedFullScreenTitlebar`.
+- Mac: `MacCommandState` mirroring for stale `Commands`; shelves that do not
+  snap because of the macOS 27 `List` crash; the carousel's hairline inset;
+  building the queue list only while shown to avoid reentrant table updates;
+  the `MacKeyRouting` key monitor; `SuppressedFullScreenTitlebar` (now
+  `MacFullScreenTitlebar`). The shell's own workarounds (`sectionPath(for:)`
+  guarding, `MacSidebarReclick`, `MacTitlebarPassThrough`,
+  `MacSplitViewChrome`, the snapshot-based `MacBackSwipe`) came back with
+  the SwiftUI shell.
 
 ## Risks
 
