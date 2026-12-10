@@ -142,7 +142,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   it. The artwork palette and the detail band
   show the cover's color at once, with no fade of their own: the page's
   opening transition carries it in, and the palette's arrival never
-  animates layout.
+  animates layout. Detail pages (album, playlist, artist, Companion item)
+  draw their first frame with `ArtworkProvider.immediatePalette(for:)`,
+  the cached palette or one taken synchronously from a decoded image of the
+  cover already in memory (the card or sidebar cover just tapped), so the
+  band is in place as the page opens; it never downloads.
   Before scene deactivation, the tab controller captures the selected page's
   vertical scroll position. It corrects UIKit's inset-driven offset changes
   synchronously through reactivation so the app switcher snapshot and the live

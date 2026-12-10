@@ -19,6 +19,7 @@ struct CompanionItemView: View {
     @State private var palette: ArtworkPalette?
     @State private var headerHeight: CGFloat = 360
 
+    @Environment(AppModel.self) private var app
     @Environment(CompanionStore.self) private var companion
     @Environment(PlayerStore.self) private var player
     @Environment(Router.self) private var router
@@ -44,7 +45,7 @@ struct CompanionItemView: View {
                 }
             }
             .artworkPalette(page?.item.coverId, into: $palette)
-            .detailBand(palette, headerHeight: headerHeight)
+            .detailBand(shownPalette, headerHeight: headerHeight)
             .themedBackground()
             .padPageTitle(page?.item.title)
             .scrollRevealedTitle(
@@ -111,12 +112,18 @@ struct CompanionItemView: View {
         }
     }
 
+    /// The band's colors in the page's first frame, from the cover the
+    /// user tapped, until the palette task reports.
+    private var shownPalette: ArtworkPalette? {
+        palette ?? page?.item.coverId.flatMap { app.artwork.immediatePalette(for: $0) }
+    }
+
     private func header(_ item: CompanionDiscoveryResult, previews: CompanionPreviewList) -> some View {
         DetailHeader(
             kind: kindTitle(item),
             title: item.title,
             metadata: metadata(item),
-            palette: palette,
+            palette: shownPalette,
             drawsBand: false
         ) {
             ArtworkImage(

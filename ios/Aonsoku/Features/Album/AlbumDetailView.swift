@@ -48,6 +48,12 @@ struct AlbumDetailView: View {
         detail?.songs ?? []
     }
 
+    /// The band's colors in the page's first frame, from the cover the
+    /// user tapped, until the palette task reports.
+    private var shownPalette: ArtworkPalette? {
+        palette ?? album?.coverArt.flatMap { app.artwork.immediatePalette(for: $0) }
+    }
+
     var body: some View {
         WithPerceptionTracking {
             AppList(selection: $selection) {
@@ -127,7 +133,7 @@ struct AlbumDetailView: View {
                 }
             }
             .artworkPalette(album?.coverArt, into: $palette)
-            .detailBand(palette, headerHeight: headerHeight)
+            .detailBand(shownPalette, headerHeight: headerHeight)
             .themedBackground()
             .padPageTitle(album?.name)
             .scrollRevealedTitle(

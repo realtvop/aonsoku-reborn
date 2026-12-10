@@ -128,7 +128,7 @@ struct ArtistDetailView: View {
             kind: t("artist.headline"),
             title: artistName,
             metadata: stats,
-            palette: palette
+            palette: palette ?? artist?.coverArt.flatMap { app.artwork.immediatePalette(for: $0) }
         ) {
             ArtworkImage(id: artist?.coverArt, size: .large, isCircular: true, placeholder: "music.mic")
         } subtitle: {

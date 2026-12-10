@@ -229,7 +229,8 @@ struct PlaylistDetailView: View {
     }
 
     private var effectivePalette: ArtworkPalette? {
-        isFavorites ? PlaylistArtwork.favoritesPalette : palette
+        if isFavorites { return PlaylistArtwork.favoritesPalette }
+        return palette ?? coverArt.flatMap { app.artwork.immediatePalette(for: $0) }
     }
 
     private var deleteSelectionAction: (() -> Void)? {

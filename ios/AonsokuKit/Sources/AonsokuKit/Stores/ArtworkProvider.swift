@@ -189,6 +189,20 @@ public final class ArtworkProvider: @unchecked Sendable {
         return palette
     }
 
+    /// The palette for a view's first frame: the cached one, or one taken
+    /// now from a decoded image of the cover already in memory, as when the
+    /// user taps a cover to open its page. Never downloads; nil otherwise.
+    public func immediatePalette(for coverArtId: String) -> ArtworkPalette? {
+        if let cached = state.palette(for: coverArtId) { return cached }
+        let generation = state.currentGeneration()
+        guard let image = cachedImage(for: coverArtId, size: .small),
+              let palette = Self.extractPalette(from: image),
+              state.storePalette(palette, for: coverArtId, generation: generation) else {
+            return nil
+        }
+        return palette
+    }
+
     /// Drops decoded images, after covers are cleared or on memory warnings.
     public func purgeMemory() {
         state.purge(images: images)
