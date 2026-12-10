@@ -653,10 +653,16 @@ extension View {
     func appSelectableListStyle() -> some View {
         #if os(macOS)
         // The inset style adds its own margin, so the rows start
-        // `macSongListInset` in from the page.
+        // `macSongListInset` in from the page. A content margin, not
+        // padding: the list still spans the page, so the toolbar's blur
+        // (its scroll edge) does too.
         listStyle(.inset)
             .environment(\.appListHorizontalInset, AppMetrics.macSongListInset)
-            .padding(.horizontal, AppMetrics.macSongListInset - AppMetrics.macInsetListSideMargin)
+            .contentMargins(
+                .horizontal,
+                AppMetrics.macSongListInset - AppMetrics.macInsetListSideMargin,
+                for: .scrollContent
+            )
         #else
         listStyle(.plain)
         #endif
