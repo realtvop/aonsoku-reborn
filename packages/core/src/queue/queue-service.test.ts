@@ -238,6 +238,23 @@ describe("QueueEngine", () => {
     expect(ids(engine.state.originalContextSongs)).toEqual(["1", "2", "3"]);
   });
 
+  it("keeps the playing song when unshuffling inside a repeat-all copy", () => {
+    const engine = new QueueEngine(() => 0);
+    engine.setContextQueue({
+      songs: tracks("1", "2", "3"),
+      currentIndex: 0,
+      repeatMode: "all",
+    });
+    engine.setShuffle(true);
+    for (let ended = 0; ended < 4; ended++) engine.onTrackEnded();
+    const playing = engine.state.currentSongId;
+    expect(engine.state.contextQueue.currentIndex).toBeGreaterThanOrEqual(3);
+
+    const result = engine.setShuffle(false);
+    expect(result.action).toBeNull();
+    expect(result.state.currentSongId).toBe(playing);
+  });
+
   it("repeats the context song after draining the user tier in loop one", () => {
     const engine = context("1", "2", "3");
     engine.playAtIndex({ index: 1 });

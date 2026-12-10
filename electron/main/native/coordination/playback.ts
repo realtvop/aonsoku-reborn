@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { NativeFullState, NativeQueueSong } from "@aonsoku/audio-contract";
 import {
   buildPlaybackSnapshotFromNativeFullState,
   COORDINATION_PROTOCOL_VERSION,
@@ -6,11 +8,6 @@ import {
   isCoordinationRepeatMode,
   normalizeNativeRemoteCommand,
 } from "@aonsoku/core/coordination-shared";
-import { randomUUID } from "node:crypto";
-import type {
-  NativeFullState,
-  NativeQueueSong,
-} from "@aonsoku/audio-contract";
 import type {
   Envelope,
   PlaybackSnapshot,
@@ -18,6 +15,9 @@ import type {
 } from "../../../../src/coordination/types";
 import type { NativeAudioService } from "../audio/service";
 import { AsyncLimiter } from "../concurrency";
+
+/** The virtual playlist every client plays Favorite Songs from. */
+const FAVORITE_SONGS_ID = "__aonsoku_favorites__";
 
 export interface DesktopCoordinationPlaybackState {
   sessionId: string;
@@ -252,7 +252,11 @@ export class DesktopCoordinationPlayback {
 
   private send(message: Record<string, unknown>, epoch = this.epoch): void {
     if (this.connected && epoch === this.epoch)
-      this.options.send({ version: COORDINATION_PROTOCOL_VERSION, messageId: randomUUID(), ...message });
+      this.options.send({
+        version: COORDINATION_PROTOCOL_VERSION,
+        messageId: randomUUID(),
+        ...message,
+      });
   }
 
   private async rollback(before: NativeFullState): Promise<void> {
@@ -324,6 +328,23 @@ export class DesktopCoordinationPlayback {
     });
   }
 
+  /**
+   * Favorite Songs in the order every client lists it: most recently
+   * starred first, then by id.
+   */
+  private async favoriteSongs(): Promise<Array<{ id: string }>> {
+    const { data } = await this.options.request({ path: "/getStarred2.view" });
+    const songs =
+      ((data.starred2 as Record<string, unknown> | undefined)?.song as
+        | Array<{ id: string; starred?: string }>
+        | undefined) ?? [];
+    return [...songs].sort(
+      (a, b) =>
+        (Date.parse(b.starred ?? "") || 0) -
+          (Date.parse(a.starred ?? "") || 0) || a.id.localeCompare(b.id),
+    );
+  }
+
   private async songs(ids: string[]): Promise<NativeQueueSong[]> {
     const cache = new Map(
       this.options.cachedSongs().map((song) => [String(song.id), song]),
@@ -387,18 +408,23 @@ export class DesktopCoordinationPlayback {
     if (sourceId?.type === "album" || sourceId?.type === "playlist") {
       try {
         const isAlbum = sourceId.type === "album";
-        const data = (
-          await this.options.request({
-            path: isAlbum ? "/getAlbum.view" : "/getPlaylist.view",
-            query: { id: sourceId.id },
-          })
-        ).data;
-        const source = data[isAlbum ? "album" : "playlist"] as
-          | Record<string, unknown>
-          | undefined;
-        const entries = source?.[isAlbum ? "song" : "entry"] as
-          | Array<{ id: string }>
-          | undefined;
+        let entries: Array<{ id: string }> | undefined;
+        if (sourceId.id === FAVORITE_SONGS_ID) {
+          entries = await this.favoriteSongs();
+        } else {
+          const data = (
+            await this.options.request({
+              path: isAlbum ? "/getAlbum.view" : "/getPlaylist.view",
+              query: { id: sourceId.id },
+            })
+          ).data;
+          const source = data[isAlbum ? "album" : "playlist"] as
+            | Record<string, unknown>
+            | undefined;
+          entries = source?.[isAlbum ? "song" : "entry"] as
+            | Array<{ id: string }>
+            | undefined;
+        }
         if (entries?.length)
           originals = await this.songs(entries.map((song) => song.id));
       } catch {

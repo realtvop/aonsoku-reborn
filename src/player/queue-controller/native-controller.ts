@@ -17,6 +17,7 @@ import {
   buildContextQueueSongs,
   findSongTier,
   getCurrentSong,
+  getSourceQueueSongs,
   normalizeSourceId,
   rebuildContextQueueForLoopState,
   setLastOnUserQueue,
@@ -109,6 +110,13 @@ function nativeSourceIdToQueueSourceId(
   return { type: sourceId.type, id: sourceId.id } as QueueSourceId;
 }
 
+function isSameQueueSource(
+  a: QueueSourceId | null,
+  b: QueueSourceId | null,
+): boolean {
+  return a?.type === b?.type && a?.id === b?.id;
+}
+
 const TERMINAL_PLAYBACK_RESET_DELAY_MS = 1000;
 
 export class NativeQueueController implements QueueController {
@@ -138,6 +146,15 @@ export class NativeQueueController implements QueueController {
         repeatMode: loopStateToNative(playerState.loopState),
         sourceId: songlist.contextQueue.sourceId,
         sourceName: songlist.contextQueue.sourceName ?? undefined,
+      })
+      .then(() => {
+        // Without the order it came from, main would unshuffle nothing.
+        if (!songlist.isShuffleActive) return;
+        return this.#plugin.markAsShuffled({
+          originalSongs: getSourceQueueSongs<ISong, Radio>(songlist).map(
+            songToNativeQueueSong,
+          ),
+        });
       })
       .catch((err) => {
         logger.error("[NativeQueueController] queue sync failed", err);
@@ -1022,22 +1039,37 @@ export class NativeQueueController implements QueueController {
 
         if (isRestoredColdStart) {
           s.playerState.mediaType = "song";
-          const sourceSongs = nativeState.originalContextSongs.length
+          const nativeSourceSongs = nativeState.originalContextSongs.length
             ? nativeState.originalContextSongs
             : nativeState.contextQueue.songs;
+          const sourceId = nativeSourceIdToQueueSourceId(
+            nativeState.contextQueue.sourceId,
+          );
+          // Main holds the playing queue, which repeat-all doubles and which
+          // starts at the chosen song; the selection it came from stays here
+          // while it still holds every queued song, so shuffle and repeat
+          // rebuild from it as on the Web.
+          const localSource = s.songlist.sourceQueue;
+          const localIds = new Set(localSource.songs.map((song) => song.id));
+          const sourceSongs: ISong[] =
+            localSource.songs.length > 0 &&
+            isSameQueueSource(localSource.sourceId, sourceId) &&
+            [...nativeSourceSongs, ...nativeState.contextQueue.songs].every(
+              (song) => localIds.has(song.id),
+            )
+              ? localSource.songs
+              : nativeSourceSongs.map(nativeQueueSongToISong);
           const contextSong =
             nativeState.contextQueue.songs[
               nativeState.contextQueue.currentIndex
             ];
           s.songlist.sourceQueue = {
-            songs: sourceSongs.map(nativeQueueSongToISong),
+            songs: sourceSongs,
             currentIndex: Math.max(
               0,
               sourceSongs.findIndex((song) => song.id === contextSong?.id),
             ),
-            sourceId: nativeSourceIdToQueueSourceId(
-              nativeState.contextQueue.sourceId,
-            ),
+            sourceId,
             sourceName: nativeState.contextQueue.sourceName,
           };
           s.songlist.contextQueue.sourceId = nativeSourceIdToQueueSourceId(

@@ -688,13 +688,23 @@ export class QueueEngine {
       });
       return this.#result(null, [contentsChanged("unshuffle")]);
     }
-    const restoredIndex = this.#state.isInUserQueue
-      ? originalContextSongs.findIndex(
-          (song) => song.id === this.currentSong?.id,
-        )
+    const occurrence = this.#state.isInUserQueue
+      ? -1
       : matchSongOccurrences(originalContextSongs, contextQueue.songs).indexOf(
           contextQueue.currentIndex,
         );
+    // A repeat-all copy has no entry of its own in the original order.
+    const restoredIndex =
+      occurrence === -1
+        ? originalContextSongs.findIndex(
+            (song) =>
+              song.id ===
+              (this.#state.isInUserQueue
+                ? this.currentSong
+                : contextQueue.songs[contextQueue.currentIndex]
+              )?.id,
+          )
+        : occurrence;
     const restoredContext =
       originalContextSongs.length > 0
         ? {

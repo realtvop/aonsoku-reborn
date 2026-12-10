@@ -299,6 +299,33 @@ describe("DesktopQueueEngine", () => {
     expect(delegate.queueEngineDidExhaustQueue).toHaveBeenCalledWith(engine);
   });
 
+  it("keeps the playing song when unshuffling inside a repeat-all copy", async () => {
+    const source = ["a", "b", "c", "d", "e"].map(song);
+    await engine.setContextQueue({
+      songs: ["c", "e", "a", "d", "b"].map(song),
+      currentIndex: 0,
+      repeatMode: "all",
+    });
+    engine.markAsShuffled(source);
+    for (let ended = 0; ended < 7; ended++) await engine.handleEnded();
+    expect(engine.currentIndex).toBe(7);
+    expect(engine.currentSong?.id).toBe("a");
+
+    engine.setShuffleActive(false);
+    expect(engine.contextSongs.map(({ id }) => id)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
+    expect(engine.currentSong?.id).toBe("a");
+
+    vi.mocked(delegate.queueEngineLoadSong).mockClear();
+    await engine.updateContextQueue(source, 0);
+    expect(delegate.queueEngineLoadSong).not.toHaveBeenCalled();
+  });
+
   it("reorders and clears queue contents", async () => {
     await engine.setContextQueue({
       songs: [song("1"), song("2"), song("3")],

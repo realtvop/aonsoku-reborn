@@ -22,7 +22,10 @@ song, shuffle keeps it first and shuffles the rest, and repeat-all repeats the
 order just played (shuffled too) instead of reshuffling; Previous on the
 queue's first song restarts it. The core queue implements this for Android,
 iOS and macOS, and Electron's renderer mirrors the desktop engine's repeat
-append; see the Queue domain in `unified-core.md`.
+append; see the Queue domain in `unified-core.md`. On Electron the renderer
+keeps the selection as its source queue while it holds every song in main's
+queue, since main's queue is only the window from the chosen song (doubled by
+repeat-all); turning shuffle off inside a repeat copy keeps the playing song.
 
 Waiting for audio looks the same on every stack, after the native iOS player.
 Once this device's song has waited 800ms for audio while meant to play, the
