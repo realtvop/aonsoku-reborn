@@ -16,7 +16,7 @@ const context = {
     n: 2,
   },
   steps: { fetch: { outputs: { audio_path: "/runs/r/a.m4a" } } },
-  services: { "apple-music-wrapper": { url: "http://wrapper:8080" } },
+  services: { "example-session": { url: "http://session:8080" } },
 };
 
 describe("workflow expressions", () => {
@@ -25,8 +25,8 @@ describe("workflow expressions", () => {
     expect(evaluate("steps.fetch.outputs.audio_path", context)).toBe(
       "/runs/r/a.m4a",
     );
-    expect(evaluate("services.apple-music-wrapper.url", context)).toBe(
-      "http://wrapper:8080",
+    expect(evaluate("services.example-session.url", context)).toBe(
+      "http://session:8080",
     );
     expect(evaluate("inputs['quality']", context)).toBe("alac");
     expect(evaluate("inputs.missing", context)).toBeUndefined();

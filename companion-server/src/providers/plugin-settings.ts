@@ -27,7 +27,7 @@ export interface PluginSettingSpec {
 }
 
 /**
- * A field the app asks for before it runs an action (a sign-in's Apple ID
+ * A field the app asks for before it runs an action (a sign-in's username
  * and password, a two-step code). Like a setting, but never stored, and
  * never a file.
  */

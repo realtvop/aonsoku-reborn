@@ -44,8 +44,8 @@ describe("search ranking", () => {
 
   test("puts the best match first and keeps each provider's order", () => {
     const youtube = wrap(item("Hello reaction video"), item("Hello"));
-    const apple = wrap(item("Hello", "Adele"), item("Hello Kitty"));
-    expect(titles(rankResults("hello", [youtube, apple]))).toEqual([
+    const other = wrap(item("Hello", "Adele"), item("Hello Kitty"));
+    expect(titles(rankResults("hello", [youtube, other]))).toEqual([
       "Hello",
       "Hello reaction video",
       "Hello",
@@ -54,15 +54,15 @@ describe("search ranking", () => {
   });
 
   test("no provider fills the top while another has matches", () => {
-    // Every YouTube result matches better than Apple Music's.
+    // Every YouTube result matches better than the catalog's.
     const youtube = wrap(
       item("Lemon", "Kenshi Yonezu"),
       item("Lemon (cover)", "Kenshi Yonezu"),
       item("Lemon live", "Kenshi Yonezu"),
       item("Lemon piano", "Kenshi Yonezu"),
     );
-    const apple = wrap(item("Lemon Tree"), item("Lemonade"));
-    expect(titles(rankResults("lemon kenshi", [youtube, apple]))).toEqual([
+    const catalog = wrap(item("Lemon Tree"), item("Lemonade"));
+    expect(titles(rankResults("lemon kenshi", [youtube, catalog]))).toEqual([
       "Lemon",
       "Lemon (cover)",
       "Lemon Tree",
@@ -80,7 +80,7 @@ describe("search ranking", () => {
   test("takes turns on a link or when nothing matches", () => {
     const a = wrap(item("a1"), item("a2"));
     const b = wrap(item("b1"));
-    const link = "https://music.apple.com/x";
+    const link = "https://music.example.com/x";
     expect(titles(rankResults(link, [a, b]))).toEqual(["a1", "b1", "a2"]);
     expect(titles(rankResults("zzz", [a, b]))).toEqual(["a1", "b1", "a2"]);
   });

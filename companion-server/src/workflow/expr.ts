@@ -4,7 +4,7 @@
  * Grammar: `a || b`, `a && b`, `a == b`, `a != b`, `!a`, `( … )`, string
  * (single or double quoted), number, `true`/`false`/`null` literals and
  * property paths such as `inputs.url`, `steps.fetch.outputs.audio_path` or
- * `services.apple-music-wrapper.url`. Only own properties of plain objects
+ * `services.example-session.url`. Only own properties of plain objects
  * are reachable, so prototypes cannot be read.
  *
  * Results are values, never code: they are passed to steps as data

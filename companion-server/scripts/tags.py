@@ -215,8 +215,8 @@ SORT_KEYS = {
     "albumArtist": "albumartistsort",
 }
 
-# Multi-value artist lists (Picard, AMDL) that repeat a name tag, and the
-# single-value copy AMDL keeps as PERFORMER.
+# Multi-value artist lists (as Picard writes them) that repeat a name tag,
+# and the single-value copy some downloaders keep as PERFORMER.
 ARTIST_LISTS = {"artist": "ARTISTS", "albumArtist": "ALBUMARTISTS"}
 ARTIST_COPIES = {"artist": "PERFORMER"}
 

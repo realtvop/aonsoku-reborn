@@ -20,7 +20,7 @@ const base = {
   steps: [
     {
       id: "fetch",
-      uses: "provider/apple-music",
+      uses: "provider/example",
       with: { url: "${{ inputs.url }}" },
     },
     {
