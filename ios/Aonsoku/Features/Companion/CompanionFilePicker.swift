@@ -193,15 +193,15 @@ struct CompanionPathCrumbs: View {
 
 /// Offers its content at most `width`, even where the container offers
 /// none (a bar item sized to its content), so a long name is cut short.
-private struct WidthCap: Layout {
+private struct WidthCap: SwiftUI.Layout {
     let width: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) -> CGSize {
         let offered = min(proposal.width ?? width, width)
         return subviews.first?.sizeThatFits(ProposedViewSize(width: offered, height: proposal.height)) ?? .zero
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
