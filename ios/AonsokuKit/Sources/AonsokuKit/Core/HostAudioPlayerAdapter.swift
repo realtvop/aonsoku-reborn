@@ -240,6 +240,9 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         endOfStreamTracker.reset()
         await player.seek(to: CMTime(seconds: max(0, request.positionSec), preferredTimescale: 1_000))
         guard player.currentItem === item, loadGeneration == generation else { throw CancellationError() }
+        // Repeat-one replays the same load by seeking to the start, so the
+        // item may reach its end again and must be able to report it.
+        endedGeneration = nil
         if let generation, player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
             startWaitingChecks(item: item, generation: generation)
         }

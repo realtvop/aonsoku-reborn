@@ -160,7 +160,9 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   each new request; existing transfers are not restarted by a setting change.
   The core's AVPlayer executor (`PlatformCoreAudioPlayer`) owns song
   buffering, preloading of the next item, the end-of-stream tail rule
-  (`QueueEndOfStreamPolicy`) and stream recovery; it uses a usable cached or
+  (`QueueEndOfStreamPolicy`) and stream recovery (it reports the end of a
+  load once, and a seek re-arms that, since repeat-one seeks the same load
+  back to the start); it uses a usable cached or
   downloaded file from `NativeSourceResolver` for a song when one exists and
   asks `AudioService` to reject a cached file that fails to play. Cache
   resolution skips empty files and files rejected by playback. Downloads reject
