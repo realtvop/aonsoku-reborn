@@ -9,11 +9,6 @@ extension Color {
 }
 
 extension ArtworkPalette {
-    /// The cover's most prominent color.
-    var dominant: Color? {
-        colors.first.map(Color.init)
-    }
-
     /// Text that reads on the dominant color.
     var foreground: Color {
         isDark ? .white : .black

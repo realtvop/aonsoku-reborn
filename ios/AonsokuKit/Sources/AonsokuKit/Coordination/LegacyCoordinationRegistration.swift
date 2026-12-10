@@ -14,7 +14,13 @@ enum LegacyCoordinationRegistration {
         var accessTokenExpiresAt: Double
     }
 
-    private static let keychainService = "aonsoku-coordination"
+    private static var keychainService: String {
+        #if DEBUG
+        // A snapshot run never reads or clears the user's own tokens.
+        if let suffix = KeychainManager.debugServiceSuffix { return "aonsoku-coordination.\(suffix)" }
+        #endif
+        return "aonsoku-coordination"
+    }
     private static let tokenKeys = [
         "coord_access_token", "coord_refresh_token", "coord_access_token_expires_at",
         "coord_device_id", "coord_account_id", "coord_history_limit",

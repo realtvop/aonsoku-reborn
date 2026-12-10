@@ -82,7 +82,7 @@ struct CrossDeviceSettingsView: View {
                 guard state.isRegistered else { return }
                 try? await coordination.refreshDevices()
             }
-            .refreshable {
+            .appRefreshable {
                 guard coordination.state.isRegistered else { return }
                 try? await coordination.refreshDevices()
             }

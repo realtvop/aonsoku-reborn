@@ -266,26 +266,6 @@ private struct PlaybackMenuItems: View {
     }
 }
 
-/// Uses the same song actions and appearance as library context menus.
-struct NowPlayingMenuItems: View {
-    @Environment(PlayerStore.self) private var player
-
-    var body: some View {
-        WithPerceptionTracking {
-            Group {
-                if let song = player.currentSong {
-                    SongMenuItems(song: song, context: .nowPlaying)
-                } else {
-                    Section {
-                        PlaybackMenuItems()
-                    }
-                }
-            }
-            .mediaMenuAppearance()
-        }
-    }
-}
-
 extension View {
     /// Menu controls use system colors, independently of the player's white
     /// foreground and the app's themed control tint. Destructive roles stay red.

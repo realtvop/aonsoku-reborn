@@ -157,7 +157,7 @@ struct AlbumDetailView: View {
             .task(id: sync.revision) {
                 await refreshIfNeeded()
             }
-            .refreshable {
+            .appRefreshable {
                 if await load() {
                     await loadExtras()
                 }
@@ -588,7 +588,7 @@ private struct AlbumBackButton: ViewModifier {
     /// Artwork links supply a preview. Menu routes use the standard back gesture.
     let openedFromArtwork: Bool
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
     func body(content: Content) -> some View {
@@ -598,7 +598,10 @@ private struct AlbumBackButton: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button {
-                            dismiss()
+                            NavigationSignposts.beginTransition("Pop")
+                            // The page is on top of the selected tab's stack.
+                            router.popPath(of: router.selectedTab, toDepth: router.currentPath.count - 1)
+                            router.followPathsNow()
                         } label: {
                             Image(systemName: "chevron.backward")
                                 .font(.system(size: 17, weight: .semibold))

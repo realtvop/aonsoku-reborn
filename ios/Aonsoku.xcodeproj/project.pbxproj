@@ -59,34 +59,6 @@
 			);
 			target = 4E5A00000000000000000501 /* Aonsoku */;
 		};
-		4E5A00000000000000001311 /* Exceptions for "App" folder in "AonsokuMac" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				AonsokuApp.swift,
-				AppCommands.swift,
-				AppDelegate.swift,
-				MainTabView.swift,
-				PadTabBarController.swift,
-				ShakeToDebug.swift,
-				NowPlayingWidgetPublisher.swift,
-				SiriMediaIntentHandler.swift,
-			);
-			target = 4E5A00000000000000001501 /* AonsokuMac */;
-		};
-		4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Player/LyricsText.swift,
-				Player/PadPlayerBarSlot.swift,
-				Player/PlaybackSliders.swift,
-				Player/PlayerAccessorySlot.swift,
-				Player/PlayerDismissGesture.swift,
-				Player/PlayerViewportCornerReader.swift,
-				Player/QueueHeaderTrackingReader.swift,
-				Player/QueuePanel.swift,
-			);
-			target = 4E5A00000000000000001501 /* AonsokuMac */;
-		};
 		4E5A00000000000000001313 /* Exceptions for "Resources" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -123,14 +95,6 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		4E5A00000000000000001301 /* App */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				4E5A00000000000000001311 /* Exceptions for "App" folder in "AonsokuMac" target */,
-			);
-			path = App;
-			sourceTree = "<group>";
-		};
 		4E5A00000000000000001302 /* Compatibility */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Compatibility;
@@ -146,9 +110,6 @@
 		};
 		4E5A00000000000000001304 /* Features */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */,
-			);
 			path = Features;
 			sourceTree = "<group>";
 		};
@@ -167,6 +128,16 @@
 				4E5A00000000000000001314 /* Exceptions for "Mac" folder in "AonsokuMac" target */,
 			);
 			path = Mac;
+			sourceTree = "<group>";
+		};
+		4E5A00000000000000001307 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		4E5A00000000000000001308 /* iOS */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = iOS;
 			sourceTree = "<group>";
 		};
 		4E5A00000000000000002301 /* AonsokuWidget */ = {
@@ -239,12 +210,13 @@
 		4E5A00000000000000000301 /* Aonsoku */ = {
 			isa = PBXGroup;
 			children = (
-				4E5A00000000000000001301 /* App */,
 				4E5A00000000000000001302 /* Compatibility */,
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
+				4E5A00000000000000001308 /* iOS */,
 				4E5A00000000000000001306 /* Mac */,
 				4E5A00000000000000001305 /* Resources */,
+				4E5A00000000000000001307 /* Shared */,
 			);
 			path = Aonsoku;
 			sourceTree = "<group>";
@@ -267,11 +239,12 @@
 				4E5A00000000000000002602 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				4E5A00000000000000001301 /* App */,
 				4E5A00000000000000001302 /* Compatibility */,
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
 				4E5A00000000000000001305 /* Resources */,
+				4E5A00000000000000001307 /* Shared */,
+				4E5A00000000000000001308 /* iOS */,
 				4E5A00000000000000002302 /* AonsokuWidgetShared */,
 			);
 			name = Aonsoku;
@@ -297,12 +270,12 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				4E5A00000000000000001301 /* App */,
 				4E5A00000000000000001302 /* Compatibility */,
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
 				4E5A00000000000000001305 /* Resources */,
 				4E5A00000000000000001306 /* Mac */,
+				4E5A00000000000000001307 /* Shared */,
 			);
 			name = AonsokuMac;
 			packageProductDependencies = (

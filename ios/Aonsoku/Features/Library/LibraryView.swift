@@ -61,7 +61,7 @@ struct LibraryView: View {
             .offlineBanner()
             .themedBackground()
             .rootPageHeader(t("sidebar.library"))
-            .refreshable {
+            .appRefreshable {
                 await playlists.reload()
                 if network.isOnline, !sync.isSyncing {
                     sync.syncIncremental()
@@ -100,7 +100,7 @@ struct LibraryView: View {
             VStack(spacing: 2) {
                 ForEach(displayedPlaylists) { playlist in
                     WithPerceptionTracking {
-                        NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
+                        AppNavigationLink(route: .playlist(id: playlist.id)) {
                             LibraryRow(
                                 title: playlist.displayName(t),
                                 subtitle: t("playlist.songCount", count: playlist.songCount)

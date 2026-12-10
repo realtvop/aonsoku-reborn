@@ -262,16 +262,37 @@ public final class LibraryRepository: @unchecked Sendable {
         let local = try await coreSongsByID(Set(ids))
         var byId = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         if connectivity.isOnline {
-            for id in ids where byId[id] == nil {
-                do {
-                    byId[id] = try await serverSong(id: id)
-                } catch let error as SubsonicAPIError {
-                    if case .notFound = error { continue }
-                    throw error
+            var seen = Set<String>()
+            let missing = ids.filter { byId[$0] == nil && seen.insert($0).inserted }
+            // A few at a time: one by one, a long queue took a request's
+            // round trip per song.
+            let limit = 6
+            try await withThrowingTaskGroup(of: (String, Song?).self) { group in
+                for id in missing.prefix(limit) {
+                    group.addTask { (id, try await self.serverSongIfFound(id: id)) }
+                }
+                var next = min(limit, missing.count)
+                while let result = try await group.next() {
+                    if let song = result.1 { byId[result.0] = song }
+                    if next < missing.count {
+                        let id = missing[next]
+                        next += 1
+                        group.addTask { (id, try await self.serverSongIfFound(id: id)) }
+                    }
                 }
             }
         }
         return ids.compactMap { byId[$0] }
+    }
+
+    /// The server's song, or nil when the server does not know it.
+    private func serverSongIfFound(id: String) async throws -> Song? {
+        do {
+            return try await serverSong(id: id)
+        } catch let error as SubsonicAPIError {
+            if case .notFound = error { return nil }
+            throw error
+        }
     }
 
     /// Album notes and links; nil offline or when the server has none.

@@ -32,7 +32,7 @@ struct AlbumCollectionView<Empty: View>: View {
             }
             .letterIndex(rows)
             .pagedStates(collection) { empty }
-            .refreshable { await collection.refresh() }
+            .appRefreshable { await collection.refresh() }
         }
     }
 

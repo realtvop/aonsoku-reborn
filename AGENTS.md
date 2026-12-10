@@ -16,8 +16,8 @@ cross-device remote control and handoff. It ships as:
 | Web | `src/` | React SPA (Vite, Zustand, TanStack Query, Dexie) |
 | Electron desktop | `electron/` + `src/` renderer | Main process owns network, data, libmpv audio |
 | Android | `android/` | Kotlin, Jetpack Compose, Material 3 Expressive (no WebView, no Capacitor) |
-| iOS / iPadOS 16+ | `ios/Aonsoku` + `ios/AonsokuKit` | SwiftUI app over the AonsokuKit Swift package |
-| macOS 15 | `ios/Aonsoku` (`AonsokuMac` target) | Shares the iOS screens with an iPad-like layout |
+| iOS / iPadOS 16+ | `ios/Aonsoku` + `ios/AonsokuKit` | UIKit shell and player, SwiftUI pages, over the AonsokuKit Swift package |
+| macOS 15 | `ios/Aonsoku` (`AonsokuMac` target) | AppKit app, windows, menus and player; SwiftUI main-window shell; shares the iOS SwiftUI pages with an iPad-like layout |
 
 A shared TypeScript **unified core** (`packages/core`) runs inside QuickJS on
 Android and Apple, and is imported directly by Web and Electron.
@@ -42,8 +42,11 @@ Android and Apple, and is imported directly by Web and Electron.
   long-lived services), `:app` (namespace `github.realtvop.aonsoku`, Compose UI),
   plus `:sdk-kotlin` from `native/`.
 - `ios/` — `Aonsoku.xcodeproj` (targets `Aonsoku`, `AonsokuMac` and the
-  iOS `AonsokuWidget` extension), `Aonsoku/` (app sources; `Mac/` is
-  Mac-only; `Features/Companion/` the Companion screens), `AonsokuWidget/` and `AonsokuWidgetShared/` (widget sources and
+  iOS `AonsokuWidget` extension), `Aonsoku/` (app sources: `iOS/` the UIKit
+  shell and player, `Mac/` the AppKit player, windows and menus with the
+  SwiftUI main-window shell, `Shared/` their platform-neutral
+  models, `Features/` and `DesignSystem/` the shared SwiftUI pages;
+  `Features/Companion/` the Companion screens), `AonsokuWidget/` and `AonsokuWidgetShared/` (widget sources and
   what the app and widget share), `AonsokuKit/` (services,
   stores, `Platform/` seams), `AonsokuCoreDeviceTests.xcodeproj`,
   `native-locales/` (native Apple strings).
@@ -171,7 +174,9 @@ pnpm --filter @aonsoku/coordination-worker test
   metadata. There is no native Subsonic client; signed media URLs are built
   host-side.
 - **iOS / macOS**: `AonsokuKit.AppServices` owns services; `AppModel` creates
-  `@Perceptible` stores the SwiftUI views read. Core song playback goes through
+  `@Perceptible` stores that SwiftUI pages and the Mac's SwiftUI shell read
+  and the UIKit/AppKit shell, windows and players observe through
+  `observe {}`. Core song playback goes through
   the Queue/Playback RPCs with an `AudioService`-backed executor; radio stays
   native. Metadata sync is `LibrarySyncStore` over the core's `Sync.run`.
   The core is mandatory: there is no native Subsonic client or `core == nil`
@@ -242,28 +247,40 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
   and before first opening the Xcode project. The `Aonsoku` and `AonsokuMac`
   scheme pre-actions then rebuild the bundle (`scripts/build-core-bundle.sh`)
   before every Xcode build.
-- `App/`, `Compatibility/`, `DesignSystem/`, `Features/` and `Resources/` are
-  shared by both targets. An iOS-only file there needs a Mac
+- The iOS shell and player are UIKit in `ios/Aonsoku/iOS/` (iOS only). On the
+  Mac (`ios/Aonsoku/Mac/`, Mac only) the player, lifecycle, windows and menus
+  are AppKit, and the main window's shell (sidebar, section stacks) is
+  SwiftUI hosted under the AppKit player, its toolbar the window's native one
+  bridged from SwiftUI. Both players sit over
+  platform-neutral models in `Shared/` that never import UIKit or AppKit. Pages are SwiftUI, shared by
+  both targets and hosted with `hostedPage`; a page goes native only for a
+  SwiftUI defect it cannot work around. See `docs/apple-uikit-appkit-rewrite.md`.
+- `Compatibility/`, `DesignSystem/`, `Features/`, `Resources/` and `Shared/`
+  are shared by both targets. An iOS-only file there needs a Mac
   `membershipExceptions` entry in `project.pbxproj` (and a same-named Mac
-  counterpart if shared code uses it). Mac-only code goes in `ios/Aonsoku/Mac/`.
-- Screens never branch on platform; close API gaps with the `app`-prefixed
-  modifiers in `Compatibility/`. Use `ThemeColor`, `displayFont` and
-  `ThemedForm` tokens, not system grays or fonts.
+  counterpart if shared code uses it).
+- SwiftUI pages never branch on platform; close API gaps with the
+  `app`-prefixed modifiers in `Compatibility/`. Links in pages go through the
+  router (`AppNavigationLink`), never `NavigationLink`. Use `ThemeColor`,
+  `displayFont` and `ThemedForm` tokens (`.theme(_:)` colors in UIKit/AppKit),
+  not system grays or fonts.
 - Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs. Never use
   `@available(iOS 18.1, *)` to mean "Tailscale can run": use
   `TailscaleSupport.isAvailable` (always false on macOS).
 - In AonsokuKit, UIKit/AppKit/MediaPlayer/BackgroundTasks/CTailscale and
   `os(...)` conditions belong only in `Platform/` (and UIKit-only `Debug/`);
   `PlatformBoundaryTests` enforces this.
-- Views read stores through `WithPerceptionTracking`; they never open the
-  database or construct repositories (`LibraryService` is the boundary).
+- SwiftUI views read stores through `WithPerceptionTracking`, UIKit/AppKit
+  code through `observe {}`; neither opens the database or constructs
+  repositories (`LibraryService` is the boundary).
 - The Mac app never writes `~/Library/Application Support/Aonsoku` (the
   Electron app's data) or `~/Documents`; `StorageLayout` is the only source of
   paths. A Mac app is never "in the background": activation changes never go
   to `didEnterBackground`.
-- Animate player page selection and artwork markers only through their own
-  state (`PlayerPresentationState`), never a global transaction; there is a
-  single persistent `PlayerArtwork`, so never add another current-track image.
+- Player page selection and artwork destinations come only from
+  `NowPlayingState` and animate through the player's own clock; there is a
+  single persistent current-track cover per window (`PlayerArtworkView`,
+  `MacPlayerArtworkView`), so never add another current-track image.
 
 ### Android
 

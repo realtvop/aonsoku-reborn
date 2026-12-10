@@ -333,13 +333,18 @@ struct CompanionTags: Equatable {
     }
 }
 
-/// Edits tags. A file in the music folder can also have an LRC file beside
-/// it. `save` gets the changed fields only.
-struct CompanionTagEditor: View {
+/// Edits tags, or shows them while they cannot be changed. A file in the
+/// music folder can also have an LRC file beside it, and its details above
+/// and below the tags. `save` gets the changed fields only. Unsaved changes
+/// keep the sheet from being swiped away; Cancel drops them.
+struct CompanionTagEditor<Header: View, Details: View>: View {
     let title: String
     let original: CompanionTags
     let includesLrc: Bool
+    let isEditable: Bool
     let save: ([String: Any?]) async throws -> Void
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let details: () -> Details
 
     @State private var tags: CompanionTags
     @State private var isSaving = false
@@ -348,11 +353,22 @@ struct CompanionTagEditor: View {
     @Environment(Localizer.self) private var t
     @Environment(\.dismiss) private var dismiss
 
-    init(title: String, tags: CompanionTags, includesLrc: Bool, save: @escaping ([String: Any?]) async throws -> Void) {
+    init(
+        title: String,
+        tags: CompanionTags,
+        includesLrc: Bool,
+        isEditable: Bool = true,
+        save: @escaping ([String: Any?]) async throws -> Void,
+        @ViewBuilder header: @escaping () -> Header,
+        @ViewBuilder details: @escaping () -> Details
+    ) {
         self.title = title
         original = tags
         self.includesLrc = includesLrc
+        self.isEditable = isEditable
         self.save = save
+        self.header = header
+        self.details = details
         _tags = State(initialValue: tags)
     }
 
@@ -362,30 +378,13 @@ struct CompanionTagEditor: View {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
-                            Section {
-                                row("companion.metadata.title", \.title)
-                                row("companion.metadata.artist", \.artist)
-                                row("companion.metadata.album", \.album)
-                                row("companion.metadata.albumArtist", \.albumArtist)
-                                row("companion.metadata.genre", \.genre)
+                            header()
+                            if isEditable {
+                                fields
+                            } else {
+                                readOnlyFields
                             }
-                            Section {
-                                row("companion.metadata.trackNumber", \.trackNumber, number: true)
-                                row("companion.metadata.discNumber", \.discNumber, number: true)
-                                row("companion.metadata.year", \.year, number: true)
-                            }
-                            Section(t("companion.metadata.lyrics")) {
-                                TextEditor(text: $tags.lyrics)
-                                    .font(.callout)
-                                    .frame(minHeight: 120)
-                            }
-                            if includesLrc {
-                                Section(t("companion.metadata.lrc")) {
-                                    TextEditor(text: $tags.lrc)
-                                        .font(.callout.monospaced())
-                                        .frame(minHeight: 120)
-                                }
-                            }
+                            details()
                         }
                     }
                     .disabled(isSaving)
@@ -393,22 +392,103 @@ struct CompanionTagEditor: View {
                     .appTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            WithPerceptionTracking { AppCancelButton { dismiss() } }
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
                             WithPerceptionTracking {
-                                if isSaving {
-                                    ProgressView()
+                                if isEditable {
+                                    AppCancelButton { dismiss() }
                                 } else {
-                                    AppSaveButton(title: t("companion.metadata.save"), action: submit)
-                                        .disabled(tags == original || !tags.isValid)
+                                    AppCloseButton { dismiss() }
+                                }
+                            }
+                        }
+                        if isEditable {
+                            ToolbarItem(placement: .confirmationAction) {
+                                WithPerceptionTracking {
+                                    if isSaving {
+                                        ProgressView()
+                                    } else {
+                                        AppSaveButton(title: t("companion.metadata.save"), action: submit)
+                                            .disabled(tags == original || !tags.isValid)
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
-            .interactiveDismissDisabled(isSaving)
+            .interactiveDismissDisabled(isSaving || tags != original)
+        }
+    }
+
+    @ViewBuilder
+    private var fields: some View {
+        Section {
+            row("companion.metadata.title", \.title)
+            row("companion.metadata.artist", \.artist)
+            row("companion.metadata.album", \.album)
+            row("companion.metadata.albumArtist", \.albumArtist)
+            row("companion.metadata.genre", \.genre)
+        }
+        Section {
+            row("companion.metadata.trackNumber", \.trackNumber, number: true)
+            row("companion.metadata.discNumber", \.discNumber, number: true)
+            row("companion.metadata.year", \.year, number: true)
+        } footer: {
+            if !tags.isValid {
+                Text(t("companion.trigger.invalid"))
+                    .themeForeground(.destructive)
+            }
+        }
+        Section(t("companion.metadata.lyrics")) {
+            TextEditor(text: $tags.lyrics)
+                .font(.callout)
+                .frame(minHeight: 140)
+        }
+        if includesLrc {
+            Section(t("companion.metadata.lrc")) {
+                TextEditor(text: $tags.lrc)
+                    .font(.callout.monospaced())
+                    .frame(minHeight: 140)
+            }
+        }
+    }
+
+    /// The tags that have a value, and the lyrics, to read and copy.
+    @ViewBuilder
+    private var readOnlyFields: some View {
+        let values = [
+            ("companion.metadata.title", original.title),
+            ("companion.metadata.artist", original.artist),
+            ("companion.metadata.album", original.album),
+            ("companion.metadata.albumArtist", original.albumArtist),
+            ("companion.metadata.genre", original.genre),
+            ("companion.metadata.trackNumber", original.trackNumber),
+            ("companion.metadata.discNumber", original.discNumber),
+            ("companion.metadata.year", original.year),
+        ].filter { !$0.1.isEmpty }
+        if !values.isEmpty {
+            Section {
+                ForEach(values, id: \.0) { key, value in
+                    LabeledContent(t(key)) {
+                        Text(value)
+                            .multilineTextAlignment(.trailing)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+        if !original.lyrics.isEmpty {
+            Section(t("companion.metadata.lyrics")) {
+                Text(original.lyrics)
+                    .font(.callout)
+                    .textSelection(.enabled)
+            }
+        }
+        if includesLrc, !original.lrc.isEmpty {
+            Section(t("companion.metadata.lrc")) {
+                Text(original.lrc)
+                    .font(.callout.monospaced())
+                    .textSelection(.enabled)
+            }
         }
     }
 
@@ -437,5 +517,20 @@ struct CompanionTagEditor: View {
                 toasts.show(companion: error, t)
             }
         }
+    }
+}
+
+extension CompanionTagEditor where Header == EmptyView, Details == EmptyView {
+    /// The tags alone, as a run's staged track has them.
+    init(
+        title: String,
+        tags: CompanionTags,
+        includesLrc: Bool,
+        save: @escaping ([String: Any?]) async throws -> Void
+    ) {
+        self.init(
+            title: title, tags: tags, includesLrc: includesLrc, save: save,
+            header: { EmptyView() }, details: { EmptyView() }
+        )
     }
 }

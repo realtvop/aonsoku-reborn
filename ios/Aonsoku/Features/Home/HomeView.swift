@@ -16,6 +16,15 @@ struct HomeView: View {
     @Environment(LibrarySyncStore.self) private var sync
     @Environment(Localizer.self) private var t
 
+    /// When Home last reloaded everything, and the pins it last refreshed,
+    /// so that coming back to it, as when a page pushed over it closes,
+    /// does not reload everything while that page goes.
+    @State private var lastRefresh: Date?
+    @State private var refreshedPins: [PinnedItem]?
+
+    /// How often Home reloads Recently Played while it shows, as the web does.
+    private static let refreshInterval: TimeInterval = 120
+
     var body: some View {
         WithPerceptionTracking {
             AppPageScroll {
@@ -88,7 +97,7 @@ struct HomeView: View {
             .offlineBanner()
             .themedBackground()
             .rootPageHeader(t("sidebar.home"))
-            .refreshable {
+            .appRefreshable {
                 async let albums: Void = home.refresh()
                 async let pins: Void = pinned.refresh()
                 _ = await (albums, pins)
@@ -97,16 +106,37 @@ struct HomeView: View {
                 }
             }
             .task { await home.loadIfNeeded() }
-            .task(id: pinned.items) { await pinned.refresh() }
+            .task(id: pinned.items) {
+                let items = pinned.items
+                guard refreshedPins != items else { return }
+                await pinned.refresh()
+                if !Task.isCancelled { refreshedPins = items }
+            }
             .task(id: network.isOnline) {
                 // Keeps Recently Played current while Home is on screen, as the
                 // web does every two minutes.
-                guard network.isOnline else { return }
-                async let albums: Void = home.refreshAutomatically()
-                async let pins: Void = pinned.refresh()
-                _ = await (albums, pins)
+                guard network.isOnline else {
+                    lastRefresh = nil
+                    return
+                }
+                if lastRefresh != nil {
+                    // Back on Home: reload once the page that closed is gone.
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                }
+                if let lastRefresh, -lastRefresh.timeIntervalSinceNow < Self.refreshInterval {
+                    await home.refreshRecentlyPlayed()
+                } else {
+                    let items = pinned.items
+                    async let albums: Void = home.refreshAutomatically()
+                    async let pins: Void = pinned.refresh()
+                    _ = await (albums, pins)
+                    guard !Task.isCancelled else { return }
+                    lastRefresh = .now
+                    refreshedPins = items
+                }
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(120))
+                    try? await Task.sleep(for: .seconds(Self.refreshInterval))
                     guard !Task.isCancelled else { return }
                     await home.refreshRecentlyPlayed()
                 }

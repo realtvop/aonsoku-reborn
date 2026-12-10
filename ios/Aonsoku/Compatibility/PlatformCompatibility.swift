@@ -378,15 +378,18 @@ extension View {
 
     /// A field that narrows what the page lists: a navigation drawer that
     /// collapses on scroll, a full-width field pinned in a regular-width iPad
-    /// window, or a capsule at the trailing end of the Mac window's top bar.
-    /// Apply it outside the page's toolbar so actions leave room for the field.
+    /// window, or the search field of the Mac window's toolbar. `onSubmit`
+    /// runs on Return, for a field that searches rather than filters as it is
+    /// typed in.
     @ViewBuilder
-    func appFilterField(_ isEnabled: Bool = true, text: Binding<String>, prompt: String) -> some View {
+    func appFilterField(
+        _ isEnabled: Bool = true, text: Binding<String>, prompt: String, onSubmit: (() -> Void)? = nil
+    ) -> some View {
         if isEnabled {
             #if os(macOS)
-            modifier(MacFilterField(text: text, prompt: prompt))
+            modifier(MacFilterField(text: text, prompt: prompt, onSubmit: onSubmit))
             #else
-            modifier(FilterField(text: text, prompt: prompt))
+            modifier(FilterField(text: text, prompt: prompt, onSubmit: onSubmit))
             #endif
         } else {
             self
@@ -398,6 +401,7 @@ extension View {
 private struct FilterField: ViewModifier {
     @Binding var text: String
     let prompt: String
+    let onSubmit: (() -> Void)?
 
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
@@ -407,14 +411,16 @@ private struct FilterField: ViewModifier {
                 content
                     .scrollDismissesKeyboard(.immediately)
                     .appPinnedTopBar {
-                        FullWidthSearchBar(text: $text, prompt: prompt)
+                        FullWidthSearchBar(text: $text, prompt: prompt, onSubmit: onSubmit ?? {})
                     }
             } else {
-                content.searchable(
-                    text: $text,
-                    placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: Text(prompt)
-                )
+                content
+                    .searchable(
+                        text: $text,
+                        placement: .navigationBarDrawer(displayMode: .automatic),
+                        prompt: Text(prompt)
+                    )
+                    .onSubmit(of: .search) { onSubmit?() }
             }
         }
     }
@@ -450,8 +456,8 @@ extension EnvironmentValues {
 // MARK: - Navigation chrome
 
 extension View {
-    /// A page of the main window's stacks. The Mac toolbar owns Back and
-    /// places the page's items at the trailing end.
+    /// A page of the main window's stacks. On a Mac its title and the
+    /// stack's Back show in the window toolbar.
     func appStackPage() -> some View {
         #if os(macOS)
         modifier(MacStackPage())
@@ -460,14 +466,13 @@ extension View {
         #endif
     }
 
-    /// A page's actions, in the navigation bar or a Mac window's top bar. They
-    /// step aside while Now Playing covers the page.
-    func appPageToolbar<Items: ToolbarContent, MacItems: View>(
-        @ToolbarContentBuilder _ items: @escaping () -> Items,
-        @ViewBuilder macItems: @escaping () -> MacItems
+    /// A page's actions, in the navigation bar or a Mac window's toolbar.
+    /// They step aside while Now Playing covers the page.
+    func appPageToolbar<Items: ToolbarContent>(
+        @ToolbarContentBuilder _ items: @escaping () -> Items
     ) -> some View {
         #if os(macOS)
-        modifier(MacPageToolbar(items: macItems))
+        modifier(MacPageToolbar(items: items))
         #else
         toolbar(content: items)
         #endif
@@ -479,11 +484,11 @@ extension View {
                 item()
                     .tint(nil)
             }
-        } macItems: {
-            item()
         }
     }
+}
 
+extension View {
     /// Grouped rows like the iOS default, which a Mac form draws as System
     /// Settings does. A Mac text field shows its own title beside it, so a
     /// field inside a labeled row hides it there, and its text ends at the
@@ -648,10 +653,16 @@ extension View {
     func appSelectableListStyle() -> some View {
         #if os(macOS)
         // The inset style adds its own margin, so the rows start
-        // `macSongListInset` in from the page.
+        // `macSongListInset` in from the page. A content margin, not
+        // padding: the list still spans the page, so the toolbar's blur
+        // (its scroll edge) does too.
         listStyle(.inset)
             .environment(\.appListHorizontalInset, AppMetrics.macSongListInset)
-            .padding(.horizontal, AppMetrics.macSongListInset - AppMetrics.macInsetListSideMargin)
+            .contentMargins(
+                .horizontal,
+                AppMetrics.macSongListInset - AppMetrics.macInsetListSideMargin,
+                for: .scrollContent
+            )
         #else
         listStyle(.plain)
         #endif
@@ -680,6 +691,31 @@ extension View {
         #endif
     }
 
+    /// A row of a Mac list that selects its rows that is not one to select,
+    /// such as a header or a footer. iOS lists select no rows of their own.
+    func appSelectionDisabled() -> some View {
+        #if os(macOS)
+        selectionDisabled()
+        #else
+        self
+        #endif
+    }
+
+    /// The "…" menu at the end of a row: its symbol alone, answering taps and
+    /// clicks on itself only, beside the row's own button.
+    func appRowMenuStyle() -> some View {
+        #if os(macOS)
+        // A borderless button draws the symbol in the accent color, which a
+        // selected row's highlight hides.
+        menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+        #else
+        buttonStyle(.borderless)
+            .menuIndicator(.hidden)
+        #endif
+    }
+
     /// Lets a row be dragged onto a playlist or the queue (macOS).
     func appDraggableSongs(_ songs: @escaping () -> [Song]) -> some View {
         #if os(macOS)
@@ -696,7 +732,6 @@ extension View {
 /// rows and buttons of a Mac list.
 enum AppMetrics {
     static let touchRowHeight: CGFloat = 44
-    static let songRowVerticalInset: CGFloat = 4
     #if os(macOS)
     static let macSongListInset: CGFloat = 24
     /// Where AppKit's inset table style puts the rows of an `.inset` list:
@@ -761,6 +796,17 @@ enum AppMetrics {
         #endif
     }
 
+    /// Whether a list's rows are selected with clicks, Shift and Command, as
+    /// on a Mac (`AppList(selection:)`). iOS selects them in a page's own
+    /// Select mode instead.
+    static var selectsListRows: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// Whether the library's songs are a table with sortable columns (macOS).
     static var tabulatesSongs: Bool {
         #if os(macOS)
@@ -788,12 +834,35 @@ extension View {
         #endif
     }
 
+    /// Pull to refresh on iOS. A Mac page has none: the refresh action
+    /// reaches every scroll view under the page, so a horizontal shelf
+    /// would take vertical scrolling and pull to refresh of its own.
+    func appRefreshable(
+        action: @escaping @Sendable () async -> Void
+    ) -> some View {
+        #if os(macOS)
+        self
+        #else
+        refreshable(action: action)
+        #endif
+    }
+
     /// Buttons at the ends of a horizontal shelf that scroll it by a page
     /// while the pointer is over it: a mouse wheel scrolls only vertically
     /// (macOS).
     func appShelfPaging() -> some View {
         #if os(macOS)
         modifier(ShelfPaging())
+        #else
+        self
+        #endif
+    }
+
+    /// The pointing hand over a link in text, such as a See All title
+    /// (macOS). An iPad pointer takes the link's hover effect instead.
+    func appLinkPointer() -> some View {
+        #if os(macOS)
+        pointerStyle(.link)
         #else
         self
         #endif

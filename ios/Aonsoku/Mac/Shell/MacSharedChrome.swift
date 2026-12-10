@@ -1,5 +1,4 @@
 import AonsokuKit
-import AppKit
 import Perception
 import SwiftUI
 
@@ -15,7 +14,6 @@ enum HoverEffect {
 
 extension ContentShapeKinds {
     static var hoverEffect: ContentShapeKinds { [] }
-    static var contextMenuPreview: ContentShapeKinds { [] }
 }
 
 extension View {
@@ -23,20 +21,25 @@ extension View {
     func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
 }
 
-// MARK: - Top bar
+// MARK: - Window toolbar
 
 extension EnvironmentValues {
-    @Entry var macTopBarTrailingInset: CGFloat = MacToolbarLayout.trailingMargin
+    /// The page around the view, as its stack shows it.
+    @Entry var macTopBar: MacTopBar?
 }
 
 enum MacToolbarLayout {
+    /// The window's unified toolbar, in which the traffic lights center.
     static let height: CGFloat = 52
-    static let leadingMargin: CGFloat = 14
-    static let trailingMargin: CGFloat = 14
-    static let controlSpacing: CGFloat = 8
-    static let filterWidth: CGFloat = 200
-    /// Leading offset past the three traffic lights in either window mode.
+    /// Leading offset past the three traffic lights.
     static let windowControlsClearance: CGFloat = 92
+}
+
+/// What a stack's page shows in the window toolbar besides what it says itself.
+struct MacTopBar {
+    /// The page's title stays out of the toolbar, even scrolled: an album's
+    /// name stays in its header.
+    let hidesTitle: Bool
 }
 
 nonisolated struct MacTopBarTitle: Equatable, Sendable {
@@ -55,253 +58,173 @@ nonisolated private struct MacTopBarTitleKey: PreferenceKey {
     }
 }
 
-nonisolated private struct MacTopBarTrailingWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-/// Hosts controls in the transparent top safe area across windowed and full-screen modes.
-struct MacTopBarOverlay<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            content()
-                .frame(maxWidth: .infinity)
-                .frame(height: MacToolbarLayout.height)
-            Spacer(minLength: 0)
-        }
-        .ignoresSafeArea(.container, edges: .top)
-    }
-}
-
-/// Empty space in the transparent top safe area moves and zooms the window.
-struct MacWindowDragStrip: View {
-    var body: some View {
-        Color.clear
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(.rect)
-            .gesture(WindowDragGesture())
-            .simultaneousGesture(
-                TapGesture(count: 2).onEnded {
-                    NSApp.keyWindow?.performZoom(nil)
-                }
-            )
-    }
-}
-
-extension View {
-    @ViewBuilder
-    func macTopBarControlStyle() -> some View {
-        if #available(macOS 26, *) {
-            labelStyle(.iconOnly)
-                .buttonStyle(MacTopBarButtonStyle(controlSize: .extraLarge))
-                .menuStyle(MacTopBarMenuStyle())
-                .controlSize(.extraLarge)
-                .tint(nil)
-        } else {
-            labelStyle(.iconOnly)
-                .buttonStyle(MacTopBarButtonStyle(controlSize: .large))
-                .appButtonMenu()
-                .controlSize(.large)
-                .tint(nil)
-        }
-    }
-}
-
-/// A round glass button, as tall as the window toolbar's.
-private struct MacTopBarButtonStyle: PrimitiveButtonStyle {
-    let controlSize: ControlSize
-
-    func makeBody(configuration: Configuration) -> some View {
-        Button(role: configuration.role, action: configuration.trigger) {
-            configuration.label
-                .labelStyle(.iconOnly)
-                .frame(width: 17, height: 17)
-        }
-        .appGlassButtonStyle()
-        .appCircularButtonBorder()
-        .controlSize(controlSize)
-    }
-}
-
-@available(macOS 26, *)
-private struct MacTopBarMenuStyle: MenuStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Menu(configuration)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .labelStyle(.iconOnly)
-            .frame(width: 36, height: 36)
-            .contentShape(.circle)
-            .appInteractiveGlass(in: .circle)
-    }
-}
-
-/// Returns to the previous page in the selected section.
-private struct MacBackButton: View {
+/// Returns from Now Playing, which covers the window. It is drawn as the
+/// controls of that player, which is dark in every theme, in the toolbar's
+/// strip past the traffic lights; the empty strip around it drags the window.
+struct MacCloseNowPlayingBar: View {
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         WithPerceptionTracking {
-            let label = t("navigation.back")
-            Button {
-                router.goBack()
-            } label: {
-                Label(label, systemImage: "chevron.backward")
+            let isCovered = router.isNowPlayingPresented
+            Group {
+                if isCovered {
+                    VStack(spacing: 0) {
+                        let label = t("native.mac.player.hideNowPlaying")
+                        Button {
+                            router.isNowPlayingPresented = false
+                        } label: {
+                            Label(label, systemImage: "chevron.down")
+                                .labelStyle(.iconOnly)
+                                .frame(width: 17, height: 17)
+                        }
+                        .appGlassButtonStyle()
+                        .appCircularButtonBorder()
+                        .controlSize(Self.controlSize)
+                        .tint(nil)
+                        .help(label)
+                        .environment(\.colorScheme, .dark)
+                        .padding(.leading, MacToolbarLayout.windowControlsClearance)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: MacToolbarLayout.height)
+                        Spacer(minLength: 0)
+                    }
+                    .ignoresSafeArea(.container, edges: .top)
+                    .transition(.opacity)
+                }
             }
-            .help(label)
+            .animation(.easeInOut(duration: reduceMotion ? 0.2 : PlayerMotion.presentation.duration), value: isCovered)
         }
+    }
+
+    /// As tall as a toolbar button.
+    private static var controlSize: ControlSize {
+        if #available(macOS 26, *) { .extraLarge } else { .large }
     }
 }
 
-/// A page's part of the transparent top bar: optional Back button, left-aligned
-/// inline title, and window drag surface spanning up to the trailing controls.
+/// A page of the main window's stacks, in the window toolbar that SwiftUI
+/// bridges from the shell: the stack's own Back and the title the page
+/// reports (`MacTopBarTitle`). While Now Playing covers the page, neither
+/// shows over the player. The page on top reports whether it has scrolled
+/// under the toolbar, for the toolbar's blur (`MacShellController`), which
+/// it scrolls under as one even edge, not the fading soft one.
 struct MacStackPage: ViewModifier {
     @Environment(Router.self) private var router
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(\.macTopBar) private var topBar
     @Environment(\.padPageDestination) private var destination
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
-    @State private var topBarTitle = MacTopBarTitle()
-    @State private var trailingWidth: CGFloat = 0
+    @State private var pageTitle = MacTopBarTitle()
+    @State private var isScrolled = false
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let showsBack = destination != nil && router.canGoBack
+            let isCovered = router.isNowPlayingPresented
+            let showsTitle = !isCovered && topBar?.hidesTitle != true && pageTitle.isVisible
+            let path = router.sectionPaths[router.section, default: []]
+            let isOnTop = destination.map { path.last == $0.route } ?? path.isEmpty
             content
-                .navigationBarBackButtonHidden(true)
-                .appHideScrollEdgeEffects(for: .top)
-                .onPreferenceChange(MacTopBarTitleKey.self) { topBarTitle = $0 }
-                .onPreferenceChange(MacTopBarTrailingWidthKey.self) { trailingWidth = $0 }
-                .overlay(alignment: .top) {
-                    if !router.isNowPlayingPresented {
-                        MacTopBarOverlay {
-                            HStack(spacing: 10) {
-                                if showsBack {
-                                    MacBackButton()
-                                        .macTopBarControlStyle()
-                                }
-                                if !topBarTitle.text.isEmpty {
-                                    Text(topBarTitle.text)
-                                        .displayFont(.inline)
-                                        .lineLimit(1)
-                                        .opacity(topBarTitle.isVisible ? 1 : 0)
-                                        .animation(.easeInOut(duration: 0.2), value: topBarTitle.isVisible)
-                                        .background { MacWindowDragStrip() }
-                                        .accessibilityAddTraits(.isHeader)
-                                        .accessibilityHidden(!topBarTitle.isVisible)
-                                }
-                                MacWindowDragStrip()
-                            }
-                            .padding(.leading, showsBack ? MacToolbarLayout.leadingMargin : Layout.margin(sizeClass))
-                            .padding(
-                                .trailing,
-                                trailingWidth > 0
-                                    ? trailingWidth + MacToolbarLayout.controlSpacing
-                                    : MacToolbarLayout.trailingMargin
-                            )
-                        }
-                    }
+                .onPreferenceChange(MacTopBarTitleKey.self) { title in
+                    MainActor.assumeIsolated { pageTitle = title }
+                }
+                .navigationTitle(showsTitle ? pageTitle.text : "")
+                .navigationBarBackButtonHidden(isCovered)
+                .macHardTopScrollEdge()
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 0.5
+                } action: { _, scrolled in
+                    isScrolled = scrolled
+                    if isOnTop { chrome?.isPageScrolled = scrolled }
+                }
+                .onChange(of: isOnTop, initial: true) { _, isOnTop in
+                    if isOnTop { chrome?.isPageScrolled = isScrolled }
                 }
         }
     }
 }
 
-/// A page's actions in the transparent top bar, left out while Now Playing covers the page.
-struct MacPageToolbar<Items: View>: ViewModifier {
-    @ViewBuilder let items: () -> Items
+private extension View {
+    @ViewBuilder
+    func macHardTopScrollEdge() -> some View {
+        if #available(macOS 26, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+    }
+}
+
+/// A page's actions in the window toolbar, left out while Now Playing covers the page.
+struct MacPageToolbar<Items: ToolbarContent>: ViewModifier {
+    @ToolbarContentBuilder let items: () -> Items
 
     @Environment(Router.self) private var router
-    @Environment(\.macTopBarTrailingInset) private var trailingInset
-
-    @State private var actionsWidth: CGFloat = 0
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isCovered = router.isNowPlayingPresented
             content
-                .transformPreference(MacTopBarTrailingWidthKey.self) { value in
-                    guard !isCovered, actionsWidth > 0 else { return }
-                    value = max(value, trailingInset + actionsWidth)
-                }
-                .overlay(alignment: .top) {
-                    if !isCovered {
-                        MacTopBarOverlay {
-                            HStack(spacing: 0) {
-                                Spacer(minLength: 0)
-                                WithPerceptionTracking { items() }
-                                    .macTopBarControlStyle()
-                                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
-                                        if abs(actionsWidth - width) > 0.5 {
-                                            actionsWidth = width
-                                        }
-                                    }
-                            }
-                            .padding(.trailing, trailingInset)
-                        }
-                    }
+                .toolbar {
+                    if !isCovered { items() }
                 }
         }
     }
 }
 
-/// The field that narrows what a page lists, at the trailing end of the transparent top bar.
+/// The field that narrows what a page lists: the window toolbar's search
+/// field. Find on the page puts the cursor in it. It leaves the toolbar
+/// while Now Playing covers the page.
 struct MacFilterField: ViewModifier {
     @Binding var text: String
     let prompt: String
+    var onSubmit: (() -> Void)?
 
     @Environment(Router.self) private var router
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isCovered = router.isNowPlayingPresented
-            let occupiedWidth = MacToolbarLayout.trailingMargin + MacToolbarLayout.filterWidth
+            let focusRequests = router.filterFocusRequests
             content
-                .environment(\.macTopBarTrailingInset, occupiedWidth + MacToolbarLayout.controlSpacing)
-                .transformPreference(MacTopBarTrailingWidthKey.self) { value in
-                    guard !isCovered else { return }
-                    value = max(value, occupiedWidth)
-                }
-                .overlay(alignment: .top) {
+                .background {
                     if !isCovered {
-                        MacTopBarOverlay {
-                            HStack(spacing: 0) {
-                                Spacer(minLength: 0)
-                                MacFilterFieldContent(text: $text, prompt: prompt)
-                            }
-                            .padding(.trailing, MacToolbarLayout.trailingMargin)
-                        }
+                        MacToolbarSearch(text: $text, prompt: prompt, onSubmit: onSubmit, focusRequests: focusRequests)
                     }
                 }
         }
     }
 }
 
-private struct MacFilterFieldContent: View {
+/// Puts the search field in the toolbar from behind the page, so it can
+/// leave without rebuilding the page.
+private struct MacToolbarSearch: View {
     @Binding var text: String
     let prompt: String
+    let onSubmit: (() -> Void)?
+    let focusRequests: Int
+
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        if #available(macOS 26, *) {
-            MacSearchField(text: $text, prompt: prompt)
-                .frame(width: MacToolbarLayout.filterWidth, height: 36)
-                .appInteractiveGlass(in: .capsule)
-        } else {
-            MacSearchField(text: $text, prompt: prompt)
-                .frame(width: MacToolbarLayout.filterWidth, height: 28)
-                .background(.quaternary.opacity(0.6), in: .capsule)
-        }
+        Color.clear
+            .searchable(text: $text, placement: .toolbar, prompt: Text(prompt))
+            .searchFocused($isFocused)
+            .autocorrectionDisabled()
+            .onSubmit(of: .search) { onSubmit?() }
+            .onChange(of: focusRequests) { isFocused = true }
     }
 }
 
-/// The inside of a search field: Esc or its button clear the text.
+/// The inside of a search field: Esc or its button clear the text, and
+/// Return runs `onSubmit`. A change of `focusRequests` puts the cursor in it.
 struct MacSearchField: View {
     @Binding var text: String
     let prompt: String
+    var onSubmit: (() -> Void)?
+    var focusRequests = 0
 
     @FocusState private var isFocused: Bool
     @Environment(Localizer.self) private var t
@@ -318,6 +241,7 @@ struct MacSearchField: View {
                     .autocorrectionDisabled()
                     .accessibilityLabel(prompt)
                     .onExitCommand { text = "" }
+                    .onSubmit { onSubmit?() }
                 if !text.isEmpty {
                     Button {
                         text = ""
@@ -335,6 +259,7 @@ struct MacSearchField: View {
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
             .onTapGesture { isFocused = true }
+            .onChange(of: focusRequests) { isFocused = true }
         }
     }
 }
@@ -349,8 +274,9 @@ final class PadNavigationChromeState {
     static let homeScrollCollapseDistance: CGFloat = 80
 
     let isPadRegular = true
-    let isSidebarShown = true
     var homeScrollOffset: CGFloat = 0
+    /// The section's page on top has scrolled under the toolbar.
+    var isPageScrolled = false
     var isTopBarMode: Bool { false }
     var hidesPageTitleBar: Bool { true }
 }
@@ -373,30 +299,69 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Lets the page scroll visibly beneath the window's toolbar.
+    /// Lets the page scroll visibly beneath the window's toolbar. A stack's
+    /// page keeps the system's scroll edge under the toolbar.
     func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View {
-        appHideScrollEdgeEffects(for: .top)
+        modifier(MacTransparentChrome())
     }
 
-    /// The title names the window in the Window menu and Mission Control.
+    /// The page's title: a stack's page shows it in the window toolbar, after
+    /// a title its own heading reports; elsewhere it names the window.
     func padListNavigationChrome(_ title: String, displayMode: AppTitleDisplayMode = .large) -> some View {
-        navigationTitle(title)
-            .appTitleDisplayMode(displayMode)
-            .padTransparentNavigationChrome(suppressesTitle: true)
+        modifier(MacListNavigationChrome(title: title, displayMode: displayMode))
     }
 
     func padSidebarPageHeading(_ title: String, trailingItems: Int = 1, keepsTitle: Bool = false) -> some View {
         modifier(MacPageHeading(title: title))
     }
 
-    func macInlinePageTitle(_ title: String, isVisible: Bool = true) -> some View {
+    /// The title of a page whose header names it, shown in the toolbar once
+    /// that scrolls under it.
+    func macInlinePageTitle(_ title: String, isVisible: Bool) -> some View {
         preference(key: MacTopBarTitleKey.self, value: MacTopBarTitle(text: title, isVisible: isVisible))
     }
 
     func padPageTitle(_ title: String?) -> some View { self }
 }
 
-/// Home's large heading scrolls inside `HomeView`; other pages use the inline top bar title.
+private struct MacListNavigationChrome: ViewModifier {
+    let title: String
+    let displayMode: AppTitleDisplayMode
+
+    @Environment(\.macTopBar) private var topBar
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if topBar == nil {
+            content
+                .navigationTitle(title)
+                .appTitleDisplayMode(displayMode)
+                .padTransparentNavigationChrome(suppressesTitle: true)
+        } else {
+            content.transformPreference(MacTopBarTitleKey.self) { value in
+                if value.text.isEmpty {
+                    value = MacTopBarTitle(text: title, isVisible: true)
+                }
+            }
+        }
+    }
+}
+
+/// Outside the stacks the top scroll edge stays hidden.
+private struct MacTransparentChrome: ViewModifier {
+    @Environment(\.macTopBar) private var topBar
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if topBar == nil {
+            content.appHideScrollEdgeEffects(for: .top)
+        } else {
+            content
+        }
+    }
+}
+
+/// Home's large heading scrolls inside `HomeView`; other pages show their title in the toolbar.
 private struct MacPageHeading: ViewModifier {
     let title: String
 
@@ -405,11 +370,10 @@ private struct MacPageHeading: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if router.section == .home, destination == nil {
-                content
-            } else {
-                content.macInlinePageTitle(title, isVisible: true)
-            }
+            // Home's title is never shown, which keeps the page's other
+            // titles out of the toolbar too.
+            let isHome = router.section == .home && destination == nil
+            content.preference(key: MacTopBarTitleKey.self, value: MacTopBarTitle(text: title, isVisible: !isHome))
         }
     }
 }
@@ -419,10 +383,6 @@ private struct MacPageHeading: ViewModifier {
 enum DetailZoomKey: Hashable {
     case album(String)
     case playlist(String)
-}
-
-enum DetailZoom {
-    static func noteLinkPush(_ route: AppRoute) {}
 }
 
 extension View {

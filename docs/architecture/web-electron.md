@@ -327,10 +327,15 @@ Web and Electron follow the native iPad layout where the platforms allow it
   `.w-player-bar-docked` in `src/index.css`), at least 16px from each side.
   Its order is the iPad's: transport, the song (48px artwork, title and
   artists), then the actions. The progress is the Mac's
-  (`MacMiniPlayerProgress`): a 2px line along the bottom of the song column,
-  below the artwork; pointed at, it grows to 8px, the elapsed and remaining
-  times show just above it and the artwork and titles behind them blur
-  (`.player-bar-song` in `src/index.css`). Container queries on `.player-bar` leave out Favorite
+  (`MacMiniProgressView`): a 2px line along the bottom of the song column,
+  below the artwork. Its bottom 12px expand it: it grows to an 8px track in a
+  14px slider, the elapsed and remaining times show just above it, and it
+  collapses once the pointer leaves the band and the slider (the times take
+  no pointer) unless a drag is on. Meanwhile the artwork and titles dim to
+  0.6 and take no clicks, and four stacked masked backdrop blurs between them
+  and the times blur the column progressively, none near the top and
+  strongest behind the times (`.player-bar-song`, `.player-bar-blur` in
+  `src/index.css`). Container queries on `.player-bar` leave out Favorite
   below 660px and the mini player button below 760px. Devices stays, because
   its panel opens from the button, and the volume is always a popover, with
   a mute button beside its slider. `--player-height` (96px) remains the room pages keep

@@ -15,6 +15,7 @@ const options = {
   serviceUrls: () => ({}),
   failureThreshold: 2,
   cooldownMs: 60_000,
+  livenessTimeoutMs: 1000,
 };
 const loaded = await loadPlugins(root, new Set(["yt-dlp"]), options);
 const fake = loaded.plugins.find((plugin) => plugin.id === "fake");
@@ -102,6 +103,42 @@ describe("plugin isolation (each case on a fresh process)", () => {
     });
     expect(items[0].title).toBe("Result for again");
   });
+
+  const pid = async () =>
+    (await fake.search("pid", { type: "track", limit: 5, signal: signal() }))[0]
+      .title;
+
+  test("a slow call times out without restarting a plugin that answers", async () => {
+    const before = await pid();
+    await expect(
+      fake.search("hang", { type: "track", limit: 5, signal: signal() }),
+    ).rejects.toThrow(/timed out/);
+    // Past the liveness check: the process answered it and kept running.
+    await Bun.sleep(1200);
+    expect(await pid()).toBe(before);
+  }, 10_000);
+
+  test("a plugin that stops answering is restarted", async () => {
+    const before = await pid();
+    await expect(
+      fake.search("freeze", { type: "track", limit: 5, signal: signal() }),
+    ).rejects.toThrow(/timed out/);
+    await Bun.sleep(1500);
+    expect(await pid()).not.toBe(before);
+  }, 10_000);
+
+  test("an exit that cuts off several calls is one failure", async () => {
+    const search = (query: string) =>
+      fake.search(query, { type: "track", limit: 5, signal: signal() });
+    const cut = await Promise.allSettled([
+      search("crash-later"),
+      search("hang"),
+      search("hang"),
+    ]);
+    expect(cut.every((result) => result.status === "rejected")).toBe(true);
+    expect(fake.info().status).not.toBe("unavailable");
+    expect((await search("again"))[0].title).toBe("Result for again");
+  }, 10_000);
 
   test("hangs time out and repeated failures open the circuit", async () => {
     await expect(

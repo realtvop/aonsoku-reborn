@@ -63,7 +63,7 @@ struct SongCollectionView<Empty: View>: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .letterIndex(rows)
             .pagedStates(collection) { empty }
-            .refreshable { await collection.refresh() }
+            .appRefreshable { await collection.refresh() }
         }
     }
 

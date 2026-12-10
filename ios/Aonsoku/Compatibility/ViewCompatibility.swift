@@ -97,22 +97,6 @@ extension View {
     }
 
     @ViewBuilder
-    func appAlwaysBounceVertically() -> some View {
-        if #available(iOS 16.4, *) { scrollBounceBehavior(.always) }
-        else { self } // QueueHeaderTrackingReader also sets UIKit's bounce flags.
-    }
-
-    @ViewBuilder
-    func appListSectionSpacing(_ spacing: CGFloat) -> some View {
-        #if os(macOS)
-        self // Mac lists space their sections themselves.
-        #else
-        if #available(iOS 17, *) { listSectionSpacing(spacing) }
-        else { environment(\.defaultMinListHeaderHeight, spacing) }
-        #endif
-    }
-
-    @ViewBuilder
     func appScrollTargetLayout() -> some View {
         if #available(iOS 17, *) { scrollTargetLayout() }
         else { self }
@@ -217,9 +201,7 @@ private struct AppChangeObserver<Value: Equatable>: ViewModifier {
     }
 }
 
-enum AppFeedback {
-    case selection, lightImpact, success, error
-
+extension AppFeedback {
     @available(iOS 17, *)
     var sensory: SensoryFeedback {
         switch self {
@@ -228,25 +210,6 @@ enum AppFeedback {
         case .success: .success
         case .error: .error
         }
-    }
-
-    @MainActor func play() {
-        #if canImport(UIKit)
-        switch self {
-        case .selection: UISelectionFeedbackGenerator().selectionChanged()
-        case .lightImpact: UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
-        case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
-        }
-        #else
-        // The trackpad's Taptic Engine; other pointing devices ignore it.
-        let pattern: NSHapticFeedbackManager.FeedbackPattern = switch self {
-        case .selection: .alignment
-        case .lightImpact: .generic
-        case .success, .error: .levelChange
-        }
-        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .default)
-        #endif
     }
 }
 
@@ -341,12 +304,6 @@ private struct HorizontalRelativeFrame: ViewModifier {
 extension View {
     func appInteractiveGlass<S: Shape>(in shape: S) -> some View {
         appGlass(in: shape, interactive: true)
-    }
-
-    @ViewBuilder
-    func appZeroVerticalScrollMargins() -> some View {
-        if #available(iOS 17, *) { contentMargins(.vertical, 0, for: .scrollContent) }
-        else { self }
     }
 }
 
@@ -513,6 +470,51 @@ extension View {
                 WithPerceptionTracking { content().background { LegacySafeAreaBarBackground(edge: edge) } }
             }
         }
+    }
+}
+
+extension View {
+    /// Content beside Back, at the leading end of the navigation bar. A Mac
+    /// top bar holds only Back, the title and the page's actions, so there
+    /// it is a bar pinned under it, at the page's margins.
+    @ViewBuilder
+    func appLeadingBarItem<Item: View>(
+        _ isEnabled: Bool = true, @ViewBuilder item: @escaping () -> Item
+    ) -> some View {
+        if isEnabled {
+            #if os(macOS)
+            appPinnedTopBar {
+                item()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pageMargins()
+                    .padding(.bottom, 4)
+            }
+            #else
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    WithPerceptionTracking { item() }
+                }
+                .appHideSharedBackground()
+            }
+            #endif
+        } else {
+            self
+        }
+    }
+}
+
+extension View {
+    /// A soft blur from the window's top down past the page's top bars,
+    /// fading out below them, so rows that scroll under the navigation bar
+    /// and the bars pinned under it blur away. Apply it inside those bars.
+    /// Where the system's scroll edge already blurs them (an iPad's top bar
+    /// on iOS 26) and on a Mac, whose top bar has its own, it adds nothing.
+    func appTopBarsBlur() -> some View {
+        #if os(iOS)
+        modifier(TopBarsBlurModifier())
+        #else
+        self
+        #endif
     }
 }
 

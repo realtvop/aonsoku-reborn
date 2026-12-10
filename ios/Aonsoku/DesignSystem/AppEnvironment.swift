@@ -2,17 +2,6 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-extension Localizer {
-    /// `t("key")` reads like the web `t("key")`.
-    func callAsFunction(_ key: String, _ args: [String: String] = [:]) -> String {
-        t(key, args)
-    }
-
-    func callAsFunction(_ key: String, count: Int, _ args: [String: String] = [:]) -> String {
-        t(key, count: count, args)
-    }
-}
-
 extension View {
     /// Puts the app model, every store and the router in the environment.
     func appEnvironment(_ app: AppModel, router: Router) -> some View {
