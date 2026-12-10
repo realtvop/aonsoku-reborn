@@ -150,6 +150,8 @@ data class AppSettings(
     val songColorIntensity: Float = 0.65f,
     val hapticFeedback: Boolean = true,
     val replayGain: ReplayGainSettings = ReplayGainSettings(),
+    /** Playlist shuffles also leave out the songs marked "skip when shuffling". */
+    val shuffleSkipInPlaylists: Boolean = false,
     val lyrics: LyricsSettings = LyricsSettings(),
     val lrcLibEnabled: Boolean = true,
     val hideRadios: Boolean = true,

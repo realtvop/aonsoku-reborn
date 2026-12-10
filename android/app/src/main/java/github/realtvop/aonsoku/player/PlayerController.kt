@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
+import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.api.SubsonicJson
 import github.realtvop.aonsoku.data.companion.CompanionPreviewList
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
@@ -33,6 +34,7 @@ import github.realtvop.aonsoku.plugins.audio.PlaybackPersistState
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.PlaybackState
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
+import github.realtvop.aonsoku.sdk.generated.QueueShuffleSkip
 import github.realtvop.aonsoku.sdk.generated.ReplayGainMode
 import github.realtvop.aonsoku.sdk.generated.SleepTimerState as CoreSleepTimer
 import github.realtvop.aonsoku.sdk.generated.ReplayGainSettings as CoreReplayGain
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -79,6 +82,8 @@ class PlayerController(
     private val client: suspend () -> CoreRpcClient,
     /** Albums of the account whose songs keep their own covers. */
     private val trackCoverAlbumIds: StateFlow<Set<String>>,
+    /** Songs and albums of the account left out of shuffles. */
+    private val shuffleExclusions: ShuffleExclusions,
 ) {
     // What the playback service reports.
     private val _local = MutableStateFlow(PlayerState())
@@ -224,6 +229,19 @@ class PlayerController(
             launch {
                 settings.state.map { it.replayGain }.distinctUntilChanged().collect {
                     core.withClient { rpc -> rpc.playback.setReplayGainConfig(it.toConfig()) }
+                }
+            }
+            launch {
+                // The core starts every account's queue skipping nothing.
+                combine(
+                    shuffleExclusions.songIds,
+                    shuffleExclusions.albumIds,
+                    settings.state.map { it.shuffleSkipInPlaylists }.distinctUntilChanged(),
+                ) { songIds, albumIds, skipInPlaylists ->
+                    QueueShuffleSkip(albumIds.sorted(), skipInPlaylists, songIds.sorted())
+                }.distinctUntilChanged().collect { skip ->
+                    runSuspendCatching { core.withClient { rpc -> rpc.queue.setShuffleSkip(skip) } }
+                        .exceptionOrNull()?.let { Log.w(TAG, "Could not set the shuffle skip", it) }
                 }
             }
             launch {
@@ -595,7 +613,7 @@ class PlayerController(
         val queueSongs = songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }
         val start = when {
             index != null -> index
-            shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory)
+            shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory, shuffleSkip(source))
             else -> 0
         }.coerceIn(0, queueSongs.lastIndex)
 
@@ -690,8 +708,9 @@ class PlayerController(
             when {
                 !replaceQueue -> sendRemote(
                     RemoteCommand.AddToQueueNext(
-                        QueuePlanner.replacementPlayNext(request.songs, request.index, request.shuffle)
-                            .map { it.id },
+                        QueuePlanner.replacementPlayNext(
+                            request.songs, request.index, request.shuffle, shuffleSkip(request.source),
+                        ).map { it.id },
                     ),
                 )
                 request.single -> sendRemote(RemoteCommand.PlaySong(request.songs[request.index].id))
@@ -703,7 +722,9 @@ class PlayerController(
             startQueue(request)
         } else {
             enqueue(
-                QueuePlanner.replacementPlayNext(request.songs, request.index, request.shuffle),
+                QueuePlanner.replacementPlayNext(
+                    request.songs, request.index, request.shuffle, shuffleSkip(request.source),
+                ),
                 "next",
             )
         }
@@ -1049,6 +1070,12 @@ class PlayerController(
     /** Whether a song of [albumId] is queued with the album cover. */
     private fun usesAlbumCover(albumId: String?): Boolean =
         settings.current.usesAlbumCover(albumId, trackCoverAlbumIds.value)
+
+    /** The songs a shuffle of a list started from [source] leaves out. */
+    private fun shuffleSkip(source: QueueSource?): (QueueSong) -> Boolean {
+        if (!QueuePlanner.shuffleSkipApplies(source, settings.current.shuffleSkipInPlaylists)) return { false }
+        return { shuffleExclusions.isMarked(it.id, it.albumId) }
+    }
 
     /** Songs played for at least ten seconds, newest first. */
     suspend fun playHistory(): List<Song> {
