@@ -36,12 +36,16 @@ import {
   isAudioCached,
   isAvatarCached,
   isCoverCached,
+  isPlaylistCached,
   useCacheIndexStore,
 } from "@/store/cache-index.store";
 import { libraryDb } from "@/store/library-db";
 import { usePlayerStore } from "@/store/player.store";
 import { CachedItemMeta, CacheMetaSource, Priority } from "@/types/cache";
-import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
+import {
+  FAVORITES_PLAYLIST_ID,
+  PlaylistWithEntries,
+} from "@/types/responses/playlist";
 import { getSongCoverArtId } from "@/utils/coverArt";
 import { audioCacheService } from "./audio-cache-worker-adapter";
 import { resolveCachedAudioSource } from "./audio-source";
@@ -1173,6 +1177,30 @@ class CacheManager {
     if (!playlist?.entry) return;
     await this.cacheBulk(playlist.entry, onProgress);
     this.recordCollectionEntry(playlistKey(playlistId), playlistId, "playlist");
+  }
+
+  /**
+   * Songs just added to a downloaded playlist join its download. `playlist`
+   * is the playlist as read back after the change, when there is one.
+   */
+  async cachePlaylistAdditions(
+    playlistId: string,
+    songIds: string[],
+    playlist: PlaylistWithEntries | null,
+  ): Promise<void> {
+    if (!isPlaylistCached(playlistId) || songIds.length === 0) return;
+    const wanted = new Set(songIds);
+    // Each added song once, with its cover when the playlist was read back.
+    const songs = playlist?.entry
+      ? playlist.entry.filter((song) => wanted.delete(song.id))
+      : [...wanted].map((id) => ({ id }));
+    await this.cacheBulk(songs);
+  }
+
+  /** A deleted playlist's download goes the way the Downloads page removes it. */
+  async removePlaylistDownload(playlistId: string): Promise<void> {
+    if (!isPlaylistCached(playlistId)) return;
+    await this.evictItem(playlistKey(playlistId));
   }
 
   async cacheArtist(

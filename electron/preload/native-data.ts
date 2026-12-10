@@ -43,6 +43,7 @@ const bridge = {
   downloadCoverImage: (options: unknown) =>
     invoke("downloadCoverImage", options),
   downloadAvatar: (options: unknown) => invoke("downloadAvatar", options),
+  refreshPlaylists: (options?: unknown) => invoke("refreshPlaylists", options),
   addListener: async (eventName: string, listener: Listener) => {
     const eventListeners = listeners.get(eventName) ?? new Set<Listener>();
     eventListeners.add(listener);
@@ -52,4 +53,11 @@ const bridge = {
   removeAllListeners: async () => listeners.clear(),
 };
 
-export const aonsokuNativeData = bridge as unknown as AonsokuNativeDataPlugin;
+/** Desktop-only data operations, reached through `src/native/data`. */
+export interface DesktopNativeDataExtensions {
+  /** Re-reads the playlists after the renderer changed one (`id`). */
+  refreshPlaylists(options?: { id?: string }): Promise<void>;
+}
+
+export const aonsokuNativeData = bridge as unknown as AonsokuNativeDataPlugin &
+  DesktopNativeDataExtensions;

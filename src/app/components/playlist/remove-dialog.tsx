@@ -1,14 +1,15 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMatches, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import { ConfirmationDialog } from "@/app/components/ui/confirmation-dialog";
+import { showPlaylistRemoved } from "@/queries/playlists";
 import { ROUTES } from "@/routes/routesList";
+import { cacheManager } from "@/service/cache";
 import { subsonic } from "@/service/subsonic";
 import { useRemovePlaylist } from "@/store/playlists.store";
-import { queryKeys } from "@/utils/queryKeys";
 
 export function RemovePlaylistDialog() {
   const { t } = useTranslation();
@@ -25,14 +26,18 @@ export function RemovePlaylistDialog() {
     if (pageId === playlistId) navigate(ROUTES.LIBRARY.HOME);
   }
 
-  const queryClient = useQueryClient();
-
   const removeMutation = useMutation({
     mutationFn: subsonic.playlists.remove,
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.playlist.all,
-      });
+    onSuccess: (_, removedId) => {
+      showPlaylistRemoved(removedId);
+      cacheManager
+        .removePlaylistDownload(removedId)
+        .catch((err) =>
+          console.warn(
+            `[playlists] failed to remove the download of ${removedId}:`,
+            err,
+          ),
+        );
       toast.success(t("playlist.form.delete.toast.success"));
       setConfirmDialogState(false);
       navigateIfNeeded();
@@ -42,10 +47,10 @@ export function RemovePlaylistDialog() {
     },
   });
 
-  async function handleRemovePlaylist(e: MouseEvent<HTMLButtonElement>) {
+  function handleRemovePlaylist(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
 
-    await removeMutation.mutateAsync(playlistId);
+    removeMutation.mutate(playlistId);
   }
 
   return (

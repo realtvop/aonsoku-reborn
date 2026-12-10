@@ -6,6 +6,7 @@ import type { AonsokuNativeDataPlugin } from "@aonsoku/capacitor-native/data";
 import type { AonsokuNativePreferencesPlugin } from "@aonsoku/capacitor-native/preferences";
 import type { AonsokuNativeDebugApi } from "../../electron/preload/native-debug";
 import type { DesktopNativeAudioCapability } from "../../electron/preload/native-audio";
+import type { DesktopNativeDataExtensions } from "../../electron/preload/native-data";
 import { IAonsokuAPI } from "../../electron/preload/types";
 
 export {};
@@ -17,7 +18,8 @@ declare global {
     aonsokuNativeAudio?: AonsokuAudioBridge;
     aonsokuNativeAudioCapability?: DesktopNativeAudioCapability;
     aonsokuNativeBridge?: AonsokuNativeBridgePlugin;
-    aonsokuNativeData?: AonsokuNativeDataPlugin;
+    aonsokuNativeData?: AonsokuNativeDataPlugin &
+      Partial<DesktopNativeDataExtensions>;
     aonsokuNativePreferences?: AonsokuNativePreferencesPlugin;
     aonsokuNativeCoordination?: AonsokuNativeCoordinationPlugin;
     aonsokuNativeDebug?: AonsokuNativeDebugApi;

@@ -283,6 +283,7 @@ export default function MobileSongsList() {
             <MobileSongRow
               key={`${song.id}-${index}`}
               song={song}
+              index={index}
               marksFavorite={!favoritesOnly}
               onClick={() =>
                 setSongList(songlist, index, false, undefined, title)
@@ -303,10 +304,12 @@ export default function MobileSongsList() {
 
 function MobileSongRow({
   song,
+  index,
   marksFavorite,
   onClick,
 }: {
   song: ISong;
+  index: number;
   /** Favorites get a heart in the margin, unless the list is only those. */
   marksFavorite: boolean;
   onClick: () => void;
@@ -358,6 +361,7 @@ function MobileSongRow({
             <SongMenuOptions
               variant="dropdown"
               song={song}
+              index={index}
               showLikeOption={true}
             />
           </DropdownMenuContent>

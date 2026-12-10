@@ -16,7 +16,7 @@ import { ScrollArea } from "@/app/components/ui/scroll-area";
 import { offlineData, useOfflineQuery } from "@/lib/offlineQueryClient";
 import { subsonic } from "@/service/subsonic";
 import { useAppStore } from "@/store/app.store";
-import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
+import { isPlaylistEditable } from "@/utils/playlist-editable";
 import { queryKeys } from "@/utils/queryKeys";
 
 interface AddToPlaylistSubMenuProps {
@@ -89,11 +89,7 @@ export function AddToPlaylistSubMenu({
             <CommandGroup>
               {playlists &&
                 playlists
-                  .filter(
-                    (playlist) =>
-                      playlist.id !== FAVORITES_PLAYLIST_ID &&
-                      playlist.owner === username,
-                  )
+                  .filter((playlist) => isPlaylistEditable(playlist, username))
                   .map((playlist) => (
                     <CommandItem
                       key={playlist.id}

@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -26,10 +25,13 @@ import {
 import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
 import { Textarea } from "@/app/components/ui/textarea";
+import {
+  invalidatePlaylistList,
+  showPlaylistChange,
+} from "@/queries/playlists";
 import { subsonic } from "@/service/subsonic";
 import { usePlaylists } from "@/store/playlists.store";
 import { PlaylistData } from "@/types/playlistsContext";
-import { queryKeys } from "@/utils/queryKeys";
 
 const playlistSchema = z.object({
   name: z.string().min(2, { message: "playlist.form.validations.nameLength" }),
@@ -69,54 +71,53 @@ export function CreatePlaylistDialog() {
     }
   }, [data, form, isCreation]);
 
-  const queryClient = useQueryClient();
-
-  const createMutation = useMutation({
-    mutationFn: subsonic.playlists.createWithDetails,
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.playlist.all,
+  async function createPlaylist({ name, comment, isPublic }: PlaylistSchema) {
+    try {
+      const { settingsSaved } = await subsonic.playlists.createWithDetails({
+        name,
+        comment,
+        isPublic: isPublic ? "true" : "false",
       });
-      toast.success(t("playlist.form.create.toast.success"));
-    },
-    onError: () => {
+      // The playlist exists even when its settings failed: retrying would
+      // make a second one.
+      invalidatePlaylistList();
+      if (settingsSaved) {
+        toast.success(t("playlist.form.create.toast.success"));
+      } else {
+        toast.error(t("playlist.form.edit.toast.error"));
+      }
+      return true;
+    } catch (err) {
+      console.warn("[playlists] failed to create a playlist:", err);
       toast.error(t("playlist.form.create.toast.error"));
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: subsonic.playlists.update,
-    onSuccess: () => {
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.playlist.all,
-        }),
-        queryClient.invalidateQueries({
-          queryKey: [...queryKeys.playlist.single, data.id],
-        }),
-      ]);
-      toast.success(t("playlist.form.edit.toast.success"));
-    },
-    onError: () => {
-      toast.error(t("playlist.form.edit.toast.error"));
-    },
-  });
-
-  async function onSubmit({ name, comment, isPublic }: PlaylistSchema) {
-    if (isCreation) {
-      await createMutation.mutateAsync({
-        name,
-        comment,
-        isPublic: isPublic ? "true" : "false",
-      });
-    } else {
-      await updateMutation.mutateAsync({
-        playlistId: data.id,
-        name,
-        comment,
-        isPublic: isPublic ? "true" : "false",
-      });
+      return false;
     }
+  }
+
+  async function updatePlaylist({ name, comment, isPublic }: PlaylistSchema) {
+    const playlistId = data.id;
+    try {
+      const playlist = await subsonic.playlists.update({
+        playlistId,
+        name,
+        comment,
+        isPublic: isPublic ? "true" : "false",
+      });
+      showPlaylistChange(playlistId, playlist);
+      toast.success(t("playlist.form.edit.toast.success"));
+      return true;
+    } catch (err) {
+      console.warn(`[playlists] failed to update playlist ${playlistId}:`, err);
+      toast.error(t("playlist.form.edit.toast.error"));
+      return false;
+    }
+  }
+
+  async function onSubmit(values: PlaylistSchema) {
+    const done = isCreation
+      ? await createPlaylist(values)
+      : await updatePlaylist(values);
+    if (!done) return;
 
     setPlaylistDialogState(false);
     clear();

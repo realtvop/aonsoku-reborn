@@ -5,12 +5,57 @@ import type {
 import { queryClient } from "@/lib/queryClient";
 import { AonsokuNativeData } from "@/native/data/facade";
 import { coverKey } from "@/service/cache/cache-keys";
+import { playlists as playlistService } from "@/service/playlists";
 import { useCacheStore } from "@/store/cache.store";
 import {
   getCacheIndexActions,
   getCacheIndexItems,
 } from "@/store/cache-index.store";
 import type { SyncState } from "@/types/cache";
+import {
+  FAVORITES_PLAYLIST_ID,
+  type PlaylistWithEntries,
+} from "@/types/responses/playlist";
+import { queryKeys } from "@/utils/queryKeys";
+
+/**
+ * Native sync does not write the renderer's playlist copies, so a loaded
+ * playlist the native library shows as changed is read from the server
+ * again instead of from that stale copy.
+ */
+async function refreshLoadedPlaylists(): Promise<void> {
+  const queries = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: queryKeys.playlist.single });
+  if (queries.length === 0 || !useCacheStore.getState().status.isOnline) return;
+
+  const { items } = await AonsokuNativeData.getPlaylists({
+    limit: 100_000,
+    offset: 0,
+  });
+  const summaries = new Map(items.map((playlist) => [playlist.id, playlist]));
+
+  await Promise.all(
+    queries.map(async ({ queryKey, state }) => {
+      const id = queryKey[2];
+      const shown = state.data as PlaylistWithEntries | null | undefined;
+      if (typeof id !== "string" || id === FAVORITES_PLAYLIST_ID || !shown)
+        return;
+      const summary = summaries.get(id);
+      if (
+        summary &&
+        summary.changed === shown.changed &&
+        summary.songCount === shown.songCount
+      )
+        return;
+      try {
+        queryClient.setQueryData(queryKey, await playlistService.getOne(id));
+      } catch (err) {
+        console.warn(`[native-sync] failed to refresh playlist ${id}:`, err);
+      }
+    }),
+  );
+}
 
 class NativeSyncAdapter {
   private listenerHandles: Array<{ remove: () => Promise<void> }> = [];
@@ -37,7 +82,6 @@ class NativeSyncAdapter {
           artists: [["artists"]],
           albums: [["albums"]],
           songs: [["songs"], ["favorites", "count"], ["favorites", "list"]],
-          playlists: [["playlists"], ["playlists", "single"]],
           genres: [["genres"]],
           favorites: [
             ["favorites", "count"],
@@ -52,6 +96,16 @@ class NativeSyncAdapter {
               queryClient.invalidateQueries({ queryKey: key });
             }
           }
+        }
+
+        if (event.tables.includes("playlists")) {
+          queryClient.invalidateQueries({
+            queryKey: queryKeys.playlist.all,
+            exact: true,
+          });
+          refreshLoadedPlaylists().catch((err) =>
+            console.warn("[native-sync] failed to refresh playlists:", err),
+          );
         }
       },
     );

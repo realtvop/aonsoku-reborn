@@ -75,9 +75,8 @@ export function SongMenuOptions({
     addToPlaylist,
     removeSongFromPlaylist,
     openSongInfo,
-    isOnPlaylistPage,
+    canRemoveFromPlaylist,
   } = useOptions();
-  const songIndexes = [index.toString()];
   const isCached = useIsAudioCached(song.id);
   const libraryCaching = useLibraryCaching();
   const isUserQueueEmpty = usePlayerStore(
@@ -110,12 +109,12 @@ export function SongMenuOptions({
           addToPlaylistFn={(id) => addToPlaylist(id, song.id)}
         />
       </OptionsButtons.AddToPlaylistOption>
-      {isOnPlaylistPage && (
+      {canRemoveFromPlaylist && (
         <OptionsButtons.RemoveFromPlaylist
           variant={variant}
           onClick={(e) => {
             e.stopPropagation();
-            removeSongFromPlaylist(songIndexes);
+            removeSongFromPlaylist([{ index, songId: song.id }]);
           }}
         />
       )}
