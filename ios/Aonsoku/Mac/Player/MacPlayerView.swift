@@ -231,7 +231,10 @@ final class MacPlayerView: NSView {
             }
         } else {
             guard let dock else { return nil }
-            rect = PlayerBarLayout.artworkFrame(in: dock.frame)
+            // On whole pixels: the bar's 0.85 scale leaves its slot between
+            // them, and the cover then moved by part of a pixel whenever the
+            // scrubber's dim or blur had it drawn offscreen, on the pixel grid.
+            rect = backingAlignedRect(PlayerBarLayout.artworkFrame(in: dock.frame), options: .alignAllEdgesNearest)
         }
         return [
             rect.minX, rect.minY, rect.width, rect.height,
@@ -415,6 +418,12 @@ final class MacPlayerView: NSView {
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
         if newWindow !== window { window?.toastBase = nil }
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        // Another display's pixel grid: the bar's cover lines up with it again.
+        moveCover(.layout)
     }
 
     override func viewDidMoveToWindow() {
