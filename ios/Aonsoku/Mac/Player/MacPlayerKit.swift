@@ -544,6 +544,15 @@ class MacFillView: NSView {
     override func updateLayer() {
         layer?.backgroundColor = fill.map(resolved)
     }
+
+    /// Changes the fill over `timing`, from the color that shows now.
+    func setFill(_ color: NSColor?, _ timing: MacAnimation) {
+        fill = color
+        guard case .none = timing else {
+            layer?.animate("backgroundColor", to: color.map(resolved), timing)
+            return
+        }
+    }
 }
 
 /// A flipped container that passes the mouse through where it has no

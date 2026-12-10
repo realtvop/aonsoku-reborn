@@ -700,33 +700,51 @@ final class MacMiniProgressView: NSView {
         return CGRect(x: 0, y: bounds.height - room + (room - thickness) / 2, width: bounds.width, height: thickness)
     }
 
+    /// Expanding or collapsing moves everything together, as the SwiftUI
+    /// bar's implicit animation did: the track's place, thickness and corner,
+    /// the played part's thickness, and both colors.
     private func layoutTrack(timing: MacAnimation) {
         guard let layer = track.layer else { return }
         let frame = trackFrame(expanded: isExpanded)
+        move(track, to: frame, timing)
         if case .none = timing {
-            track.frame = frame
-            layer.cornerRadius = frame.height / 2
+            // A layout pass leaves a running change to finish.
+            CALayer.performWithoutAnimation { layer.cornerRadius = frame.height / 2 }
         } else {
-            let old = track.frame
-            track.frame = frame
-            let from = layer.presentation()?.bounds ?? CGRect(origin: .zero, size: old.size)
             layer.animate("cornerRadius", to: frame.height / 2, timing)
-            let bounds = CGRect(origin: .zero, size: frame.size)
-            CALayer.performWithoutAnimation { layer.bounds = from }
-            layer.animate("bounds", to: NSValue(rect: bounds), timing)
         }
-        applyColors()
+        applyColors(timing)
         layoutFill(timing: timing)
     }
 
     private func layoutFill(timing: MacAnimation) {
         let size = trackFrame(expanded: isExpanded).size
-        fill.frame = CGRect(x: 0, y: 0, width: size.width * CGFloat(progress), height: size.height)
+        move(fill, to: CGRect(x: 0, y: 0, width: size.width * CGFloat(progress), height: size.height), timing)
     }
 
-    private func applyColors() {
-        track.fill = .labelColor.withAlphaComponent(isExpanded ? 0.22 : 0.16)
-        fill.fill = .labelColor.withAlphaComponent(isExpanded ? 0.9 : 0.65)
+    /// Puts `view` at `frame`, moving its layer there over `timing` from
+    /// where it shows now. Without a timing it only sets the frame, which
+    /// leaves a running move to finish.
+    private func move(_ view: NSView, to frame: CGRect, _ timing: MacAnimation) {
+        guard case .none = timing else {
+            guard let layer = view.layer else {
+                view.frame = frame
+                return
+            }
+            let shown = layer.presentation() ?? layer
+            let position = shown.position
+            let bounds = shown.bounds
+            view.frame = frame
+            layer.animate("position", to: NSValue(point: layer.position), timing, from: NSValue(point: position))
+            layer.animate("bounds", to: NSValue(rect: layer.bounds), timing, from: NSValue(rect: bounds))
+            return
+        }
+        view.frame = frame
+    }
+
+    private func applyColors(_ timing: MacAnimation = .none) {
+        track.setFill(.labelColor.withAlphaComponent(isExpanded ? 0.22 : 0.16), timing)
+        fill.setFill(.labelColor.withAlphaComponent(isExpanded ? 0.9 : 0.65), timing)
         elapsed.textColor = .labelColor
         remaining.textColor = .labelColor
     }
