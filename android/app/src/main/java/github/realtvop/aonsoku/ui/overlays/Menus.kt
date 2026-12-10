@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.PlaylistEntry
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
@@ -144,7 +145,7 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
                     controller.show(
                         Overlay.RemoveFromPlaylist(
                             overlay.playlistId,
-                            listOf(overlay.playlistIndex),
+                            listOf(PlaylistEntry(overlay.playlistIndex, song.id)),
                         ),
                     )
                 },
@@ -452,7 +453,7 @@ fun PlaylistMenuSheet(overlay: Overlay.PlaylistMenu, controller: OverlayControll
             label = t(if (pinned) "options.unpin" else "options.pin"),
             onClick = { graph.actions.togglePin(pin) },
         )
-        if (!playlist.isFavorites) {
+        if (playlist.isEditableBy(graph.session.credentials?.username)) {
             ActionDivider()
             ActionItem(
                 icon = Icons.Rounded.Edit,

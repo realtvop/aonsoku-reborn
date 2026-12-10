@@ -146,6 +146,10 @@ data class Playlist(
 ) {
     val isFavorites: Boolean get() = id == FAVORITES_PLAYLIST_ID
 
+    /** [username] may change it: not Favorite Songs, and theirs or without an owner. */
+    fun isEditableBy(username: String?): Boolean =
+        !isFavorites && (owner.isNullOrEmpty() || owner == username)
+
     companion object {
         fun favorites(name: String, songs: List<Song> = emptyList()) = Playlist(
             id = FAVORITES_PLAYLIST_ID,

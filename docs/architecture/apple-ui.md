@@ -285,11 +285,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `PlaylistOrderEditorView`, a resizable `AppEditorStack` over a `ThemedList`
   whose `onMove` rows (handles on iOS through `appAlwaysEditing`) are keyed by
   position and song ID, so repeated songs move on their own. It loads with
-  `LibraryRepository.serverPlaylist` (`Library.refreshPlaylist`), enables Save
+  `LibraryRepository.refreshedPlaylist` (`Library.refreshPlaylist`), enables Save
   only once the order differs, and saves with `PlaylistsStore.reorder`
   (`Library.reorderPlaylist`, one `createPlaylist?playlistId=` request). The
   core writes nothing unless the songs are a permutation of the server's; the
-  repository maps its `playlistChanged` to `PlaylistOrderChangedError`, the
+  repository maps its `playlistChanged` to `PlaylistChangedError`, the
   store reloads and bumps `revision` either way, and the sheet shows
   `playlist.form.changed` and reloads.
   At regular iPad width, Search shows a full-width search field with no page

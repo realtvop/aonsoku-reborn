@@ -246,8 +246,16 @@ enum SettingsPage: Hashable {
 /// Playlist entries waiting for the user to confirm removing them.
 struct PlaylistSongRemoval: Equatable {
     let playlistId: String
-    /// Positions in the playlist, which may hold a song more than once.
-    let indexes: [Int]
+    /// Positions in the playlist, which may hold a song more than once,
+    /// with the song seen at each, so a playlist changed meanwhile is left
+    /// alone.
+    let entries: [PlaylistEntry]
+}
+
+extension PlaylistSongRemoval {
+    init(playlistId: String, index: Int, songId: String) {
+        self.init(playlistId: playlistId, entries: [PlaylistEntry(index: index, songId: songId)])
+    }
 }
 
 /// Navigation and presentation state for the signed-in interface. It knows

@@ -1,11 +1,13 @@
 package github.realtvop.aonsoku.actions
 
 import github.realtvop.aonsoku.data.LibraryRepository
+import github.realtvop.aonsoku.data.PlaylistEntry
 import github.realtvop.aonsoku.data.model.Album
 import github.realtvop.aonsoku.data.model.Artist
 import github.realtvop.aonsoku.data.model.Playlist
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.data.model.Song
+import github.realtvop.aonsoku.data.offline.OfflineManager
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
@@ -20,12 +22,14 @@ import kotlinx.coroutines.launch
 /**
  * Library operations shared by menus, cards, and pages: resolving the songs
  * of an album, artist, or playlist and handing them to the player, playlist
- * and radio edits with their toasts, and pinning to the home page.
+ * and radio edits with their toasts (a downloaded playlist follows its
+ * edits), and pinning to the home page.
  */
 class LibraryActions(
     private val scope: CoroutineScope,
     private val library: LibraryRepository,
     private val player: PlayerController,
+    private val offline: OfflineManager,
     private val settings: SettingsRepository,
     private val toaster: Toaster,
     private val strings: () -> Translations,
@@ -116,24 +120,28 @@ class LibraryActions(
 
     // region Playlists
 
-    fun addToPlaylist(playlistId: String, songIds: List<String>) = mutate(
-        failure = { strings().t("toast.server.error") },
-    ) { library.addToPlaylist(playlistId, songIds) }
+    fun addToPlaylist(playlist: Playlist, songIds: List<String>) = mutate(
+        success = { strings().t("playlist.form.addSong.toast.success", "name" to playlist.name) },
+        failure = { strings().t("playlist.form.addSong.toast.error") },
+    ) {
+        library.addToPlaylist(playlist.id, songIds)
+        offline.followPlaylistAdditions(playlist.id, songIds)
+    }
 
-    /** Creates a playlist named [name] that already contains [songIds]. */
-    fun createPlaylistWith(name: String, songIds: List<String>) = mutate(
-        failure = { strings().t("playlist.form.create.toast.error") },
-    ) { library.createPlaylist(name = name, songIds = songIds) }
+    /** Creates a private playlist named [name] that already contains [songIds]. */
+    fun createPlaylistWith(name: String, songIds: List<String>) =
+        create(name = name, comment = "", isPublic = false, songIds = songIds)
 
-    fun addAlbumToPlaylist(album: Album, playlistId: String?) {
+    /** Adds the songs of [album] to [playlist], or to a new playlist when it is null. */
+    fun addAlbumToPlaylist(album: Album, playlist: Playlist?) {
         scope.launch {
             val ids = runSuspendCatching { albumSongs(album) }.getOrDefault(emptyList()).map { it.id }
             if (ids.isEmpty()) {
                 toaster.error(strings().t("toast.server.error"))
-            } else if (playlistId == null) {
+            } else if (playlist == null) {
                 createPlaylistWith(album.name, ids)
             } else {
-                addToPlaylist(playlistId, ids)
+                addToPlaylist(playlist, ids)
             }
         }
     }
@@ -144,12 +152,32 @@ class LibraryActions(
         isPublic: Boolean,
         onDone: () -> Unit = {},
         onFailed: () -> Unit = {},
-    ) = mutate(
-        success = { strings().t("playlist.form.create.toast.success") },
+    ) = create(name, comment, isPublic, emptyList(), onDone, onFailed)
+
+    /**
+     * A playlist the server created exists even when its comment and
+     * visibility could not be saved afterwards: that is reported, and the
+     * form closes all the same, so a retry cannot make a second one.
+     */
+    private fun create(
+        name: String,
+        comment: String,
+        isPublic: Boolean,
+        songIds: List<String>,
+        onDone: () -> Unit = {},
+        onFailed: () -> Unit = {},
+    ) = attempt(
         failure = { strings().t("playlist.form.create.toast.error") },
-        onDone = onDone,
         onFailed = onFailed,
-    ) { library.createPlaylist(name, comment, isPublic) }
+        block = { library.createPlaylist(name, comment, isPublic, songIds) },
+    ) { settingsSaved ->
+        if (settingsSaved) {
+            toaster.success(strings().t("playlist.form.create.toast.success"))
+        } else {
+            toaster.error(strings().t("playlist.form.edit.toast.error"))
+        }
+        onDone()
+    }
 
     fun updatePlaylist(
         id: String,
@@ -199,12 +227,20 @@ class LibraryActions(
     ) {
         library.deletePlaylist(id)
         unpin(PinnedHomeItem(id, "playlist"))
+        offline.forgetPlaylistDownload(id)
     }
 
-    fun removeFromPlaylist(id: String, indexes: List<Int>) = mutate(
-        success = { strings().plural("playlist.form.removeSong.toast.success", indexes.size) },
-        failure = { strings().plural("playlist.form.removeSong.toast.error", indexes.size) },
-    ) { library.removeFromPlaylist(id, indexes) }
+    /** Removes [entries] unless the playlist changed elsewhere since the page loaded it. */
+    fun removeFromPlaylist(id: String, entries: List<PlaylistEntry>) = attempt(
+        failure = { strings().plural("playlist.form.removeSong.toast.error", entries.size) },
+        block = { library.removeFromPlaylist(id, entries) },
+    ) { removed ->
+        if (removed) {
+            toaster.success(strings().plural("playlist.form.removeSong.toast.success", entries.size))
+        } else {
+            toaster.error(strings().t("playlist.form.changed"))
+        }
+    }
 
     // endregion
 
@@ -276,6 +312,23 @@ class LibraryActions(
             }
             success?.let { toaster.success(it()) }
             onDone()
+        }
+    }
+
+    /** Runs [block]; a failure shows [failure] and calls [onFailed], a result goes to [then]. */
+    private fun <T> attempt(
+        failure: () -> String,
+        onFailed: () -> Unit = {},
+        block: suspend () -> T,
+        then: (T) -> Unit,
+    ) {
+        scope.launch {
+            val result = runSuspendCatching { block() }.getOrElse {
+                toaster.error(failure())
+                onFailed()
+                return@launch
+            }
+            then(result)
         }
     }
 }

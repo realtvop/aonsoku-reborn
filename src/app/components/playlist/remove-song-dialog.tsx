@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { toast } from "react-toastify";
@@ -12,9 +11,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
+import { showPlaylistChange } from "@/queries/playlists";
 import { subsonic } from "@/service/subsonic";
 import { usePlaylistRemoveSong } from "@/store/playlists.store";
-import { queryKeys } from "@/utils/queryKeys";
 
 export function RemoveSongFromPlaylistDialog() {
   const { t } = useTranslation();
@@ -23,26 +22,37 @@ export function RemoveSongFromPlaylistDialog() {
 
   const count = actionData.songIndexes.length;
 
-  const queryClient = useQueryClient();
-
-  const updateMutation = useMutation({
-    mutationFn: subsonic.playlists.update,
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [...queryKeys.playlist.single, actionData.playlistId],
-      });
-      toast.success(t("playlist.form.removeSong.toast.success", { count }));
-    },
-    onError: () => {
-      toast.error(t("playlist.form.removeSong.toast.error", { count }));
-    },
-  });
-
   async function handleRemoveFromPlaylist() {
-    await updateMutation.mutateAsync({
-      playlistId: actionData.playlistId,
-      songIndexToRemove: actionData.songIndexes,
-    });
+    const { playlistId, songIndexes, songIds } = actionData;
+
+    try {
+      // Indexes come from the copy the page shows; send them only while
+      // the server still has the same song at each one.
+      const current = await subsonic.playlists.getOne(playlistId);
+      const entries = current?.entry ?? [];
+      const unchanged =
+        current !== null &&
+        songIds.length === songIndexes.length &&
+        songIndexes.every(
+          (index, i) => entries[Number(index)]?.id === songIds[i],
+        );
+
+      if (!unchanged) {
+        showPlaylistChange(playlistId, current);
+        toast.error(t("playlist.form.changed"));
+        return;
+      }
+
+      const playlist = await subsonic.playlists.update({
+        playlistId,
+        songIndexToRemove: songIndexes,
+      });
+      showPlaylistChange(playlistId, playlist);
+      toast.success(t("playlist.form.removeSong.toast.success", { count }));
+    } catch (err) {
+      console.warn(`[playlists] failed to remove songs of ${playlistId}:`, err);
+      toast.error(t("playlist.form.removeSong.toast.error", { count }));
+    }
   }
 
   return (

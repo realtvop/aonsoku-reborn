@@ -90,6 +90,28 @@ export function getSourceQueueIndex<Song extends RendererQueueSong, Radio>(
   return index >= 0 ? index : 0;
 }
 
+/**
+ * Drops a song removed from the context queue from the selection once no
+ * queued copy of it remains, as the core's original order does, so shuffle
+ * and repeat rebuilds do not bring it back. Call it after the removal.
+ */
+export function dropRemovedSourceSong<Song extends RendererQueueSong, Radio>(
+  songlist: RendererSongList<Song, Radio>,
+  id: string,
+): void {
+  const { sourceQueue, contextQueue } = songlist;
+  if (contextQueue.songs.some((song) => song.id === id)) return;
+  const songs = sourceQueue.songs.filter((song) => song.id !== id);
+  if (songs.length === sourceQueue.songs.length) return;
+  const current = sourceQueue.songs[sourceQueue.currentIndex];
+  const index = current ? songs.indexOf(current) : -1;
+  sourceQueue.songs = songs;
+  sourceQueue.currentIndex =
+    index >= 0
+      ? index
+      : Math.max(0, Math.min(sourceQueue.currentIndex, songs.length - 1));
+}
+
 function buildLinearQueue<Song>(songs: Song[], index: number): Song[] {
   if (songs.length === 0) return [];
   index = clampQueueIndex(index, songs.length);

@@ -3,6 +3,7 @@ import { DropdownMenuSeparator } from "@/app/components/ui/dropdown-menu";
 import { useOptions } from "@/app/hooks/use-options";
 import { cacheManager } from "@/service/cache";
 import { subsonic } from "@/service/subsonic";
+import { useAppStore } from "@/store/app.store";
 import {
   useIsPinnedHomeItem,
   usePinnedHomeActions,
@@ -15,6 +16,7 @@ import {
   PlaylistWithEntries,
 } from "@/types/responses/playlist";
 import { ISong } from "@/types/responses/song";
+import { isPlaylistEditable } from "@/utils/playlist-editable";
 import { ReorderPlaylistOption } from "./reorder-option";
 
 interface PlaylistOptionsProps {
@@ -44,7 +46,9 @@ export function PlaylistOptions({
     (state) => state.songlist.userQueue.songs.length === 0,
   );
   const isPinned = useIsPinnedHomeItem({ id: playlist.id, type: "playlist" });
+  const username = useAppStore((state) => state.data.username);
   const isFavorites = playlist.id === FAVORITES_PLAYLIST_ID;
+  const isEditable = isPlaylistEditable(playlist, username);
   const sourceId = isFavorites ? undefined : { playlistId: playlist.id };
   const isAddLastDisabled =
     disableAddLast ||
@@ -152,7 +156,7 @@ export function PlaylistOptions({
           }}
         />
       )}
-      {!isFavorites && (
+      {isEditable && (
         <>
           <DropdownMenuSeparator />
           <OptionsButtons.EditPlaylist

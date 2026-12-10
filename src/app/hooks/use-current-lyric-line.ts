@@ -5,6 +5,7 @@ import {
   useSmoothRemoteProgress,
 } from "@/app/components/remote-control/use-remote-playback-projection";
 import { isCompanionPreviewId } from "@/companion/preview-song";
+import { shouldUseNativePlaybackBackend } from "@/player/playback";
 import {
   getCustomLyricsSongKey,
   getSelectedCustomLyrics,
@@ -195,6 +196,14 @@ export function useCurrentLyricLine() {
 
   const lastProgressRef = useRef(0);
   const lastProgressTimeRef = useRef(0);
+  // A native backend leaves the audio element idle: follow the store's clock.
+  const useNativeTime = shouldUseNativePlaybackBackend();
+  const useStoreTime = useNativeTime || isRemoteControlActive;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: interpolate from resume, not from the pause
+  useEffect(() => {
+    lastProgressTimeRef.current = performance.now();
+  }, [isPlaying]);
 
   useEffect(() => {
     const currentProgress = usePlayerStore.getState().playerProgress.progress;
@@ -217,7 +226,7 @@ export function useCurrentLyricLine() {
   }, [remoteProjection.active, smoothRemoteProgress]);
 
   const tick = useCallback(() => {
-    if (!playerRef && !isRemoteControlActive) return;
+    if (!playerRef && !useStoreTime) return;
 
     const lines = syncedLinesRef.current;
     if (lines.length === 0) {
@@ -230,11 +239,15 @@ export function useCurrentLyricLine() {
 
     let timeMs = 0;
     if (isRemoteControlActive) {
-      if (isPlaying) {
-        timeMs = Math.floor(lastProgressRef.current);
-      } else {
-        timeMs = Math.floor(lastProgressRef.current);
-      }
+      timeMs = Math.floor(lastProgressRef.current);
+    } else if (useNativeTime) {
+      // Advance between the backend's progress reports, not past a stall.
+      timeMs = Math.floor(
+        isPlaying
+          ? lastProgressRef.current +
+              Math.min(performance.now() - lastProgressTimeRef.current, 1000)
+          : lastProgressRef.current,
+      );
     } else {
       timeMs = Math.floor((playerRef?.currentTime || 0) * 1000);
     }
@@ -246,7 +259,13 @@ export function useCurrentLyricLine() {
     }
 
     animationFrameRef.current = requestAnimationFrame(tick);
-  }, [playerRef, isPlaying, isRemoteControlActive]);
+  }, [
+    playerRef,
+    isPlaying,
+    isRemoteControlActive,
+    useNativeTime,
+    useStoreTime,
+  ]);
 
   useEffect(() => {
     if (!isPlaying || syncedLines.length === 0) {
@@ -267,22 +286,13 @@ export function useCurrentLyricLine() {
 
   // Set initial line position when paused with synced lyrics available
   useEffect(() => {
-    if (
-      isPlaying ||
-      (!playerRef && !isRemoteControlActive) ||
-      syncedLines.length === 0
-    )
+    if (isPlaying || (!playerRef && !useStoreTime) || syncedLines.length === 0)
       return;
 
     const updatePausedLine = () => {
-      let timeMs = 0;
-      if (isRemoteControlActive) {
-        timeMs = Math.floor(
-          usePlayerStore.getState().playerProgress.progress * 1000,
-        );
-      } else {
-        timeMs = Math.floor((playerRef?.currentTime || 0) * 1000);
-      }
+      const timeMs = useStoreTime
+        ? Math.floor(usePlayerStore.getState().playerProgress.progress * 1000)
+        : Math.floor((playerRef?.currentTime || 0) * 1000);
       const line = findCurrentLine(syncedLines, timeMs - offsetMsRef.current);
       if (line !== lastLineRef.current) {
         lastLineRef.current = line;
@@ -292,7 +302,7 @@ export function useCurrentLyricLine() {
 
     updatePausedLine();
 
-    if (isRemoteControlActive) {
+    if (useStoreTime) {
       return usePlayerStore.subscribe(
         (state) => state.playerProgress.progress,
         () => {
@@ -302,7 +312,7 @@ export function useCurrentLyricLine() {
         },
       );
     }
-  }, [isPlaying, playerRef, syncedLines, isRemoteControlActive]);
+  }, [isPlaying, playerRef, syncedLines, useStoreTime]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on song change
   useEffect(() => {

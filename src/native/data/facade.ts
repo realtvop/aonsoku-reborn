@@ -54,3 +54,15 @@ export const AonsokuNativeData = new Proxy({} as AonsokuNativeDataPlugin, {
   },
 });
 export type { AonsokuNativeDataPlugin } from "@aonsoku/capacitor-native/data";
+
+/**
+ * After the renderer changed a playlist (`id`), has the Electron main process
+ * re-read the playlists it serves; it then emits `dataChanged`. Other runtimes
+ * have no main-process library to refresh.
+ */
+export async function refreshNativePlaylists(id?: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  await window.aonsokuNativeData?.refreshPlaylists?.(
+    id === undefined ? undefined : { id },
+  );
+}

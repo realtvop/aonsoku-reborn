@@ -243,6 +243,12 @@ class AudioCacheService internal constructor(
         index.delete("$type:$id")
     }
 
+    /** Whether the album or playlist [id] was downloaded as a whole. */
+    suspend fun hasCollection(type: String, id: String): Boolean = locked {
+        require(type in COLLECTION_TYPES) { "Unknown collection type $type" }
+        index.getByKey("$type:$id") != null
+    }
+
     /** The cached file of [songId], if there is one. */
     fun file(songId: String): File? =
         if (ownership == null || admittedOwner != null) AudioCacheUtils.findFile(directories(), songId) else null

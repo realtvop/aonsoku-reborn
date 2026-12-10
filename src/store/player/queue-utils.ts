@@ -1,6 +1,6 @@
 import {
-  emptyContextQueue as emptyQueue,
   getCurrentSong as currentSong,
+  emptyContextQueue as emptyQueue,
   initSonglistState as initState,
 } from "@aonsoku/core/queue";
 import type { Draft } from "immer";
@@ -16,7 +16,6 @@ import type { Radio } from "@/types/responses/radios";
 import type { ISong } from "@/types/responses/song";
 
 export {
-  MAX_QUEUE_SIZE,
   advancePlaybackQueue,
   appendPlaybackQueueCycle,
   applyShuffleOff,
@@ -25,6 +24,7 @@ export {
   buildContextQueueSongs,
   clearSonglistState,
   dedupAgainstExisting,
+  dropRemovedSourceSong,
   findSongTier,
   getEffectiveIndex,
   getEffectiveQueue,
@@ -34,6 +34,7 @@ export {
   hasNextEffectiveSong,
   hasPrevEffectiveSong,
   isPlayingOneSong,
+  MAX_QUEUE_SIZE,
   rebuildContextQueueForLoopState,
   reshuffleContextForWrap,
   rotateContextQueueToNext,

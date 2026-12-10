@@ -23,11 +23,6 @@ internal fun PlaylistOrderAction(playlist: Playlist) {
     )
 }
 
-/**
- * Not Favorite Songs, the user's own or without an owner (Apple's
- * `Playlist.isEditable`), and at least two songs.
- */
+/** An editable playlist ([Playlist.isEditableBy]) with at least two songs. */
 internal fun Playlist.canEditOrder(username: String?): Boolean =
-    !isFavorites &&
-        (owner.isNullOrEmpty() || owner == username) &&
-        maxOf(songCount, entry?.size ?: 0) >= 2
+    isEditableBy(username) && maxOf(songCount, entry?.size ?: 0) >= 2

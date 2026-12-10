@@ -1,4 +1,3 @@
-import { libraryAccountKey } from "../../../../src/lib/library-owner";
 import { randomUUID } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import {
@@ -28,6 +27,7 @@ import type {
   SongFilter,
 } from "@aonsoku/capacitor-native/data";
 import { app } from "electron";
+import { libraryAccountKey } from "../../../../src/lib/library-owner";
 import { AonsokuStore } from "../../core/store";
 import type { DesktopNativeBridgeService } from "../bridge/service";
 
@@ -658,6 +658,40 @@ export class DesktopNativeDataService {
     if (!playlist || generation !== this.accountGeneration) return null;
     this.store.set(`playlistDetails.${id}`, playlist);
     return playlist;
+  }
+
+  /**
+   * Re-reads the playlists after the renderer changed one (`id`), so what it
+   * reads from this store shows the change before the next sync. A store
+   * holding no library is left alone: the renderer then reads the server.
+   */
+  async refreshPlaylists(options?: { id?: string }): Promise<void> {
+    if (
+      this.store.get("lastSyncedAt") === undefined &&
+      this.store.get("playlists").length === 0
+    )
+      return;
+    const generation = this.accountGeneration;
+    const owner = this.currentAlbumOwner();
+    const response = await this.bridge.request({
+      path: "/getPlaylists.view",
+    });
+    if (
+      generation !== this.accountGeneration ||
+      owner !== this.currentAlbumOwner()
+    )
+      return;
+    const playlists = ((
+      response.data.playlists as { playlist?: NativePlaylist[] }
+    )?.playlist ?? []) as NativePlaylist[];
+    const ids = new Set(playlists.map((playlist) => playlist.id));
+    const playlistDetails = Object.fromEntries(
+      Object.entries(this.store.get("playlistDetails")).filter(
+        ([id]) => id !== options?.id && ids.has(id),
+      ),
+    );
+    this.store.set({ playlists, playlistDetails });
+    this.emit("dataChanged", { tables: ["playlists"] });
   }
 
   getGenres() {

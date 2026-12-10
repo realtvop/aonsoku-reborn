@@ -197,6 +197,7 @@ struct PlaylistDetailView: View {
     private var deleteSelectionAction: (() -> Void)? {
         guard !selection.isEmpty else { return nil }
         if isEditable {
+            guard removal(selection) != nil else { return nil }
             return { router.playlistSongRemoval = removal(selection) }
         }
         // Asks first, as removing songs from a playlist does.
@@ -298,14 +299,21 @@ struct PlaylistDetailView: View {
         return .playlist(id: playlistId, index: index)
     }
 
-    /// The selected positions to remove, in the user's own playlist.
+    /// The selected positions to remove, in the user's own playlist, with
+    /// the song shown at each. Positions past the list are left out.
     private func removal(_ tags: Set<SongRowTag>) -> PlaylistSongRemoval? {
-        guard isEditable, !tags.isEmpty else { return nil }
-        return PlaylistSongRemoval(playlistId: playlistId, indexes: tags.map(\.position).sorted())
+        guard isEditable else { return nil }
+        let entries = tags.map(\.position).sorted()
+            .filter { songs.indices.contains($0) }
+            .map { PlaylistEntry(index: $0, songId: songs[$0].id) }
+        guard !entries.isEmpty else { return nil }
+        return PlaylistSongRemoval(playlistId: playlistId, entries: entries)
     }
 
     private func playFirst(of tags: Set<SongRowTag>) {
-        guard let playlist, let first = tags.map(\.position).min() else { return }
+        guard let playlist,
+              let first = tags.map(\.position).filter({ songs.indices.contains($0) }).min()
+        else { return }
         play(playlist, startingAt: first, shuffle: false)
     }
 
@@ -532,6 +540,11 @@ struct PlaylistDetailView: View {
         do {
             let loaded = try await repository.playlist(id: playlistId)
             guard !Task.isCancelled else { return false }
+            // Positions select songs; once the songs move, they would
+            // select others, which Delete would then remove.
+            if detail?.songs.map(\.id) != loaded.songs.map(\.id) {
+                selection.removeAll()
+            }
             detail = loaded
             phase = .loaded
             return true

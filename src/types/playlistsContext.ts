@@ -8,6 +8,8 @@ export interface PlaylistData {
 interface RemoveSongFromPlaylistData {
   playlistId: string;
   songIndexes: string[];
+  /** The song the user saw at each index, to catch a changed playlist. */
+  songIds: string[];
 }
 
 interface RemoveSong {

@@ -93,9 +93,12 @@ export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
   }
 
   function handleRemoveSongsFromPlaylist() {
-    const songIndexes = rows.map((row) => row.index.toString());
+    const entries = rows.map((row) => ({
+      index: row.index,
+      songId: row.original.id,
+    }));
 
-    reset(() => songOptions.removeSongFromPlaylist(songIndexes));
+    reset(() => songOptions.removeSongFromPlaylist(entries));
   }
 
   function handleSongInfoOption() {
@@ -129,7 +132,7 @@ export function SelectedSongsMenuOptions({ table }: SelectedSongsProps) {
           addToPlaylistFn={handleAddToPlaylist}
         />
       </OptionsButtons.AddToPlaylistOption>
-      {songOptions.isOnPlaylistPage && (
+      {songOptions.canRemoveFromPlaylist && (
         <OptionsButtons.RemoveFromPlaylist
           variant="context"
           onClick={(e) => {

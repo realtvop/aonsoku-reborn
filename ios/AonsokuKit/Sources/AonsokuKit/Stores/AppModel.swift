@@ -196,6 +196,7 @@ public final class AppModel {
         favorites.toasts = toasts
         downloads.favorites = favorites
         downloads.toasts = toasts
+        playlists.downloads = downloads
         let desktopLocation = desktopApp?.location
         downloads.desktopLocator = { desktopLocation }
         downloads.onAssetsCleared = { [weak artwork] in
@@ -811,6 +812,10 @@ public final class AppModel {
 
     private func librarySyncCompleted() {
         downloads.reloadAfterLibrarySync()
+        // Playlists edited elsewhere; the Mac has no pull to refresh.
+        if isActive {
+            Task { [weak self] in await self?.playlists.reload() }
+        }
         scheduleSmartDownloads(refreshFavorites: true)
         NotificationCenter.default.post(name: .aonsokuNativeLibraryChanged, object: nil)
     }

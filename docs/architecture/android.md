@@ -180,7 +180,14 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   core session for playback, downloads and coordination. The session watcher
   propagates route promotion without replacing the account scope.
 - `data/`: `LibraryRepository` uses Library RPCs for local queries, Home,
-  favorites and playlist writes. Signed Subsonic RPCs handle server browsing,
+  favorites and playlist writes. Creating a playlist always sends its comment
+  and visibility (quick-create: private) in a follow-up update; once the server
+  created it, the playlist counts as created even if that update fails, and a
+  server that answers without the playlist has it looked up by name after a
+  refresh. Removing songs carries the song ID seen at each index; the
+  repository refreshes the playlist first and removes nothing when an index
+  no longer holds that song (the page reloads the fresh copy and says
+  `playlist.form.changed`). Signed Subsonic RPCs handle server browsing,
   search, ratings and radio. Details show a local copy first where available,
   then refresh online. Server-ordered album lists prefer the server online.
   Search uses the server until the first sync completes or when local search
@@ -319,8 +326,11 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
     `ui/detail` (album, artist, playlist). Favorite Songs is the first playlist
     in Library and Playlists. It uses the shared Playlist detail with fixed
     heart artwork, the rose header tint, and the title from Web's
-    `favorites.playlistTitle`. The add-to-playlist sheet shows the user's real
-    playlists. `FavoritesRoute` redirects restored navigation stacks to the
+    `favorites.playlistTitle`. A playlist is editable when it is not Favorite
+    Songs and the user owns it or it has no owner (`Playlist.isEditableBy`,
+    the same rule as Apple): only those get Edit, Delete and "remove from
+    playlist", and only those are listed by the add-to-playlist sheet.
+    `FavoritesRoute` redirects restored navigation stacks to the
     virtual playlist. Albums, Artists and Songs expose independent Favorites
     switches that work with their ordering and search. The saved `starred`
     album order migrates to Recently Added with Favorites enabled.
@@ -367,8 +377,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   the device and is the app's only caller of `AudioCacheService`: the user's
   downloads of songs, albums, playlists, and artists (the songs are written to
   the unified library first so they can be listed offline, and a downloaded song brings its
-  lyrics and cover along); smart downloads for favorite songs, playlists,
-  albums, and artists. The rules run when settings, favorites, the library,
+  lyrics and cover along). A downloaded playlist downloads the songs added to
+  it later (`followPlaylistAdditions`); deleting it drops its download note
+  (`forgetPlaylistDownload`). Downloads do not record which collection asked
+  for them, so songs removed from a downloaded playlist, or left by a deleted
+  one, stay as the user's downloads. Smart downloads cover favorite songs,
+  playlists, albums, and artists. The rules run when settings, favorites, the library,
   or connectivity changes. Enabled rules defer downloads on metered
   connections. The manager also applies the playback-cache
   and image quotas of `AppSettings.cache`; marking cached songs the synced
@@ -394,7 +408,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 - `actions/LibraryActions` (`AppGraph.actions`) holds the library operations
   shared by menus, cards, and pages: resolving the songs of an
   album/artist/playlist for play / play next / add to queue, starring,
-  playlist and radio edits with their toasts, and pinning to the home page.
+  playlist and radio edits with their toasts (a downloaded playlist follows
+  its edits through `OfflineManager`), and pinning to the home page.
   Starring is optimistic (`LibraryRepository.setStarred` keeps an override
   until the server answers).
 - `ui/overlays/`: context menus, forms, and confirmations are not owned by

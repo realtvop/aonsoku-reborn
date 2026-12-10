@@ -307,11 +307,38 @@ switch enabled. Favorite Songs has a localized queue source name and a null
 source ID. Remote playback sends `play_at_index` with track IDs, and Handoff
 includes the actual context queue.
 
+## Playlist editing
+
+Edit, Delete and Remove from playlist show only on editable playlists
+(`isPlaylistEditable` in `src/utils/playlist-editable.ts`: not Favorite Songs,
+and owned by the account or ownerless), the set the Add-to-playlist picker
+lists. `src/service/playlists.ts` creates a playlist with its songs in one
+`createPlaylist` request and sends the comment and visibility only when the
+server did not set them; if that update fails the playlist stays created and
+an edit error shows. `updatePlaylist` sends `comment` whenever the caller
+passes one, so an empty one clears it. After a write, `src/queries/playlists.ts`
+puts the playlist read back from the server into its detail query and
+refreshes the playlist list. Removing songs re-reads the playlist first and
+sends the indexes only if each still holds the song the user picked;
+otherwise it sends nothing, refreshes and shows `playlist.form.changed`.
+Songs added to a downloaded playlist are downloaded, and deleting a
+downloaded playlist removes its download. A playlist download records no
+song membership, so songs removed from it stay downloaded.
+
+On Electron the sidebar, Playlists page and picker read the main-process
+store. Each renderer playlist write calls `refreshNativePlaylists`
+(`src/native/data`); the main process's `refreshPlaylists` re-reads
+`getPlaylists` when its store holds a library and emits `dataChanged`. Native
+sync never writes the renderer's Dexie playlist copies, so on a `playlists`
+change the native sync adapter fetches each loaded playlist whose `changed`
+or song count differs from the main-process list from the server instead of
+re-reading Dexie.
+
 ## Web and Electron playlist order
 
 `PlaylistOptions` (detail-page menu, sidebar context menu, list rows) shows
-Edit order (`ReorderPlaylistOption`) for editable playlists (not Favorite
-Songs; owner is the current user or unset) with at least two songs. It opens
+Edit order (`ReorderPlaylistOption`) for editable playlists
+(`isPlaylistEditable`) with at least two songs. It opens
 `PlaylistReorderDialog` (`src/app/components/playlist/reorder-dialog.tsx`),
 mounted once by the base layout and opened through `reorder-store.ts`. The
 dialog loads the playlist fresh and sorts it with @dnd-kit drag handles
@@ -323,7 +350,8 @@ server's entries it writes nothing and throws `PlaylistChangedError`
 `createPlaylist?playlistId=…&songId=…` replaces the tracks (Subsonic has no
 move endpoint). The Dexie copy is refreshed and the dialog invalidates the
 `playlists` queries. On Electron the request goes through the main-process
-bridge, which keeps the repeated `songId` parameters.
+bridge, which keeps the repeated `songId` parameters, and the write calls
+`refreshNativePlaylists` like the other playlist writes.
 
 ## Web layout after iPad
 

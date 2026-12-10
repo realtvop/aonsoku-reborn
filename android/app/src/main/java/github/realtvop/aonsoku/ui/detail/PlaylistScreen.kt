@@ -99,6 +99,7 @@ private fun PlaylistContent(playlist: Playlist, onDeleted: () -> Unit) {
     }
 
     val songs = playlist.entry.orEmpty()
+    val editable = playlist.isEditableBy(graph.session.credentials?.username)
     val hasSongs = playlist.songCount > 0 || songs.isNotEmpty()
     val badges = buildList {
         if (hasSongs || playlist.isFavorites) {
@@ -168,8 +169,8 @@ private fun PlaylistContent(playlist: Playlist, onDeleted: () -> Unit) {
                     overlays.show(
                         Overlay.SongMenu(
                             song,
-                            playlistId = playlist.id.takeUnless { playlist.isFavorites },
-                            playlistIndex = index.takeUnless { playlist.isFavorites },
+                            playlistId = playlist.id.takeIf { editable },
+                            playlistIndex = index.takeIf { editable },
                         ),
                     )
                 },

@@ -196,7 +196,7 @@ final class GlobalPresenter: NSObject, UIAdaptivePresentationControllerDelegate 
             })
         case let .songRemoval(removal):
             alert = UIAlertController(
-                title: t("playlist.form.removeSong.title", count: removal.indexes.count),
+                title: t("playlist.form.removeSong.title", count: removal.entries.count),
                 message: t("playlist.form.removeSong.description"), preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: t("options.playlist.removeSong"), style: .destructive) { [weak self] _ in
@@ -213,17 +213,19 @@ final class GlobalPresenter: NSObject, UIAdaptivePresentationControllerDelegate 
 
     private func remove(_ removal: PlaylistSongRemoval) {
         context.router.playlistSongRemoval = nil
-        let isSingle = removal.indexes.count == 1
+        let isSingle = removal.entries.count == 1
         let playlists = context.playlists
         let toasts = context.toasts
         Task {
             do {
-                try await playlists.remove(indexes: removal.indexes, from: removal.playlistId)
+                try await playlists.remove(removal.entries, from: removal.playlistId)
                 toasts.success(
                     isSingle
                         ? "playlist.form.removeSong.toast.success_one"
                         : "playlist.form.removeSong.toast.success_other"
                 )
+            } catch is PlaylistChangedError {
+                toasts.show(.key("playlist.form.changed"), style: .error)
             } catch {
                 toasts.show(
                     error: error,

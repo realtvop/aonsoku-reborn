@@ -417,6 +417,11 @@ function SyncedLyrics({ lyricLines, offsetMs, hasRomaji }: SyncedLyricsProps) {
     lastProgressTimeRef.current = performance.now();
   }, [remoteProjection.active, smoothRemoteProgress]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: interpolate from resume, not from the pause
+  useEffect(() => {
+    lastProgressTimeRef.current = performance.now();
+  }, [isPlaying]);
+
   useEffect(() => {
     isScrubbingRef.current = isScrubbing;
   }, [isScrubbing]);
@@ -632,7 +637,17 @@ function SyncedLyrics({ lyricLines, offsetMs, hasRomaji }: SyncedLyricsProps) {
       }
 
       let timeMs = 0;
-      if (useStoreTime) {
+      if (isNative && !isRemoteControlActive && isPlaying) {
+        // Advance between the native backend's progress reports, not past
+        // a stall.
+        const elapsed = Math.min(
+          performance.now() - lastProgressTimeRef.current,
+          1000,
+        );
+        timeMs = Math.floor(
+          lastProgressRef.current + elapsed - offsetMsRef.current,
+        );
+      } else if (useStoreTime) {
         timeMs = Math.floor(lastProgressRef.current - offsetMsRef.current);
       } else {
         timeMs = Math.floor(
@@ -669,7 +684,7 @@ function SyncedLyrics({ lyricLines, offsetMs, hasRomaji }: SyncedLyricsProps) {
       clearTimeout(seekingTimerRef.current);
       clearTouchScrollBlurTimer();
     };
-  }, [clearTouchScrollBlurTimer, playerRef, isRemoteControlActive]);
+  }, [clearTouchScrollBlurTimer, playerRef, isPlaying, isRemoteControlActive]);
 
   return (
     <div

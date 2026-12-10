@@ -167,6 +167,10 @@ struct PlaylistEditorView: View {
                     )
                     toasts.success("playlist.form.create.toast.success")
                     dismiss()
+                } catch is PlaylistSettingsNotSavedError {
+                    // The playlist exists; only its settings failed.
+                    toasts.show(.key("playlist.form.edit.toast.error"), style: .error)
+                    dismiss()
                 } catch {
                     toasts.show(error: error, fallbackKey: "playlist.form.create.toast.error")
                 }

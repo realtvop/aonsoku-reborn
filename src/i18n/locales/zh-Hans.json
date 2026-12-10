@@ -848,7 +848,9 @@
         "continueConfirmTitle": "在此设备上继续播放？",
         "continueConfirmDesc": "这将替换此设备上当前的播放。",
         "currentLocal": "此设备当前播放",
-        "willContinue": "将从 {{name}} 继续"
+        "willContinue": "将从 {{name}} 继续",
+        "online": "在线",
+        "offline": "离线"
       },
       "handoff": {
         "prepare": "正在准备曲目…",

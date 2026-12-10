@@ -2,7 +2,8 @@ import { ArrowUpDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { MenuItemFactory } from "@/app/components/options/menu-item-factory";
 import { useAppStore } from "@/store/app.store";
-import { FAVORITES_PLAYLIST_ID, Playlist } from "@/types/responses/playlist";
+import { Playlist } from "@/types/responses/playlist";
+import { isPlaylistEditable } from "@/utils/playlist-editable";
 import { usePlaylistReorderStore } from "./reorder-store";
 
 interface ReorderPlaylistOptionProps {
@@ -19,11 +20,9 @@ export function ReorderPlaylistOption({
   const username = useAppStore((state) => state.data.username);
   const openEditor = usePlaylistReorderStore((state) => state.openEditor);
 
-  const isEditable =
-    playlist.id !== FAVORITES_PLAYLIST_ID &&
-    (!playlist.owner || playlist.owner === username);
-
-  if (!isEditable || playlist.songCount < 2) return null;
+  if (!isPlaylistEditable(playlist, username) || playlist.songCount < 2) {
+    return null;
+  }
 
   return (
     <MenuItemFactory

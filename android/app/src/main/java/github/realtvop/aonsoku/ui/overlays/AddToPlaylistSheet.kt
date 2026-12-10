@@ -41,20 +41,20 @@ fun AddToPlaylistSheet(overlay: Overlay.AddToPlaylist, controller: OverlayContro
     val playlists by produceState<List<Playlist>?>(initialValue = null) {
         val username = graph.session.credentials?.username
         value = runSuspendCatching { graph.library.playlistsNow() }.getOrDefault(emptyList())
-            .filter { !it.isFavorites && username != null && it.owner == username }
+            .filter { it.isEditableBy(username) }
     }
     val filtered = remember(playlists, query) {
         val needle = query.trim()
         playlists?.filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
     }
 
-    fun add(playlistId: String?) {
+    fun add(playlist: Playlist?) {
         val album = overlay.album
         when {
-            album != null -> graph.actions.addAlbumToPlaylist(album, playlistId)
-            playlistId == null ->
+            album != null -> graph.actions.addAlbumToPlaylist(album, playlist)
+            playlist == null ->
                 graph.actions.createPlaylistWith(overlay.suggestedName, overlay.songIds)
-            else -> graph.actions.addToPlaylist(playlistId, overlay.songIds)
+            else -> graph.actions.addToPlaylist(playlist, overlay.songIds)
         }
     }
 
@@ -86,7 +86,7 @@ fun AddToPlaylistSheet(overlay: Overlay.AddToPlaylist, controller: OverlayContro
                 ActionItem(
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
                     label = playlist.name,
-                    onClick = { add(playlist.id) },
+                    onClick = { add(playlist) },
                 )
             }
         }

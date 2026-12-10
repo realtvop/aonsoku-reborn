@@ -93,7 +93,7 @@ struct PlaylistOrderEditorView: View {
     private func load() async {
         phase = .loading
         do {
-            let songs = try await playlists.repository.serverPlaylist(id: playlist.id).songs
+            let songs = try await playlists.repository.refreshedPlaylist(id: playlist.id).songs
             entries = songs.enumerated().map { PlaylistOrderEntry(position: $0.offset, song: $0.element) }
             loadedIds = songs.map(\.id)
             phase = .loaded
@@ -114,7 +114,7 @@ struct PlaylistOrderEditorView: View {
                 try await playlists.reorder(id: playlist.id, songIds: songIds)
                 toasts.success("playlist.reorder.toast.success")
                 dismiss()
-            } catch is PlaylistOrderChangedError {
+            } catch is PlaylistChangedError {
                 toasts.show(.key("playlist.form.changed"), style: .error)
                 await load()
             } catch {

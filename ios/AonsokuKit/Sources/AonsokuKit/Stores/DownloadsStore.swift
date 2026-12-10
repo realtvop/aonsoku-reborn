@@ -224,6 +224,44 @@ public final class DownloadsStore {
         await removeCollection(key: Self.playlistKey(playlistId))
     }
 
+    /// Keeps a downloaded playlist in step with an edit: the marker lists its
+    /// songs as they are now, added songs download, and removed songs that
+    /// no other download keeps are released. Other playlists are left alone.
+    public func playlistEdited(_ playlistId: String) async {
+        let key = Self.playlistKey(playlistId)
+        guard rows[key] != nil else { return }
+        // The core saved the edited playlist locally.
+        var detail = await repository.cachedPlaylist(id: playlistId)
+        if detail == nil {
+            detail = try? await repository.playlist(id: playlistId)
+        }
+        guard let detail, rows[key] != nil else { return }
+        let previous = Set(collectionSongIds[key] ?? [])
+        let songIds = detail.songs.map(\.id)
+        collectionSongIds[key] = songIds
+        upsert(marker(id: playlistId, type: .playlist, songIds: songIds))
+        await enqueue(
+            songs: detail.songs.filter { !previous.contains($0.id) },
+            source: .explicit,
+            triggers: []
+        )
+        let removed = previous.subtracting(songIds)
+        if !removed.isEmpty {
+            let kept = explicitCollectionSongIds()
+            for songId in removed {
+                await removeExplicitSong(songId, keptByCollections: kept)
+            }
+        }
+        await refreshUsage()
+    }
+
+    /// Removes a deleted playlist's download, if it had one.
+    public func playlistDeleted(_ playlistId: String) async {
+        let key = Self.playlistKey(playlistId)
+        guard rows[key] != nil else { return }
+        await removeCollection(key: key)
+    }
+
     public func cancelAll() {
         Task { [weak self] in await self?.withOffline { try await $0.cancelAll() } }
     }
