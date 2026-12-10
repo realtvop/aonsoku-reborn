@@ -94,13 +94,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   Album and playlist tracks use native plain `List` rows. On iOS and iPadOS,
   `SongRow`'s leading swipe actions queue a song next or last, and a full
   leading swipe queues it next. On iPadOS 26+,
-  `AppList` always leaves one point of clearance at both horizontal edges.
-  This keeps SwiftUI's backing collection view inside the content column
-  beside a docked sidebar, so native `.swipeActions` reveal the buttons next
-  to the shifted row and the rows never take the sidebar's inset twice. The
-  clearance does not wait for the safe area: a playlist opened from the open
-  sidebar is a new tab whose first layout would otherwise touch the inset,
-  and its rows kept the doubled inset until the list reloaded. Page backgrounds extend beneath the
+  `AppList` leaves one point of clearance at each horizontal safe-area edge
+  with an inset. This keeps SwiftUI's backing collection view inside the
+  content column beside a docked sidebar, so native `.swipeActions` reveal
+  the buttons next to the shifted row. Page backgrounds extend beneath the
   translucent sidebar. Shared song rows show
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end, which a list grouped by letter leaves out;
@@ -133,11 +130,15 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   guide out and resamples it. Every tab's stack, not only the selected one,
   takes that frame as its horizontal safe area on both open and close, so a
   stack a selection or a move between tabs brings on screen already makes
-  room. An off-screen stack is measured against the tab controller's safe
-  area, so each stack's container applies the last column again
-  synchronously whenever its own safe area or bounds change: a new tab's page
-  never draws a frame with the sidebar counted twice (UIKit's and ours), and
-  the correction never waits for an unrelated animation to carry it. A
+  room. UIKit itself gives a container beside the docked sidebar the
+  sidebar's width as safe area, and an off-screen container keeps the safe
+  area it last had, so an off-screen stack is measured against the shell
+  inset by that kept safe area; measuring against the shell alone counted
+  the sidebar twice (UIKit's and ours) for the first frame back on screen.
+  Each container also applies the last column synchronously whenever its own
+  safe area or bounds change, as when UIKit first gives it the sidebar, so
+  the correction never waits for the next column update or an unrelated
+  animation. A
   portrait window keeps the full content width while the sidebar floats over
   it. The artwork palette and the detail band
   show the cover's color at once, with no fade of their own: the page's
