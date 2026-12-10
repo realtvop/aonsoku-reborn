@@ -168,10 +168,6 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         fatalError("init(coder:) is not supported")
     }
 
-    func isPointInHandle(_ point: CGPoint) -> Bool {
-        !handle.isHidden && point.x >= bounds.width - 48
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
         let resized = tableView.frame.size != bounds.size
@@ -678,8 +674,8 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         }
     }
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === reorderGesture else { return true }
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === reorderGesture else { return super.gestureRecognizerShouldBegin(gestureRecognizer) }
         guard reorderState == nil, !tableView.isDragging, !tableView.isDecelerating else { return false }
         let point = gestureRecognizer.location(in: tableView)
         guard let indexPath = tableView.indexPathForRow(at: point),
@@ -1047,10 +1043,6 @@ private final class QueueCurrentCell: UITableViewCell {
         setNeedsLayout()
     }
 
-    func isPointInHandle(_ point: CGPoint) -> Bool {
-        !handle.isHidden && point.x >= bounds.width - 48
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
         let bounds = contentView.bounds
@@ -1268,10 +1260,6 @@ private final class QueueHeaderView: UITableViewHeaderFooterView {
         alpha = presentation.opacity
         contentView.transform = presentation.transform
         fillView?.transform = presentation.transform
-    }
-
-    func isPointInHandle(_ point: CGPoint) -> Bool {
-        !handle.isHidden && point.x >= bounds.width - 48
     }
 
     override func layoutSubviews() {
