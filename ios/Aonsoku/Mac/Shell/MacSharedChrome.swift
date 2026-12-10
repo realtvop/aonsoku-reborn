@@ -14,7 +14,6 @@ enum HoverEffect {
 
 extension ContentShapeKinds {
     static var hoverEffect: ContentShapeKinds { [] }
-    static var contextMenuPreview: ContentShapeKinds { [] }
 }
 
 extension View {
@@ -275,7 +274,6 @@ final class PadNavigationChromeState {
     static let homeScrollCollapseDistance: CGFloat = 80
 
     let isPadRegular = true
-    let isSidebarShown = true
     var homeScrollOffset: CGFloat = 0
     /// The section's page on top has scrolled under the toolbar.
     var isPageScrolled = false
@@ -385,10 +383,6 @@ private struct MacPageHeading: ViewModifier {
 enum DetailZoomKey: Hashable {
     case album(String)
     case playlist(String)
-}
-
-enum DetailZoom {
-    static func noteLinkPush(_ route: AppRoute) {}
 }
 
 extension View {
