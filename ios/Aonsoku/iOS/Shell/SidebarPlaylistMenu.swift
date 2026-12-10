@@ -3,7 +3,7 @@ import UIKit
 
 extension UIMenu {
     /// A sidebar playlist's context menu: play, shuffle and queue it, and
-    /// edit or delete it when the user may. `pinsAndDownloads` adds the row
+    /// edit, reorder or delete it when the user may. `pinsAndDownloads` adds the row
     /// `PlaylistMenuItems` starts with: pin to Home and download.
     static func sidebarPlaylist(_ playlist: Playlist, context: AppContext, pinsAndDownloads: Bool = false) -> UIMenu {
         let app = context.app
@@ -38,7 +38,13 @@ extension UIMenu {
             let delete = UIAction(
                 title: t("options.playlist.delete"), image: UIImage(systemName: "trash"), attributes: .destructive
             ) { _ in router.playlistPendingDeletion = playlist }
-            sections.append(UIMenu(options: .displayInline, children: [edit, delete]))
+            var editing = [edit]
+            if playlist.songCount >= 2 {
+                editing.append(UIAction(
+                    title: t("options.playlist.reorder"), image: UIImage(systemName: "arrow.up.arrow.down")
+                ) { _ in router.present(.reorderPlaylist(playlist)) })
+            }
+            sections.append(UIMenu(options: .displayInline, children: editing + [delete]))
         }
         return UIMenu(children: sections)
     }

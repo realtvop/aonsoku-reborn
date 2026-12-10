@@ -279,6 +279,19 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `LibraryView`, `PlaylistsListView`, and iPad/Mac sidebars (excluded from
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
+  Edit order (`options.playlist.reorder`) sits beside Edit in
+  `PlaylistMenuItems` and the UIKit sidebar menu for editable playlists with
+  two songs or more. It presents `GlobalSheet.reorderPlaylist`:
+  `PlaylistOrderEditorView`, a resizable `AppEditorStack` over a `ThemedList`
+  whose `onMove` rows (handles on iOS through `appAlwaysEditing`) are keyed by
+  position and song ID, so repeated songs move on their own. It loads with
+  `LibraryRepository.serverPlaylist` (`Library.refreshPlaylist`), enables Save
+  only once the order differs, and saves with `PlaylistsStore.reorder`
+  (`Library.reorderPlaylist`, one `createPlaylist?playlistId=` request). The
+  core writes nothing unless the songs are a permutation of the server's; the
+  repository maps its `playlistChanged` to `PlaylistOrderChangedError`, the
+  store reloads and bumps `revision` either way, and the sheet shows
+  `playlist.form.changed` and reloads.
   At regular iPad width, Search shows a full-width search field with no page
   heading. On iPadOS 26+ on the Search root, the empty navigation bar stays
   hidden in both sidebar and top-bar modes: with the sidebar open, the field

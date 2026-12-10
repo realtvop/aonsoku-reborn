@@ -434,8 +434,8 @@ struct AlbumMenuItems: View {
     }
 }
 
-/// The actions for a playlist. Editing and deleting are offered only for
-/// the user's own playlists.
+/// The actions for a playlist. Editing, reordering (with two songs or more)
+/// and deleting are offered only for the user's own playlists.
 struct PlaylistMenuItems: View {
     let playlist: Playlist
     var isDetailPage = false
@@ -486,6 +486,13 @@ struct PlaylistMenuItems: View {
                             router.present(.editPlaylist(playlist))
                         } label: {
                             Label(t("options.playlist.edit"), systemImage: "pencil")
+                        }
+                        if playlist.songCount >= 2 {
+                            Button {
+                                router.present(.reorderPlaylist(playlist))
+                            } label: {
+                                Label(t("options.playlist.reorder"), systemImage: "arrow.up.arrow.down")
+                            }
                         }
                         Button(role: .destructive) {
                             router.playlistPendingDeletion = playlist

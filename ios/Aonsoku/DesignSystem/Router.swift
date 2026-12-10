@@ -206,6 +206,8 @@ enum GlobalSheet: Identifiable {
     case addToPlaylist([Song])
     case createPlaylist(songs: [Song])
     case editPlaylist(Playlist)
+    /// The order of a playlist's songs.
+    case reorderPlaylist(Playlist)
     case radioEditor(RadioStation?)
     /// Cross-device playback: this device, devices to control and playback
     /// to continue here.
@@ -219,6 +221,7 @@ enum GlobalSheet: Identifiable {
         case let .addToPlaylist(songs): "addToPlaylist:\(songs.map(\.id).joined(separator: ","))"
         case .createPlaylist: "createPlaylist"
         case let .editPlaylist(playlist): "editPlaylist:\(playlist.id)"
+        case let .reorderPlaylist(playlist): "reorderPlaylist:\(playlist.id)"
         case let .radioEditor(station): "radioEditor:\(station?.id ?? "new")"
         case .devices: "devices"
         case .lyricsSettings: "lyricsSettings"

@@ -541,6 +541,21 @@ public final class PlaylistsStore {
         revision += 1
     }
 
+    /// Saves a new order of the playlist's songs (`LibraryRepository.reorderPlaylist`).
+    /// The playlists reload either way, before `PlaylistOrderChangedError`
+    /// is thrown.
+    public func reorder(id playlistId: String, songIds: [String]) async throws {
+        do {
+            try await repository.reorderPlaylist(id: playlistId, songIds: songIds)
+        } catch let error as PlaylistOrderChangedError {
+            await reload()
+            revision += 1
+            throw error
+        }
+        await reload()
+        revision += 1
+    }
+
     public func delete(_ playlistId: String) async throws {
         guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         try await repository.deletePlaylist(id: playlistId)

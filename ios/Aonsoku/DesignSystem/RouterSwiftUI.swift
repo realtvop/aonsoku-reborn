@@ -232,6 +232,8 @@ struct GlobalSheetView: View {
                 PlaylistEditorView(mode: .create(songs: songs))
             case let .editPlaylist(playlist):
                 PlaylistEditorView(mode: .edit(playlist))
+            case let .reorderPlaylist(playlist):
+                PlaylistOrderEditorView(playlist: playlist)
             case let .radioEditor(station):
                 RadioEditorView(station: station)
             case .devices:
