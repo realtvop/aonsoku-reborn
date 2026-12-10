@@ -1,0 +1,48 @@
+{
+  "sessionId": "clVWF2u-RwvZ2b33ifRGFTyM",
+  "tracks": [
+    {
+      "provider": "fake",
+      "externalId": "s1-1",
+      "type": "track",
+      "title": "Station song 1.1",
+      "artist": "Radio",
+      "album": null,
+      "durationSec": 200,
+      "artworkUrl": null,
+      "sourceUrl": null,
+      "qualityHint": null,
+      "supportsInstantPreview": true,
+      "recommendedWorkflowId": "fake-download",
+      "downloadWorkflowIds": ["fake-download", "provider-download"],
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
+    },
+    {
+      "provider": "fake",
+      "externalId": "s1-2",
+      "type": "track",
+      "title": "Station song 1.2",
+      "artist": "Radio",
+      "album": null,
+      "durationSec": 200,
+      "artworkUrl": null,
+      "sourceUrl": null,
+      "qualityHint": null,
+      "supportsInstantPreview": true,
+      "recommendedWorkflowId": "fake-download",
+      "downloadWorkflowIds": ["fake-download", "provider-download"],
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
+    }
+  ],
+  "providerErrors": []
+}

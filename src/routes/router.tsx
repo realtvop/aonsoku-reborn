@@ -1,5 +1,10 @@
 import { lazy, Suspense } from "react";
-import { createHashRouter, Navigate } from "react-router-dom";
+import {
+  createHashRouter,
+  type LoaderFunctionArgs,
+  Navigate,
+  replace,
+} from "react-router-dom";
 import {
   AlbumFallback,
   AlbumsFallback,
@@ -16,6 +21,13 @@ import {
   PlaylistsListFallback,
   RadiosListFallback,
 } from "@/app/components/fallbacks/song-fallbacks";
+import { settingsLinkRoute } from "@/app/components/settings/links";
+import {
+  CompanionDiscover,
+  CompanionFiles,
+  CompanionRuns,
+  CompanionSettings,
+} from "@/app/pages/companion/tabs";
 import { loginLoader } from "@/routes/loginLoader";
 import { protectedLoader } from "@/routes/protectedLoader";
 import { ROUTES } from "@/routes/routesList";
@@ -37,6 +49,19 @@ const MobileLibrary = lazy(() => import("@/app/pages/mobile/library"));
 const SearchPage = lazy(() => import("@/app/pages/search"));
 const MobileSettings = lazy(() => import("@/app/pages/mobile/settings"));
 const MiniPlayerPage = lazy(() => import("@/app/pages/mini-player"));
+const CompanionRun = lazy(() => import("@/app/pages/companion/run"));
+const CompanionFeed = lazy(() => import("@/app/pages/companion/feed"));
+const CompanionItem = lazy(() => import("@/app/pages/companion/item"));
+
+/**
+ * `?page=` opens a page of the phone's settings. An entry that has become a
+ * link (the Companion settings, now in Discovery) sends old links there.
+ */
+function mobileSettingsLoader({ request }: LoaderFunctionArgs) {
+  const page = new URL(request.url).searchParams.get("page");
+  const route = settingsLinkRoute(page);
+  return route ? replace(route) : null;
+}
 
 export const router = createHashRouter([
   {
@@ -166,10 +191,81 @@ export const router = createHashRouter([
       {
         id: "mobile-settings",
         path: ROUTES.MOBILE.SETTINGS,
+        loader: mobileSettingsLoader,
         errorElement: <ErrorPage />,
         element: (
           <Suspense>
             <MobileSettings />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-discover",
+        path: ROUTES.COMPANION.DISCOVER,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionDiscover />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-runs",
+        path: ROUTES.COMPANION.RUNS,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionRuns />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-run",
+        path: ROUTES.COMPANION.RUN.PATH,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionRun />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-feed",
+        path: ROUTES.COMPANION.FEED.PATH,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionFeed />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-item",
+        path: ROUTES.COMPANION.ITEM.PATH,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionItem />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-files",
+        path: ROUTES.COMPANION.FILES,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionFiles />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-settings",
+        path: ROUTES.COMPANION.SETTINGS,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionSettings />
           </Suspense>
         ),
       },

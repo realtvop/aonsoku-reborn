@@ -2,6 +2,7 @@ import { expose, type Remote, transfer, wrap } from "comlink";
 import { queryClient } from "@/lib/queryClient";
 import { isNativeDataAvailable } from "@/native/data/facade";
 import { metadataSyncService } from "@/service/cache/metadata-sync";
+import { useAlbumTrackCoversStore } from "@/store/album-track-covers.store";
 import { useAppStore } from "@/store/app.store";
 import { useCacheStore } from "@/store/cache.store";
 import { getCacheIndexActions } from "@/store/cache-index.store";
@@ -25,6 +26,7 @@ interface SyncOptions {
   mode?: "full" | "incremental";
   songCount?: number;
   useAlbumCoverForSongs?: boolean;
+  trackCoverAlbumIds?: string[];
   coverArtConcurrency?: number;
 }
 
@@ -65,6 +67,17 @@ async function refreshCacheIndexFromIDB(): Promise<void> {
   } catch (err) {
     console.warn("[syncWorkerAdapter] failed to refresh cache index:", err);
   }
+}
+
+/** What a sync needs to know to pick the song covers it caches. */
+function coverArtSyncOptions() {
+  return {
+    useAlbumCoverForSongs:
+      usePlayerStore.getState().settings.coverArt.useAlbumCoverForSongs,
+    trackCoverAlbumIds: Object.keys(
+      useAlbumTrackCoversStore.getState().albumIds,
+    ),
+  };
 }
 
 class SyncWorkerAdapter {
@@ -148,14 +161,12 @@ class SyncWorkerAdapter {
   }): SyncOptions {
     const state = useCacheStore.getState();
     const appState = useAppStore.getState();
-    const playerState = usePlayerStore.getState();
     return {
       includeCoverArt: options?.includeCoverArt ?? state.settings.syncCoverArt,
       includeFullSongs:
         options?.includeFullSongs ?? state.settings.libraryCaching,
       songCount: appState.data.songCount ?? 100_000,
-      useAlbumCoverForSongs:
-        playerState.settings.coverArt.useAlbumCoverForSongs,
+      ...coverArtSyncOptions(),
       coverArtConcurrency: state.settings.coverArtConcurrency,
     };
   }
@@ -226,7 +237,7 @@ class LazyNativeSyncAdapter {
     includeFullSongs?: boolean;
   }): Promise<void> {
     const a = await this.ensure();
-    if (a) await a.syncAll(options as Record<string, unknown>);
+    if (a) await a.syncAll({ ...options, ...coverArtSyncOptions() });
   }
 
   async syncIncremental(options?: {
@@ -234,7 +245,7 @@ class LazyNativeSyncAdapter {
     includeFullSongs?: boolean;
   }): Promise<void> {
     const a = await this.ensure();
-    if (a) await a.syncIncremental(options as Record<string, unknown>);
+    if (a) await a.syncIncremental({ ...options, ...coverArtSyncOptions() });
   }
 
   cancel(): void {

@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import type { Draft } from "immer";
 import { queryClient } from "@/lib/queryClient";
 import { star } from "@/service/star";
@@ -64,7 +65,8 @@ export function createStarActions(shared: SharedDeps) {
       if (!hasAnySongs(sl) && mediaType !== "song") return;
 
       const currentSong = get().songlist.currentSong;
-      if (!currentSong) return;
+      // A Companion preview is not in the library.
+      if (!currentSong || isCompanionPreviewId(currentSong.id)) return;
 
       const { id, starred } = currentSong;
       const isSongStarred = typeof starred === "string";

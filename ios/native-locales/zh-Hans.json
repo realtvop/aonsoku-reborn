@@ -290,6 +290,43 @@
       "emptyMessage": "打开 Aonsoku 开始播放",
       "name": "正在播放",
       "description": "显示最近播放的歌曲，并可直接播放或暂停。"
+    },
+    "companion": {
+      "unsupported": "此设备无法上传插件压缩包。请从 GitHub 安装，或在网页版中上传。",
+      "workflowId": "工作流 ID",
+      "workflowFileTaken": "已有同名的工作流文件。",
+      "files": {
+        "select": "选择",
+        "deselectAll": "取消全选",
+        "modified": "修改日期",
+        "scopeFolder": "此文件夹",
+        "scopeSubfolders": "包括子文件夹",
+        "items_one": "{{count}} 项",
+        "items_other": "{{count}} 项",
+        "itemsOf": "{{total}} 项中的 {{shown}} 项",
+        "readOnly": "只读",
+        "open": "打开",
+        "rename": "重命名",
+        "moveTo": "移动…",
+        "moveHere": "移到此处",
+        "newFolder": "新建文件夹",
+        "newFolderWithSelection": "用所选项目新建文件夹",
+        "reveal": "在所在文件夹中显示",
+        "enclosingFolder": "上层文件夹",
+        "noFolders": "没有文件夹",
+        "exists": "那里已有名为“{{name}}”的项目。",
+        "invalidName": "无法使用此名称。",
+        "movedCount_one": "已移动 {{count}} 项",
+        "movedCount_other": "已移动 {{count}} 项",
+        "trashedCount_one": "已将 {{count}} 项移到回收站",
+        "trashedCount_other": "已将 {{count}} 项移到回收站",
+        "trashTitle_one": "将 {{count}} 项移到回收站？",
+        "trashTitle_other": "将 {{count}} 项移到回收站？",
+        "progressMove": "正在移动第 {{current}} 项，共 {{total}} 项…",
+        "progressTrash": "正在将第 {{current}} 项移到回收站，共 {{total}} 项…",
+        "failed_one": "{{count}} 项失败：{{message}}",
+        "failed_other": "{{count}} 项失败：{{message}}"
+      }
     }
   }
 }

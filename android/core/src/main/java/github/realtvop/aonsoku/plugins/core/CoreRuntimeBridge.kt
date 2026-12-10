@@ -97,6 +97,17 @@ class CoreRuntimeBridge private constructor(
         }
     }
 
+    /**
+     * The device's Companion connection record (`{ url, token }` JSON) under
+     * the key `Companion.connection` names, read through the same secure
+     * storage the core uses. Only Companion connection keys are readable; the
+     * app builds media URLs from it at load time and keeps it nowhere else.
+     */
+    suspend fun readCompanionConnection(key: String): String? {
+        require(key.startsWith(COMPANION_CONNECTION_KEY_PREFIX)) { "Not a Companion connection key" }
+        return host.secureGet(HostSecureGetPayload(key))
+    }
+
     private val systemMedia: AndroidCoreSystemMedia?
         get() = (host as? NativeCoreHost)?.systemMedia?.backend as? AndroidCoreSystemMedia
 
@@ -193,6 +204,7 @@ class CoreRuntimeBridge private constructor(
 
     companion object {
         internal const val SESSION_KEY = "session.state.v1"
+        private const val COMPANION_CONNECTION_KEY_PREFIX = "companion.connection."
         private const val CORE_BUNDLE = "aonsoku-core.bundle.js"
 
         fun fromContext(

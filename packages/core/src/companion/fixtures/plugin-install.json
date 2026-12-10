@@ -1,0 +1,134 @@
+{
+  "id": "gh-echo",
+  "name": "GitHub Echo",
+  "version": "1.0.0",
+  "description": "Says hello",
+  "homepage": null,
+  "source": "github",
+  "location": "installed",
+  "repository": "acme/gh-echo",
+  "installedTag": "v1.0.0",
+  "sha256": "81f04d4f4d8a738aac47b884f6faabf00eff2bed40ee0b16b9c91d5025c94905",
+  "installedAt": "2026-12-09T10:47:59.576Z",
+  "pinned": false,
+  "overridesBundled": false,
+  "removable": true,
+  "enabled": true,
+  "status": "healthy",
+  "message": "ok",
+  "capabilities": {
+    "search": true,
+    "instantPreview": false,
+    "download": false,
+    "lookup": [],
+    "feeds": [],
+    "stations": false
+  },
+  "requiresServices": [],
+  "engines": {
+    "companion": ">=0.2.0"
+  },
+  "settings": [
+    {
+      "key": "greeting",
+      "type": "string",
+      "label": "Greeting",
+      "description": null,
+      "default": "hi",
+      "options": [],
+      "placeholder": null,
+      "maxBytes": 1048576
+    },
+    {
+      "key": "api_key",
+      "type": "secret",
+      "label": "API key",
+      "description": null,
+      "default": null,
+      "options": [],
+      "placeholder": null,
+      "maxBytes": 1048576
+    },
+    {
+      "key": "loud",
+      "type": "boolean",
+      "label": "Loud",
+      "description": null,
+      "default": false,
+      "options": [],
+      "placeholder": null,
+      "maxBytes": 1048576
+    },
+    {
+      "key": "mode",
+      "type": "select",
+      "label": "Mode",
+      "description": null,
+      "default": "a",
+      "options": ["a", "b"],
+      "placeholder": null,
+      "maxBytes": 1048576
+    }
+  ],
+  "values": {
+    "greeting": "hi",
+    "api_key": {
+      "isSet": false
+    },
+    "loud": false,
+    "mode": "a"
+  },
+  "actions": [
+    {
+      "id": "hello",
+      "label": "Hello",
+      "description": "Greets",
+      "inputs": []
+    },
+    {
+      "id": "sign_in",
+      "label": "Sign in",
+      "description": "Signs in",
+      "inputs": [
+        {
+          "key": "user",
+          "type": "string",
+          "label": "User",
+          "description": null,
+          "default": null,
+          "options": [],
+          "placeholder": null,
+          "required": true
+        },
+        {
+          "key": "password",
+          "type": "secret",
+          "label": "Password",
+          "description": null,
+          "default": null,
+          "options": [],
+          "placeholder": null,
+          "required": false
+        },
+        {
+          "key": "region",
+          "type": "select",
+          "label": "Region",
+          "description": "Where",
+          "default": "us",
+          "options": ["us", "jp"],
+          "placeholder": "us",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "update": null,
+  "updateError": null,
+  "previousVersions": [],
+  "busy": {
+    "calls": 0,
+    "runs": []
+  },
+  "warnings": []
+}

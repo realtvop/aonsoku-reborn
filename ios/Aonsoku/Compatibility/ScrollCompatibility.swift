@@ -2,8 +2,6 @@ import SwiftUI
 
 #if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
 #endif
 
 struct AppScrollGeometry: Equatable {
@@ -295,8 +293,6 @@ final class ViewUpdateLink {
 // MARK: - Native scroll view
 
 #if canImport(UIKit)
-typealias AppScrollView = UIScrollView
-
 extension UIScrollView {
     /// The offset from the content's own top, below the insets.
     var appOffsetY: CGFloat { contentOffset.y + adjustedContentInset.top }
@@ -306,106 +302,6 @@ extension UIScrollView {
 
     func appScroll(toOffsetY y: CGFloat) {
         setContentOffset(CGPoint(x: 0, y: y - adjustedContentInset.top), animated: false)
-    }
-}
-#elseif canImport(AppKit)
-typealias AppScrollView = NSScrollView
-
-extension NSScrollView {
-    var appOffsetY: CGFloat { contentView.bounds.minY + contentInsets.top }
-    var appMaximumOffsetY: CGFloat {
-        max(0, (documentView?.frame.height ?? 0) + contentInsets.top + contentInsets.bottom - contentView.bounds.height)
-    }
-
-    func appScroll(toOffsetY y: CGFloat) {
-        contentView.scroll(to: CGPoint(x: contentView.bounds.minX, y: y - contentInsets.top))
-        reflectScrolledClipView(contentView)
-    }
-}
-
-/// Hands the enclosing or nearest scroll view to `configure`.
-struct LegacyScrollObserver: NSViewRepresentable {
-    var configure: (NSScrollView) -> Void = { _ in }
-
-    func makeNSView(context: Context) -> MarkerView { MarkerView() }
-
-    func updateNSView(_ view: MarkerView, context: Context) {
-        view.configure = configure
-        view.resolveSoon()
-    }
-
-    final class MarkerView: NSView {
-        var configure: (NSScrollView) -> Void = { _ in }
-        private weak var scroll: NSScrollView?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if window == nil { scroll = nil } else { resolveSoon() }
-        }
-
-        func resolveSoon() {
-            DispatchQueue.main.async { [weak self] in self?.resolve() }
-        }
-
-        private func resolve() {
-            guard scroll == nil, window != nil else { return }
-            if let enclosing = enclosingScrollView { return attach(enclosing) }
-            var ancestor = superview
-            while let view = ancestor {
-                let candidates = descendants(in: view)
-                if let found = candidates.min(by: { distance(to: $0) < distance(to: $1) }) {
-                    return attach(found)
-                }
-                ancestor = view.superview
-            }
-        }
-
-        private func attach(_ found: NSScrollView) {
-            scroll = found
-            configure(found)
-        }
-
-        private func descendants(in view: NSView) -> [NSScrollView] {
-            view.subviews.filter { $0 !== self }.flatMap { child -> [NSScrollView] in
-                if let scroll = child as? NSScrollView { return [scroll] }
-                return descendants(in: child)
-            }
-        }
-
-        private func distance(to scroll: NSScrollView) -> CGFloat {
-            let marker = convert(bounds, to: nil)
-            let viewport = scroll.convert(scroll.bounds, to: nil)
-            return abs(marker.minX - viewport.minX) + abs(marker.minY - viewport.minY)
-                + abs(marker.width - viewport.width) + abs(marker.height - viewport.height)
-        }
-    }
-}
-
-/// A display link for the screen `view` is on.
-@MainActor
-final class ViewUpdateLink {
-    private var link: CADisplayLink?
-    private let target: FrameTarget
-
-    var isEnabled = false {
-        didSet { link?.isPaused = !isEnabled }
-    }
-    var requiresContinuousUpdates = false
-
-    init(view: NSView, action: @escaping () -> Void) {
-        target = FrameTarget(action: action)
-        let link = view.displayLink(target: target, selector: #selector(FrameTarget.tick))
-        link.isPaused = true
-        link.add(to: .main, forMode: .common)
-        self.link = link
-    }
-
-    deinit { link?.invalidate() }
-
-    private final class FrameTarget: NSObject {
-        let action: () -> Void
-        init(action: @escaping () -> Void) { self.action = action }
-        @objc func tick() { action() }
     }
 }
 #endif

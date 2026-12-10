@@ -830,7 +830,15 @@ class LibraryRepository(
             .map { it.id }.filterNot { it == FAVORITES_PLAYLIST_ID }
     }
 
-    internal suspend fun coverNames(useAlbumCoverForSongs: Boolean, includeSongCovers: Boolean): Map<String, String> {
+    /**
+     * Cover ids of the library with a name for each. [songCoverAlbumIds] adds
+     * the songs' own covers of just those albums ("always use track covers").
+     */
+    internal suspend fun coverNames(
+        useAlbumCoverForSongs: Boolean,
+        includeSongCovers: Boolean,
+        songCoverAlbumIds: Set<String> = emptySet(),
+    ): Map<String, String> {
         val client = library()
         val albums = pages { client.queryAlbums(AlbumQuery(limit = PAGE_SIZE, offset = it)) }
         val artists = pages { client.queryArtists(ArtistQuery(limit = PAGE_SIZE, offset = it)) }
@@ -848,6 +856,11 @@ class LibraryRepository(
             if (includeSongCovers) {
                 pages { client.querySongs(SongQuery(limit = PAGE_SIZE, offset = it)) }.forEach { song ->
                     song.coverArt?.let { putIfAbsent(it, song.title) }
+                }
+            } else {
+                songCoverAlbumIds.forEach { albumId ->
+                    pages { client.querySongs(SongQuery(albumId = albumId, limit = PAGE_SIZE, offset = it)) }
+                        .forEach { song -> song.coverArt?.let { putIfAbsent(it, song.title) } }
                 }
             }
             remove("")

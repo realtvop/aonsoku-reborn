@@ -37,11 +37,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.theme.LikedColor
+import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
@@ -77,7 +79,7 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             PlayerArtwork(
-                art = song?.let { queueSongCoverArt(it) },
+                artwork = song?.let { Artwork(queueSongCoverArt(it), it.isCompanionPreview) },
                 side = minOf(maxWidth, maxHeight, ArtworkMaxSize),
             )
         }
@@ -92,14 +94,17 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
     }
 }
 
+/** The current song's cover, and whether it is a Companion preview's, which carries a badge. */
+private data class Artwork(val art: CoverArt, val preview: Boolean)
+
 /** Square artwork that swaps with a short scale and fade; a radio shows an icon instead. */
 @Composable
-private fun PlayerArtwork(art: CoverArt?, side: Dp) {
+private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val shape = MaterialTheme.shapes.large
     AnimatedContent(
-        targetState = art,
+        targetState = artwork,
         transitionSpec = {
             (fadeIn(effects) + scaleIn(effects, initialScale = 0.92f))
                 .togetherWith(fadeOut(effects) + scaleOut(effects, targetScale = 1.05f))
@@ -124,12 +129,15 @@ private fun PlayerArtwork(art: CoverArt?, side: Dp) {
                 )
             }
         } else {
-            CoverImage(
-                art = current,
-                modifier = Modifier.fillMaxSize(),
-                kind = CoverKind.Song,
-                shape = shape,
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                CoverImage(
+                    art = current.art,
+                    modifier = Modifier.fillMaxSize(),
+                    kind = CoverKind.Song,
+                    shape = shape,
+                )
+                if (current.preview) CompanionPreviewBadge(Modifier.matchParentSize())
+            }
         }
     }
 }
@@ -184,6 +192,8 @@ fun LikeButton(
     modifier: Modifier = Modifier,
     iconSize: Dp = 26.dp,
 ) {
+    // A Companion preview cannot be liked.
+    if (song.isCompanionPreview) return
     val player = LocalAppGraph.current.player
     val palette = LocalPlayerPalette.current
     val starred = state.isCurrentStarred

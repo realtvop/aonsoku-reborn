@@ -64,6 +64,10 @@ interface HostSystemMediaService {
     suspend fun publishNowPlaying(payload: HostNowPlayingInfo): Unit
 }
 
+interface HostUploadService {
+    suspend fun uploadFile(payload: HostUploadRequest): HostUploadResponse
+}
+
 object HostRpcDispatcher {
     fun register(
         server: HostRpcServer,
@@ -73,6 +77,7 @@ object HostRpcDispatcher {
         serviceHostLifecycleService: HostLifecycleService,
         serviceHostLyricsService: HostLyricsService,
         serviceHostSystemMediaService: HostSystemMediaService,
+        serviceHostUploadService: HostUploadService? = null,
     ) {
         server.registerUnary(
             tag = "Host.cancelDownload",
@@ -436,6 +441,17 @@ object HostRpcDispatcher {
         ) { payload ->
             serviceHostSystemMediaService.publishNowPlaying(payload)
             RpcVoid
+        }
+        if (serviceHostUploadService != null) {
+            server.registerUnary(
+                tag = "HostUpload.uploadFile",
+                payloadSerializer = HostUploadRequest.serializer(),
+                successSerializer = HostUploadResponse.serializer(),
+                errorType = HostUploadUploadFileErrorException::class.java,
+                errorSerializer = HostUploadUploadFileErrorException.Serializer,
+            ) { payload ->
+                serviceHostUploadService.uploadFile(payload)
+            }
         }
     }
 }

@@ -68,6 +68,16 @@ class AppNavigator(
         }
     }
 
+    /**
+     * Forgets the pages of a tab that is going away (Discover, once no
+     * Companion Server is set up), selecting Home first when it is selected.
+     */
+    fun closeTab(tab: TopLevelTab) {
+        if (tab == TopLevelTab.Home) return
+        if (tab == currentTab) selectTab(TopLevelTab.Home)
+        controller.clearBackStack(tab.route())
+    }
+
     /** Keeps [currentTab] in sync when system back lands on another tab root. */
     fun onDestinationChanged(destination: NavDestination) {
         tabOf(destination)?.let { currentTab = it }
@@ -75,6 +85,7 @@ class AppNavigator(
 
     private fun tabOf(destination: NavDestination): TopLevelTab? = when {
         destination.hasRoute<HomeRoute>() -> TopLevelTab.Home
+        destination.hasRoute<DiscoverRoute>() -> TopLevelTab.Discover
         destination.hasRoute<LibraryRoute>() -> TopLevelTab.Library
         destination.hasRoute<SearchRoute>() -> TopLevelTab.Search
         else -> null
@@ -82,6 +93,7 @@ class AppNavigator(
 
     private fun TopLevelTab.route(): Any = when (this) {
         TopLevelTab.Home -> HomeRoute
+        TopLevelTab.Discover -> DiscoverRoute
         TopLevelTab.Library -> LibraryRoute
         TopLevelTab.Search -> SearchRoute
     }

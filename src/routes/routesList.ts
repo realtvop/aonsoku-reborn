@@ -62,6 +62,31 @@ const MOBILE = {
   SETTINGS: "/mobile/settings",
 };
 
+/** Optional Companion Server pages (docs/architecture/companion-server.md). */
+const COMPANION = {
+  DISCOVER: "/companion",
+  RUNS: "/companion/runs",
+  RUN: {
+    PAGE: (runId: string) => `/companion/runs/${runId}`,
+    PATH: "/companion/runs/:runId",
+  },
+  /** A section's See all, from its `more`. */
+  FEED: {
+    PAGE: (more: { provider: string; feed: string; cursor: string }) =>
+      `/companion/feed/${encodeURIComponent(more.provider)}/${encodeURIComponent(more.feed)}/${encodeURIComponent(more.cursor)}`,
+    PATH: "/companion/feed/:provider/:feed/:cursor",
+  },
+  /** A provider's album, artist or playlist page. */
+  ITEM: {
+    PAGE: (provider: string, kind: string, externalId: string) =>
+      `/companion/item/${encodeURIComponent(provider)}/${encodeURIComponent(kind)}/${encodeURIComponent(externalId)}`,
+    PATH: "/companion/item/:provider/:kind/:externalId",
+  },
+  FILES: "/companion/files",
+  /** The connection, server settings and plugins: Discovery's last tab. */
+  SETTINGS: "/companion/settings",
+};
+
 /** The search page: a phone's Search tab and a wide window's sidebar row. */
 const SEARCH = "/search";
 
@@ -79,4 +104,5 @@ export const ROUTES = {
   PLAYLIST,
   SERVER_CONFIG,
   MINI_PLAYER,
+  COMPANION,
 };

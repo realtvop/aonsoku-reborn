@@ -1,11 +1,17 @@
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  needsConnection,
+  useCompanionSettingsAvailability,
+} from "@/app/components/companion/settings/availability";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import {
   getSettingsOptionLabelKey,
   normalizeSettingsOption,
-  SettingsOptions,
+  SettingsOptionBadge,
+  SettingsOptionData,
+  SettingsPageId,
   settingsOptionsList,
 } from "@/app/components/settings/options";
 import { Appearance } from "@/app/components/settings/pages/appearance";
@@ -16,8 +22,9 @@ import { General } from "@/app/components/settings/pages/general";
 import { Lyrics } from "@/app/components/settings/pages/lyrics";
 import { ServerSettings } from "@/app/components/settings/pages/server";
 import { Storage } from "@/app/components/settings/pages/storage";
+import { landOnCompanionSettings } from "@/store/companion-settings.store";
 
-const pages: Record<SettingsOptions, () => JSX.Element> = {
+const pages: Record<SettingsPageId, () => JSX.Element> = {
   general: () => <General />,
   appearance: () => <Appearance />,
   audio: () => <Audio />,
@@ -30,11 +37,22 @@ const pages: Record<SettingsOptions, () => JSX.Element> = {
 
 export default function MobileSettings() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  // An old `?page=` that names a link never gets here: the route's loader
+  // redirects it.
   const currentPage = normalizeSettingsOption(searchParams.get("page"));
+  const companion = useCompanionSettingsAvailability();
 
-  function openPage(id: SettingsOptions) {
-    setSearchParams({ page: id }, { replace: true });
+  function open(item: SettingsOptionData) {
+    if (item.kind === "link") {
+      if (item.id === "companion") {
+        landOnCompanionSettings(needsConnection(companion));
+      }
+      navigate(item.route);
+    } else {
+      setSearchParams({ page: item.id }, { replace: true });
+    }
   }
 
   function goBack() {
@@ -88,13 +106,21 @@ export default function MobileSettings() {
             <button
               key={item.id}
               type="button"
-              onClick={() => openPage(item.id)}
+              onClick={() => open(item)}
               className="flex items-center gap-3 px-4 py-3.5 active:bg-accent/50 border-b last:border-b-0"
             >
               <item.icon className="w-5 h-5 text-muted-foreground flex-shrink-0" />
-              <span className="flex-1 text-sm text-left">
-                {t(getSettingsOptionLabelKey(item.id))}
+              <span className="flex min-w-0 flex-1 flex-col text-left">
+                <span className="text-sm">
+                  {t(getSettingsOptionLabelKey(item.id))}
+                </span>
+                {item.kind === "link" && (
+                  <span className="text-xs text-muted-foreground">
+                    {t(item.hintKey)}
+                  </span>
+                )}
               </span>
+              <SettingsOptionBadge id={item.id} />
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
           ))}

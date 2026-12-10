@@ -222,6 +222,12 @@ function emitRegistration(rpc: RpcIR, service: string): string[] {
 }
 
 function emitHostDispatcher(host: ContractIR["host"]): string[] {
+  // Optional (opt-in) services come last and default to null, so existing
+  // positional calls keep compiling.
+  const groups = [
+    ...host.groups.filter((group) => !group.optional),
+    ...host.groups.filter((group) => group.optional),
+  ];
   return [
     ...host.groups.flatMap(({ name, rpcs }) => [
       `interface ${name} {`,
@@ -232,11 +238,24 @@ function emitHostDispatcher(host: ContractIR["host"]): string[] {
     `object ${host.standaloneName === undefined ? "HostRpcDispatcher" : `${host.standaloneName}HostDispatcher`} {`,
     "    fun register(",
     "        server: HostRpcServer,",
-    ...host.groups.map(({ name }) => `        service${name}: ${name},`),
-    "    ) {",
-    ...host.groups.flatMap(({ name, rpcs }) =>
-      rpcs.flatMap((rpc) => emitRegistration(rpc, `service${name}`)),
+    ...groups.map(({ name, optional }) =>
+      optional
+        ? `        service${name}: ${name}? = null,`
+        : `        service${name}: ${name},`,
     ),
+    "    ) {",
+    ...groups.flatMap(({ name, rpcs, optional }) => {
+      const lines = rpcs.flatMap((rpc) =>
+        emitRegistration(rpc, `service${name}`),
+      );
+      return optional
+        ? [
+            `        if (service${name} != null) {`,
+            ...lines.map((line) => `    ${line}`),
+            "        }",
+          ]
+        : lines;
+    }),
     "    }",
     "}",
   ];

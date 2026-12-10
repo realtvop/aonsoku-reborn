@@ -47,6 +47,7 @@ import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.plugins.error.AonsokuNativeError
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.R
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -940,15 +941,28 @@ class PlaybackService : MediaSessionService(), AudioService {
         if (uri.scheme != "aonsoku-media" || uri.authority != "getCoverArt") return@launch
         val coverId = extractCoverArtId(key.second)?.takeIf { it.isNotBlank() } ?: return@launch
         try {
-            val file = libraryService.resolveCoverImage(coverId)
-                ?: libraryService.downloadCoverImage(coverId, "800")
+            // A Companion preview's cover loads with the device's own Companion
+            // connection, never from the Subsonic server or the cover cache.
+            val preview = if (CompanionPreviewIds.isPreviewId(coverId)) {
+                AppServices.current()?.companionPreviewArtwork?.invoke(coverId) ?: return@launch
+            } else {
+                null
+            }
+            val path = if (preview == null) {
+                (libraryService.resolveCoverImage(coverId) ?: libraryService.downloadCoverImage(coverId, "800")).file.path
+            } else {
+                null
+            }
+            fun decode(options: BitmapFactory.Options): Bitmap? =
+                if (preview != null) BitmapFactory.decodeByteArray(preview, 0, preview.size, options)
+                else BitmapFactory.decodeFile(path, options)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.file.path, bounds)
+            decode(bounds)
             val options = BitmapFactory.Options().apply { inSampleSize = 1 }
             while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 512) {
                 options.inSampleSize *= 2
             }
-            val bitmap = BitmapFactory.decodeFile(file.file.path, options) ?: return@launch
+            val bitmap = decode(options) ?: return@launch
             val data = java.io.ByteArrayOutputStream().use { output ->
                 if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)) return@launch
                 output.toByteArray()

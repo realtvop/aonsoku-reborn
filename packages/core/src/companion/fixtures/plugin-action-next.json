@@ -1,0 +1,20 @@
+{
+  "ok": false,
+  "message": "Enter the code",
+  "next": {
+    "step": "zImwyvcXRAPYpc3rm2jgqA",
+    "message": "Sent to your phone",
+    "inputs": [
+      {
+        "key": "code",
+        "type": "string",
+        "label": "Code",
+        "description": null,
+        "default": null,
+        "options": [],
+        "placeholder": null,
+        "required": true
+      }
+    ]
+  }
+}

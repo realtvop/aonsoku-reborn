@@ -13,6 +13,11 @@ import {
   desktopNativeBridgeService,
   setupDesktopNativeBridgeIpc,
 } from "../native/bridge/ipc";
+import {
+  companionPreviewPublicArtworkUrl,
+  companionPreviewUrl,
+  isCompanionPreviewId,
+} from "../native/companion-preview";
 import { setupDesktopNativeCoordinationIpc } from "../native/coordination/ipc";
 import {
   getDesktopNativeDataService,
@@ -106,6 +111,13 @@ export function setupIpcEvents(window: BrowserWindow | null) {
     if ((parsed.hostname || parsed.pathname.replace(/^\//, "")) !== "stream") {
       throw new Error(`Unsupported desktop media source: ${url}`);
     }
+    // A Companion preview streams from this device's Companion connection.
+    const id = parsed.searchParams.get("id");
+    if (isCompanionPreviewId(id)) {
+      const previewUrl = companionPreviewUrl(id);
+      if (!previewUrl) throw new Error("No Companion Server is connected");
+      return previewUrl;
+    }
     return desktopNativeBridgeService
       .getMediaUrl("/stream.view", Object.fromEntries(parsed.searchParams))
       .toString();
@@ -121,6 +133,7 @@ export function setupIpcEvents(window: BrowserWindow | null) {
         desktopNativeBridgeService
           .getMediaUrl("/getCoverArt.view", params)
           .toString(),
+      resolveCompanionPreview: companionPreviewPublicArtworkUrl,
     });
   setupDesktopNativeAudioIpc(window, {
     streamUrlResolver: resolveDesktopMediaUrl,

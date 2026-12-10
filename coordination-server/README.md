@@ -112,6 +112,12 @@ transferred_gc_interval_seconds = 86400
 - `GET /v1/history` — incremental history sync
 - `POST /v1/history` — upload history operations
 - `POST /v1/history/legacy-import` — one-time legacy import
+- `GET /v1/preferences` — incremental account preference sync
+  (`namespace`, `after_revision`, `limit` 1–1000, default 500)
+- `POST /v1/preferences` — last-writer-wins preference writes (at most 1000
+  operations per request, 10000 entries per account); devices whose
+  connection negotiated capability `PREFERENCES` (16) receive
+  `preferences_changed`
 - `DELETE /v1/account` — delete all coordination data
 
 ### WebSocket

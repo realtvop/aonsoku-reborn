@@ -2,17 +2,6 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-extension Localizer {
-    /// `t("key")` reads like the web `t("key")`.
-    func callAsFunction(_ key: String, _ args: [String: String] = [:]) -> String {
-        t(key, args)
-    }
-
-    func callAsFunction(_ key: String, count: Int, _ args: [String: String] = [:]) -> String {
-        t(key, count: count, args)
-    }
-}
-
 extension View {
     /// Puts the app model, every store and the router in the environment.
     func appEnvironment(_ app: AppModel, router: Router) -> some View {
@@ -26,6 +15,7 @@ extension View {
             .environment(app.sync)
             .environment(app.home)
             .environment(app.pinned)
+            .environment(app.trackCovers)
             .environment(app.favorites)
             .environment(app.playlists)
             .environment(app.radios)
@@ -35,6 +25,8 @@ extension View {
             .environment(app.downloads)
             .environment(app.coordination)
             .environment(app.desktopMigration)
+            .environment(app.companion)
+            .environment(app.companionStation)
             .environment(\.locale, app.localizer.locale)
     }
 }

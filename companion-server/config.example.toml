@@ -1,0 +1,66 @@
+# Copy to ${DATA_DIR}/config.toml. Settings saved from the app go to
+# ${DATA_DIR}/settings.json, which wins over this file; environment variables
+# (PORT, HOST, MUSIC_DIR, COMPANION_TOKEN, NAVIDROME_*, ALLOWED_IDENTITY_ORIGINS,
+# CORS_ORIGINS, TRUST_PROXY, ALLOW_SHELL_STEPS, LIBRARY_READ_ONLY,
+# ALLOW_PLUGIN_INSTALL, GITHUB_TOKEN, YTDLP_BIN, YTDLP_ARGS, PYTHON_BIN,
+# FFMPEG_BIN) win over both.
+
+[server]
+port = 4545
+# trust_proxy = true   # behind a reverse proxy: client address from X-Forwarded-For (TRUST_PROXY)
+# cors_origins = ["https://music.example.com"]   # default: any origin (token auth, no cookies)
+
+[auth]
+# tokens = ["long-random-string"]                # default: generated into ${DATA_DIR}/token
+# allowed_identity_origins = ["https://navidrome.example.com"]  # Navidrome admins may sign in
+
+[modules]
+discovery = true
+workflow = true
+library = true
+
+[workflows]
+allow_shell_steps = false   # `run:` steps are admin-only
+max_parallel_runs = 2
+retention_hours = 48        # staged runs are deleted after this
+
+[library]
+music_dir = "/music"
+read_only = false
+naming_template = "{albumArtist}/{album}/{disc}{track} - {title}"
+
+[navidrome]
+url = "http://navidrome:4533"
+username = "admin"
+password = "secret"
+scan_debounce_ms = 10000
+
+# yt-dlp is a bundled plugin (plugins/yt-dlp); turn it off and set its
+# sign-in cookies from the app. It downloads and updates its own yt-dlp
+# (channel and automatic updates are plugin settings); YTDLP_BIN pins another
+# one instead (`yt-dlp` for the one on PATH), and extra arguments come only
+# from YTDLP_ARGS.
+[providers.plugins]
+call_timeout_ms = 20000
+download_timeout_ms = 1800000
+# Lets the app install plugins (upload, GitHub, update, rollback). A plugin
+# runs code on this server, so turn this off if the token is shared.
+# ALLOW_PLUGIN_INSTALL wins.
+allow_install = true
+# For GitHub's API: a higher rate limit and private plugin repositories.
+# GITHUB_TOKEN wins; the app can never read or change it.
+# github_token = "github_pat_…"
+# Updates that install on their own after the six-hourly check: "off",
+# "patch" or "minor". Pinned plugins never do. The app can change this.
+auto_update = "off"
+
+# A warm service shared by workflow runs (sibling container or subprocess).
+# [[services]]
+# id = "my-wrapper"
+# name = "My wrapper"
+# type = "external"          # or "process" with command = ["…"]
+# url = "http://my-wrapper:8080"
+# health_url = "http://my-wrapper:8080/health"
+# startup = "lazy"           # or "eager"
+# max_concurrent_jobs = 2
+# idle_ttl_seconds = 600     # process services only

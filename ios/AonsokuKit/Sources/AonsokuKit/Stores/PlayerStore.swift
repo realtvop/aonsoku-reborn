@@ -115,6 +115,9 @@ public protocol RemotePlaybackSource: AnyObject {
     /// Sends a command to the controlled device and waits for its
     /// acknowledgement.
     func send(_ command: CoordinationRemoteCommand) async throws
+    /// Stops controlling the device, which keeps playing; the player is
+    /// local again.
+    func stopControlling()
 }
 
 /// The player for the UI: local playback through `AudioService`, or the
@@ -158,6 +161,9 @@ public final class PlayerStore {
     /// Toggles the current song's favorite (lock screen Like and the player
     /// heart). Set by the app model.
     @PerceptionIgnored public weak var favorites: FavoritesStore?
+    /// The account's track-cover albums; queue items bake the cover it picks.
+    /// Set by the app model.
+    @PerceptionIgnored public weak var trackCovers: AlbumTrackCoverStore?
 
     @PerceptionIgnored public let audio: AudioService
     @PerceptionIgnored public let repository: LibraryRepository
@@ -184,6 +190,9 @@ public final class PlayerStore {
     @PerceptionIgnored private var corePlaybackState: PlaybackState?
     @PerceptionIgnored private var coreQueueRevision = 0
     @PerceptionIgnored private var coreQueueState: QueueAddToUserQueueSuccessState?
+    /// Called after each change of the core queue; a Companion station
+    /// follows it to refill itself.
+    @PerceptionIgnored public var onQueueChange: (@MainActor () -> Void)?
     @PerceptionIgnored var displayPreferences: PreferencesService?
     @PerceptionIgnored private(set) var displayAccountKey: String?
     @PerceptionIgnored private var displaySnapshot: PlaybackDisplaySnapshot?
@@ -375,6 +384,58 @@ public final class PlayerStore {
         )
     }
 
+    /// Plays Companion previews (`CompanionPreviewSong`) as the queue, from
+    /// `index`, with the standard replacement confirmation; next and
+    /// previous walk the list. Previews only play on this device: while
+    /// another device is controlled, this stops controlling it (it keeps
+    /// playing its own music) and plays here. The song already current
+    /// plays or pauses instead.
+    public func playCompanionPreviews(_ songs: [Song], startingAt index: Int, sourceName: String?) {
+        guard songs.indices.contains(index), songs.allSatisfy(\.isCompanionPreview) else { return }
+        if target.isRemote { remote?.stopControlling() }
+        guard !target.isRemote else { return }
+        if radio == nil, localSong?.id == songs[index].id {
+            togglePlayPause()
+            return
+        }
+        play(songs, startingAt: index, sourceName: sourceName)
+    }
+
+    /// The local queue as a Companion station reads it: the current song
+    /// and the IDs of the playing list after it (none while a user-queued
+    /// song plays). Nil before the core has a queue.
+    public var localQueueOutlook: (currentSongId: String?, upcomingIds: [String])? {
+        guard let state = coreQueueState else { return nil }
+        let context = state.contextQueue
+        let upcoming = state.isInUserQueue
+            ? []
+            : context.songs.dropFirst(Int(context.currentIndex) + 1).map(\.id)
+        return (state.currentSongId, upcoming)
+    }
+
+    /// Adds Companion previews to the end of the playing list, keeping the
+    /// current song: a station refilling itself. Only on this device.
+    public func appendCompanionPreviews(_ songs: [Song]) {
+        guard !target.isRemote, radio == nil, songs.allSatisfy(\.isCompanionPreview) else { return }
+        let converted = queueSongs(from: songs)
+        guard !converted.isEmpty else { return }
+        runCore { _, queue in
+            let context = try await queue.getState().contextQueue
+            guard !context.songs.isEmpty else { return }
+            _ = try await queue.updateContextQueue(
+                .init(currentIndex: context.currentIndex, songs: context.songs + converted.map(\.coreSong))
+            )
+        }
+    }
+
+    /// Whether the local queue holds a Companion preview, which keeps this
+    /// device from publishing a coordination snapshot. It mirrors the core's
+    /// queue, so it can lag behind it for a moment.
+    public var holdsCompanionPreview: Bool {
+        guard radio == nil else { return false }
+        return localSong?.isCompanionPreview == true || coreQueueState?.holdsCompanionPreview == true
+    }
+
     /// Loads the album and plays it.
     public func playAlbum(id: String, startingAt index: Int? = nil, shuffle: Bool = false) async {
         selectionGeneration += 1
@@ -549,14 +610,18 @@ public final class PlayerStore {
                 )
             }
         case .playNext:
+            // Previews only enter the queue as the list they were played from.
+            guard request.allowsPlayNext else { return }
             let songs = request.playNextSongs()
             guard !songs.isEmpty else { return }
             enqueueAndAdvance(songs, autoplay: true)
         }
     }
 
-    /// Play Next (`.next`) or Add to Queue (`.last`).
+    /// Play Next (`.next`) or Add to Queue (`.last`). Companion previews
+    /// are left out: they only play as the list they were started from.
     public func enqueue(_ songs: [Song], position: QueueInsertPosition) {
+        let songs = songs.filter { !$0.isCompanionPreview }
         guard !songs.isEmpty else { return }
         if !hasMedia {
             play(songs, confirmed: true)
@@ -835,7 +900,7 @@ public final class PlayerStore {
     // MARK: Favorites
 
     public func toggleFavoriteCurrent() async {
-        guard let song = currentSong, let favorites else { return }
+        guard let song = currentSong, !song.isCompanionPreview, let favorites else { return }
         await favorites.toggle(.song, id: song.id)
         audio.setLikeActive(favorites.isFavorite(.song, id: song.id))
     }
@@ -898,8 +963,10 @@ public final class PlayerStore {
     private func enrichSongs(in snapshot: AudioQueueSnapshot) {
         let all = snapshot.contextSongs + snapshot.userQueue + snapshot.playedUserQueueHistory
         var seen = Set<String>()
+        // A preview is not in the library; its queue values are all there is.
         let ids = all.map(\.id).filter {
             songCache[$0] == nil
+                && !CompanionPreviewSong.isPreviewId($0)
                 && !enrichingSongIds.contains($0)
                 && seen.insert($0).inserted
         }
@@ -1029,6 +1096,12 @@ public final class PlayerStore {
         )
     }
 
+    /// The cover rule queue items are built with.
+    private var coverPolicy: SongCoverPolicy {
+        trackCovers?.policy
+            ?? SongCoverPolicy(useAlbumCover: settings.settings.playback.useAlbumCoverForSongs)
+    }
+
     private func queueSongs(from songs: [Song]) -> [QueueSong] {
         songs.compactMap(queueSong(from:))
     }
@@ -1036,9 +1109,7 @@ public final class PlayerStore {
     private func queueSong(from song: Song) -> QueueSong? {
         guard !song.id.isEmpty else { return nil }
         songCache[song.id] = song
-        return QueueSong(
-            song: song, useAlbumCover: settings.settings.playback.useAlbumCoverForSongs
-        )
+        return QueueSong(song: song, coverPolicy: coverPolicy)
     }
 
     private func startLocalPlayback(
@@ -1260,6 +1331,7 @@ extension PlayerStore {
                             NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: audio)
                         }
                         projectCorePlayback()
+                        onQueueChange?()
                     }
                 } catch {
                     if !Task.isCancelled { self?.errorMessage = error.localizedDescription }
@@ -1354,7 +1426,8 @@ extension PlayerStore {
                 }
             }
             localSong = playback.currentSong.map { song(from: QueueSong(core: $0)) }
-            if playback.status == .playing, let current = playback.currentSong {
+            if playback.status == .playing, let current = playback.currentSong,
+               !CompanionPreviewSong.isPreviewId(current.id) {
                 audio.donateSiriAlbum(for: QueueSong(core: current))
             }
         }
@@ -1514,7 +1587,9 @@ extension PlayerStore {
         case .setShuffle(let enabled): _ = try await queue.setShuffle(.init(active: enabled))
         case .setRepeat(let mode): _ = try await queue.setLoopState(.init(loopState: .init(rawValue: mode.rawValue) ?? .off))
         case .toggleLike:
-            if let localSong, let favorites { await favorites.toggle(.song, id: localSong.id) }
+            if let localSong, !localSong.isCompanionPreview, let favorites {
+                await favorites.toggle(.song, id: localSong.id)
+            }
         case .playSong(let id):
             try await playCoreSelection(ids: [id], index: 0, playback: playback, queue: queue)
         case .playAlbum(let id, let index, let shuffle):
@@ -1574,13 +1649,14 @@ extension PlayerStore {
     }
 
     func coreSongs(ids: [String]) async throws -> [AonsokuCoreGenerated.QueueSong] {
-        let missing = Set(ids).filter { songCache[$0] == nil }
+        let missing = Set(ids).filter { songCache[$0] == nil && !CompanionPreviewSong.isPreviewId($0) }
         let resolved = try await repository.songs(ids: Array(missing))
         try Task.checkCancellation()
         for song in resolved { songCache[song.id] = song }
+        let policy = coverPolicy
         return try ids.map {
             guard let song = songCache[$0] else { throw CoreHostFailure(.other) }
-            return QueueSong(song: song, useAlbumCover: settings.settings.playback.useAlbumCoverForSongs).coreSong
+            return QueueSong(song: song, coverPolicy: policy).coreSong
         }
     }
 }
@@ -1627,6 +1703,14 @@ extension AudioQueueSource {
         case .genre(let id): self.init(type: "genre", id: id)
         case .radio(let id): self.init(type: "radio", id: id)
         }
+    }
+}
+
+extension QueueAddToUserQueueSuccessState {
+    /// Whether the core's queue holds a Companion preview anywhere.
+    var holdsCompanionPreview: Bool {
+        [contextQueue.songs, userQueue, playedUserQueueHistory]
+            .contains { $0.contains { CompanionPreviewSong.isPreviewId($0.id) } }
     }
 }
 

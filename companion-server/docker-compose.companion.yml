@@ -1,0 +1,48 @@
+# Aonsoku Companion Server beside Navidrome.
+#   docker compose -f docker-compose.companion.yml --profile companion up -d
+# The access token is written to ./data/token on first start (or set
+# COMPANION_TOKEN). Use the `companion-lite` profile for the image without
+# ffmpeg and Python. Both download yt-dlp into ./data on first start.
+x-companion: &companion
+  # A reload that fails (bad settings from the app) exits on purpose so the
+  # error shows at startup; the restart policy brings the server back.
+  restart: unless-stopped
+  ports:
+    - "4545:4545"
+  environment:
+    PUID: "${PUID:-1000}"
+    PGID: "${PGID:-1000}"
+    COMPANION_TOKEN: "${COMPANION_TOKEN:-}"
+    NAVIDROME_URL: "${NAVIDROME_URL:-http://navidrome:4533}"
+    NAVIDROME_USERNAME: "${NAVIDROME_USERNAME:-}"
+    NAVIDROME_PASSWORD: "${NAVIDROME_PASSWORD:-}"
+    ALLOWED_IDENTITY_ORIGINS: "${ALLOWED_IDENTITY_ORIGINS:-}"
+    # Optional: raises GitHub's rate limit for plugin installs and updates
+    # and allows private plugin repositories.
+    GITHUB_TOKEN: "${GITHUB_TOKEN:-}"
+  volumes:
+    # One data directory: companion.db, config.toml, settings.json, token,
+    # workflows/, plugins/ (installed or dropped in by hand), plugin-data/
+    # (yt-dlp's own builds among them, so do not mount it noexec),
+    # plugin-settings/ (yt-dlp's cookies.txt among them), plugin-versions/
+    # and the staged runs/. Staged files are moved into /music on commit;
+    # across volumes the move falls back to copy + atomic rename.
+    - "${COMPANION_DATA_DIR:-./data}:/data"
+    - "${MUSIC_DIR:-./music}:/music"
+
+services:
+  companion:
+    <<: *companion
+    profiles: ["companion"]
+    build:
+      context: .
+      target: full
+    image: aonsoku-companion:full
+
+  companion-lite:
+    <<: *companion
+    profiles: ["companion-lite"]
+    build:
+      context: .
+      target: lite
+    image: aonsoku-companion:lite

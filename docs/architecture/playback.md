@@ -117,7 +117,18 @@ Key files:
   successful retry removes exactly that play even when the same song appears
   more than once. The renderer `useScrobble` hook remains active only for Web
   Audio, including Electron fallback, as gated by
-  `shouldUseNativePlaybackBackend()`.
+  `shouldUseNativePlaybackBackend()`. Companion previews (`companion-preview:`
+  song IDs) are never tracked, scrobbled, downloaded or stream-cached by the
+  desktop service, and its source resolution skips the audio-file cache for
+  them.
+  A Companion station adds songs to the end of the playing list as it goes
+  (`appendToContextQueue` in `queue-actions.ts`, `appendToContext` on both
+  queue controllers): the renderer's source list, unshuffled list and
+  playing order all grow, and on Electron the native controller then sends
+  the list to libmpv with `updateContextQueue`, which keeps the current song.
+  Native Apple does the same through `Queue.updateContextQueue` in
+  `PlayerStore`, and Android through `Queue.updateContextQueue` in
+  `CorePlayback.appendToContext` (`PlayerController.appendCompanionPreviews`).
   Special desktop volume behavior: the
   Electron bridge keeps the mobile `setSystemVolume` method name for contract
   parity, but it controls only the embedded player/libmpv volume and must not
@@ -176,7 +187,9 @@ Key files:
   into the desktop audio service that translates `aonsoku-media://getCoverArt`
   URLs (renderer-driven loads) and bare cover-art ids (queue-driven loads) into
   a safe local cached file for Linux or authenticated Subsonic HTTP URLs on
-  macOS/Windows before metadata reaches the engine. The
+  macOS/Windows before metadata reaches the engine. A Companion preview's
+  cover art ID resolves only to a token-free provider URL on another origin,
+  otherwise to no artwork, on every platform. The
   service also re-syncs the system media session's elapsed time after a seek
   so the Now Playing scrubber stays accurate between play/pause updates.
   Windows sets the SMTC `Thumbnail` from the resolved HTTP `artworkUrl` via

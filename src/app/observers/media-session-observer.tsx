@@ -23,6 +23,7 @@ import { appName } from "@/utils/appName";
 import {
   getCoverArtUrlFromSongPreference,
   getSongCoverArtId,
+  useSongUsesAlbumCover,
 } from "@/utils/coverArt";
 import { clampProgress, isValidDuration } from "@/utils/duration";
 import { logger } from "@/utils/logger";
@@ -69,6 +70,9 @@ export function MediaSessionObserver() {
 
   const song = isRemoteActive ? remoteProjection.song : storeCurrentSong;
   const radio = radioList[currentSongIndex] ?? null;
+  // Part of the metadata identity: toggling the song's cover choice
+  // refreshes the artwork.
+  const songUsesAlbumCover = useSongUsesAlbumCover(song?.albumId);
 
   const hasNothingPlaying = isRemoteActive
     ? !remoteProjection.song?.id
@@ -135,7 +139,7 @@ export function MediaSessionObserver() {
       }
     } else if ((isSong || isRemoteActive) && song) {
       title = `${song.title} - ${song.artist} | Aonsoku`;
-      metadataKey = `song:${song.id || song.title}`;
+      metadataKey = `song:${song.id || song.title}:${songUsesAlbumCover}`;
 
       const metadataChanged = lastMetadataRef.current !== metadataKey;
       if (metadataChanged) {
@@ -167,6 +171,7 @@ export function MediaSessionObserver() {
     radioLabel,
     remoteProjection.isPlaying,
     song,
+    songUsesAlbumCover,
     resetAppTitle,
   ]);
 
@@ -261,6 +266,7 @@ export function MediaSessionObserver() {
     remoteProjection.progress,
   ]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: songUsesAlbumCover changes the resolved artwork
   useEffect(() => {
     const availability = getNativeAudioPluginAvailability();
     if (!availability.available) return;
@@ -336,6 +342,7 @@ export function MediaSessionObserver() {
     remoteProjection.expectedGeneration,
     remoteProjection.volume,
     song,
+    songUsesAlbumCover,
   ]);
 
   return null;

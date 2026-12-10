@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { CommandGroup, CommandItem } from "@/app/components/ui/command";
 import {
-  mainMenuItems,
   playlistsItem,
   useLibraryCategories,
+  useMainMenuItems,
 } from "@/app/layout/sidebar-items";
 import { GridViewWrapperType, resetGridClickedItem } from "@/utils/gridTools";
 import { CommandItemProps } from "./command-menu";
@@ -13,8 +13,9 @@ export function CommandGotoPage({ runCommand }: CommandItemProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { visible } = useLibraryCategories();
+  const mainItems = useMainMenuItems();
 
-  const pages = [...mainMenuItems, ...visible, playlistsItem];
+  const pages = [...mainItems, ...visible, playlistsItem];
 
   return (
     <CommandGroup heading={t("command.pages")}>

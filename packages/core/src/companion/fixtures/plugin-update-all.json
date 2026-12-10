@@ -1,0 +1,13 @@
+{
+  "results": [
+    {
+      "id": "gh-echo",
+      "ok": true,
+      "version": "1.2.0",
+      "error": null
+    }
+  ],
+  "updates": [],
+  "errors": [],
+  "checkedAt": "2026-12-08T15:22:57.366Z"
+}

@@ -53,8 +53,14 @@ bounded batches. A playlist is published after its array validates. The
 migration marker is committed only after all playlists are processed.
 The Apple build leaves the source map in `packages/core/dist` and copies the
 bundle into the Swift package's `AonsokuCoreGenerated` resource directory.
-Run `build:core` before building or testing `AonsokuSwiftSDK` or `AonsokuKit`
-directly with SwiftPM or Xcode. The iOS test and macOS DMG scripts generate it.
+The `Aonsoku` and `AonsokuMac` scheme pre-actions regenerate it before every
+Xcode build with `scripts/build-core-bundle.sh` (the steps of `build:core`; a
+failure fails the build), and so do the iOS test, device-test and macOS DMG
+scripts. The copy is skipped when the bundle is unchanged, so Xcode does not
+re-sign the app for nothing. Run `build:core` before `swift test` of
+`AonsokuSwiftSDK` or `AonsokuKit`, and once before first opening the Xcode
+project: SwiftPM drops a missing resource with only a warning, so a package
+graph loaded without it builds an app with no core.
 The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
 `AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
 Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
@@ -63,7 +69,7 @@ generates the production bundle from the same entry point and packages it
 as an asset in every `:sdk-kotlin` variant. Gradle JVM tests generate and read
 `native/fixtures/core-contract-vectors.json`. Swift SDK tests use that same
 fixture via `build:vectors` or the iOS device test resources. The native
-vector tests cover both channels, including all nine core groups, the eight
+vector tests cover both channels, including all ten core groups, the nine
 platform host ports and lyrics storage.
 
 ## Native hosts (CoreRuntimeBridge)
@@ -147,7 +153,11 @@ transactions. The Phase 1 lyrics bridge shares the HTTP request and response
 schemas and retains its native `LyricsError` wire contract.
 
 The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
-`HostSystemMedia`, and `HostLifecycle` on channel 1. Filesystem and download
+`HostSystemMedia`, `HostLifecycle` and `HostUpload` on channel 1.
+`HostUpload` is the contract's only optional host group (`optionalHost` in
+`contract.ts`): the codegen puts optional groups last in `register(...)` with
+a nil/null default, so a host that does not serve them keeps compiling, and
+the core turns the unknown-tag defect into a typed error. Filesystem and download
 destinations stay inside canonical core-owned roots. Both hosts validate
 canonical Int64 strings for file sizes, timestamps, free space, and playback
 clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
@@ -270,6 +280,33 @@ Web renderer and shared gain, scrobble tracking and threshold rules, and
 playback time sanitization to Electron's native audio service. Electron
 restores its existing persisted queue and renderer song snapshots.
 
+Companion previews (see "Companion domain") are queue songs like any other,
+so the player bar, queue, next and previous, seek, volume, ReplayGain (the
+untagged default gain) and system media apply to them. Playback tells them
+apart by ID alone. For a preview, resolving the source (load and preload
+alike) takes no offline lease and builds no Subsonic URL: it reads the
+device's Companion connection (`companionPreviewStreamUrl`, outside any
+account scope) and gives the host player the media path on that server
+with `?token=`. QuickJS has no `URL` global, so the core builds it by hand
+rather than with `companionMediaUrl`. The URL exists only in that load or
+preload request. Without a usable saved connection the load fails like
+unreadable audio: the preview is shown as failed and its list stays
+navigable. A playing preview queues no LRU fill. Its episode settles now
+playing as never sent and never enters the scrobble outbox, so it reaches
+neither the server's now playing nor its play history (`historyWritten`
+stays false; the core keeps no other history). While the current song or
+any queued song is a preview, `Playback.exportHandoffSnapshot` returns null
+(`hasCompanionPreview`): hosts then withdraw their coordination snapshot,
+refuse to be a handoff source, and publish again once the queue is
+library-only; `decodeHandoff` rejects preview IDs from other devices. System
+media metadata carries the preview's cover art ID unchanged inside
+`aonsoku-media://getCoverArt`, and the host resolves it with its own
+Companion connection. Persisted playback keeps previews by ID and cover art
+ID: restore is local and does no Subsonic lookup, and the first Play
+resolves the preview again, failing as above if the connection is gone.
+A preview's duration can be 0; `PlaybackState.durationSec` then follows the
+length the host player reports.
+
 ## Session and Subsonic
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
@@ -375,3 +412,95 @@ explicit forget. Android acknowledges commands
 after the Android playback adapter executes them. Before sign-out, Android stops
 account observers and calls Playback.clear while the core account is still open.
 
+`Coordination.setAlbumTrackCover`, `getAlbumTrackCovers` and the
+`watchAlbumTrackCovers` stream serve the account's "Always use track covers"
+albums whether or not coordination is configured. The document is one
+`kv_snapshots` row (`coordination.preferences.albumTrackCovers.v1`, see
+`preference-store.ts`); it moves with kept account data and is erased with
+the account. The service always adds `PREFERENCES` to `hello`, decodes
+`welcome.negotiated` and `preferences_changed`, and runs one preference
+sync at a time in the account scope (coordination.md, "Account
+preferences"); a 404/405 marks the connection unsupported until the next
+welcome, other failures retry on the heartbeat tick.
+
+## Companion domain
+
+`packages/core/src/companion` serves the optional Companion Server to native
+hosts as `Companion.*` RPCs on channel 0 (`index.ts`, `rpcs.ts`).
+`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`)
+is browser-safe and shared with the web client: request builders, schemas
+that mirror the server's answers, error mapping, pure run and plugin
+helpers, and the preview song ID scheme.
+
+- **Connection.** One per device, not per account: `{ url, token }` JSON in
+  secure storage under `companion.connection.v1`. `Companion.connection`
+  returns the address, whether a token is saved and that key, never the
+  token. Hosts build the artifact, library and artwork URLs of their
+  Companion screens and the cover art of preview songs themselves by reading
+  the key, so the token does not cross the contract either.
+  `readCompanionConnection` is the one reader of that record: the
+  `CompanionService` (which keeps it in memory and rewrites it on connect
+  and disconnect) and Playback (which reads it afresh for each preview it
+  loads) both use it.
+- **Preview songs.** A Discovery result, staged artifact or library file
+  plays as an ordinary queue song: ID `companion-preview:<media path>`,
+  cover art ID `companion-preview:<artwork path or provider URL>`
+  (`preview-song.ts`). Neither holds the address or the token. The only
+  URL with the token the core builds is the one Playback hands the host
+  player when it loads or preloads a preview (see "Playback domain").
+- **Transport.** Requests go through the HTTP port with a bearer header;
+  answers over 8 MiB are refused. `Companion.watchRun` reads the run, then
+  follows `/v1/runs/:id/events/ws` with the token in an `Authorization`
+  header. It emits the whole run after each change and log lines. A dropped
+  socket reconnects with backoff (1 s, capped at 15 s, 8 tries, reset by any
+  message); the server then replays its snapshot, and the core skips log
+  lines it already sent. Close code 1000 (run deleted) ends the stream.
+- **Uploads.** Plugin archives go through the optional `HostUpload` port: the
+  host streams a file it copied into its own temporary folder as multipart
+  form data. Without the port, `installPluginArchive` fails with
+  `UNSUPPORTED`. Apple mounts it (`HostUploadAdapter`); Android does not
+  yet.
+- **Native shapes.** Values that can be any JSON scalar (workflow inputs and
+  defaults, settings, plugin values) travel as JSON text, and string-keyed
+  maps whose order matters become lists. Edits that must say "clear" send a
+  JSON object (`changesJson`, `metadataJson`, `valuesJson`) because generated
+  optionals cannot encode an explicit null.
+- **Explore.** `companionApi.explore`, `feed` and `item` (RPCs
+  `Companion.explore`, `Companion.feed`, `Companion.item`) read Explore's
+  landing, a section's See all page from its `more`, and a provider's album,
+  artist or playlist page (companion-server.md §5.3). Their items are
+  Discovery results, which since P1 may be artists and carry `artistId`,
+  `releaseDate`, `trackCount`, `trackNumber` and `description` as optional
+  keys (older servers leave them out); natively each gets its `previewPath`
+  like a search result.
+- **Stations.** `companionApi.stations` and `stationNext` (RPCs
+  `Companion.stations`, `Companion.stationNext`) list every provider's
+  stations and fetch the next tracks of one (companion-server.md §5.3).
+  A request names its station
+  on every call, with the session, the tracks played since the last call
+  and any feedback; natively the tracks carry `previewPath`. Clients keep
+  playing a station by appending these previews to the queue (§9, §10).
+- **Plugin actions.** `companionApi.runPluginAction(id, actionId, { inputs,
+  step })` runs an action with the values of its `inputs` and answers
+  `{ ok, message, next }`; a `next` asks for more fields, sent back with its
+  `step` (companion-server.md §5.6). The HTTP schemas default `inputs` to
+  `[]` and `next` to null for older servers. Natively an input's default is
+  `defaultJson`, and `Companion.runPluginAction` takes `inputsJson` (a JSON
+  object) and `step`.
+- **Workflow files.** `companionApi.adminWorkflows`, `adminWorkflow`,
+  `validateWorkflow`, `saveWorkflow` and `deleteWorkflow` cover
+  `/v1/admin/workflows` (companion-server.md §5.6). The web sends YAML or
+  the parsed `document` and lets `validateWorkflow` convert between them.
+  The native RPCs are YAML-only: `Companion.adminWorkflows` (the shared file
+  list), `adminWorkflow` and `saveWorkflow` (`CompanionWorkflowText`, the
+  file view plus `yaml`), `validateWorkflow` (`CompanionWorkflowCheck`,
+  without `document` and `yaml`) and `deleteWorkflow` (with `force`, as
+  `saveWorkflow` has).
+- **Errors.** `CompanionError { code, message, status, detailsJson }`: the
+  server's code, or a client one (`NOT_CONFIGURED`, `NETWORK`, `TIMEOUT`,
+  `INVALID_RESPONSE`, `UNSUPPORTED`, `STORAGE`, `INVALID_INPUT`); status 0
+  means no answer arrived.
+- **Contract fixtures.** `fixtures/*.json` are real server answers written
+  by `companion-server/test/contract.test.ts`; the core tests decode them and
+  convert them to the native shapes. See `companion-server.md` to refresh
+  them.

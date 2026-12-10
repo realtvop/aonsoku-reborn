@@ -124,6 +124,17 @@ Metadata/library sync is runtime-specific:
   Apple cover art downloads use the existing native cache and concurrency
   settings. There is no native sync engine or system background refresh.
 
+Song covers follow one rule on every client: a song uses its album's cover
+when "Always use album covers" is on, it has an album, and the album is not
+one of the account's track-cover albums (album menu "Always use track
+covers", synced as described in coordination.md). On Web/Electron the rule
+is `songUsesAlbumCover` in `src/utils/coverArt.ts`, the set lives in
+`src/store/album-track-covers.store.ts` (an account preference cleared by
+account reset), and `CachedImage` derives its cache keys from the per-album
+answer so mounted covers switch at once. Cover warmup (worker, main-thread
+fallback and Electron main) also caches the own covers of those albums'
+songs, falling back to `getAlbum` when the songs are not stored locally.
+
 ## Data Flow
 
 ```text
@@ -147,8 +158,9 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
   generic Subsonic requests.
 - `electron/main/native/data/` owns metadata sync, persistent library queries,
   lyrics metadata, and cover/avatar downloads. Its `syncAll` and
-  `syncIncremental` paths honor `includeCoverArt`, `coverArtConcurrency`, and
-  `useAlbumCoverForSongs`, downloading the required cover IDs into the main
+  `syncIncremental` paths honor `includeCoverArt`, `useAlbumCoverForSongs`
+  and `trackCoverAlbumIds` (the renderer does not send
+  `coverArtConcurrency`), downloading the required cover IDs into the main
   process `CoverCache`. Display misses, renderer auto-cache, and native sync
   share the data service's per-ID/size download coordinator: a larger in-flight
   request satisfies smaller callers, while a larger request queued behind a
@@ -175,6 +187,12 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
 - `electron/main/native/media-protocol.ts` resolves renderer-facing
   `aonsoku-media://` cover/avatar/stream identifiers and injects credentials in
   the main process. Renderer code must not construct authenticated server URLs.
+  A Companion preview ID (`stream` or `getCoverArt` with
+  `id=companion-preview:…`) is fetched from this device's Companion connection
+  instead (`electron/main/native/companion-preview.ts`, read from the persisted
+  `companion_store` preference), forwarding only `Range` and never touching the
+  disk cache; libmpv's stream resolver in `electron/main/core/events.ts`
+  resolves it the same way.
   The image proxy (`getCoverArt`/`getAvatar`) is bounded by a main-process
   `AsyncLimiter` (`electron/main/native/concurrency.ts`, concurrency 6), serves
   disk-cached covers first via `DesktopNativeDataService.readCoverWithMeta`
@@ -219,6 +237,19 @@ saved per cached route and restored on return; fresh pages scroll to the top
 and an LRU cap; when adding new routes that must always remount, add their id to
 `exclude`, and avoid `useSearchParams`/`useLocation`/`useMatch` reading the live
 location from inside a cached subtree unless the freeze above is extended.
+`useKeepAliveActive()` is false while the calling page is cached but hidden,
+so a page can pause work only its visible state needs, such as polling.
+
+The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
+routes, except the run detail page (`companion-run`), which is in `exclude` so
+that its SSE stream closes when the user leaves it, and Explore's See all
+(`companion-feed`) and provider pages (`companion-item`), which read their
+route params and always remount. Their client is a thin
+wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
+error mapping), the same code the native core runs. The client, the settings
+and previews, which play as ordinary queue songs with `companion-preview:` IDs
+(no scrobble, history, lyrics, cache or coordination snapshot; a cover badge),
+are described in `docs/architecture/companion-server.md` §9.
 
 ## Component Patterns
 
@@ -229,8 +260,8 @@ location from inside a cached subtree unless the freeze above is extended.
 - `src/app/tables/` — data table implementations.
 - Root observers live in `src/app/observers/` and are mounted in `App.tsx`.
   They include theme/lang/media session, native auth/remote commands, Android
-  back button handling, metadata sync, coordination, network monitoring, and
-  smart downloads.
+  back button handling, metadata sync, coordination, network monitoring,
+  smart downloads, and Companion run notifications.
 
 
 ## Styling
@@ -296,10 +327,15 @@ Web and Electron follow the native iPad layout where the platforms allow it
   `.w-player-bar-docked` in `src/index.css`), at least 16px from each side.
   Its order is the iPad's: transport, the song (48px artwork, title and
   artists), then the actions. The progress is the Mac's
-  (`MacMiniPlayerProgress`): a 2px line along the bottom of the song column,
-  below the artwork; pointed at, it grows to 8px, the elapsed and remaining
-  times show just above it and the artwork and titles behind them blur
-  (`.player-bar-song` in `src/index.css`). Container queries on `.player-bar` leave out Favorite
+  (`MacMiniProgressView`): a 2px line along the bottom of the song column,
+  below the artwork. Its bottom 12px expand it: it grows to an 8px track in a
+  14px slider, the elapsed and remaining times show just above it, and it
+  collapses once the pointer leaves the band and the slider (the times take
+  no pointer) unless a drag is on. Meanwhile the artwork and titles dim to
+  0.6 and take no clicks, and four stacked masked backdrop blurs between them
+  and the times blur the column progressively, none near the top and
+  strongest behind the times (`.player-bar-song`, `.player-bar-blur` in
+  `src/index.css`). Container queries on `.player-bar` leave out Favorite
   below 660px and the mini player button below 760px. Devices stays, because
   its panel opens from the button, and the volume is always a popover, with
   a mute button beside its slider. `--player-height` (96px) remains the room pages keep
@@ -322,6 +358,11 @@ player's motion, without Liquid Glass.
   is let go. It is off for radio and while another device is controlled. Going
   back uses `playPrevSongNow`, which skips the three-second restart
   (`skipToPrevious({ restart: false })` on the native queue controller).
+- Pulling the player bar up with a touch or pen (`use-player-bar-pull.ts`)
+  opens the player as soon as the pull reaches 40px, or on release after a
+  shorter upward flick; a drag never also clicks the button it started on.
+  The bar takes vertical drags itself (`touch-action: pinch-zoom`). Unlike
+  iOS, the bar does not grow on press: the web has no Liquid Glass.
 - The cover shrinks to 80% while paused, unless it is immersive. On a phone it
   moves between the playing page and the 64px header of the queue and lyrics
   pages (`page-transition.tsx`) while the other parts fade with their page; an
@@ -329,6 +370,11 @@ player's motion, without Liquid Glass.
 - Opening and closing fly a copy of the cover between the player bar and the
   player for the drawer's 0.5s slide (`artwork-flight.ts`), except under
   Reduce Motion, for an immersive cover, or when the cover is out of sight.
+  An opening flight runs on the clock of vaul's own slide animation, which
+  starts only with the first frame that draws the player, not when it
+  opens. The copy hands over only once the cover is under it and its image
+  has faded in, waiting at most 400ms; otherwise the cover shows twice, or
+  flashes empty, as the drawer settles.
 - Pulled down (`pull-to-dismiss.ts`), the player closes past 100px (vaul's
   `closeThreshold`, at most 25% of the window), rounds its top corners from 0
   to 32px over the first 96px, and fades once it is 70% of the way down. The
@@ -340,6 +386,10 @@ player's motion, without Liquid Glass.
   over 0.38s when the panel opens or closes, and lays out at once when the
   window changes size; the panel fades over 240ms. Narrower windows use the
   stacked layout.
+- AMLL sizes synced lyrics from the window. In the two columns that show
+  them beside other content, the right panel and the wide player's panel
+  (`.lyrics-column` in `src/index.css`), they follow the column instead: 8%
+  of its width, from 12 to 40px, the iOS two-column size.
 - The phone's queue (`queue.tsx`, `queue-scroll.ts`) rests with the current
   song's cover 8px below the top, with what plays next at the top, or with the
   current song just below the history; a scroll that ends within 44px of one

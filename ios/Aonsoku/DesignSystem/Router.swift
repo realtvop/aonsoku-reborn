@@ -1,6 +1,7 @@
+import AonsokuCoreGenerated
 import AonsokuKit
+import Foundation
 import Perception
-import SwiftUI
 
 enum AppTab: Hashable {
     case home
@@ -12,10 +13,13 @@ enum AppTab: Hashable {
     case genres
     case radios
     case downloads
+    /// The Companion Server's pages, a tab between Home and Library while
+    /// one is set up.
+    case discovery
     case playlist(id: String)
 
     var isSidebarOnly: Bool {
-        self != .home && self != .library && self != .search
+        self != .home && self != .library && self != .search && self != .discovery
     }
 
     func sidebarRoute(preferences: PreferencesService) -> AppRoute? {
@@ -27,6 +31,7 @@ enum AppTab: Hashable {
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
+        case .discovery: .companion
         case let .playlist(id): .playlist(id: id)
         }
     }
@@ -52,6 +57,9 @@ enum SidebarSection: Hashable {
     case genres
     case radios
     case downloads
+    /// The Companion Server's pages, a tab between Home and Library while
+    /// one is set up.
+    case discovery
     /// The page of every playlist, first in the sidebar's playlist list.
     case playlists
     /// One of the user's playlists, from the sidebar's playlist list.
@@ -68,6 +76,7 @@ enum SidebarSection: Hashable {
         case .genres: "genres"
         case .radios: "radios"
         case .downloads: "downloads"
+        case .discovery: "discovery"
         case .playlists: "playlists"
         case let .playlist(id): "playlist:\(id)"
         }
@@ -85,6 +94,7 @@ enum SidebarSection: Hashable {
         case "genres": self = .genres
         case "radios": self = .radios
         case "downloads": self = .downloads
+        case "discovery": self = .discovery
         case "playlists": self = .playlists
         case "playlist" where parts.count == 2: self = .playlist(id: parts[1])
         default: return nil
@@ -105,6 +115,31 @@ enum AppRoute: Hashable {
     case genres
     case radios
     case downloads
+    /// Discovery: the Companion Server's browse and search page, or the form
+    /// that connects one while none is set up.
+    case companion
+    /// Discovery's Runs, Files or Settings page, opened from its toolbar
+    /// (never `.discover`, which is `.companion` itself).
+    case companionPage(CompanionPage)
+    /// A folder below the music folder in Files, pushed over the folder
+    /// above it so Back and the swipe back open the parent. `reveal` is the
+    /// entry to bring into view once it lists.
+    case companionFolder(path: String, reveal: String?)
+    /// Discovery's settings pages once a server is set up: whether it answers
+    /// and what it offers, and the address and token that reach it.
+    case companionGeneral
+    case companionConnection
+    case companionRun(id: String)
+    /// A section's See all in Explore, from its `more`.
+    case companionFeed(provider: String, feed: String, cursor: String)
+    /// A provider's album, artist or playlist page in Explore.
+    case companionItem(provider: String, kind: CompanionLookupKind, externalId: String)
+    /// The settings saved on the Companion Server.
+    case companionServerSettings
+    case companionPlugins
+    case companionPlugin(id: String)
+    /// A workflow file on the Companion Server, with its YAML.
+    case companionWorkflow(source: CompanionWorkflowSource, file: String)
 
     static func album(_ album: Album) -> AppRoute {
         .album(id: album.id, preview: album)
@@ -119,6 +154,7 @@ enum AppRoute: Hashable {
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
+        case .companion: .discovery
         default: nil
         }
     }
@@ -130,6 +166,36 @@ enum AppRoute: Hashable {
         case let (.artist(id, _), .artist(otherId, _)): id == otherId
         default: self == other
         }
+    }
+
+    /// Pages of the Companion Server this device uses, its connection
+    /// included, which close when the device leaves it. Discovery itself
+    /// stays: it is then the form that connects one again.
+    var needsCompanionServer: Bool {
+        switch self {
+        case .companionPage, .companionFolder, .companionGeneral, .companionConnection, .companionRun,
+             .companionServerSettings, .companionPlugins, .companionPlugin, .companionWorkflow, .companionFeed,
+             .companionItem:
+            true
+        default: false
+        }
+    }
+}
+
+/// The pages of Discovery, the Companion Server's hub: its browse and
+/// search root, and the pages its toolbar opens.
+enum CompanionPage: String, CaseIterable, Identifiable {
+    case discover
+    case runs
+    case files
+    /// The connection, what the server offers, and its administration.
+    case settings
+
+    var id: String { rawValue }
+
+    /// The route of a toolbar page; nil for Discover, the root itself.
+    var route: AppRoute? {
+        self == .discover ? nil : .companionPage(self)
     }
 }
 
@@ -181,16 +247,10 @@ struct PlaylistSongRemoval: Equatable {
     let indexes: [Int]
 }
 
-#if os(iOS)
-/// Follows the tabs' stacks ahead of their NavigationStacks.
-@MainActor
-protocol TabPathObserver: AnyObject {
-    /// `tab`'s stack is now `path`. SwiftUI pushes or pops its pages next.
-    func tabPathDidChange(_ tab: AppTab, to path: [AppRoute])
-}
-#endif
-
-/// Navigation and presentation state for the signed-in interface.
+/// Navigation and presentation state for the signed-in interface. It knows
+/// nothing of the views that show it: iOS stacks follow `paths` (and report
+/// the pops they make themselves with `popPath(of:toDepth:)`), and the
+/// SwiftUI helpers live in `RouterSwiftUI.swift`.
 @MainActor
 @Perceptible
 final class Router {
@@ -212,12 +272,6 @@ final class Router {
     var selectedTab: AppTab = .home
     private(set) var lastLibraryTab: AppTab = .albums
     var paths: [AppTab: [AppRoute]] = [:]
-    #if os(iOS)
-    /// Told when a link or `navigate(to:)` changes a tab's stack, before
-    /// SwiftUI pushes or pops its pages: the iPad's top bar moves the stack
-    /// to the tab that shows it first.
-    @PerceptionIgnored weak var tabPathObserver: (any TabPathObserver)?
-    #endif
     /// The destinations available in the current regular-width iPad sidebar.
     var sidebarDestinations: Set<AppTab> = []
     var isSidebarShown = false
@@ -236,6 +290,9 @@ final class Router {
     /// Counts requests to put the cursor in the search field (Find).
     private(set) var searchFocusRequests = 0
     @PerceptionIgnored private var takenSearchFocusRequests = 0
+    /// Counts requests to put the cursor in the toolbar's field of the page
+    /// on top (Find on Discovery, macOS).
+    private(set) var filterFocusRequests = 0
 
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
@@ -245,6 +302,9 @@ final class Router {
     #if os(macOS)
     @PerceptionIgnored weak var sidebarPushObserver: (any MacSidebarPushObserver)?
     #endif
+    /// The sidebar lists Discovery, as it does while a Companion Server is
+    /// set up.
+    @PerceptionIgnored var showsDiscoverySection = false
     /// The settings page a Settings window shows when opened for a specific page.
     var settingsPage: SettingsPage?
     /// Incremented each time `openSettings(_:)` targets a specific page.
@@ -267,49 +327,47 @@ final class Router {
         paths[tab, default: []]
     }
 
-    func binding(for tab: AppTab) -> Binding<[AppRoute]> {
-        Binding(get: { self.path(for: tab) }, set: { path in
-            let previous = self.path(for: tab)
-            if let route = path.last, path.count == previous.count + 1,
-               path.dropLast().elementsEqual(previous) {
-                if self.openSidebarDestination(route.sidebarDestination, from: tab) { return }
-                DetailZoom.noteLinkPush(route)
-            }
-            self.paths[tab] = path
-            #if os(iOS)
-            if path != previous { self.tabPathObserver?.tabPathDidChange(tab, to: path) }
-            #endif
-        })
-    }
-
-    #if os(iOS)
-    /// Takes `tab`'s stack back to its page `depth` pages above the root, for
-    /// a pop its Back button, menu or a key asked for: the observer moves the
-    /// stack at once, as for a tap on the tab, and SwiftUI pops it.
+    /// Takes `tab`'s stack back to its page `depth` pages above the root:
+    /// the stack's Back button, its menu, a key or the swipe back went there.
     func popPath(of tab: AppTab, toDepth depth: Int) {
         let previous = path(for: tab)
         guard depth < previous.count else { return }
-        let path = Array(previous.prefix(max(depth, 0)))
-        paths[tab] = path
-        tabPathObserver?.tabPathDidChange(tab, to: path)
+        paths[tab] = Array(previous.prefix(max(depth, 0)))
     }
-    #endif
 
     var currentPath: [AppRoute] { path(for: selectedTab) }
+
+    /// Native shells whose stacks follow the paths at once, each kept while
+    /// it returns true.
+    @PerceptionIgnored private var pathFollowers: [() -> Bool] = []
+
+    /// Registers a native shell (iOS) whose stacks follow the paths when
+    /// `followPathsNow()` asks, in the turn of the tap that changed them,
+    /// before the shell's observers run. `follow` returns false once the
+    /// shell is gone.
+    func addPathFollower(_ follow: @escaping () -> Bool) {
+        pathFollowers.append(follow)
+    }
+
+    /// Has the stacks push or pop for the paths now: a link's push and a
+    /// Back button's pop start with the tap.
+    func followPathsNow() {
+        let followers = pathFollowers
+        pathFollowers = followers.filter { $0() }
+    }
 
     /// Opens `route` on the selected tab or section, closing what is presented
     /// over it.
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
-        sheet = nil
+        // A sheet is not Equatable: writing nil again would wake its observers.
+        if sheet != nil { sheet = nil }
         isAccountPresented = false
         isNowPlayingPresented = false
         switch style {
         case .tabs:
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
-            #if os(iOS)
-            tabPathObserver?.tabPathDidChange(selectedTab, to: currentPath)
-            #endif
+            followPathsNow()
         case .sidebar:
             let path = sectionPaths[section] ?? []
             // The page on top is only uncovered: pushed again, Back would
@@ -317,6 +375,97 @@ final class Router {
             if let top = path.last, top.showsSamePage(as: route) { return }
             setSectionPath(path + [route], for: section)
         }
+    }
+
+    /// The Discovery page on top of the current stack: Discover unless one
+    /// of the pages its toolbar opens is there. Setting it opens Discovery at
+    /// that page, as `openCompanion(_:)` does.
+    var companionPage: CompanionPage {
+        get {
+            let path = style == .sidebar ? sectionPaths[section] ?? [] : currentPath
+            switch path.last {
+            case let .companionPage(page): return page
+            case .companionFolder: return .files
+            default: return .discover
+            }
+        }
+        set { openCompanion(newValue) }
+    }
+
+    /// Opens Discovery with `page` pushed on its root (nothing for
+    /// Discover), closing what is presented over it: its sidebar tab or
+    /// section where the sidebar lists it, otherwise its page on the
+    /// selected tab or section, uncovered when that stack already holds it.
+    /// This is how a device that has no Companion Server yet reaches the
+    /// form that connects one, which is then Discovery's root: such a
+    /// device opens `.discover`.
+    func openCompanion(_ page: CompanionPage) {
+        let pages = page.route.map { [$0] } ?? []
+        sheet = nil
+        isAccountPresented = false
+        isNowPlayingPresented = false
+        switch style {
+        case .tabs:
+            if sidebarDestinations.contains(.discovery) {
+                if selectedTab != .discovery {
+                    _ = openSidebarDestination(.discovery, from: selectedTab)
+                }
+                setPath(pages, for: .discovery)
+            } else if let index = currentPath.lastIndex(of: .companion) {
+                setPath(Array(currentPath[...index]) + pages, for: selectedTab)
+            } else {
+                setPath(currentPath + [.companion] + pages, for: selectedTab)
+            }
+        case .sidebar:
+            let path = sectionPaths[section] ?? []
+            if showsDiscoverySection {
+                // Selecting the selected section returns it to its root.
+                select(section: .discovery)
+                setSectionPath(pages, for: .discovery)
+            } else if let index = path.lastIndex(of: .companion) {
+                // The sidebar lists Discovery while a server is set up, so
+                // without it the root is the form that connects one.
+                setSectionPath(Array(path[...index]), for: section)
+            } else {
+                navigate(to: .companion)
+            }
+        }
+    }
+
+    /// Opens `folder` of the music folder in Files, on the stack that holds
+    /// Files: a page for each folder down to it over Files' own, keeping
+    /// the pages of the folders already open on the way, so Back always
+    /// opens the parent. A new page for `folder` brings `reveal` into view.
+    func openCompanionFolder(_ folder: String, revealing reveal: String? = nil) {
+        let path = style == .sidebar ? sectionPaths[section] ?? [] : currentPath
+        guard let root = path.lastIndex(of: .companionPage(.files)) else { return }
+        let open = Array(path[(root + 1)...])
+        var chain: [AppRoute] = []
+        var current = ""
+        let segments = folder.split(separator: "/")
+        for (index, segment) in segments.enumerated() {
+            current = current.isEmpty ? String(segment) : "\(current)/\(segment)"
+            if index < open.count, case let .companionFolder(openPath, _) = open[index], openPath == current {
+                chain.append(open[index])
+            } else {
+                chain.append(.companionFolder(path: current, reveal: index == segments.count - 1 ? reveal : nil))
+            }
+        }
+        let next = Array(path[...root]) + chain
+        switch style {
+        case .tabs:
+            guard next != currentPath else { return }
+            paths[selectedTab] = next
+            followPathsNow()
+        case .sidebar:
+            setSectionPath(next, for: section)
+        }
+    }
+
+    /// Replaces `tab`'s stack, for a change no link or Back button made.
+    private func setPath(_ path: [AppRoute], for tab: AppTab) {
+        guard path != self.path(for: tab) else { return }
+        paths[tab] = path
     }
 
     private struct SidebarReturnOrigin {
@@ -345,23 +494,8 @@ final class Router {
 
     // MARK: Sidebar
 
-    /// The stack for the selected sidebar section.
-    var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
-
-    /// The stack of `section`, for the stack that shows it. SwiftUI also
-    /// empties the path of a stack it takes down, which must not count as
-    /// popping the selected section's.
-    func sectionPath(for section: SidebarSection) -> Binding<[AppRoute]> {
-        Binding(
-            get: { self.sectionPaths[section] ?? [] },
-            set: { path in
-                guard section == self.section else { return }
-                self.setSectionPath(path, for: section)
-            }
-        )
-    }
-
-    private func setSectionPath(_ path: [AppRoute], for section: SidebarSection) {
+    /// Sets `section`'s stack, as a link or the stack itself does.
+    func setSectionPath(_ path: [AppRoute], for section: SidebarSection) {
         let previous = sectionPaths[section] ?? []
         guard path != previous else { return }
         #if os(macOS)
@@ -421,10 +555,15 @@ final class Router {
         searchSubmissions += 1
     }
 
-    /// Opens Search and asks for the cursor in its field (Find).
+    /// Opens Search and asks for the cursor in its field (Find). On
+    /// Discovery's root the cursor goes to its own search field instead.
     func focusSearch() {
         sheet = nil
         isNowPlayingPresented = false
+        if style == .sidebar, section == .discovery, (sectionPaths[.discovery] ?? []).isEmpty {
+            filterFocusRequests += 1
+            return
+        }
         select(section: .search)
         searchFocusRequests += 1
     }
@@ -553,205 +692,6 @@ final class Router {
         sectionPaths.removeAll()
         sectionForwardPaths.removeAll()
         section = .home
-    }
-}
-
-// MARK: - Destinations
-
-extension View {
-    /// Registers the shared routes on a navigation stack.
-    func appDestinations(in tab: AppTab = .home) -> some View {
-        navigationDestination(for: AppRoute.self) { route in
-            RouteView(route: route)
-                .padPlayerBarInset()
-                .appStackPage()
-                .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
-        }
-    }
-
-    /// Presents the global sheet and the confirmation dialogs when `layer`
-    /// is the topmost one.
-    func globalPresentations(_ layer: Router.Layer) -> some View {
-        modifier(GlobalPresentationsModifier(layer: layer))
-    }
-}
-
-struct RouteView: View {
-    let route: AppRoute
-
-    var body: some View {
-        WithPerceptionTracking {
-            switch route {
-            case let .album(id, preview):
-                AlbumDetailView(albumId: id, preview: preview)
-            case let .artist(id, name):
-                ArtistDetailView(artistId: id, name: name)
-            case let .playlist(id):
-                PlaylistDetailView(playlistId: id)
-            case let .albums(query):
-                AlbumsListView(query: query)
-            case let .songs(query):
-                SongsListView(query: query)
-            case .artists:
-                ArtistsListView()
-            case .playlists:
-                PlaylistsListView()
-            case .genres:
-                GenresView()
-            case .radios:
-                RadiosView()
-            case .downloads:
-                DownloadsView()
-            }
-        }
-    }
-}
-
-private struct GlobalPresentationsModifier: ViewModifier {
-    @Environment(Router.self) private var router
-    @Environment(PlayerStore.self) private var player
-    @Environment(PlaylistsStore.self) private var playlists
-    @Environment(ToastCenter.self) private var toasts
-    @Environment(Localizer.self) private var t
-    let layer: Router.Layer
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            content
-                .sheet(item: sheet) { sheet in
-                    WithPerceptionTracking {
-                        GlobalSheetView(sheet: sheet)
-                    }
-                }
-                .alert(t("queue.replacementConfirmation.title"), isPresented: isAskingReplacement) {
-                    Button(t("queue.replacementConfirmation.replace"), role: .destructive) {
-                        player.resolveReplacement(.replace)
-                    }
-                    Button(t("queue.replacementConfirmation.playNext")) {
-                        player.resolveReplacement(.playNext)
-                    }
-                    Button(t("generic.cancel"), role: .cancel) {
-                        player.resolveReplacement(.cancel)
-                    }
-                } message: {
-                    Text(t("queue.replacementConfirmation.description"))
-                }
-                .alert(
-                    t("playlist.form.delete.title"),
-                    isPresented: isConfirmingDeletion,
-                    presenting: router.playlistPendingDeletion
-                ) { playlist in
-                    Button(t("options.playlist.delete"), role: .destructive) {
-                        delete(playlist)
-                    }
-                    Button(t("generic.cancel"), role: .cancel) {}
-                } message: { _ in
-                    Text(t("playlist.form.delete.description"))
-                }
-                .alert(
-                    t("playlist.form.removeSong.title", count: router.playlistSongRemoval?.indexes.count ?? 1),
-                    isPresented: isConfirmingSongRemoval,
-                    presenting: router.playlistSongRemoval
-                ) { removal in
-                    Button(t("options.playlist.removeSong"), role: .destructive) {
-                        remove(removal)
-                    }
-                    Button(t("generic.cancel"), role: .cancel) {}
-                } message: { _ in
-                    Text(t("playlist.form.removeSong.description"))
-                }
-        }
-    }
-
-    private func remove(_ removal: PlaylistSongRemoval) {
-        router.playlistSongRemoval = nil
-        let isSingle = removal.indexes.count == 1
-        Task {
-            do {
-                try await playlists.remove(indexes: removal.indexes, from: removal.playlistId)
-                toasts.success(
-                    isSingle
-                        ? "playlist.form.removeSong.toast.success_one"
-                        : "playlist.form.removeSong.toast.success_other"
-                )
-            } catch {
-                toasts.show(
-                    error: error,
-                    fallbackKey: isSingle
-                        ? "playlist.form.removeSong.toast.error_one"
-                        : "playlist.form.removeSong.toast.error_other"
-                )
-            }
-        }
-    }
-
-    private func delete(_ playlist: Playlist) {
-        router.playlistPendingDeletion = nil
-        Task {
-            do {
-                try await playlists.delete(playlist.id)
-                router.dismissRoutes { $0 == .playlist(id: playlist.id) }
-                toasts.success("playlist.form.delete.toast.success")
-            } catch {
-                toasts.show(error: error, fallbackKey: "playlist.form.delete.toast.error")
-            }
-        }
-    }
-
-    private var isTop: Bool { router.topLayer == layer }
-
-    private var sheet: Binding<GlobalSheet?> {
-        Binding(
-            get: { isTop ? router.sheet : nil },
-            set: { if isTop { router.sheet = $0 } }
-        )
-    }
-
-    private var isConfirmingDeletion: Binding<Bool> {
-        Binding(
-            get: { isTop && router.sheet == nil && router.playlistPendingDeletion != nil },
-            set: { if !$0, isTop { router.playlistPendingDeletion = nil } }
-        )
-    }
-
-    private var isConfirmingSongRemoval: Binding<Bool> {
-        Binding(
-            get: { isTop && router.sheet == nil && router.playlistSongRemoval != nil },
-            set: { if !$0, isTop { router.playlistSongRemoval = nil } }
-        )
-    }
-
-    private var isAskingReplacement: Binding<Bool> {
-        Binding(
-            get: { isTop && router.sheet == nil && player.pendingReplacement != nil },
-            // The buttons resolve the request; dismissal alone keeps it.
-            set: { _ in }
-        )
-    }
-}
-
-private struct GlobalSheetView: View {
-    let sheet: GlobalSheet
-
-    var body: some View {
-        WithPerceptionTracking {
-            switch sheet {
-            case let .songInfo(song):
-                SongInfoView(song: song)
-            case let .addToPlaylist(songs):
-                AddToPlaylistView(songs: songs)
-            case let .createPlaylist(songs):
-                PlaylistEditorView(mode: .create(songs: songs))
-            case let .editPlaylist(playlist):
-                PlaylistEditorView(mode: .edit(playlist))
-            case let .radioEditor(station):
-                RadioEditorView(station: station)
-            case .devices:
-                DevicesView()
-            case .lyricsSettings:
-                LyricsSettingsView()
-            }
-        }
     }
 }
 

@@ -376,6 +376,36 @@ sealed interface HostSystemMediaCommand {
 }
 
 @Serializable
+data class HostUploadRequest(
+    @SerialName("fieldName")
+    val fieldName: kotlin.String,
+    @SerialName("fileName")
+    val fileName: kotlin.String,
+    @SerialName("filePath")
+    val filePath: kotlin.String,
+    @SerialName("headers")
+    val headers: kotlin.collections.Map<kotlin.String, kotlin.String>,
+    @SerialName("method")
+    val method: kotlin.String,
+    @SerialName("mimeType")
+    val mimeType: kotlin.String?,
+    @SerialName("timeoutMs")
+    val timeoutMs: kotlin.Long,
+    @SerialName("url")
+    val url: kotlin.String,
+)
+
+@Serializable
+data class HostUploadResponse(
+    @SerialName("body")
+    val body: kotlin.String,
+    @SerialName("headers")
+    val headers: kotlin.collections.Map<kotlin.String, kotlin.String>,
+    @SerialName("status")
+    val status: kotlin.Long,
+)
+
+@Serializable
 @JsonClassDiscriminator("_tag")
 sealed interface HostWebSocketEvent {
     @Serializable
@@ -1034,6 +1064,17 @@ sealed interface HostSystemMediaPublishNowPlayingError {
     ) : HostSystemMediaPublishNowPlayingError
 }
 
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostUploadUploadFileError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostUploadUploadFileError
+}
+
 
 @Serializable(with = HostCancelDownloadErrorException.Serializer::class)
 class HostCancelDownloadErrorException(val error: HostCancelDownloadError) : RuntimeException(error.toString()) {
@@ -1488,5 +1529,17 @@ class HostSystemMediaPublishNowPlayingErrorException(val error: HostSystemMediaP
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): HostSystemMediaPublishNowPlayingErrorException =
             HostSystemMediaPublishNowPlayingErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostUploadUploadFileErrorException.Serializer::class)
+class HostUploadUploadFileErrorException(val error: HostUploadUploadFileError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostUploadUploadFileErrorException> {
+        private val delegate = HostUploadUploadFileError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostUploadUploadFileErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostUploadUploadFileErrorException =
+            HostUploadUploadFileErrorException(decoder.decodeSerializableValue(delegate))
     }
 }

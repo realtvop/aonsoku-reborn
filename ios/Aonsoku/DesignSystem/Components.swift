@@ -168,7 +168,7 @@ struct SectionHeader: View {
         WithPerceptionTracking {
             Group {
                 if let route {
-                    NavigationLink(value: route) {
+                    AppNavigationLink(route: route) {
                         TitleDisclosureLabel {
                             heading
                         }
@@ -198,21 +198,85 @@ struct SectionHeader: View {
 
 // MARK: - Tiles
 
-/// A link to a page. On a Mac it pushes through the router, so the toolbar
-/// sees its history.
+/// A link to a page. It pushes through the router: on a Mac so the toolbar
+/// sees its history, on iOS because UIKit stacks follow the router's paths.
+/// An iOS link also tells the artwork zoom that the page opens from it.
 struct AppNavigationLink<Label: View>: View {
     let route: AppRoute
     @ViewBuilder let label: () -> Label
 
-    #if os(macOS)
     @Environment(Router.self) private var router
-    #endif
+
+    var body: some View {
+        Button(action: open, label: label)
+    }
+
+    private func open() {
+        #if os(iOS)
+        NavigationSignposts.beginTransition("Push")
+        DetailZoom.noteLinkPush(route)
+        #endif
+        router.navigate(to: route)
+    }
+}
+
+extension View {
+    /// The button style of a link that is a whole list row: the list's own
+    /// row on iOS, a plain row on a Mac, where a list draws buttons bordered.
+    @ViewBuilder
+    func appRowLinkStyle() -> some View {
+        #if os(macOS)
+        buttonStyle(.plain)
+        #else
+        self
+        #endif
+    }
+
+    /// The label of a link that is a whole list row: on iOS, in the primary
+    /// color with the disclosure chevron a `NavigationLink` row has.
+    @ViewBuilder
+    func appRowLinkLabel() -> some View {
+        #if os(iOS)
+        HStack(spacing: 8) {
+            foregroundStyle(Color.primary)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(uiColor: .tertiaryLabel))
+                .accessibilityHidden(true)
+        }
+        .contentShape(Rectangle())
+        #else
+        frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        #endif
+    }
+}
+
+/// A form row opening a page, with its disclosure chevron. On a Mac it is
+/// drawn as a row of the form rather than as a push button.
+struct AppFormLink<Label: View>: View {
+    let route: AppRoute
+    @ViewBuilder let label: () -> Label
 
     var body: some View {
         #if os(macOS)
-        Button(action: { router.navigate(to: route) }, label: label)
+        AppNavigationLink(route: route) {
+            HStack(spacing: 8) {
+                label()
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .themeForeground(.mutedForeground)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         #else
-        NavigationLink(value: route, label: label)
+        AppNavigationLink(route: route) {
+            label().appRowLinkLabel()
+        }
         #endif
     }
 }
@@ -1051,34 +1115,32 @@ struct SongRowTag: Hashable {
     let position: Int
 }
 
-/// A song's cover, or its album's when the setting asks for it.
+/// A song's cover, or its album's when the setting asks for it and the
+/// album is not set to track covers. A Companion preview's cover carries
+/// `CompanionPreviewBadge`.
 struct SongArtwork: View {
     let song: Song
     var size: ArtworkSize = .small
     /// Nil follows `Layout.artworkRadius(side:)`.
     var cornerRadius: CGFloat?
 
-    @Environment(SettingsStore.self) private var settings
+    @Environment(AlbumTrackCoverStore.self) private var trackCovers
 
     var body: some View {
         WithPerceptionTracking {
             ArtworkImage(
-                id: song.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs),
+                id: song.coverArtId(trackCovers.policy),
                 size: size,
                 cornerRadius: cornerRadius
             )
+            // Every player surface draws a song's cover here, the shared
+            // player artwork and the queue rows included.
+            .overlay {
+                if song.isCompanionPreview {
+                    CompanionPreviewBadge()
+                }
+            }
         }
-    }
-}
-
-extension Song {
-    /// The cover to show: the album's when `preferAlbum` is set and the song
-    /// has an album, like the web `getSongCoverArtId`.
-    func coverArtId(preferAlbum: Bool) -> String? {
-        if preferAlbum, let albumId, !albumId.isEmpty {
-            return albumId
-        }
-        return coverArt
     }
 }
 
@@ -1218,7 +1280,8 @@ extension PlayerStore {
         position: QueueInsertPosition,
         announcingWith toasts: ToastCenter
     ) {
-        guard !songs.isEmpty else { return }
+        // Companion previews never enter the queue this way.
+        guard songs.contains(where: { !$0.isCompanionPreview }) else { return }
         enqueue(songs, position: position)
         switch position {
         case .next:

@@ -230,7 +230,12 @@ fun FullscreenPlayer(
         label = "playerBackdrop",
     )
     val palette = rememberPlayerPalette(backdropColor)
-    val tab = if (state.isRadio) PlayerTab.Playing else sheet.tab
+    val tab = when {
+        state.isRadio -> PlayerTab.Playing
+        // A Companion preview asks no lyrics source, so there is nothing to choose.
+        state.isCompanionPreview && sheet.tab == PlayerTab.LyricsSettings -> PlayerTab.Playing
+        else -> sheet.tab
+    }
     // Looked up while the player is open: the lyrics button depends on them.
     val lyrics = rememberPlayerLyrics(song)
     var height by remember { mutableIntStateOf(0) }
@@ -347,6 +352,7 @@ fun FullscreenPlayer(
                     PlayerTabs(
                         tab = tab,
                         hasLyrics = lyrics.mayExist,
+                        canChooseLyrics = !state.isCompanionPreview,
                         isRadio = state.isRadio,
                         controlling = state.isRemote,
                         onToggle = sheet::toggle,
@@ -403,6 +409,7 @@ private fun PlayerHeader(onClose: () -> Unit) {
 private fun PlayerTabs(
     tab: PlayerTab,
     hasLyrics: Boolean,
+    canChooseLyrics: Boolean,
     isRadio: Boolean,
     controlling: Boolean,
     onToggle: (PlayerTab) -> Unit,
@@ -424,12 +431,14 @@ private fun PlayerTabs(
                 enabled = hasLyrics || tab == PlayerTab.Lyrics,
                 onClick = { onToggle(PlayerTab.Lyrics) },
             )
-            PlayerTabButton(
-                icon = Icons.Rounded.Checklist,
-                label = t("fullscreen.selectLyrics"),
-                selected = tab == PlayerTab.LyricsSettings,
-                onClick = { onToggle(PlayerTab.LyricsSettings) },
-            )
+            if (canChooseLyrics) {
+                PlayerTabButton(
+                    icon = Icons.Rounded.Checklist,
+                    label = t("fullscreen.selectLyrics"),
+                    selected = tab == PlayerTab.LyricsSettings,
+                    onClick = { onToggle(PlayerTab.LyricsSettings) },
+                )
+            }
             PlayerTabButton(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
                 label = t("fullscreen.queue"),

@@ -16,8 +16,11 @@ internal val CoordinationJson = Json {
     encodeDefaults = true
 }
 
-/** Everything this app takes part in: history, observing, control, and handoff. */
-const val COORDINATION_CAPABILITIES = 1 or 2 or 4 or 8
+/**
+ * Everything this app takes part in: history, observing, control, handoff,
+ * and synced account preferences.
+ */
+const val COORDINATION_CAPABILITIES = 1 or 2 or 4 or 8 or 16
 
 const val COORDINATION_PROTOCOL_VERSION = 1
 

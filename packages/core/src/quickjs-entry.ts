@@ -1,6 +1,9 @@
 import { layerDuplexProtocol } from "@aonsoku/core-protocol";
 import { Effect, Layer, Schema } from "effect";
 import { Rpc, RpcSchema, RpcServer } from "effect/rpc";
+import { CompanionService } from "./companion/companion-service.ts";
+import { CompanionError } from "./companion/native.ts";
+import { CompanionRpcHandlers } from "./companion/rpcs.ts";
 import { contract } from "./contract.ts";
 import { CoordinationError } from "./coordination/models.ts";
 import { HostError, layerCoreHostBridge } from "./host/index.ts";
@@ -28,6 +31,7 @@ Schema.toCodecJson(LibraryError);
 Schema.toCodecJson(CoordinationError);
 Schema.toCodecJson(OfflineError);
 Schema.toCodecJson(PlaybackError);
+Schema.toCodecJson(CompanionError);
 
 // Deep models can exceed QuickJS's stack limit when first derived inside
 // the protocol fiber. Warm both directions' codecs at module evaluation.
@@ -52,6 +56,8 @@ const handlers = Layer.mergeAll(
   // Session.shutdown closes account scopes while this endpoint still serves
   // reverse RPCs and can send the shutdown acknowledgement.
   layerPhase3PlaybackHandlers({ eraseAccountData: () => Effect.void }),
+  // The Companion connection belongs to the device, not the account scope.
+  CompanionRpcHandlers.pipe(Layer.provide(CompanionService.layer)),
 ).pipe(Layer.provide(layerCoreHostBridge));
 
 Effect.runFork(

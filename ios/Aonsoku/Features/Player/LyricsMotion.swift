@@ -139,9 +139,15 @@ nonisolated enum LyricsMetrics {
     }
 
     #if os(macOS)
+    /// AMLL's web rules measured on the lyrics view, not the window: 8% of its
+    /// width up to 768pt, `max(5vh, 2.5vw)` beyond. Both stop at the wide
+    /// layout's 40pt, as the side panel (at most 620pt) would otherwise grow
+    /// past the iPad's size in a large window.
     static func desktopBaseSize(containerWidth: Double, containerHeight: Double) -> Double {
-        if containerWidth <= 768 { return max(0.08 * containerWidth, 12) }
-        return min(max(max(0.05 * containerHeight, 0.025 * containerWidth), 12), 40)
+        let size = containerWidth <= 768
+            ? 0.08 * containerWidth
+            : max(0.05 * containerHeight, 0.025 * containerWidth)
+        return min(max(size, 12), 40)
     }
     #endif
 
@@ -266,7 +272,6 @@ nonisolated final class LyricsMotionEngine {
         scales = Array(repeating: 1, count: timings.count)
     }
 
-    var lineCount: Int { timings.count }
     var isLaidOut: Bool { hasLayout }
 
     var isSettled: Bool {

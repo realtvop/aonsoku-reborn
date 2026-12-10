@@ -16,7 +16,10 @@ enum SongMenuContext: Equatable {
     case nowPlaying
 }
 
-/// The actions for one song, for menus and context menus.
+/// The actions for one song, for menus and context menus. A Companion
+/// preview is not a library song: it keeps only the queue and playback
+/// actions (no favorite, playlist, Play Next, album, artist, info or
+/// download).
 struct SongMenuItems: View {
     let song: Song
     var context: SongMenuContext = .standard
@@ -30,12 +33,14 @@ struct SongMenuItems: View {
     var body: some View {
         WithPerceptionTracking {
             Group {
-                ControlGroup {
-                    FavoriteButton(kind: .song, id: song.id)
-                    Button {
-                        router.present(.addToPlaylist([song]))
-                    } label: {
-                        Label(t("options.playlist.add"), systemImage: "text.badge.plus")
+                if !song.isCompanionPreview {
+                    ControlGroup {
+                        FavoriteButton(kind: .song, id: song.id)
+                        Button {
+                            router.present(.addToPlaylist([song]))
+                        } label: {
+                            Label(t("options.playlist.add"), systemImage: "text.badge.plus")
+                        }
                     }
                 }
                 menuSections
@@ -46,26 +51,26 @@ struct SongMenuItems: View {
 
     @ViewBuilder
     private var menuSections: some View {
-        if context != .nowPlaying {
+        if case let .queue(entry) = context {
             Section {
-                if case let .queue(entry) = context {
-                    Button(role: .destructive) {
-                        player.remove(entries: [entry])
-                    } label: {
-                        Label(t("options.removeFromQueue"), systemImage: "minus.circle")
-                    }
-                } else {
+                Button(role: .destructive) {
+                    player.remove(entries: [entry])
+                } label: {
+                    Label(t("options.removeFromQueue"), systemImage: "minus.circle")
+                }
+            }
+        } else if context != .nowPlaying, !song.isCompanionPreview {
+            Section {
+                Button {
+                    player.enqueue([song], position: .next, announcingWith: toasts)
+                } label: {
+                    Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
+                }
+                if !player.queue.userQueue.isEmpty {
                     Button {
-                        player.enqueue([song], position: .next, announcingWith: toasts)
+                        player.enqueue([song], position: .last, announcingWith: toasts)
                     } label: {
-                        Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
-                    }
-                    if !player.queue.userQueue.isEmpty {
-                        Button {
-                            player.enqueue([song], position: .last, announcingWith: toasts)
-                        } label: {
-                            Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
-                        }
+                        Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
                     }
                 }
             }
@@ -84,6 +89,13 @@ struct SongMenuItems: View {
                 PlaybackMenuItems()
             }
         }
+        if !song.isCompanionPreview {
+            libraryActions
+        }
+    }
+
+    @ViewBuilder
+    private var libraryActions: some View {
         Section {
             if context != .album, let albumId = song.albumId {
                 Button {
@@ -242,33 +254,14 @@ private struct PlaybackMenuItems: View {
             SleepTimerMenu {
                 Label(t("player.sleepTimer.title"), systemImage: "moon.zzz")
             }
-            if player.currentSong != nil {
+            // A Companion preview has no lyrics to choose.
+            if let song = player.currentSong, !song.isCompanionPreview {
                 Button {
                     router.present(.lyricsSettings)
                 } label: {
                     Label(t("fullscreen.selectLyrics"), systemImage: "quote.bubble")
                 }
             }
-        }
-    }
-}
-
-/// Uses the same song actions and appearance as library context menus.
-struct NowPlayingMenuItems: View {
-    @Environment(PlayerStore.self) private var player
-
-    var body: some View {
-        WithPerceptionTracking {
-            Group {
-                if let song = player.currentSong {
-                    SongMenuItems(song: song, context: .nowPlaying)
-                } else {
-                    Section {
-                        PlaybackMenuItems()
-                    }
-                }
-            }
-            .mediaMenuAppearance()
         }
     }
 }
@@ -294,6 +287,7 @@ struct AlbumMenuItems: View {
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
     @Environment(PinnedHomeStore.self) private var pinned
+    @Environment(AlbumTrackCoverStore.self) private var trackCovers
     @Environment(DownloadsStore.self) private var downloads
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
@@ -348,9 +342,25 @@ struct AlbumMenuItems: View {
                         Label(t("options.goto.artist"), systemImage: "music.mic")
                     }
                 }
+                if trackCovers.policy.useAlbumCover {
+                    Section {
+                        Toggle(isOn: usesTrackCovers) {
+                            Label(t("options.alwaysUseTrackCovers"), systemImage: "photo.on.rectangle")
+                        }
+                    }
+                }
             }
             .mediaMenuAppearance()
         }
+    }
+
+    /// Whether the album's songs keep their own covers while songs use
+    /// album covers.
+    private var usesTrackCovers: Binding<Bool> {
+        Binding(
+            get: { trackCovers.usesTrackCovers(albumId: album.id) },
+            set: { trackCovers.setUsesTrackCovers($0, albumId: album.id) }
+        )
     }
 
     @ViewBuilder

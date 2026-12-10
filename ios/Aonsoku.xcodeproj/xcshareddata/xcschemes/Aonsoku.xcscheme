@@ -23,6 +23,22 @@
                </EnvironmentBuildable>
             </ActionContent>
          </ExecutionAction>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Build unified core bundle"
+               scriptText = "/bin/bash &quot;${PROJECT_DIR}/../scripts/build-core-bundle.sh&quot;&#10;">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "4E5A00000000000000000501"
+                     BuildableName = "Aonsoku.app"
+                     BlueprintName = "Aonsoku"
+                     ReferencedContainer = "container:Aonsoku.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
       </PreActions>
       <BuildActionEntries>
          <BuildActionEntry

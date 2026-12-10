@@ -10,6 +10,7 @@ import github.realtvop.aonsoku.plugins.audio.AudioQueueSnapshot
 import github.realtvop.aonsoku.plugins.audio.PlaybackPersistState
 import github.realtvop.aonsoku.plugins.audio.QueueSong as NativeSong
 import github.realtvop.aonsoku.plugins.audio.QueueSourceId as NativeSource
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.sdk.generated.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,7 +19,8 @@ import kotlinx.coroutines.sync.withLock
 internal class CorePlayback(
     private val client: suspend () -> CoreRpcClient,
     private val library: LibraryRepository,
-    private val useAlbumCover: () -> Boolean,
+    /** Whether a song of the album is queued with the album cover. */
+    private val useAlbumCover: (albumId: String?) -> Boolean,
     private val rememberedSong: (String) -> Song?,
     private val leaveRadio: suspend () -> Unit,
 ) {
@@ -123,16 +125,27 @@ internal class CorePlayback(
         val local = library.localSongsByIds(uniqueIds.filter { rememberedSong(it) == null })
         val metadataById = uniqueIds.associateWith { id ->
             val metadata = rememberedSong(id) ?: local[id] ?: library.knownSong(id) ?: error("Song unavailable: $id")
-            metadata.toQueueSong(useAlbumCover()).toCore(metadata.replayGain?.let {
+            metadata.toQueueSong(useAlbumCover(metadata.albumId)).toCore(metadata.replayGain?.let {
                 QueueSongReplayGain(it.albumGain, it.albumPeak, it.trackGain, it.trackPeak)
             })
         }
         return ids.map(metadataById::getValue)
     }
 
+    /**
+     * Appends [songs] to the context queue, keeping the current song: a
+     * Companion station refilling itself. Nothing happens to an empty queue.
+     */
+    suspend fun appendToContext(songs: List<NativeSong>) = withClient { rpc ->
+        val context = rpc.queue.getState().contextQueue
+        if (context.songs.isEmpty() || songs.isEmpty()) return@withClient
+        rpc.queue.updateContextQueue(QueueUpdateContextQueuePayload(context.currentIndex, context.songs + nativeSongs(songs)))
+    }
+
     private suspend fun nativeSongs(songs: List<NativeSong>): List<QueueSong> {
         if (songs.isEmpty()) return emptyList()
-        val unknown = songs.map { it.id }.filter { rememberedSong(it) == null }
+        // Companion previews are no library songs: they are never looked up.
+        val unknown = songs.map { it.id }.filter { rememberedSong(it) == null && !CompanionPreviewIds.isPreviewId(it) }
         val metadata = library.localSongsByIds(unknown.toSet())
         return songs.map { song ->
             song.toCore((rememberedSong(song.id) ?: metadata[song.id])?.replayGain?.let {
@@ -170,9 +183,9 @@ internal class CorePlayback(
                 library.setSongStarred(song, !song.isStarred)
             }
             is RemoteCommand.PlaySong -> select(songs(listOf(command.songId)), 0)
-            is RemoteCommand.PlayAlbum -> select(nativeSongs(library.albumSongs(command.albumId).songs.map { it.toQueueSong(useAlbumCover()) }),
+            is RemoteCommand.PlayAlbum -> select(nativeSongs(library.albumSongs(command.albumId).songs.map { it.toQueueSong(useAlbumCover(it.albumId)) }),
                 command.index ?: 0, command.shuffle == true, QueueSourceId.Album(command.albumId))
-            is RemoteCommand.PlayPlaylist -> select(nativeSongs(library.playlistSongs(command.playlistId).map { it.toQueueSong(useAlbumCover()) }),
+            is RemoteCommand.PlayPlaylist -> select(nativeSongs(library.playlistSongs(command.playlistId).map { it.toQueueSong(useAlbumCover(it.albumId)) }),
                 command.index ?: 0, command.shuffle == true, QueueSourceId.Playlist(command.playlistId))
             is RemoteCommand.PlayAtIndex -> {
                 val contextIds = context.songs.map { it.id }

@@ -39,7 +39,6 @@ struct SongCollectionView<Empty: View>: View {
             }
             .padSidebarPageHeading(pageTitle, trailingItems: 3, keepsTitle: true)
             .pagedStates(collection) { empty }
-            .refreshable { await collection.refresh() }
             // Rows go by their position, so they are other songs now.
             .appOnChange(of: query) { selection = [] }
         }
@@ -71,7 +70,9 @@ struct SongCollectionView<Empty: View>: View {
         } primaryAction: { tags in
             playFirst(of: tags)
         }
-        .padding(.horizontal, AppMetrics.macSongListInset)
+        // A content margin, not padding, so the table and the toolbar's
+        // blur (its scroll edge) span the page.
+        .contentMargins(.horizontal, AppMetrics.macSongListInset, for: .scrollContent)
     }
 
     // MARK: Columns

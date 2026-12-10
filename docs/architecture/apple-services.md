@@ -228,6 +228,81 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   release workflow calls it to attach the unsigned native iOS IPA.
   The build and TestFlight workflows select the latest stable Xcode installed
   on GitHub's `xcode-27` runner before running native scripts or archiving.
+- Song covers have one rule, `SongCoverPolicy` (with
+  `AlbumTrackCoverStore`, `Stores/AlbumTrackCoverStore.swift`): the album
+  cover when "Always use album covers" is on and the album is not one of
+  the account's track-cover albums, which the store mirrors from the core's
+  `watchAlbumTrackCovers` (started in `activate()`, reset with the account
+  stores). `SongArtwork`, the player palette, queued songs (`QueueSong`),
+  CarPlay (through an `AlbumTrackCoverSnapshot`), the Now Playing widget and
+  cover pre-caching use it; items already queued keep their baked cover id.
+## Companion Server
+
+- `CompanionStore` (`Companion/CompanionStore.swift`, `@Perceptible`,
+  created by `AppModel`) is the app's only way to the optional Companion
+  Server, over the core's `Companion.*` RPCs (`AppServices.coreCompanion`;
+  the codegen names the client `rpcCompanion`). There is no Swift HTTP client
+  for its API. It holds the connection, capabilities and status, search,
+  workflows, runs (and the runs open on screen, followed with
+  `Companion.watchRun`, with their last 2,000 log lines), library files,
+  services, server settings, plugins and workflow files (list, read,
+  validate, save and delete as YAML). Its answers are guarded by a
+  generation counter, so a late answer for an old connection is dropped.
+  `AppModel` starts it after coordination when an account activates and
+  resets it on sign-out; the connection itself belongs to the device and
+  stays in the core's secure storage. Runs started or retried here are
+  watched until they settle and announced through `ToastCenter` (review,
+  finished, failed) unless their page is open.
+- `CompanionFailure` turns any generated `Companion.*` error into code,
+  message, status and details, and maps the codes a person can act on to
+  the web's translations (`message(_:)`); `CompanionJSON` reads and writes the
+  JSON text fields of the native shapes.
+- Media URLs are built on the device: `mediaURL(_:)` reads `{ url, token }`
+  from secure storage under the key `Companion.connection` names and adds
+  `?token=` only on the server's own origin. They are built only to load
+  artwork and never reach the queue, history, logs or system media.
+  `artworkData(_:)` loads cover art over `NetworkService`'s artwork client
+  (Tailscale included) into a memory cache keyed by the path, never by the
+  URL with its token.
+- `HostUploadAdapter` (`Core/`) serves the opt-in `HostUpload` port: it sends
+  only a regular file inside the app's temporary folder (no symlinks, at most
+  512 MiB), writes the multipart body to a temporary file, and uploads it
+  through `NetworkService.streamingSession` with the core's redirect policy
+  (none followed) and deadline. `CompanionStore.installArchive` copies the
+  picked file there first and deletes the copy afterwards.
+  `HostUploadAdapterTests` pins the folder rule.
+- Previews play as ordinary songs through the core's Queue and Playback
+  RPCs and `AudioService`; there is no separate preview player.
+  `CompanionPreviewSong` (`Companion/CompanionPreviewSong.swift`) mirrors the
+  core's preview-song scheme: song ID `companion-preview:<media path>`, cover
+  art ID `companion-preview:<artwork path or provider URL>`, neither ever
+  holding the address or token, and `Song.isCompanionPreview`.
+  `PlayerStore.playCompanionPreviews` replaces the queue with a page's list
+  through the standard replacement confirmation (whose Play Next answer
+  `QueueReplacementRequest.allowsPlayNext` withholds), toggles the song
+  already current, and first stops controlling another device
+  (`RemotePlaybackSource.stopControlling`); `enqueue` drops previews. The
+  core builds the token URL when it loads the song; `AudioService` routes it
+  like any stream (the Tailscale resource loader when the host needs it,
+  logs that name only the host) and never serves it from the legacy cache.
+- Previews stay on the device. `AppModel` writes no history for them;
+  `LyricsStore` asks no source and shows the no-lyrics state; favorites,
+  downloads (`DownloadsStore.enqueue`), queue enrichment, `coreSongs` and the
+  Siri album donation skip them. `CoordinationStore.updateCoreSnapshot`
+  withdraws the published snapshot while the queue holds a preview: the
+  core's export is null then, and since a null export can also be a song
+  still loading, it asks the core's queue (`Queue.getState`) before keeping a
+  snapshot; offline it withdraws on `PlayerStore.holdsCompanionPreview`, so a
+  reconnect never resends a library snapshot. A handoff that would take the
+  queue away is cancelled.
+- Preview covers load through `CompanionPreviewArtwork`, which `AppModel`
+  points at `CompanionStore.artworkData(_:)`: `ArtworkProvider` (every cover
+  view and the widget), `AudioService`'s Now Playing artwork and
+  `HostSystemMediaAdapter`'s projection hand the system image bytes, never a
+  URL. `ImageCacheManager` refuses preview IDs, so they never reach the
+  Subsonic server or the cover cache, and the immersive lock-screen artwork
+  is not prepared for them.
+
 ## macOS support and platform seams (Platform/)
 
 - `AonsokuKit` builds and passes its tests natively on macOS 15 (`cd

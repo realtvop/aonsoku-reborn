@@ -4,13 +4,14 @@ import { useResizePanel } from "@/app/hooks/use-resize-panel";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SIDEBAR_WIDTH, useSidebar } from "@/store/ui.store";
 import {
-  mainMenuItems,
   playlistsItem,
   useLibraryCategories,
+  useMainMenuItems,
 } from "./sidebar-items";
 
 export function MiniSidebar() {
   const { visible } = useLibraryCategories();
+  const mainItems = useMainMenuItems();
   const { isCollapsed, setWidth, setIsCollapsed } = useSidebar();
 
   const { handleMouseDown, handleDoubleClick } = useResizePanel({
@@ -33,7 +34,7 @@ export function MiniSidebar() {
       )}
       style={{ paddingLeft: "calc(var(--safe-area-left) + 0.5rem)" }}
     >
-      {[...mainMenuItems, ...visible, playlistsItem].map((item) => (
+      {[...mainItems, ...visible, playlistsItem].map((item) => (
         <MiniSidebarItem item={item} key={item.route} />
       ))}
 

@@ -292,6 +292,11 @@ function emitRegistration(rpc: RpcIR, service: string): string[] {
 }
 
 function emitHostDispatcher(host: ContractIR["host"]): string[] {
+  // Optional (opt-in) services come last and default to nil.
+  const groups = [
+    ...host.groups.filter((group) => !group.optional),
+    ...host.groups.filter((group) => group.optional),
+  ];
   return [
     ...host.groups.flatMap(({ name, rpcs }) => [
       `public protocol ${name}: Sendable {`,
@@ -303,17 +308,28 @@ function emitHostDispatcher(host: ContractIR["host"]): string[] {
     "    public static func register(",
     ...[
       "on server: HostRpcServer",
-      ...host.groups.map(
-        ({ name, member }) => `${member} service${name}: any ${name}`,
+      ...groups.map(({ name, member, optional }) =>
+        optional
+          ? `${member} service${name}: (any ${name})? = nil`
+          : `${member} service${name}: any ${name}`,
       ),
     ].map(
       (parameter, index) =>
-        `        ${parameter}${index < host.groups.length ? "," : ""}`,
+        `        ${parameter}${index < groups.length ? "," : ""}`,
     ),
     "    ) {",
-    ...host.groups.flatMap(({ name, rpcs }) =>
-      rpcs.flatMap((rpc) => emitRegistration(rpc, `service${name}`)),
-    ),
+    ...groups.flatMap(({ name, rpcs, optional }) => {
+      const lines = rpcs.flatMap((rpc) =>
+        emitRegistration(rpc, `service${name}`),
+      );
+      return optional
+        ? [
+            `        if let service${name} {`,
+            ...lines.map((line) => `    ${line}`),
+            "        }",
+          ]
+        : lines;
+    }),
     "    }",
     "}",
   ];

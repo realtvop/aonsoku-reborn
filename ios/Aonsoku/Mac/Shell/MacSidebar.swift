@@ -14,6 +14,7 @@ struct MacSidebar: View {
     @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
+    @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
     @State private var isEditing = false
 
@@ -22,6 +23,9 @@ struct MacSidebar: View {
             List(selection: selection) {
                 row(.search, t("sidebar.miniSearch"), systemImage: "magnifyingglass")
                 row(.home, t("sidebar.home"), systemImage: "house.fill")
+                if companion.isConfigured {
+                    row(.discovery, t("companion.title"), systemImage: CompanionSymbols.discovery)
+                }
                 Section {
                     if isEditing {
                         editableCategories
@@ -56,13 +60,6 @@ struct MacSidebar: View {
                 }
             }
             .listStyle(.sidebar)
-            .appHideScrollEdgeEffects(for: .top)
-            .overlay(alignment: .top) {
-                MacTopBarOverlay {
-                    MacWindowDragStrip()
-                        .padding(.leading, MacToolbarLayout.windowControlsClearance)
-                }
-            }
             .tint(nil)
             .background { MacSidebarReclick { router.popToRoot() }.allowsHitTesting(false) }
             .appSafeAreaBar(edge: .bottom) {
@@ -72,6 +69,14 @@ struct MacSidebar: View {
                 }
             }
             .onDisappear { isEditing = false }
+            // Not initially: the server is unknown until the first check.
+            .appOnChange(of: companion.isConfigured) { _, isConfigured in
+                if !isConfigured, router.section == .discovery { router.select(section: .home) }
+            }
+            // Links to Discovery select its row while there is one.
+            .appOnChange(of: companion.isConfigured, initial: true) { _, isConfigured in
+                router.showsDiscoverySection = isConfigured
+            }
             .appOnChange(of: showsHiddenCategory, initial: true) { _, isHidden in
                 guard isHidden else { return }
                 router.select(section: content.visibleLibraryCategories.first?.section ?? .home)

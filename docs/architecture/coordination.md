@@ -60,7 +60,10 @@ local playback begins; fullscreen owns its own drawer while open.
   handoff protocol; the store executes remote commands and handoff
   transactions through the Playback RPCs and `PlayerStore`, and while it
   controls another device it owns the system media session and sends the
-  lock-screen commands there. The former native runtime
+  lock-screen commands there. Snapshots carry song ids only: the store
+  looks up each device's current song first and the queues after, from the
+  library and then the server a few requests at a time, and keeps what it
+  fetched even when newer snapshots arrive meanwhile. The former native runtime
   (`CoordinationService` and its HTTP/WebSocket clients) is gone; only
   `Coordination/LegacyCoordinationRegistration.swift` remains, to import an
   old registration into the core once.
@@ -78,6 +81,21 @@ local playback begins; fullscreen owns its own drawer while open.
   unavailable, Electron keeps native networking but the renderer observer owns
   Web Audio playback orchestration. Native handoff completion is forwarded to
   the facade for UI status, without executing playback again in the renderer.
+
+Companion previews (`companion-preview:` song IDs, see `companion-server.md`)
+never leave their device. While the local queue holds one, a client withdraws
+its snapshot (`withdraw_snapshot`) instead of publishing, so the device offers
+no handoff or remote control: `buildPlaybackSnapshotFromNativeFullState`
+returns null then (Web observer, Electron main), as does the core's
+`Playback.exportHandoffSnapshot` (Apple's `CoordinationStore`, which checks the
+queue itself because a null export can also mean a song is still loading). It
+publishes again once the queue is library-only. Web ignores remote commands
+and handoff requests meanwhile and Electron answers them with an error ack; a
+target's `decodeHandoff` also rejects preview IDs. Android's
+`CoordinationManager` withdraws on `PlayerController.holdsCompanionPreview`
+and, when the export is null, on the core's queue (`Queue.getState`), acks
+remote commands with an error and cancels a handoff that would take the
+queue away.
 - The native facade retains its listeners across reconnects and retries fresh
   WebSocket tickets with exponential backoff capped at 30 seconds, including
   when the network is unavailable before the native socket can be opened.
@@ -102,3 +120,39 @@ Remote Play Next and Add to Queue map to the existing `add_to_queue_next` and
 `add_to_queue_last` protocol commands, using the exact selected song IDs. Native
 receivers execute already-confirmed remote commands without another dialog.
 
+## Account preferences
+
+Both servers keep per-account preferences behind capability `PREFERENCES`
+(`1 << 4`): `GET /v1/preferences?namespace=&after_revision=&limit=` pulls
+entries after a revision cursor (`hasMore` pages, `latestRevision` is the
+account's revision across namespaces), and `POST /v1/preferences` applies
+`{operationId, namespace, key, value, updatedAt}` operations in one
+transaction. Each `(namespace, key)` holds one JSON value, last writer wins
+by `(updatedAt, operationId)`; `updatedAt` is clamped to five minutes past
+server time, a replayed `operationId` returns the stored entry, a losing
+write answers `stale` with the winner, and a null value is a tombstone that
+is never pruned, so removals reach every device. An account holds at most
+10000 rows; values are at most 4 KiB and keys 256 bytes. After a write,
+`preferences_changed {latestRevision, namespaces}` goes to the account's
+other devices that negotiated the capability. Rust stores rows in
+`account_preferences` and deletes them on `DELETE /v1/account`; the Worker
+keeps them under `preference:` records with the revision in `meta`.
+
+The only namespace today is `albumTrackCovers` (key: album id, value
+`true`): albums whose songs keep their own covers while "Always use album
+covers" is on. That switch itself stays per device. The merge logic is
+shared from `packages/core/src/coordination/preferences.ts`
+(`coordination-shared`): each account keeps a document of local entries
+with a pending flag and a pull cursor scoped to the coordination server and
+account. Clients advertise the capability in `hello` and sync only when
+`welcome.negotiated` contains it: rebase the document to the server's
+scope (a new scope marks every entry pending, so a device's set is merged
+rather than replaced), push pending edits, then pull until `hasMore` is
+false; `preferences_changed` triggers another pull. Without the capability,
+or after a 404/405 from an older server, the set stays local with its edits
+pending until a server that supports it is reached. Older clients ignore
+the new message, and no new client-to-server WebSocket message exists, so
+mixed versions only lose the sync. Web and Electron run this in
+`src/coordination/preferences-sync.ts` from `CoordinationManager` (retrying
+on its 10-second tick); native hosts get it from the core (see
+unified-core.md).

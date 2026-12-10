@@ -3,6 +3,7 @@ import EffectRpcSDK
 import Foundation
 
 public struct CoreRpcClient: Sendable {
+    public let rpcCompanion: CompanionClient
     public let coordination: CoordinationClient
     public let library: LibraryClient
     public let lyrics: LyricsClient
@@ -14,6 +15,7 @@ public struct CoreRpcClient: Sendable {
     public let sync: SyncClient
 
     public init(client: EffectRpcClient) {
+        self.rpcCompanion = CompanionClient(client: client)
         self.coordination = CoordinationClient(client: client)
         self.library = LibraryClient(client: client)
         self.lyrics = LyricsClient(client: client)
@@ -23,6 +25,216 @@ public struct CoreRpcClient: Sendable {
         self.session = SessionClient(client: client)
         self.subsonic = SubsonicClient(client: client)
         self.sync = SyncClient(client: client)
+    }
+}
+
+public struct CompanionClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func adminSettings() async throws -> CompanionAdminSettings {
+        return try await client.callUnary(tag: "Companion.adminSettings", payload: RpcVoid(), errorType: CompanionAdminSettingsError.self)
+    }
+
+    public func adminWorkflow(_ payload: CompanionAdminWorkflowPayload) async throws -> CompanionWorkflowText {
+        return try await client.callUnary(tag: "Companion.adminWorkflow", payload: payload, errorType: CompanionAdminWorkflowError.self)
+    }
+
+    public func adminWorkflows() async throws -> CompanionWorkflowFileList {
+        return try await client.callUnary(tag: "Companion.adminWorkflows", payload: RpcVoid(), errorType: CompanionAdminWorkflowsError.self)
+    }
+
+    public func cancelRun(_ payload: CompanionCancelRunPayload) async throws -> CompanionRun {
+        return try await client.callUnary(tag: "Companion.cancelRun", payload: payload, errorType: CompanionCancelRunError.self)
+    }
+
+    public func capabilities() async throws -> CompanionCapabilities {
+        return try await client.callUnary(tag: "Companion.capabilities", payload: RpcVoid(), errorType: CompanionCapabilitiesError.self)
+    }
+
+    public func clearConnection() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Companion.clearConnection", payload: RpcVoid(), errorType: CompanionClearConnectionError.self)
+    }
+
+    public func commitRun(_ payload: CompanionCommitRunPayload) async throws -> CompanionCommitResult {
+        return try await client.callUnary(tag: "Companion.commitRun", payload: payload, errorType: CompanionCommitRunError.self)
+    }
+
+    public func connection() async throws -> CompanionConnectionInfo {
+        return try await client.callUnary(tag: "Companion.connection", payload: RpcVoid(), errorType: CompanionConnectionError.self)
+    }
+
+    public func deleteRun(_ payload: CompanionDeleteRunPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Companion.deleteRun", payload: payload, errorType: CompanionDeleteRunError.self)
+    }
+
+    public func deleteWorkflow(_ payload: CompanionDeleteWorkflowPayload) async throws -> CompanionWorkflowRemoved {
+        return try await client.callUnary(tag: "Companion.deleteWorkflow", payload: payload, errorType: CompanionDeleteWorkflowError.self)
+    }
+
+    public func explore(_ payload: CompanionExplorePayload) async throws -> CompanionExplore {
+        return try await client.callUnary(tag: "Companion.explore", payload: payload, errorType: CompanionExploreError.self)
+    }
+
+    public func feed(_ payload: CompanionFeedPayload) async throws -> CompanionFeedPage {
+        return try await client.callUnary(tag: "Companion.feed", payload: payload, errorType: CompanionFeedError.self)
+    }
+
+    public func fileMetadata(_ payload: CompanionFileMetadataPayload) async throws -> CompanionFileMetadata {
+        return try await client.callUnary(tag: "Companion.fileMetadata", payload: payload, errorType: CompanionFileMetadataError.self)
+    }
+
+    public func githubReleases(_ payload: CompanionGithubReleasesPayload) async throws -> CompanionGitHubReleases {
+        return try await client.callUnary(tag: "Companion.githubReleases", payload: payload, errorType: CompanionGithubReleasesError.self)
+    }
+
+    public func installPluginArchive(_ payload: CompanionInstallPluginArchivePayload) async throws -> CompanionPluginInstall {
+        return try await client.callUnary(tag: "Companion.installPluginArchive", payload: payload, errorType: CompanionInstallPluginArchiveError.self)
+    }
+
+    public func installPluginFromGitHub(_ payload: CompanionInstallPluginFromGitHubPayload) async throws -> CompanionPluginInstall {
+        return try await client.callUnary(tag: "Companion.installPluginFromGitHub", payload: payload, errorType: CompanionInstallPluginFromGitHubError.self)
+    }
+
+    public func item(_ payload: CompanionItemPayload) async throws -> CompanionItemPage {
+        return try await client.callUnary(tag: "Companion.item", payload: payload, errorType: CompanionItemError.self)
+    }
+
+    public func libraryFiles(_ payload: CompanionLibraryFilesPayload) async throws -> CompanionLibraryListing {
+        return try await client.callUnary(tag: "Companion.libraryFiles", payload: payload, errorType: CompanionLibraryFilesError.self)
+    }
+
+    public func moveFile(_ payload: CompanionMoveFilePayload) async throws -> CompanionMoveResult {
+        return try await client.callUnary(tag: "Companion.moveFile", payload: payload, errorType: CompanionMoveFileError.self)
+    }
+
+    public func pluginUpdates(_ payload: CompanionPluginUpdatesPayload) async throws -> CompanionPluginUpdates {
+        return try await client.callUnary(tag: "Companion.pluginUpdates", payload: payload, errorType: CompanionPluginUpdatesError.self)
+    }
+
+    public func pluginVersions(_ payload: CompanionPluginVersionsPayload) async throws -> CompanionPluginVersions {
+        return try await client.callUnary(tag: "Companion.pluginVersions", payload: payload, errorType: CompanionPluginVersionsError.self)
+    }
+
+    public func plugins() async throws -> CompanionPluginList {
+        return try await client.callUnary(tag: "Companion.plugins", payload: RpcVoid(), errorType: CompanionPluginsError.self)
+    }
+
+    public func reload(_ payload: CompanionReloadPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Companion.reload", payload: payload, errorType: CompanionReloadError.self)
+    }
+
+    public func removePlugin(_ payload: CompanionRemovePluginPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Companion.removePlugin", payload: payload, errorType: CompanionRemovePluginError.self)
+    }
+
+    public func rescanPlugins() async throws -> CompanionPluginRescan {
+        return try await client.callUnary(tag: "Companion.rescanPlugins", payload: RpcVoid(), errorType: CompanionRescanPluginsError.self)
+    }
+
+    public func restartPlugin(_ payload: CompanionRestartPluginPayload) async throws -> CompanionPlugin {
+        return try await client.callUnary(tag: "Companion.restartPlugin", payload: payload, errorType: CompanionRestartPluginError.self)
+    }
+
+    public func retryRun(_ payload: CompanionRetryRunPayload) async throws -> CompanionRun {
+        return try await client.callUnary(tag: "Companion.retryRun", payload: payload, errorType: CompanionRetryRunError.self)
+    }
+
+    public func rollbackPlugin(_ payload: CompanionRollbackPluginPayload) async throws -> CompanionPluginInstall {
+        return try await client.callUnary(tag: "Companion.rollbackPlugin", payload: payload, errorType: CompanionRollbackPluginError.self)
+    }
+
+    public func run(_ payload: CompanionRunPayload) async throws -> CompanionRun {
+        return try await client.callUnary(tag: "Companion.run", payload: payload, errorType: CompanionRunError.self)
+    }
+
+    public func runPluginAction(_ payload: CompanionRunPluginActionPayload) async throws -> CompanionActionResult {
+        return try await client.callUnary(tag: "Companion.runPluginAction", payload: payload, errorType: CompanionRunPluginActionError.self)
+    }
+
+    public func runs(_ payload: CompanionRunsPayload) async throws -> CompanionRunList {
+        return try await client.callUnary(tag: "Companion.runs", payload: payload, errorType: CompanionRunsError.self)
+    }
+
+    public func savePluginSettings(_ payload: CompanionSavePluginSettingsPayload) async throws -> CompanionPlugin {
+        return try await client.callUnary(tag: "Companion.savePluginSettings", payload: payload, errorType: CompanionSavePluginSettingsError.self)
+    }
+
+    public func saveSettings(_ payload: CompanionSaveSettingsPayload) async throws -> CompanionAdminSettings {
+        return try await client.callUnary(tag: "Companion.saveSettings", payload: payload, errorType: CompanionSaveSettingsError.self)
+    }
+
+    public func saveWorkflow(_ payload: CompanionSaveWorkflowPayload) async throws -> CompanionWorkflowText {
+        return try await client.callUnary(tag: "Companion.saveWorkflow", payload: payload, errorType: CompanionSaveWorkflowError.self)
+    }
+
+    public func scanLibrary() async throws -> CompanionScanResult {
+        return try await client.callUnary(tag: "Companion.scanLibrary", payload: RpcVoid(), errorType: CompanionScanLibraryError.self)
+    }
+
+    public func search(_ payload: CompanionSearchPayload) async throws -> CompanionSearch {
+        return try await client.callUnary(tag: "Companion.search", payload: payload, errorType: CompanionSearchError.self)
+    }
+
+    public func services() async throws -> [CompanionServiceInfo] {
+        return try await client.callUnary(tag: "Companion.services", payload: RpcVoid(), errorType: CompanionServicesError.self)
+    }
+
+    public func setConnection(_ payload: CompanionSetConnectionPayload) async throws -> CompanionConnectionInfo {
+        return try await client.callUnary(tag: "Companion.setConnection", payload: payload, errorType: CompanionSetConnectionError.self)
+    }
+
+    public func setPlugin(_ payload: CompanionSetPluginPayload) async throws -> CompanionPlugin {
+        return try await client.callUnary(tag: "Companion.setPlugin", payload: payload, errorType: CompanionSetPluginError.self)
+    }
+
+    public func stationNext(_ payload: CompanionStationNextPayload) async throws -> CompanionStationNext {
+        return try await client.callUnary(tag: "Companion.stationNext", payload: payload, errorType: CompanionStationNextError.self)
+    }
+
+    public func stations(_ payload: CompanionStationsPayload) async throws -> CompanionStations {
+        return try await client.callUnary(tag: "Companion.stations", payload: payload, errorType: CompanionStationsError.self)
+    }
+
+    public func trashFile(_ payload: CompanionTrashFilePayload) async throws -> CompanionTrashResult {
+        return try await client.callUnary(tag: "Companion.trashFile", payload: payload, errorType: CompanionTrashFileError.self)
+    }
+
+    public func triggerRun(_ payload: CompanionTriggerRunPayload) async throws -> CompanionRun {
+        return try await client.callUnary(tag: "Companion.triggerRun", payload: payload, errorType: CompanionTriggerRunError.self)
+    }
+
+    public func updateAllPlugins(_ payload: CompanionUpdateAllPluginsPayload) async throws -> CompanionUpdateAll {
+        return try await client.callUnary(tag: "Companion.updateAllPlugins", payload: payload, errorType: CompanionUpdateAllPluginsError.self)
+    }
+
+    public func updateArtifact(_ payload: CompanionUpdateArtifactPayload) async throws -> CompanionArtifact {
+        return try await client.callUnary(tag: "Companion.updateArtifact", payload: payload, errorType: CompanionUpdateArtifactError.self)
+    }
+
+    public func updateFile(_ payload: CompanionUpdateFilePayload) async throws -> CompanionFileUpdateResult {
+        return try await client.callUnary(tag: "Companion.updateFile", payload: payload, errorType: CompanionUpdateFileError.self)
+    }
+
+    public func updatePlugin(_ payload: CompanionUpdatePluginPayload) async throws -> CompanionPluginInstall {
+        return try await client.callUnary(tag: "Companion.updatePlugin", payload: payload, errorType: CompanionUpdatePluginError.self)
+    }
+
+    public func validateWorkflow(_ payload: CompanionValidateWorkflowPayload) async throws -> CompanionWorkflowCheck {
+        return try await client.callUnary(tag: "Companion.validateWorkflow", payload: payload, errorType: CompanionValidateWorkflowError.self)
+    }
+
+    public func warmupService(_ payload: CompanionWarmupServicePayload) async throws -> CompanionServiceInfo {
+        return try await client.callUnary(tag: "Companion.warmupService", payload: payload, errorType: CompanionWarmupServiceError.self)
+    }
+
+    public func watchRun(_ payload: CompanionWatchRunPayload) -> AsyncThrowingStream<CompanionRunUpdate, Error> {
+        return client.callStream(tag: "Companion.watchRun", payload: payload, errorType: CompanionWatchRunError.self)
+    }
+
+    public func workflows() async throws -> CompanionWorkflowList {
+        return try await client.callUnary(tag: "Companion.workflows", payload: RpcVoid(), errorType: CompanionWorkflowsError.self)
     }
 }
 
@@ -59,6 +271,10 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.forgetDevice", payload: RpcVoid(), errorType: CoordinationForgetDeviceError.self)
     }
 
+    public func getAlbumTrackCovers() async throws -> CoordinationAlbumTrackCovers {
+        return try await client.callUnary(tag: "Coordination.getAlbumTrackCovers", payload: RpcVoid(), errorType: CoordinationGetAlbumTrackCoversError.self)
+    }
+
     public func getState() async throws -> CoordinationState {
         return try await client.callUnary(tag: "Coordination.getState", payload: RpcVoid(), errorType: CoordinationGetStateError.self)
     }
@@ -91,8 +307,16 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.sendCommand", payload: payload, errorType: CoordinationSendCommandError.self)
     }
 
+    public func setAlbumTrackCover(_ payload: CoordinationSetAlbumTrackCoverPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.setAlbumTrackCover", payload: payload, errorType: CoordinationSetAlbumTrackCoverError.self)
+    }
+
     public func targetReady(_ payload: CoordinationTargetReadyPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.targetReady", payload: payload, errorType: CoordinationTargetReadyError.self)
+    }
+
+    public func watchAlbumTrackCovers() -> AsyncThrowingStream<CoordinationAlbumTrackCovers, Error> {
+        return client.callStream(tag: "Coordination.watchAlbumTrackCovers", payload: RpcVoid(), errorType: CoordinationWatchAlbumTrackCoversError.self)
     }
 
     public func watchEvents() -> AsyncThrowingStream<CoordinationEvent, Error> {

@@ -1,0 +1,68 @@
+{
+  "runs": [
+    {
+      "id": "run_01M9B40CBJ5V311KAT76",
+      "workflowId": "fake-download",
+      "workflowName": "Fake download",
+      "status": "awaiting_review",
+      "inputs": {
+        "title": "Song",
+        "mode": "normal",
+        "auto_import": false
+      },
+      "createdAt": "2026-12-08T15:22:57.266Z",
+      "startedAt": "2026-12-08T15:22:57.267Z",
+      "finishedAt": "2026-12-08T15:22:57.270Z",
+      "expiresAt": "2026-12-10T15:22:57.270Z",
+      "updatedAt": "2026-12-08T15:22:57.270Z",
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Fetch",
+          "status": "succeeded",
+          "startedAt": "2026-12-08T15:22:57.267Z",
+          "finishedAt": "2026-12-08T15:22:57.270Z",
+          "progress": 100,
+          "error": null
+        },
+        {
+          "id": "import",
+          "name": "Import",
+          "status": "skipped",
+          "startedAt": null,
+          "finishedAt": "2026-12-08T15:22:57.270Z",
+          "progress": null,
+          "error": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "art_01M9B40CBP15KZ2BVYNX",
+          "filename": "track.mp3",
+          "mimeType": "audio/mpeg",
+          "sizeBytes": 4096,
+          "durationSec": null,
+          "codec": null,
+          "bitrateKbps": null,
+          "sampleRateHz": null,
+          "streamUrl": "/v1/runs/run_01M9B40CBJ5V311KAT76/artifacts/art_01M9B40CBP15KZ2BVYNX/stream",
+          "artworkUrl": null,
+          "metadata": {
+            "title": "Song",
+            "artist": "Tester",
+            "album": "Fixtures",
+            "trackNumber": 3
+          },
+          "source": {
+            "provider": "fake",
+            "externalId": "one"
+          },
+          "committedPath": null,
+          "inLibraryMatch": null
+        }
+      ],
+      "error": null
+    }
+  ],
+  "nextCursor": null
+}

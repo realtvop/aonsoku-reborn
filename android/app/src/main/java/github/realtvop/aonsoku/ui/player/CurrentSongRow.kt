@@ -1,9 +1,11 @@
 package github.realtvop.aonsoku.ui.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,8 +20,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.plugins.audio.QueueSong
+import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
@@ -52,12 +56,15 @@ fun CurrentSongRow(
             .padding(start = PlayerRowContentInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(
-            art = queueSongCoverArt(song),
-            modifier = Modifier.size(48.dp),
-            kind = CoverKind.Song,
-            shape = MaterialTheme.shapes.small,
-        )
+        Box(modifier = Modifier.size(48.dp)) {
+            CoverImage(
+                art = queueSongCoverArt(song),
+                modifier = Modifier.fillMaxSize(),
+                kind = CoverKind.Song,
+                shape = MaterialTheme.shapes.small,
+            )
+            if (song.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

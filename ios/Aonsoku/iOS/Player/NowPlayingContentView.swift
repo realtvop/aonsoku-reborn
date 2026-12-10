@@ -1,0 +1,1094 @@
+import AonsokuKit
+import UIKit
+
+/// Where Now Playing wants the one cover, in its own coordinates before the
+/// presentation moves it.
+struct NowPlayingArtworkTarget: Equatable {
+    var frame: CGRect
+    var shadow: CGFloat
+    /// The queue's viewport, which clips the cover vertically while it
+    /// follows the queue's current-track row.
+    var clip: CGRect?
+    /// The current-track row has scrolled out of the queue.
+    var isOffscreen = false
+    /// The wide playback column's slide, already in `frame`. The cover's
+    /// own moves are measured without it, so it never trails the column.
+    var slide: CGFloat = 0
+}
+
+/// Now Playing's pages, modeled on Apple Music: the cover over its own
+/// colors, shrinking while paused, the song with Favorite and More, the
+/// scrubber, transport and volume, and a bar for lyrics, AirPlay, Aonsoku
+/// devices and the queue. Lyrics and the queue move the cover into a compact
+/// header; on a wide iPad they open beside the playback column, which slides
+/// aside. The cover itself is the container's: this view only says where it
+/// goes (`artworkTarget`).
+final class NowPlayingContentView: UIView {
+    private let context: AppContext
+    private let state: NowPlayingState
+    let lyricsPanel: LyricsPanelView
+    let queuePanel: QueuePanelView
+
+    private let grabber = UIButton(type: .custom)
+    private let grabberCapsule = UIView()
+    private let column = NowPlayingColumnView()
+    private let statusRow: NowPlayingStatusRow
+    private let coverTitle: NowPlayingTitleRow
+    private let headerTitle: NowPlayingTitleRow
+    private let queueTitle: NowPlayingTitleRow
+    private let headerArtworkButton = UIButton(type: .custom)
+    private let controls = UIView()
+    private let scrubber: PlaybackScrubberView
+    private let transport: TransportControlsView
+    private let volume: PlayerVolumeView
+    private let panels = UIView()
+    private let bottomBar = UIView()
+    private let lyricsButton: NowPlayingPanelButton
+    private let queueButton: NowPlayingPanelButton
+    private let routeButton = AudioRouteButton()
+    private let devicesButton: PlayerSymbolButton
+
+    private var shownPanel: NowPlayingPanel?
+    private var hasShownPanel = false
+    private var usesWideLayout = false
+    private var hasLaidOut = false
+    private var lyricsControlsHidden = false
+    private var isPaused = false
+    private var lastHasMedia: Bool?
+    private var lastIsRadio: Bool?
+    private var lastSongId: String?
+    private var coverRect: CGRect = .zero
+    private var contentArea: CGRect = .zero
+    private var metadataHeight: CGFloat = 64
+    private var columns = NowPlayingColumns(width: 0)
+    private var slide = PlayerSpringValue([0], spring: PlayerMotion.wideSlide, epsilon: 0.05)
+    private var slideLink: PlayerFrameLink!
+    private var lastSlideFrame: CFTimeInterval = 0
+    private var lyricsTask: Task<Void, Never>?
+    private var lyricsSongId: String??
+
+    /// The safe area of the viewport the player covers.
+    var contentInsets: UIEdgeInsets = .zero {
+        didSet { if contentInsets != oldValue { setNeedsLayout() } }
+    }
+
+    /// The router presents Now Playing: lyrics follow, the queue settles and
+    /// the lyrics load.
+    var isPresented = false {
+        didSet {
+            guard isPresented != oldValue else { return }
+            lyricsControlsHidden = false
+            applyPanelState(previous: shownPanel, animated: window != nil)
+            updateLyricsLoad()
+            setNeedsLayout()
+        }
+    }
+
+    /// The player finished opening: its controls take touches.
+    var isExpanded = false {
+        didSet { if isExpanded != oldValue { updateFooterInteraction() } }
+    }
+
+    var onDismiss: (() -> Void)?
+    /// The cover's place moved: with the spring to move it along, or nil
+    /// to follow at once.
+    var onArtworkChange: ((PlayerSpring?) -> Void)?
+
+    init(context: AppContext, state: NowPlayingState, fill: NowPlayingFillSource) {
+        self.context = context
+        self.state = state
+        let t = context.t
+        lyricsPanel = LyricsPanelView(context: context)
+        queuePanel = QueuePanelView(context: context, fill: fill)
+        statusRow = NowPlayingStatusRow(context: context)
+        coverTitle = NowPlayingTitleRow(context: context, isCompact: false)
+        headerTitle = NowPlayingTitleRow(context: context, isCompact: true)
+        queueTitle = NowPlayingTitleRow(context: context, isCompact: true)
+        scrubber = PlaybackScrubberView(context: context)
+        transport = TransportControlsView(
+            context: context, scale: NowPlayingMetrics.transportScale, showsModeButtons: false
+        )
+        volume = PlayerVolumeView(context: context)
+        lyricsButton = NowPlayingPanelButton(symbol: "quote.bubble", label: t("fullscreen.lyrics"))
+        queueButton = NowPlayingPanelButton(symbol: "list.bullet", label: t("fullscreen.queue"))
+        devicesButton = PlayerSymbolButton(
+            symbol: "hifispeaker.and.homepod",
+            configuration: UIImage.SymbolConfiguration(font: PlatformFont.text(.title3, weight: .medium)),
+            look: .feedback, tint: UIColor.white.withAlphaComponent(0.7)
+        )
+        super.init(frame: .zero)
+        overrideUserInterfaceStyle = .dark
+        tintColor = .theme(.primary)
+
+        grabber.accessibilityLabel = t("fullscreen.switchButton")
+        grabber.toolTip = grabber.accessibilityLabel
+        grabber.addAction(UIAction { [weak self] _ in self?.onDismiss?() }, for: .primaryActionTriggered)
+        grabberCapsule.backgroundColor = UIColor.white.withAlphaComponent(0.35)
+        grabberCapsule.layer.cornerRadius = 2.5
+        grabberCapsule.isUserInteractionEnabled = false
+        grabber.addSubview(grabberCapsule)
+        grabber.addInteraction(UIPointerInteraction(delegate: GrabberPointer.shared))
+
+        headerArtworkButton.accessibilityLabel = t("fullscreen.playing")
+        headerArtworkButton.addAction(UIAction { [weak self] _ in self?.select(nil) }, for: .primaryActionTriggered)
+
+        panels.clipsToBounds = true
+        panels.addSubview(lyricsPanel)
+        panels.addSubview(queuePanel)
+        lyricsPanel.onControlsHidden = { [weak self] hidden in self?.setLyricsControlsHidden(hidden) }
+        queuePanel.currentMetadata = queueTitle
+        queuePanel.onShowCover = { [weak self] in self?.select(nil) }
+        queuePanel.onGeometryChange = { [weak self] in
+            guard let self, self.shownPanel == .queue else { return }
+            self.onArtworkChange?(nil)
+        }
+        state.prepareQueueForPresentation = { [weak self] in self?.queuePanel.prepareForPresentation() }
+
+        controls.addSubview(scrubber)
+        controls.addSubview(transport)
+        controls.addSubview(volume)
+        column.addSubview(statusRow)
+        column.addSubview(coverTitle)
+        column.addSubview(controls)
+
+        lyricsButton.addAction(UIAction { [weak self] _ in self?.toggle(.lyrics) }, for: .primaryActionTriggered)
+        queueButton.addAction(UIAction { [weak self] _ in self?.toggle(.queue) }, for: .primaryActionTriggered)
+        let router = context.router
+        devicesButton.accessibilityLabel = t("settings.crossDevice.title")
+        devicesButton.toolTip = devicesButton.accessibilityLabel
+        devicesButton.addAction(UIAction { _ in router.present(.devices) }, for: .primaryActionTriggered)
+        for view: UIView in [lyricsButton, routeButton, devicesButton, queueButton] {
+            bottomBar.addSubview(view)
+        }
+
+        for view: UIView in [panels, headerArtworkButton, headerTitle, column, bottomBar, grabber] {
+            addSubview(view)
+        }
+
+        slideLink = PlayerFrameLink(view: self) { [weak self] in self?.advanceSlide() }
+        statusRow.onChange = { [weak self] in self?.setNeedsLayout() }
+        observe { [weak self] in self?.followPlayer() }
+        observe { [weak self] in self?.followPanel() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    deinit {
+        lyricsTask?.cancel()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { slideLink.isEnabled = false }
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        onDismiss?()
+        return true
+    }
+
+    // MARK: Stores
+
+    private func followPlayer() {
+        let player = context.player
+        let hasMedia = player.hasMedia
+        let isRadio = player.isRadio
+        let songId = player.currentSong?.id
+        let paused = !player.isPlaying && hasMedia
+        let isRemote = player.target.isRemote
+        lyricsButton.isEnabled = !isRadio
+        queueButton.isEnabled = !isRadio
+        routeButton.isHidden = isRemote
+        devicesButton.setSymbol(isRemote ? "hifispeaker.and.homepod.fill" : "hifispeaker.and.homepod")
+        devicesButton.symbolView.tintColor = isRemote ? .theme(.primary) : UIColor.white.withAlphaComponent(0.7)
+
+        let router = context.router
+        // Nothing left to play closes the player.
+        if lastHasMedia == true, !hasMedia { router.isNowPlayingPresented = false }
+        lastHasMedia = hasMedia
+        // A station has neither lyrics nor a queue.
+        if lastIsRadio == false, isRadio { select(nil, animatesSlide: false) }
+        lastIsRadio = isRadio
+        if songId != lastSongId {
+            lastSongId = songId
+            setLyricsControlsHidden(false)
+            updateLyricsLoad()
+        }
+        if paused != isPaused {
+            if hasLaidOut { onArtworkChange?(PlayerMotion.pausedCover) }
+            isPaused = paused
+            if hasLaidOut { onArtworkChange?(nil) }
+        }
+        setNeedsLayout()
+    }
+
+    /// Shows the selected page at once, before the player opens on it.
+    func showSelectedPanel() {
+        followPanel(animated: false)
+    }
+
+    private func followPanel(animated: Bool? = nil) {
+        let panel = state.panel
+        guard !hasShownPanel || panel != shownPanel else { return }
+        let previous = shownPanel
+        let animated = animated ?? (hasShownPanel && window != nil)
+        hasShownPanel = true
+        shownPanel = panel
+        lyricsControlsHidden = false
+        lyricsButton.setOn(panel == .lyrics, animated: animated)
+        queueButton.setOn(panel == .queue, animated: animated)
+        if usesWideLayout, (previous == nil) != (panel == nil) {
+            let target = columns.playbackOffset(isSplit: panel != nil)
+            if animated, isPresented, !UIAccessibility.isReduceMotionEnabled, !suppressesSlide {
+                slide.retarget([Double(target)])
+                lastSlideFrame = CACurrentMediaTime()
+                slideLink.isEnabled = true
+            } else {
+                slide.snap(to: [Double(target)])
+            }
+        }
+        suppressesSlide = false
+        // Ask for the cover's move before the layout changes its place, so
+        // the move starts where the cover is. The wide cover keeps its slot
+        // in the playback column: it moves only with the column's slide, on
+        // the same spring and frames.
+        if animated, !usesWideLayout { onArtworkChange?(PlayerMotion.presentation) }
+        applyPanelState(previous: previous, animated: animated)
+        setNeedsLayout()
+        layoutIfNeeded()
+        onArtworkChange?(nil)
+    }
+
+    /// The next page change closes the wide panel without sliding.
+    private var suppressesSlide = false
+
+    /// Shows `panel`; the wide playback column slides unless a station
+    /// closed the panel.
+    private func select(_ panel: NowPlayingPanel?, animatesSlide: Bool = true) {
+        lyricsControlsHidden = false
+        guard peek({ state.panel }) != panel else { return }
+        suppressesSlide = !animatesSlide
+        state.select(panel)
+    }
+
+    private func toggle(_ panel: NowPlayingPanel) {
+        select(state.panel == panel ? nil : panel)
+    }
+
+    private func setLyricsControlsHidden(_ hidden: Bool) {
+        guard hidden != lyricsControlsHidden else { return }
+        lyricsControlsHidden = hidden
+        setNeedsLayout()
+    }
+
+    /// Loads the playing song's lyrics while the player shows.
+    private func updateLyricsLoad() {
+        let song = peek { context.player.currentSong }
+        let wanted: String?? = isPresented ? .some(song?.id) : nil
+        guard wanted != lyricsSongId else { return }
+        lyricsSongId = wanted
+        lyricsTask?.cancel()
+        guard isPresented else { return }
+        let lyrics = context.lyrics
+        lyricsTask = Task { await lyrics.load(for: song) }
+    }
+
+    // MARK: Pages
+
+    private var isFooterHidden: Bool {
+        !usesWideLayout && shownPanel == .lyrics && lyricsControlsHidden
+    }
+
+    /// Reveals each page's content for the selected page: content comes up
+    /// after a pause, metadata crossfades, the cover page's title leaves for
+    /// the header. Layout itself never animates.
+    private func applyPanelState(previous: NowPlayingPanel?, animated: Bool) {
+        let panel = shownPanel
+        let compact = !usesWideLayout
+        let enteringFromCover = previous == nil && panel != nil
+        lyricsPanel.isCompact = compact
+        lyricsPanel.isActive = panel == .lyrics && isPresented
+        queuePanel.showsCurrentTrack = compact
+        queuePanel.isActive = panel == .queue && isPresented
+        panels.isUserInteractionEnabled = panel != nil
+        panels.accessibilityElementsHidden = panel == nil
+        queuePanel.isUserInteractionEnabled = panel == .queue
+        queuePanel.accessibilityElementsHidden = panel != .queue
+        headerArtworkButton.isHidden = !(compact && panel == .lyrics)
+
+        let rise = compact ? PlayerRevealTiming.panelRise : 0
+        let slide = compact ? 0 : PlayerRevealTiming.wideSlide
+        PlayerContentReveal.apply(
+            to: lyricsPanel, visible: panel == .lyrics, rise: rise, slide: slide, animated: animated
+        )
+        PlayerContentReveal.apply(
+            to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide, animated: animated
+        )
+        let metadataDelay = enteringFromCover ? PlayerRevealTiming.metadataEntranceDelay : 0
+        let metadataRise = panel == nil ? PlayerRevealTiming.coverMetadataRise : 0
+        PlayerContentReveal.apply(
+            to: headerTitle, visible: compact && panel == .lyrics, isMetadata: true,
+            rise: metadataRise, entranceDelay: metadataDelay, animated: animated
+        )
+        PlayerContentReveal.apply(
+            to: queueTitle, visible: compact && panel == .queue && isPresented, isMetadata: true,
+            rise: metadataRise, entranceDelay: metadataDelay, animated: animated
+        )
+        headerTitle.isMarqueeActive = panel == .lyrics
+        queueTitle.isMarqueeActive = panel == .queue
+        updateCoverTitle(visible: !compact || panel == nil, animated: animated && compact)
+        updateFooterInteraction()
+    }
+
+    private var isCoverTitleShown = true
+
+    /// The cover page's title leaves upward toward the compact header,
+    /// shrinking to 85%, and comes back from 64 points below.
+    private func updateCoverTitle(visible: Bool, animated: Bool) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        coverTitle.isMarqueeActive = visible
+        guard visible != isCoverTitleShown else {
+            if !animated, visible { coverTitle.transform = .identity }
+            return
+        }
+        isCoverTitleShown = visible
+        coverTitle.isUserInteractionEnabled = visible && isExpanded
+        coverTitle.accessibilityElementsHidden = !visible
+        if visible {
+            guard animated else {
+                coverTitle.layer.removeAllAnimations()
+                coverTitle.transform = .identity
+                coverTitle.alpha = 1
+                return
+            }
+            coverTitle.transform = reduceMotion
+                ? .identity : CGAffineTransform(translationX: 0, y: PlayerRevealTiming.coverMetadataRise)
+            UIView.animate(PlayerRevealTiming.timing(isVisible: true, isMetadata: true, reduceMotion: reduceMotion)) {
+                self.coverTitle.transform = .identity
+                self.coverTitle.alpha = 1
+            }
+            return
+        }
+        let width = coverTitle.bounds.width
+        let scale = PlayerRevealTiming.coverExitScale
+        let distance = max(contentArea.height - metadataHeight - 16, 0)
+        let hidden = reduceMotion ? .identity : CGAffineTransform(
+            translationX: -width / 2 * (1 - scale), y: -distance
+        ).scaledBy(x: scale, y: scale)
+        guard animated else {
+            coverTitle.layer.removeAllAnimations()
+            coverTitle.transform = hidden
+            coverTitle.alpha = 0
+            return
+        }
+        UIView.animate(PlayerRevealTiming.timing(isVisible: false, isMetadata: true, reduceMotion: reduceMotion)) {
+            self.coverTitle.transform = hidden
+            self.coverTitle.alpha = 0
+        }
+    }
+
+    /// The footer takes touches once the player is open, and stays mounted
+    /// but out of reach while lyrics hide it.
+    private func updateFooterInteraction() {
+        let hidden = isFooterHidden
+        let enabled = !hidden && isExpanded
+        controls.isUserInteractionEnabled = enabled
+        bottomBar.isUserInteractionEnabled = enabled
+        statusRow.isUserInteractionEnabled = isExpanded
+        coverTitle.isUserInteractionEnabled = enabled && isCoverTitleShown
+        controls.accessibilityElementsHidden = hidden || !isExpanded
+        bottomBar.accessibilityElementsHidden = hidden || !isExpanded
+        controls.alpha = hidden ? 0 : 1
+        bottomBar.alpha = hidden ? 0 : 1
+    }
+
+    // MARK: Wide slide
+
+    private func advanceSlide() {
+        let now = CACurrentMediaTime()
+        let elapsed = min(now - lastSlideFrame, 1.0 / 30)
+        lastSlideFrame = now
+        slide.advance(elapsed)
+        applySlide()
+        if slide.isSettled { slideLink.isEnabled = false }
+        onArtworkChange?(nil)
+    }
+
+    private var slideOffset: CGFloat { usesWideLayout ? CGFloat(slide.value[0]) : 0 }
+
+    private func applySlide() {
+        column.transform = slideOffset == 0 ? .identity : CGAffineTransform(translationX: slideOffset, y: 0)
+    }
+
+    // MARK: Layout
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let content = bounds.inset(by: contentInsets)
+        let wide = NowPlayingMetrics.usesWideLayout(
+            size: content.size, isRegularWidth: traitCollection.horizontalSizeClass == .regular
+        )
+        let resizedColumns = NowPlayingColumns(width: content.width)
+        if wide != usesWideLayout || !hasLaidOut {
+            usesWideLayout = wide
+            if state.usesWideLayout != wide { state.usesWideLayout = wide }
+            lyricsControlsHidden = false
+            columns = resizedColumns
+            slide.snap(to: [Double(columns.playbackOffset(isSplit: wide && shownPanel != nil))])
+            slideLink.isEnabled = false
+            transport.showsModeButtons = wide
+            applyPanelState(previous: shownPanel, animated: false)
+        } else if wide, resizedColumns != columns {
+            // A resize within the wide layout puts the column at once.
+            columns = resizedColumns
+            slide.snap(to: [Double(columns.playbackOffset(isSplit: shownPanel != nil))])
+            slideLink.isEnabled = false
+        }
+        hasLaidOut = true
+        column.transform = .identity
+        column.frame = bounds
+        if wide {
+            layoutWide(in: content)
+        } else {
+            layoutCompact(in: content)
+        }
+        applySlide()
+        updateFooterInteraction()
+        onArtworkChange?(nil)
+    }
+
+    private func controlsHeight(width: CGFloat) -> CGFloat {
+        scrubber.sizeThatFits(CGSize(width: width, height: 0)).height
+            + transport.sizeThatFits(CGSize(width: width, height: 0)).height
+            + NowPlayingMetrics.transportPadding * 2
+            + volume.sizeThatFits(CGSize(width: width, height: 0)).height
+    }
+
+    private func layoutControls(in frame: CGRect) {
+        controls.frame = frame
+        let width = frame.width
+        let scrubberHeight = scrubber.sizeThatFits(CGSize(width: width, height: 0)).height
+        let transportHeight = transport.sizeThatFits(CGSize(width: width, height: 0)).height
+        let volumeHeight = volume.sizeThatFits(CGSize(width: width, height: 0)).height
+        scrubber.frame = CGRect(x: 0, y: 0, width: width, height: scrubberHeight)
+        transport.frame = CGRect(
+            x: 0, y: scrubberHeight + NowPlayingMetrics.transportPadding, width: width, height: transportHeight
+        )
+        volume.frame = CGRect(
+            x: 0, y: transport.frame.maxY + NowPlayingMetrics.transportPadding, width: width, height: volumeHeight
+        )
+    }
+
+    /// Bounds and center only, so the view's reveal keeps its transform.
+    private func place(_ view: UIView, _ frame: CGRect) {
+        view.bounds = CGRect(origin: .zero, size: frame.size)
+        view.center = CGPoint(x: frame.midX, y: frame.midY)
+    }
+
+    private func layoutStatus(in column: CGRect, top: CGFloat) -> CGFloat {
+        let height = statusRow.preferredHeight
+        place(statusRow, CGRect(x: column.minX, y: top + 4, width: column.width, height: height))
+        return statusRow.isShown ? top + 4 + height : top
+    }
+
+    private func layoutCompact(in content: CGRect) {
+        let width = min(content.width, NowPlayingMetrics.compactMaxWidth)
+        let area = CGRect(x: content.midX - width / 2, y: content.minY, width: width, height: content.height)
+        let inset = NowPlayingMetrics.playbackInset
+        layoutGrabber(CGRect(x: area.minX, y: area.minY, width: area.width, height: NowPlayingMetrics.grabberHeight))
+        let top = layoutStatus(in: area, top: area.minY + NowPlayingMetrics.grabberHeight)
+
+        // The footer: page buttons at the bottom, the controls above them and
+        // the cover page's title above those.
+        let barHeight: CGFloat = 18 + 44 + 10
+        bottomBar.frame = CGRect(x: area.minX, y: area.maxY - barHeight, width: area.width, height: barHeight)
+        // The outer glyphs line up with the controls' edges; the middle
+        // buttons share the space between them.
+        let buttons = [lyricsButton, routeButton, devicesButton, queueButton] as [UIView]
+        let first = Self.footerButtonX(glyphLeading: inset, glyph: lyricsButton.glyphWidth)
+        let last = Self.footerButtonX(glyphTrailing: area.width - inset, glyph: queueButton.glyphWidth)
+        let step = max(last - first, 0) / CGFloat(buttons.count - 1)
+        for (index, button) in buttons.enumerated() {
+            button.frame = CGRect(x: first + CGFloat(index) * step, y: 18, width: 44, height: 44)
+        }
+        let controlsWidth = max(area.width - inset * 2, 0)
+        let controlsHeight = controlsHeight(width: controlsWidth)
+        let controlsFrame = CGRect(
+            x: area.minX + inset, y: bottomBar.frame.minY - controlsHeight, width: controlsWidth, height: controlsHeight
+        )
+        layoutControls(in: controlsFrame)
+        let titleHeight = coverTitle.preferredHeight
+        let titleFrame = CGRect(
+            x: area.minX + inset, y: controlsFrame.minY - 8 - 6 - titleHeight, width: controlsWidth, height: titleHeight
+        )
+        place(coverTitle, titleFrame)
+
+        let footerTop: CGFloat = if isFooterHidden {
+            area.maxY
+        } else if shownPanel == nil {
+            titleFrame.minY
+        } else {
+            controlsFrame.minY
+        }
+        contentArea = CGRect(x: area.minX, y: top, width: area.width, height: max(footerTop - top, 0))
+        metadataHeight = headerTitle.preferredHeight
+        let layout = NowPlayingCompactLayout(
+            bounds: contentArea, titleHeight: 0, headerMetadataHeight: metadataHeight
+        )
+        coverRect = layout.cover
+        headerArtworkButton.frame = layout.headerArtwork
+        place(headerTitle, layout.headerMetadata)
+        panels.frame = contentArea
+        let panelBounds = CGRect(origin: .zero, size: contentArea.size)
+        place(lyricsPanel, panelBounds.inset(by: UIEdgeInsets(top: metadataHeight + 16, left: 0, bottom: 0, right: 0)))
+        place(queuePanel, panelBounds.insetBy(dx: inset, dy: 0))
+        queuePanel.currentHeaderHeight = max(NowPlayingMetrics.headerArtworkSide, metadataHeight)
+    }
+
+    private func layoutWide(in content: CGRect) {
+        let grabberHeight = NowPlayingMetrics.grabberHeight
+        let footerHeight = NowPlayingMetrics.wideFooterHeight
+        layoutGrabber(CGRect(x: content.minX, y: content.minY, width: content.width, height: grabberHeight))
+        let playback = CGRect(
+            x: content.minX + columns.centeredPlaybackLeading, y: content.minY + grabberHeight,
+            width: columns.playbackWidth, height: max(content.height - grabberHeight - footerHeight, 0)
+        )
+        let inset = NowPlayingMetrics.playbackInset
+        let top = layoutStatus(in: playback, top: playback.minY)
+        let innerWidth = max(playback.width - inset * 2, 0)
+        let controlsHeight = controlsHeight(width: innerWidth)
+        let controlsFrame = CGRect(
+            x: playback.minX + inset, y: playback.maxY - controlsHeight, width: innerWidth, height: controlsHeight
+        )
+        layoutControls(in: controlsFrame)
+        let titleHeight = coverTitle.preferredHeight
+        let titleFrame = CGRect(
+            x: playback.minX + inset, y: controlsFrame.minY - 8 - 6 - titleHeight, width: innerWidth, height: titleHeight
+        )
+        place(coverTitle, titleFrame)
+        let coverArea = CGRect(
+            x: playback.minX + inset, y: top + 12, width: innerWidth, height: max(titleFrame.minY - top - 24, 0)
+        )
+        let side = max(min(coverArea.width, coverArea.height), 0)
+        coverRect = CGRect(x: coverArea.midX - side / 2, y: coverArea.midY - side / 2, width: side, height: side)
+        contentArea = playback
+
+        let panelFrame = CGRect(
+            x: content.minX + columns.panelCenterX - columns.panelWidth / 2, y: playback.minY,
+            width: columns.panelWidth, height: playback.height
+        )
+        panels.frame = panelFrame
+        let panelBounds = CGRect(origin: .zero, size: panelFrame.size)
+        place(lyricsPanel, panelBounds)
+        place(queuePanel, panelBounds.insetBy(dx: NowPlayingMetrics.widePanelInset, dy: 0))
+
+        // Both groups sit the same distance in from the window's sides: the
+        // first glyph on the left lines up with the split playback column's
+        // title and controls, the last glyph on the right mirrors it.
+        bottomBar.frame = CGRect(
+            x: content.minX, y: content.maxY - footerHeight, width: content.width, height: footerHeight
+        )
+        let edge = columns.outerMargin + inset
+        let y = (footerHeight - 44) / 2
+        let leading = Self.footerButtonX(glyphLeading: edge, glyph: Self.routeGlyphWidth)
+        let trailing = Self.footerButtonX(glyphTrailing: content.width - edge, glyph: queueButton.glyphWidth)
+        routeButton.frame = CGRect(x: leading, y: y, width: 44, height: 44)
+        devicesButton.frame = CGRect(x: leading + 52, y: y, width: 44, height: 44)
+        queueButton.frame = CGRect(x: trailing, y: y, width: 44, height: 44)
+        lyricsButton.frame = CGRect(x: trailing - 52, y: y, width: 44, height: 44)
+        headerArtworkButton.frame = .zero
+        place(headerTitle, .zero)
+    }
+
+    /// A 44-point footer button whose centered glyph starts at `glyphLeading`.
+    private static func footerButtonX(glyphLeading: CGFloat, glyph: CGFloat) -> CGFloat {
+        glyphLeading - (44 - glyph) / 2
+    }
+
+    /// A 44-point footer button whose centered glyph ends at `glyphTrailing`.
+    private static func footerButtonX(glyphTrailing: CGFloat, glyph: CGFloat) -> CGFloat {
+        glyphTrailing - (44 + glyph) / 2
+    }
+
+    /// The AirPlay picker draws its own glyph; the matching symbol at the
+    /// footer's size stands in for its width.
+    private static let routeGlyphWidth: CGFloat = UIImage(
+        systemName: "airplayaudio",
+        withConfiguration: UIImage.SymbolConfiguration(font: PlatformFont.text(.title3, weight: .medium))
+    )?.size.width ?? 24
+
+    private func layoutGrabber(_ frame: CGRect) {
+        grabber.frame = frame
+        grabberCapsule.frame = CGRect(x: frame.width / 2 - 19, y: frame.height / 2 - 2.5, width: 38, height: 5)
+    }
+
+    // MARK: Geometry for the container
+
+    /// Where the cover goes on the selected page, in this view's
+    /// coordinates.
+    func artworkTarget() -> NowPlayingArtworkTarget {
+        if usesWideLayout {
+            let rect = PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused)
+            return NowPlayingArtworkTarget(
+                frame: rect.offsetBy(dx: slideOffset, dy: 0), shadow: NowPlayingMetrics.coverShadow,
+                slide: slideOffset
+            )
+        }
+        switch shownPanel {
+        case nil:
+            return NowPlayingArtworkTarget(
+                frame: PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused),
+                shadow: NowPlayingMetrics.coverShadow
+            )
+        case .lyrics:
+            return NowPlayingArtworkTarget(frame: headerArtworkButton.frame, shadow: NowPlayingMetrics.headerShadow)
+        case .queue:
+            let viewport = queuePanel.convert(queuePanel.bounds, to: self)
+            let side = NowPlayingMetrics.headerArtworkSide
+            let row = queuePanel.currentRowFrame ?? CGRect(
+                x: 0, y: 8, width: viewport.width, height: max(side, metadataHeight)
+            )
+            let frame = CGRect(x: viewport.minX + row.minX, y: viewport.minY + row.midY - side / 2, width: side, height: side)
+            return NowPlayingArtworkTarget(
+                frame: frame, shadow: NowPlayingMetrics.headerShadow,
+                clip: CGRect(x: bounds.minX, y: viewport.minY, width: bounds.width, height: viewport.height),
+                isOffscreen: queuePanel.currentRowFrame != nil && !queuePanel.isCurrentRowVisible
+            )
+        }
+    }
+
+    /// The progress and volume sliders' touch areas, which the dismiss pan
+    /// leaves alone while the footer shows.
+    func sliderFrames() -> [CGRect] {
+        guard !isFooterHidden else { return [] }
+        var frames = [volume.convert(volume.bounds, to: self)]
+        let scrubberFrame = scrubber.touchFrame
+        if !scrubberFrame.isEmpty { frames.append(scrubber.convert(scrubberFrame, to: self)) }
+        return frames
+    }
+
+    /// The top of the open player's progress bar and transport, which
+    /// toasts stay above; nil while lyrics hide them.
+    func toastLimit() -> CGFloat? {
+        guard !isFooterHidden else { return nil }
+        return convert(controls.bounds, from: controls).minY
+    }
+
+    /// While the queue shows, a pan on its list belongs to the list except
+    /// on the current-track row settled at its top anchor.
+    var queueOwnsScrolling: Bool { shownPanel == .queue && isPresented }
+
+    /// The queue's current-track row, settled at the top, where a downward
+    /// pan dismisses the player.
+    func pinnedQueueHeaderDismissFrame() -> CGRect? {
+        guard queueOwnsScrolling, queuePanel.isPinned, let row = queuePanel.currentRowFrame else { return nil }
+        let viewport = queuePanel.convert(queuePanel.bounds, to: self)
+        let viewportRow = CGRect(x: 0, y: viewport.minY, width: bounds.width, height: viewport.height)
+        return CGRect(
+            x: 0, y: viewport.minY + row.minY - 8, width: bounds.width, height: row.height + 16
+        ).intersection(viewportRow)
+    }
+}
+
+/// The grabber's pointer highlight around its capsule.
+private final class GrabberPointer: NSObject, UIPointerInteractionDelegate {
+    static let shared = GrabberPointer()
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        guard let view = interaction.view else { return nil }
+        let rect = CGRect(x: view.bounds.midX - 29, y: view.bounds.midY - 10.5, width: 58, height: 21)
+        let parameters = UIPreviewParameters()
+        parameters.visiblePath = UIBezierPath(roundedRect: rect, cornerRadius: 10.5)
+        return UIPointerStyle(effect: .highlight(UITargetedPreview(view: view, parameters: parameters)))
+    }
+}
+
+// MARK: - Title row
+
+/// The playback column over the whole view: only its controls take
+/// touches, so the lyrics and queue beneath it scroll and take taps.
+private final class NowPlayingColumnView: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}
+
+/// The song's title over its artist, which opens a menu to the artist or
+/// album, with Favorite and More beside them. The compact row (lyrics
+/// header, queue row) is the same row at 17/20 of its size.
+final class NowPlayingTitleRow: UIView {
+    private let context: AppContext
+    private let isCompact: Bool
+    private let texts = UIView()
+    private let title = MarqueeLabel()
+    private let artistButton = UIButton(type: .custom)
+    private let artist = MarqueeLabel()
+    private let favorite: PlayerFavoriteButton
+    private let more = UIButton(type: .custom)
+    private let moreSymbol = UIImageView()
+    private var showsFavorite = false
+
+    var isMarqueeActive = true {
+        didSet {
+            title.isActive = isMarqueeActive
+            artist.isActive = isMarqueeActive
+        }
+    }
+
+    init(context: AppContext, isCompact: Bool) {
+        self.context = context
+        self.isCompact = isCompact
+        favorite = PlayerFavoriteButton(context: context, pointSize: 22, look: .feedback, tint: .white)
+        super.init(frame: .zero)
+        title.font = PlatformFont.display(.player)
+        title.textColor = .white
+        title.accessibilityTraits = .header
+        artist.font = PlatformFont.text(.body)
+        artist.textColor = UIColor.white.withAlphaComponent(0.65)
+        artist.isUserInteractionEnabled = false
+        artistButton.addSubview(artist)
+        artistButton.showsMenuAsPrimaryAction = true
+        artistButton.isPointerInteractionEnabled = true
+        texts.addSubview(title)
+        texts.addSubview(artistButton)
+        texts.layer.anchorPoint = CGPoint(x: 0, y: 0.5)
+        addSubview(texts)
+        addSubview(favorite)
+        moreSymbol.image = UIImage(
+            systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        )
+        moreSymbol.tintColor = .white
+        moreSymbol.contentMode = .center
+        moreSymbol.isUserInteractionEnabled = false
+        more.addSubview(moreSymbol)
+        more.showsMenuAsPrimaryAction = true
+        more.isPointerInteractionEnabled = true
+        more.pointerStyleProvider = { button, _, _ in
+            UIPointerStyle(effect: .highlight(UITargetedPreview(view: button)), shape: .roundedRect(button.bounds, radius: 22))
+        }
+        more.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+            guard let self else { return completion([]) }
+            completion(PlayerMenus.nowPlaying(context: self.context))
+        }])
+        more.configurationUpdateHandler = { [weak self] button in
+            self?.moreSymbol.alpha = button.isHighlighted ? 0.6 : (button.isEnabled ? 1 : 0.35)
+        }
+        addSubview(more)
+        observe { [weak self] in self?.follow() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private func follow() {
+        let player = context.player
+        let t = context.t
+        let song = player.currentSong
+        title.text = PlayerTitles.title(player, t)
+        artist.text = PlayerTitles.subtitle(player, t) ?? ""
+        artistButton.accessibilityLabel = artist.text
+        if let song, song.artistId != nil || song.albumId != nil {
+            let context = context
+            artistButton.menu = UIMenu(children: PlayerMenus.artist(song, context: context))
+            artistButton.isEnabled = true
+        } else {
+            artistButton.menu = nil
+            artistButton.isEnabled = false
+        }
+        // A Companion preview is not a library song: it has no favorite.
+        showsFavorite = song.map { !$0.isCompanionPreview } ?? false
+        favorite.isHidden = !showsFavorite
+        favorite.songID = showsFavorite ? song?.id : nil
+        more.isEnabled = player.hasMedia
+        let options = PlayerTitles.optionsLabel(player, t)
+        more.accessibilityLabel = options
+        more.toolTip = options
+        setNeedsLayout()
+    }
+
+    /// The row's height at its full size; the compact row keeps it.
+    var preferredHeight: CGFloat {
+        max(44, ceil(title.font.lineHeight) + 2 + ceil(artist.font.lineHeight))
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            title.font = PlatformFont.display(.player)
+            artist.font = PlatformFont.text(.body)
+            setNeedsLayout()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let bounds = bounds
+        var trailing = bounds.width
+        more.frame = CGRect(x: trailing - 44, y: bounds.midY - 22, width: 44, height: 44)
+        moreSymbol.frame = more.bounds
+        trailing -= 44
+        if showsFavorite {
+            favorite.frame = CGRect(x: trailing - 4 - 44, y: bounds.midY - 22, width: 44, height: 44)
+            trailing = favorite.frame.minX
+        }
+        let textWidth = max(trailing - 12, 0)
+        let titleHeight = ceil(title.font.lineHeight)
+        let artistHeight = ceil(artist.font.lineHeight)
+        let textHeight = titleHeight + 2 + artistHeight
+        let scale = isCompact ? PlayerRevealTiming.compactTitleScale : 1
+        texts.transform = .identity
+        texts.bounds = CGRect(x: 0, y: 0, width: textWidth, height: textHeight)
+        texts.center = CGPoint(x: 0, y: bounds.midY)
+        texts.transform = CGAffineTransform(scaleX: scale, y: scale)
+        title.frame = CGRect(x: 0, y: 0, width: textWidth, height: titleHeight)
+        // The marquee has no intrinsic width: its text's width, up to the room.
+        let artistWidth = ceil(artist.sizeThatFits(CGSize(width: textWidth, height: artistHeight)).width)
+        artistButton.frame = CGRect(x: 0, y: titleHeight + 2, width: max(artistWidth, 1), height: artistHeight)
+        artist.frame = artistButton.bounds
+    }
+}
+
+// MARK: - Status
+
+/// Which device is being controlled, with a way back to this one, and the
+/// sleep timer's time left with its menu.
+final class NowPlayingStatusRow: UIView {
+    private let context: AppContext
+    private let remote = PlayerGlass.make()
+    private let remoteIcon = UIImageView(image: UIImage(systemName: "hifispeaker.fill"))
+    private let remoteLabel = UILabel()
+    private let exitButton = UIButton(type: .system)
+    private let sleep = PlayerGlass.make()
+    private let sleepButton = UIButton(type: .custom)
+    private let sleepIcon = UIImageView(image: UIImage(systemName: "moon.zzz.fill"))
+    private let sleepLabel = UILabel()
+    private var timer: Timer?
+    private var showsRemote = false
+    private var showsSleep = false
+
+    private(set) var isShown = false
+    var onChange: (() -> Void)?
+
+    init(context: AppContext) {
+        self.context = context
+        super.init(frame: .zero)
+        let font = PlatformFont.text(.footnote, weight: .semibold)
+        for label in [remoteLabel, sleepLabel] {
+            label.font = font
+            label.textColor = .white
+            label.adjustsFontForContentSizeCategory = true
+        }
+        sleepLabel.font = UIFont.monospacedDigitSystemFont(ofSize: font.pointSize, weight: .semibold)
+        for icon in [remoteIcon, sleepIcon] {
+            icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: font)
+            icon.tintColor = .white
+            icon.contentMode = .center
+        }
+        exitButton.titleLabel?.font = font
+        exitButton.setTitle(context.t("settings.crossDevice.playback.exitControl"), for: .normal)
+        let coordination = context.coordination
+        exitButton.addAction(UIAction { _ in coordination.stopControlling() }, for: .primaryActionTriggered)
+        remote.contentView.addSubview(remoteIcon)
+        remote.contentView.addSubview(remoteLabel)
+        remote.contentView.addSubview(exitButton)
+        sleep.contentView.addSubview(sleepButton)
+        sleepButton.addSubview(sleepIcon)
+        sleepButton.addSubview(sleepLabel)
+        sleepButton.showsMenuAsPrimaryAction = true
+        sleepButton.isPointerInteractionEnabled = true
+        sleepButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { completion in
+            completion(PlayerMenus.sleepTimerItems(context: context, showsPresetTitle: true))
+        }])
+        sleepIcon.isUserInteractionEnabled = false
+        sleepLabel.isUserInteractionEnabled = false
+        addSubview(remote)
+        addSubview(sleep)
+        observe { [weak self] in self?.follow() }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    deinit {
+        timer?.invalidate()
+    }
+
+    var preferredHeight: CGFloat {
+        ceil(remoteLabel.font.lineHeight) + 14
+    }
+
+    private func follow() {
+        let player = context.player
+        let t = context.t
+        let target = player.target
+        let sleepTimer = player.sleepTimer
+        if case let .remote(_, deviceName) = target {
+            remoteLabel.text = t("settings.crossDevice.playback.controllingDevice", ["name": deviceName])
+            showsRemote = true
+        } else {
+            showsRemote = false
+        }
+        showsSleep = sleepTimer.isActive
+        updateSleepText()
+        if case .countdown = sleepTimer {
+            if timer == nil {
+                let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.updateSleepText() }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                self.timer = timer
+            }
+        } else {
+            timer?.invalidate()
+            timer = nil
+        }
+        let shown = showsRemote || showsSleep
+        let changed = shown != isShown
+        isShown = shown
+        remote.isHidden = !showsRemote
+        sleep.isHidden = !showsSleep
+        if changed {
+            alpha = shown ? 0 : 1
+            transform = shown ? CGAffineTransform(scaleX: 0.9, y: 0.9) : .identity
+            UIView.animatePlayer {
+                self.alpha = shown ? 1 : 0
+                self.transform = shown ? .identity : CGAffineTransform(scaleX: 0.9, y: 0.9)
+            }
+        }
+        setNeedsLayout()
+        onChange?()
+    }
+
+    private func updateSleepText() {
+        let t = context.t
+        switch peek({ context.player.sleepTimer }) {
+        case .off: sleepLabel.text = nil
+        case .endOfTrack: sleepLabel.text = t("player.sleepTimer.endOfTrack")
+        case let .countdown(endsAt):
+            sleepLabel.text = t(
+                "player.sleepTimer.remaining", ["time": Formatters.clock(max(endsAt.timeIntervalSinceNow, 0))]
+            )
+        }
+        sleepButton.accessibilityLabel = sleepLabel.text
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let height = preferredHeight
+        var widths: [CGFloat] = []
+        if showsRemote {
+            let iconWidth = remoteIcon.intrinsicContentSize.width
+            let labelWidth = ceil(remoteLabel.intrinsicContentSize.width)
+            let exitWidth = ceil(exitButton.intrinsicContentSize.width)
+            let maximum = bounds.width - (showsSleep ? 160 : 0) - 24
+            let fitted = min(labelWidth, max(maximum - iconWidth - 6 - 10 - exitWidth - 24, 40))
+            let width = 12 + iconWidth + 6 + fitted + 10 + exitWidth + 12
+            remoteIcon.frame = CGRect(x: 12, y: 0, width: iconWidth, height: height)
+            remoteLabel.frame = CGRect(x: remoteIcon.frame.maxX + 6, y: 0, width: fitted, height: height)
+            exitButton.frame = CGRect(x: remoteLabel.frame.maxX + 10, y: 0, width: exitWidth, height: height)
+            widths.append(width)
+        }
+        if showsSleep {
+            let iconWidth = sleepIcon.intrinsicContentSize.width
+            let labelWidth = ceil(sleepLabel.intrinsicContentSize.width)
+            let width = 12 + iconWidth + 6 + labelWidth + 12
+            sleepIcon.frame = CGRect(x: 12, y: 0, width: iconWidth, height: height)
+            sleepLabel.frame = CGRect(x: sleepIcon.frame.maxX + 6, y: 0, width: labelWidth, height: height)
+            widths.append(width)
+        }
+        let total = widths.reduce(0, +) + CGFloat(max(widths.count - 1, 0)) * 8
+        var x = (bounds.width - total) / 2
+        if showsRemote {
+            remote.frame = CGRect(x: x, y: 0, width: widths[0], height: height)
+            PlayerGlass.setCornerRadius(height / 2, of: remote)
+            x = remote.frame.maxX + 8
+        }
+        if showsSleep {
+            sleep.frame = CGRect(x: x, y: 0, width: widths.last ?? 0, height: height)
+            PlayerGlass.setCornerRadius(height / 2, of: sleep)
+            sleepButton.frame = sleep.bounds
+        }
+    }
+}
+
+// MARK: - Page buttons
+
+/// Lyrics or Queue at the bottom of the player: black on a white circle
+/// while its page shows.
+final class NowPlayingPanelButton: UIButton {
+    private let circle = UIView()
+    private let symbol = UIImageView()
+    private var isOn = false
+
+    init(symbol name: String, label: String) {
+        super.init(frame: .zero)
+        circle.backgroundColor = UIColor.white.withAlphaComponent(0.92)
+        circle.alpha = 0
+        circle.isUserInteractionEnabled = false
+        addSubview(circle)
+        symbol.image = UIImage(
+            systemName: name,
+            withConfiguration: UIImage.SymbolConfiguration(font: PlatformFont.text(.title3, weight: .medium))
+        )
+        symbol.contentMode = .center
+        symbol.tintColor = UIColor.white.withAlphaComponent(0.7)
+        symbol.isUserInteractionEnabled = false
+        addSubview(symbol)
+        accessibilityLabel = label
+        toolTip = label
+        isPointerInteractionEnabled = true
+        pointerStyleProvider = { button, _, _ in
+            UIPointerStyle(effect: .highlight(UITargetedPreview(view: button)), shape: .roundedRect(button.bounds, radius: 22))
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// The width of the symbol the button centers.
+    var glyphWidth: CGFloat { symbol.image?.size.width ?? 24 }
+
+    override var isHighlighted: Bool {
+        didSet { symbol.alpha = isHighlighted ? 0.6 : (isEnabled ? 1 : 0.35) }
+    }
+
+    override var isEnabled: Bool {
+        didSet { symbol.alpha = isEnabled ? 1 : 0.35 }
+    }
+
+    func setOn(_ on: Bool, animated: Bool) {
+        guard on != isOn else { return }
+        isOn = on
+        accessibilityTraits = on ? [.button, .selected] : .button
+        let apply = {
+            self.circle.alpha = on ? 1 : 0
+            self.symbol.tintColor = on ? .black : UIColor.white.withAlphaComponent(0.7)
+        }
+        if animated {
+            UIView.animate(
+                withDuration: PlayerMotion.toggleDuration, delay: 0,
+                options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction], animations: apply
+            )
+        } else {
+            apply()
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        circle.frame = bounds
+        circle.layer.cornerRadius = bounds.width / 2
+        symbol.frame = bounds
+    }
+}

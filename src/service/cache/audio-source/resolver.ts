@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import type { CachedItemMeta } from "@/types/cache";
 import { audioKey } from "../cache-keys";
 import type {
@@ -101,6 +102,11 @@ export class CacheAudioSourceResolver implements AudioSourceResolver {
   }
 
   async resolveSongSource(songId: string): Promise<AudioSourceDescriptor> {
+    // Companion previews are never cached: they always stream.
+    if (isCompanionPreviewId(songId)) {
+      return createStreamSource(songId, this.urlResolver);
+    }
+
     const nativeFile = await this.nativeFileResolver?.resolveAudioFile(songId);
     if (nativeFile) {
       await this.ensureNativeFileIndexed(nativeFile);
@@ -140,6 +146,7 @@ export class CacheAudioSourceResolver implements AudioSourceResolver {
   async resolveCachedBlobSource(
     songId: string,
   ): Promise<BlobAudioSource | null> {
+    if (isCompanionPreviewId(songId)) return null;
     const blob = await this.getCachedBlobAndEnsureIndexed(songId);
     if (!blob) return null;
 

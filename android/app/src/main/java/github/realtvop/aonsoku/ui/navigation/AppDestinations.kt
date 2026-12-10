@@ -12,6 +12,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
+import github.realtvop.aonsoku.ui.companion.CompanionFeedScreen
+import github.realtvop.aonsoku.ui.companion.CompanionItemScreen
+import github.realtvop.aonsoku.ui.companion.DiscoverScreen
 import github.realtvop.aonsoku.ui.detail.AlbumScreen
 import github.realtvop.aonsoku.ui.detail.ArtistScreen
 import github.realtvop.aonsoku.ui.detail.PlaylistScreen
@@ -30,6 +33,7 @@ fun NavGraphBuilder.appDestinations() {
     page<HomeRoute> { HomeScreen() }
     page<LibraryRoute> { LibraryScreen() }
     page<SearchRoute> { SearchScreen() }
+    page<DiscoverRoute> { DiscoverScreen() }
 
     page<ArtistsRoute> { ArtistsScreen() }
     page<SongsRoute> { SongsScreen(it.toRoute()) }
@@ -48,6 +52,9 @@ fun NavGraphBuilder.appDestinations() {
     page<AlbumRoute> { AlbumScreen(it.toRoute()) }
     page<ArtistRoute> { ArtistScreen(it.toRoute()) }
     page<PlaylistRoute> { PlaylistScreen(it.toRoute()) }
+
+    page<CompanionFeedRoute> { CompanionFeedScreen(it.toRoute()) }
+    page<CompanionItemRoute> { CompanionItemScreen(it.toRoute()) }
 
     page<SettingsRoute> { SettingsScreen(it.toRoute()) }
 }

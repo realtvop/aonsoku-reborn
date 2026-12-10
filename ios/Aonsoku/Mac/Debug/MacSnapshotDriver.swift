@@ -73,11 +73,11 @@ final class MacSnapshotDriver {
     let options: Options
     let app: AppModel
     let router: Router
-    let presentation: PlayerPresentationState
+    let presentation: NowPlayingState
     private var report: [String] = []
     private var index = 0
 
-    init(options: Options, app: AppModel, router: Router, presentation: PlayerPresentationState) {
+    init(options: Options, app: AppModel, router: Router, presentation: NowPlayingState) {
         self.options = options
         self.app = app
         self.router = router
@@ -85,7 +85,7 @@ final class MacSnapshotDriver {
     }
 
     /// Starts the script once the main window exists. Call once at launch.
-    static func startIfRequested(app: AppModel, router: Router, presentation: PlayerPresentationState) {
+    static func startIfRequested(app: AppModel, router: Router, presentation: NowPlayingState) {
         guard let options else { return }
         let driver = MacSnapshotDriver(options: options, app: app, router: router, presentation: presentation)
         Task { @MainActor in
@@ -416,9 +416,12 @@ final class MacSnapshotDriver {
         return [root] + root.subviews.flatMap { views(under: $0) }
     }
 
-    /// Resizes the main window, keeping its top leading corner.
+    /// Resizes the main window, keeping its top leading corner, no smaller
+    /// than the user could make it.
     func resizeMainWindow(to size: CGSize) {
         guard let window = mainWindow else { return }
+        let minimum = window.frameRect(forContentRect: CGRect(origin: .zero, size: window.contentMinSize)).size
+        let size = CGSize(width: max(size.width, minimum.width), height: max(size.height, minimum.height))
         var frame = window.frame
         frame.origin.y += frame.height - size.height
         frame.size = size
@@ -439,7 +442,7 @@ final class MacSnapshotDriver {
         note(
             "layout window \(Int(window.frame.width))x\(Int(window.frame.height)) "
                 + "toolbar \(Int(window.frame.height - window.contentLayoutRect.height)) "
-                + "sidebar \(sidebar ?? "none") bar \(presentation.accessory.map { text($0.frame) } ?? "none")"
+                + "sidebar \(sidebar ?? "none") bar \(presentation.dock.map { text($0.frame) } ?? "none")"
         )
     }
 
@@ -464,7 +467,7 @@ final class MacSnapshotDriver {
             note("no menu item \(title)")
             return false
         }
-        // As when the menu opens: SwiftUI fills its items then.
+        // As when the menu opens: its delegate fills it and items validate.
         menu.delegate?.menuNeedsUpdate?(menu)
         menu.update()
         guard let index = menu.items.firstIndex(where: { $0.title == title }) else {
@@ -483,7 +486,7 @@ final class MacSnapshotDriver {
 
     /// Notes the selected section's pages and whether Back and Forward are available.
     func notePath() {
-        let path = router.sectionPath.wrappedValue.map { "\($0)".prefix(40) }
+        let path = (router.sectionPaths[router.section] ?? []).map { "\($0)".prefix(40) }
         note("section \(router.section.storageKey) path \(path) back=\(router.canGoBack) forward=\(router.canGoForward)")
     }
 
@@ -629,7 +632,7 @@ final class MacSnapshotDriver {
         guard let menu = NSApp.mainMenu else { return }
         var lines: [String] = []
         func walk(_ menu: NSMenu, depth: Int) {
-            // As when the menu opens: SwiftUI fills its items then.
+            // As when the menu opens: its delegate fills it and items validate.
             menu.delegate?.menuNeedsUpdate?(menu)
             menu.update()
             for item in menu.items {

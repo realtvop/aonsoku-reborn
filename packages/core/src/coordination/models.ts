@@ -208,6 +208,16 @@ export const CoordinationState = Schema.Struct({
 });
 export type CoordinationState = typeof CoordinationState.Type;
 
+/**
+ * Albums whose songs keep their own covers while "Always use album covers"
+ * is on, sorted. Account-scoped; synced when the server supports it.
+ */
+export const CoordinationAlbumTrackCovers = Schema.Struct({
+  albumIds: Schema.Array(Schema.String),
+});
+export type CoordinationAlbumTrackCovers =
+  typeof CoordinationAlbumTrackCovers.Type;
+
 export const CoordinationEvent = Schema.Union([
   Schema.TaggedStruct("remoteCommand", {
     messageId: Schema.String,

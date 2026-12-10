@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.data.offline
 
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.AlbumListRequest
 import github.realtvop.aonsoku.data.SongMembership
@@ -28,6 +29,7 @@ import github.realtvop.aonsoku.sdk.generated.OfflineEvictPayload
 import github.realtvop.aonsoku.sdk.generated.OfflinePolicy
 import github.realtvop.aonsoku.sdk.generated.OfflineStateSnapshot
 import github.realtvop.aonsoku.settings.SettingsRepository
+import github.realtvop.aonsoku.settings.usesAlbumCover
 import github.realtvop.aonsoku.ui.components.Toaster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -55,6 +57,8 @@ class OfflineManager(
     private val library: LibraryService,
     private val repository: LibraryRepository,
     private val settings: SettingsRepository,
+    /** Albums of the account whose songs keep their own covers. */
+    private val trackCoverAlbumIds: StateFlow<Set<String>>,
     private val network: NetworkMonitor,
     private val artwork: ArtworkStore,
     private val lyrics: LyricsRepository,
@@ -210,8 +214,11 @@ class OfflineManager(
 
     // region Downloads
 
-    /** Keeps [songs] on the device as downloads of the user. */
-    fun download(songs: List<Song>) = request(collection = null) { songs }
+    /** Keeps [songs] on the device as downloads of the user; Companion previews are never kept. */
+    fun download(songs: List<Song>) {
+        val kept = songs.filterNot { it.isCompanionPreview }
+        if (kept.isNotEmpty()) request(collection = null) { kept }
+    }
 
     fun downloadAlbum(album: Album) = request(AudioCacheService.TYPE_ALBUM to album.id) {
         album.song?.takeIf { it.isNotEmpty() } ?: repository.albumSongs(album.id).songs
@@ -296,7 +303,7 @@ class OfflineManager(
     private suspend fun fetchCompanions(songId: String) {
         runSuspendCatching { lyrics.structured(songId) }
         val song = runSuspendCatching { repository.localSong(songId) }.getOrNull() ?: return
-        val useAlbumCover = settings.current.useAlbumCoverForSongs
+        val useAlbumCover = settings.current.usesAlbumCover(song.albumId, trackCoverAlbumIds.value)
         val ids = if (useAlbumCover) listOf(song.albumId, song.coverArt) else listOf(song.coverArt, song.albumId)
         runSuspendCatching { artwork.cover(ids.filterNotNull()) }
     }
@@ -429,6 +436,8 @@ class OfflineManager(
         val ids = repository.coverNames(
             useAlbumCoverForSongs = current.useAlbumCoverForSongs,
             includeSongCovers = !current.useAlbumCoverForSongs,
+            // Songs of these albums keep their own covers despite the setting.
+            songCoverAlbumIds = if (current.useAlbumCoverForSongs) trackCoverAlbumIds.value else emptySet(),
         ).keys
         if (ids.isEmpty()) return
         val quota = current.cache.assetsQuota
@@ -523,7 +532,11 @@ class OfflineManager(
         val albums = repository.localAlbumsByIds(albumIds).associateBy { it.id }
         val playlists = repository.localPlaylists()
             .associateBy { it.id }
-        val coverNames = if (rows.any { it.type == CachedItemType.Cover.id }) repository.coverNames(useAlbumCoverForSongs = true, includeSongCovers = false) else emptyMap()
+        val coverNames = if (rows.any { it.type == CachedItemType.Cover.id }) repository.coverNames(
+            useAlbumCoverForSongs = true,
+            includeSongCovers = false,
+            songCoverAlbumIds = trackCoverAlbumIds.value,
+        ) else emptyMap()
         return rows.sortedByDescending { it.cachedAt }.mapNotNull { row ->
             val type = CachedItemType.of(row.type) ?: return@mapNotNull null
             var name = row.id

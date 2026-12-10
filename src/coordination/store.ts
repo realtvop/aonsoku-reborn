@@ -55,6 +55,8 @@ interface CoordinationState {
     generation: number,
     snapshotRevision: number,
   ) => void;
+  /** Forgets this device's own snapshot after it withdrew it. */
+  clearLocalDeviceSnapshot: () => void;
 }
 
 const callbacks = {
@@ -273,6 +275,14 @@ export const useCoordinationStore = create<CoordinationState>()(
             lastConfirmedAt: nowSeconds,
             receivedAtPerformance: performance.now(),
           };
+        });
+      },
+
+      clearLocalDeviceSnapshot: () => {
+        const deviceId = manager.getDeviceId();
+        if (!deviceId) return;
+        set((s) => {
+          if (deviceId in s.deviceSnapshots) delete s.deviceSnapshots[deviceId];
         });
       },
     };

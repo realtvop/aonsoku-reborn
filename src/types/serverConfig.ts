@@ -1,4 +1,4 @@
-import { SettingsOptions } from "@/app/components/settings/options";
+import { SettingsPageId } from "@/app/components/settings/options";
 
 export enum AuthType {
   PASSWORD,
@@ -87,8 +87,8 @@ export interface IAppUpdate {
 interface IAppSettings {
   openDialog: boolean;
   setOpenDialog: (value: boolean) => void;
-  currentPage: SettingsOptions;
-  setCurrentPage: (page: SettingsOptions) => void;
+  currentPage: SettingsPageId;
+  setCurrentPage: (page: SettingsPageId) => void;
 }
 
 interface IAccounts {

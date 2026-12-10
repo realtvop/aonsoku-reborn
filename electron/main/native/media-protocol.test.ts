@@ -23,6 +23,9 @@ vi.mock("./bridge/ipc", () => ({
 vi.mock("./bridge/http-agent", () => ({
   subsonicFetch: mocks.subsonicFetch,
 }));
+vi.mock("./preferences/ipc", () => ({
+  desktopNativePreferencesService: { getPreferenceValue: () => null },
+}));
 vi.mock("./data/ipc", () => ({
   getDesktopNativeDataService: () => ({
     readCover: mocks.readCover,

@@ -319,6 +319,29 @@ enum MacSnapshotScript {
             try? await Task.sleep(for: .seconds(1))
             driver.scrollPage(to: 100_000)
         },
+        // The toolbar's blur from scrolling: a titled page shows it once it
+        // scrolls under the toolbar, an untitled one and Home never. Posted
+        // pointer moves do not move the pointer the toolbar follows.
+        .init(name: "toolbar-blur", captures: false) { driver in
+            driver.router.searchText = ""
+            await driver.select(.albums)
+            driver.scrollPage(to: 0)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("toolbar-albums")
+            driver.scrollPage(to: 200)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("toolbar-albums-scrolled")
+            driver.router.navigate(to: .album(id: "al7", preview: nil))
+            try? await Task.sleep(for: .seconds(2))
+            driver.scrollPage(to: 300)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("toolbar-album-scrolled")
+            await driver.select(.home)
+            try? await Task.sleep(for: .seconds(1))
+            driver.scrollPage(to: 300)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("toolbar-home-scrolled")
+        },
         .init(name: "artist") { driver in
             driver.router.navigate(to: .artist(id: "ar4", name: "Delta Static"))
             driver.notePath()
@@ -406,7 +429,7 @@ enum MacSnapshotScript {
         },
         // A right-click on the bar's song opens the menu of its More button.
         .init(name: "bar-menu", captures: false) { driver in
-            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            guard let bar = driver.presentation.dock?.frame else { return driver.note("no bar") }
             await driver.noteContextMenu("bar-song", at: CGPoint(x: bar.midX, y: bar.midY))
         },
         .init(name: "player-page-end") { driver in
@@ -430,7 +453,7 @@ enum MacSnapshotScript {
         .init(name: "clicks", captures: false) { driver in
             await driver.select(.songs)
             try? await Task.sleep(for: .seconds(2))
-            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            guard let bar = driver.presentation.dock?.frame else { return driver.note("no bar") }
             let table = driver.pageScrollView()?.documentView as? NSTableView
             driver.click(at: CGPoint(x: bar.minX - 20, y: bar.midY))
             try? await Task.sleep(for: .seconds(1))
@@ -461,8 +484,7 @@ enum MacSnapshotScript {
             if let songs = try? await driver.app.repository.songs(ids: ["so20", "so31"]) {
                 driver.app.player.enqueue(songs, position: .last)
             }
-            driver.presentation.prepareQueueForPresentation?()
-            driver.presentation.panel = .queue
+            driver.presentation.select(.queue)
             try? await Task.sleep(for: .seconds(1))
             driver.notePlayer()
         },
@@ -515,6 +537,61 @@ enum MacSnapshotScript {
         .init(name: "now-playing-closed", settle: .seconds(2)) { driver in
             driver.router.isNowPlayingPresented = false
         },
+        // Frame pacing of the player: opening and closing, its pages, and a
+        // resize while it is open, plus a frame of opening and of closing.
+        .init(name: "player-motion", captures: false) { driver in
+            guard let window = driver.mainWindow, let view = window.contentView else { return }
+            let monitor = MacFrameMonitor()
+            let router = driver.router
+            let presentation = driver.presentation
+            @MainActor func measure(_ name: String, _ run: @MainActor () async -> Void) async {
+                monitor.start(in: view)
+                await run()
+                driver.note("motion \(name): \(monitor.stop())")
+            }
+            await measure("idle bar") { try? await Task.sleep(for: .seconds(1)) }
+            await measure("open and close") {
+                for _ in 0..<3 {
+                    router.presentNowPlaying()
+                    try? await Task.sleep(for: .milliseconds(900))
+                    router.isNowPlayingPresented = false
+                    try? await Task.sleep(for: .milliseconds(900))
+                }
+            }
+            // A frame of each flight, which captures as it happens.
+            router.presentNowPlaying()
+            try? await Task.sleep(for: .milliseconds(120))
+            driver.capture("now-playing-opening")
+            try? await Task.sleep(for: .seconds(1))
+            router.isNowPlayingPresented = false
+            try? await Task.sleep(for: .milliseconds(120))
+            driver.capture("now-playing-closing")
+            try? await Task.sleep(for: .seconds(1))
+            router.presentNowPlaying()
+            presentation.panel = nil
+            try? await Task.sleep(for: .seconds(1))
+            await measure("idle cover") { try? await Task.sleep(for: .seconds(1)) }
+            await measure("pages") {
+                for panel in [NowPlayingPanel.lyrics, .queue, .lyrics, nil] {
+                    presentation.panel = panel
+                    try? await Task.sleep(for: .milliseconds(900))
+                }
+            }
+            presentation.panel = .lyrics
+            try? await Task.sleep(for: .seconds(1))
+            await measure("idle lyrics") { try? await Task.sleep(for: .seconds(2)) }
+            await measure("resize") {
+                let start = driver.options.size
+                for step in 0...30 {
+                    let f = CGFloat(step <= 15 ? step : 30 - step) / 15
+                    driver.resizeMainWindow(to: CGSize(width: start.width - 420 * f, height: start.height - 260 * f))
+                    try? await Task.sleep(for: .milliseconds(33))
+                }
+            }
+            presentation.panel = nil
+            router.isNowPlayingPresented = false
+            try? await Task.sleep(for: .seconds(1))
+        },
         // Keys: Space and Command-arrows play, pause and skip, except while
         // a text field is being edited.
         .init(name: "keys", captures: false) { driver in
@@ -560,7 +637,7 @@ enum MacSnapshotScript {
             await driver.select(.albums)
         },
         .init(name: "dock-menu", captures: false) { driver in
-            let menu = MacAppDelegate().applicationDockMenu(NSApp)
+            let menu = MacAppDelegate.shared.applicationDockMenu(NSApp)
             let items = menu?.items.map { $0.isSeparatorItem ? "—" : $0.title + ($0.isEnabled ? "" : " (disabled)") } ?? []
             driver.note("dock menu: \(items)")
         },
@@ -599,7 +676,7 @@ enum MacSnapshotScript {
             NSApp.windows.first { isMain($0) && $0.isVisible }?.performClose(nil)
             try? await Task.sleep(for: .seconds(2))
             driver.noteWindows("after close (playing \(driver.app.player.isPlaying))")
-            let handled = MacAppDelegate().applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+            let handled = MacAppDelegate.shared.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
             _ = await driver.waitUntil(timeout: .seconds(5)) { NSApp.windows.contains { isMain($0) && $0.isVisible } }
             driver.noteWindows("after reopen (default handling \(handled), section \(driver.router.section.storageKey))")
             try? await Task.sleep(for: .seconds(1))
@@ -620,7 +697,7 @@ enum MacSnapshotScript {
             driver.notePlayer()
         },
         .init(name: "radio-menu", captures: false) { driver in
-            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            guard let bar = driver.presentation.dock?.frame else { return driver.note("no bar") }
             await driver.noteContextMenu("bar-radio", at: CGPoint(x: bar.midX, y: bar.midY))
         },
         .init(name: "stop-radio", captures: false) { driver in

@@ -30,7 +30,17 @@ public struct HostSecureStorageAdapter: Sendable {
 }
 
 struct CoreKeychainStorage: CoreSecureStorage {
-    private let service = "github.realtvop.aonsoku.unified-core"
+    private static let baseService = "github.realtvop.aonsoku.unified-core"
+
+    /// A DEBUG run with its own credentials item (the Mac app's snapshot
+    /// runs) keeps the core's session apart too, so that it never reads or
+    /// replaces the session of the app the user runs.
+    private var service: String {
+        #if DEBUG
+        if let suffix = KeychainManager.debugServiceSuffix { return "\(Self.baseService).\(suffix)" }
+        #endif
+        return Self.baseService
+    }
 
     func get(_ key: String) throws -> String? {
         var query = query(for: key)

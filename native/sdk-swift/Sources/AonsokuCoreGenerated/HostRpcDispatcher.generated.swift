@@ -58,6 +58,10 @@ public protocol HostSystemMediaService: Sendable {
     func publishNowPlaying(_ payload: HostNowPlayingInfo) async throws -> Void
 }
 
+public protocol HostUploadService: Sendable {
+    func uploadFile(_ payload: HostUploadRequest) async throws -> HostUploadResponse
+}
+
 public enum HostRpcDispatcher {
     public static func register(
         on server: HostRpcServer,
@@ -66,7 +70,8 @@ public enum HostRpcDispatcher {
         hostFileSystem serviceHostFileSystemService: any HostFileSystemService,
         hostLifecycle serviceHostLifecycleService: any HostLifecycleService,
         hostLyrics serviceHostLyricsService: any HostLyricsService,
-        hostSystemMedia serviceHostSystemMediaService: any HostSystemMediaService
+        hostSystemMedia serviceHostSystemMediaService: any HostSystemMediaService,
+        hostUpload serviceHostUploadService: (any HostUploadService)? = nil
     ) {
         server.registerUnary(
             tag: "Host.cancelDownload",
@@ -354,6 +359,15 @@ public enum HostRpcDispatcher {
         ) { payload in
             try await serviceHostSystemMediaService.publishNowPlaying(payload)
             return RpcVoid()
+        }
+        if let serviceHostUploadService {
+            server.registerUnary(
+                tag: "HostUpload.uploadFile",
+                payloadType: HostUploadRequest.self,
+                errorType: HostUploadUploadFileError.self
+            ) { payload in
+                return try await serviceHostUploadService.uploadFile(payload)
+            }
         }
     }
 }

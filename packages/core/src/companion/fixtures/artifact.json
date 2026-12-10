@@ -1,0 +1,24 @@
+{
+  "id": "art_01M9B40CBP15KZ2BVYNX",
+  "filename": "track.mp3",
+  "mimeType": "audio/mpeg",
+  "sizeBytes": 4096,
+  "durationSec": null,
+  "codec": null,
+  "bitrateKbps": null,
+  "sampleRateHz": null,
+  "streamUrl": "/v1/runs/run_01M9B40CBJ5V311KAT76/artifacts/art_01M9B40CBP15KZ2BVYNX/stream",
+  "artworkUrl": null,
+  "metadata": {
+    "title": "Song",
+    "artist": "Tester",
+    "album": "Fixtures",
+    "trackNumber": 3
+  },
+  "source": {
+    "provider": "fake",
+    "externalId": "one"
+  },
+  "committedPath": null,
+  "inLibraryMatch": null
+}

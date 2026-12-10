@@ -4,6 +4,7 @@ import { SleepTimerMenuOptions } from "@/app/components/player/sleep-timer-menu-
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
 import { DropdownMenuSeparator } from "@/app/components/ui/dropdown-menu";
 import { useOptions } from "@/app/hooks/use-options";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ROUTES } from "@/routes/routesList";
 import { ISong } from "@/types/responses/song";
 
@@ -14,6 +15,9 @@ interface CurrentSongMenuOptionsProps {
 export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
   const navigate = useNavigate();
   const { createNewPlaylist, addToPlaylist, openSongInfo } = useOptions();
+
+  // A Companion preview is not in the library: only the sleep timer applies.
+  if (isCompanionPreviewId(song.id)) return <SleepTimerMenuOptions />;
 
   return (
     <>

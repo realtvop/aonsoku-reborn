@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.data.image
 
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.runSuspendCatching
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -22,6 +23,8 @@ class ArtworkStore(
     private val network: NetworkMonitor,
     /** Owns the downloads, so one that several images wait for outlives any of them. */
     private val scope: CoroutineScope,
+    /** The artwork of a Companion preview cover ID, from the device's Companion connection. */
+    private val previewArtwork: suspend (coverArtId: String) -> ByteArray? = { null },
 ) {
     private val downloads = Semaphore(MAX_PARALLEL_DOWNLOADS)
     private val inFlight = ConcurrentHashMap<String, Deferred<File?>>()
@@ -38,7 +41,7 @@ class ArtworkStore(
      * first id is downloaded (if the server is reachable).
      */
     suspend fun cover(ids: List<String>): File? {
-        val candidates = ids.filter { it.isNotEmpty() }.distinct()
+        val candidates = ids.filter { it.isNotEmpty() && !CompanionPreviewIds.isPreviewId(it) }.distinct()
         for (id in candidates) {
             cached(id)?.let { return it }
         }
@@ -46,6 +49,14 @@ class ArtworkStore(
         if (!network.online) return null
         return download("cover:$primary") { library.downloadCoverImage(primary, CACHE_SIZE).file }
     }
+
+    /**
+     * The artwork of a Companion preview cover ID (`companion-preview:<path>`),
+     * loaded with the Companion connection and kept in memory only: never
+     * asked of the Subsonic server nor written to the cover cache.
+     */
+    suspend fun preview(coverArtId: String): ByteArray? =
+        runSuspendCatching { previewArtwork(coverArtId) }.getOrNull()
 
     /** Cached file for [id] without touching the network. */
     suspend fun cached(id: String): File? =

@@ -1,6 +1,11 @@
-import { normalizeCoordinationUrl } from "@aonsoku/core/coordination-shared";
+import {
+  normalizeCoordinationUrl,
+  PREFERENCES_PATH,
+  preferencesPullPath,
+} from "@aonsoku/core/coordination-shared";
 // Coordination HTTP client (design §6, §8).
-// Handles auth flow, token refresh, device management, and history sync.
+// Handles auth flow, token refresh, device management, history and
+// preference sync.
 
 import { AuthType } from "@/types/serverConfig";
 import { saltWord } from "@/utils/salt";
@@ -15,6 +20,8 @@ import type {
   HistoryPushResponse,
   LegacyImportRequest,
   LegacyImportResponse,
+  PreferenceOperation,
+  PreferencePushRequest,
   RegisterRequest,
   RegisterResponse,
   TokenRefreshRequest,
@@ -290,6 +297,28 @@ export class CoordinationHttpClient {
     return this.request<HistoryPushResponse>("/v1/history", {
       method: "POST",
       body: JSON.stringify({ operations }),
+    });
+  }
+
+  /// `GET /v1/preferences` (capability PREFERENCES): entries of `namespace`
+  /// after `afterRevision`. The caller validates the answer
+  /// (`decodePreferencePull`). An old server fails with HTTP 404/405.
+  async pullPreferences(
+    namespace: string,
+    afterRevision: number,
+  ): Promise<unknown> {
+    await this.ensureValidAccessToken();
+    return this.request<unknown>(preferencesPullPath(namespace, afterRevision));
+  }
+
+  /// `POST /v1/preferences`. The caller validates the answer
+  /// (`decodePreferencePush`).
+  async pushPreferences(operations: PreferenceOperation[]): Promise<unknown> {
+    await this.ensureValidAccessToken();
+    const body: PreferencePushRequest = { operations };
+    return this.request<unknown>(PREFERENCES_PATH, {
+      method: "POST",
+      body: JSON.stringify(body),
     });
   }
 

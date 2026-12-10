@@ -2,8 +2,11 @@ package github.realtvop.aonsoku.ui.navigation
 
 import kotlinx.serialization.Serializable
 
-/** Top-level destinations reachable from the floating navigation bar. */
-enum class TopLevelTab { Home, Library, Search }
+/**
+ * Top-level destinations reachable from the floating navigation bar.
+ * [Discover] is there only while a Companion Server is set up.
+ */
+enum class TopLevelTab { Home, Discover, Library, Search }
 
 @Serializable
 data object HomeRoute
@@ -13,6 +16,10 @@ data object LibraryRoute
 
 @Serializable
 data object SearchRoute
+
+/** The Companion Server's Discover page: Explore's landing and search. */
+@Serializable
+data object DiscoverRoute
 
 @Serializable
 data object ArtistsRoute
@@ -58,3 +65,11 @@ data class PlaylistRoute(val id: String)
 /** Settings root when [page] is null, otherwise one settings category. */
 @Serializable
 data class SettingsRoute(val page: String? = null)
+
+/** A Companion section's See all, from its `more` ([cursor] is the first page's). */
+@Serializable
+data class CompanionFeedRoute(val provider: String, val feed: String, val cursor: String)
+
+/** A Companion provider's album, artist or playlist page; [kind] is its wire name. */
+@Serializable
+data class CompanionItemRoute(val provider: String, val kind: String, val externalId: String)

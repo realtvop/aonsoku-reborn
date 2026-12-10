@@ -1,0 +1,213 @@
+{
+  "workflows": [
+    {
+      "id": "provider-download",
+      "name": "Download from music source",
+      "description": "Download with the selected plugin and stage the audio for review.",
+      "version": 1,
+      "source": "preset",
+      "inputs": {
+        "provider": {
+          "type": "select",
+          "label": "Music source",
+          "required": true,
+          "options": ["fake", "yt-dlp"]
+        },
+        "url": {
+          "type": "string",
+          "label": "Source URL",
+          "required": false
+        },
+        "external_id": {
+          "type": "string",
+          "label": "Source item ID",
+          "required": false
+        },
+        "media_type": {
+          "type": "select",
+          "label": "Source item type",
+          "required": false,
+          "options": ["track", "album", "playlist"],
+          "default": "track"
+        }
+      },
+      "requires": {
+        "services": []
+      },
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Download audio",
+          "uses": "provider/${{ inputs.provider }}",
+          "shell": false
+        }
+      ],
+      "available": true,
+      "unavailableReason": null
+    },
+    {
+      "id": "yt-dlp-playlist",
+      "name": "Download a playlist with yt-dlp",
+      "description": "Fetch every entry of a playlist or album URL, tidy the tags and stage the tracks for review.",
+      "version": 1,
+      "source": "preset",
+      "inputs": {
+        "url": {
+          "type": "string",
+          "label": "Playlist or album URL",
+          "required": true,
+          "pattern": "^https?://"
+        },
+        "album": {
+          "type": "string",
+          "label": "Album name (optional, applied to every track)",
+          "required": false
+        },
+        "audio_format": {
+          "type": "select",
+          "label": "Audio format",
+          "required": false,
+          "options": ["best", "opus", "m4a", "mp3", "flac"],
+          "default": "best"
+        }
+      },
+      "requires": {
+        "services": []
+      },
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Download playlist",
+          "uses": "provider/yt-dlp",
+          "shell": false
+        },
+        {
+          "id": "normalize",
+          "name": "Normalize metadata and artwork",
+          "uses": "builtin/metadata-normalize",
+          "shell": false
+        },
+        {
+          "id": "replaygain",
+          "name": "Measure ReplayGain",
+          "uses": "builtin/replaygain",
+          "shell": false
+        }
+      ],
+      "available": true,
+      "unavailableReason": null
+    },
+    {
+      "id": "yt-dlp-standard",
+      "name": "Download with yt-dlp",
+      "description": "Fetch the best audio for one track, tidy its tags, look up lyrics and stage it for review.",
+      "version": 1,
+      "source": "preset",
+      "inputs": {
+        "url": {
+          "type": "string",
+          "label": "Track URL",
+          "required": true,
+          "pattern": "^https?://"
+        },
+        "audio_format": {
+          "type": "select",
+          "label": "Audio format",
+          "required": false,
+          "options": ["best", "opus", "m4a", "mp3", "flac"],
+          "default": "best"
+        },
+        "fetch_lyrics": {
+          "type": "boolean",
+          "label": "Look up lyrics on LRCLIB",
+          "required": false,
+          "default": true
+        },
+        "auto_import": {
+          "type": "boolean",
+          "label": "Import to Navidrome immediately",
+          "required": false,
+          "default": false
+        }
+      },
+      "requires": {
+        "services": []
+      },
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Download audio",
+          "uses": "provider/yt-dlp",
+          "shell": false
+        },
+        {
+          "id": "normalize",
+          "name": "Normalize metadata and artwork",
+          "uses": "builtin/metadata-normalize",
+          "shell": false
+        },
+        {
+          "id": "lyrics",
+          "name": "Fetch lyrics",
+          "uses": "builtin/lyrics-fetch",
+          "shell": false
+        },
+        {
+          "id": "import",
+          "name": "Import to Navidrome library",
+          "uses": "builtin/navidrome-import",
+          "shell": false
+        }
+      ],
+      "available": true,
+      "unavailableReason": null
+    },
+    {
+      "id": "fake-download",
+      "name": "Fake download",
+      "description": "",
+      "version": 1,
+      "source": "custom",
+      "inputs": {
+        "title": {
+          "type": "string",
+          "label": "Title",
+          "required": true
+        },
+        "mode": {
+          "type": "select",
+          "label": "Mode",
+          "required": false,
+          "options": ["normal", "slow", "escape"],
+          "default": "normal"
+        },
+        "auto_import": {
+          "type": "boolean",
+          "label": "Import",
+          "required": false,
+          "default": false
+        }
+      },
+      "requires": {
+        "services": []
+      },
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Fetch",
+          "uses": "provider/fake",
+          "shell": false
+        },
+        {
+          "id": "import",
+          "name": "Import",
+          "uses": "builtin/navidrome-import",
+          "shell": false
+        }
+      ],
+      "available": true,
+      "unavailableReason": null
+    }
+  ],
+  "errors": []
+}

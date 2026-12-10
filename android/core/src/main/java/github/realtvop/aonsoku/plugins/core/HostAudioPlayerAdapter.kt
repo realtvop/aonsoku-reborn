@@ -54,6 +54,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import github.realtvop.aonsoku.plugins.audio.AudioCacheService
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -182,7 +183,9 @@ internal class ExoCoreAudioPlayer(
         val executor = player.value
         legacyRequest = null
         val source = request.source
-        val legacy = legacyCache.legacyPlaybackFile(source.songId)?.takeIf { !source.urlOrPath.startsWith('/') }
+        // A Companion preview streams from the Companion Server, never from the legacy audio cache.
+        val legacy = legacyCache.takeUnless { CompanionPreviewIds.isPreviewId(source.songId) }
+            ?.legacyPlaybackFile(source.songId)?.takeIf { !source.urlOrPath.startsWith('/') }
         if (legacy != null) {
             try {
                 if (legacy.length() == 0L) throw IOException("Empty legacy audio file")

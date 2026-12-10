@@ -106,6 +106,16 @@ class AppServices internal constructor(
         audio.compareAndSet(service, null)
     }
 
+    /**
+     * The artwork bytes of a Companion preview cover ID
+     * (`CompanionPreviewIds`), loaded with the device's own Companion
+     * connection; registered by the app. The playback notification and media
+     * session use it, so a preview cover never reaches the Subsonic server or
+     * the cover cache.
+     */
+    @Volatile
+    var companionPreviewArtwork: (suspend (coverArtId: String) -> ByteArray?)? = null
+
     companion object {
         @Volatile
         private var instance: AppServices? = null

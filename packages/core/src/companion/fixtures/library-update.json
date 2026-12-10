@@ -1,0 +1,15 @@
+{
+  "path": "Tester/Album/Song.mp3",
+  "tags": {
+    "title": "Song",
+    "artist": "Tester",
+    "album": "Album",
+    "albumArtist": "Tester",
+    "genre": "Pop",
+    "year": 2024,
+    "trackNumber": 1,
+    "discNumber": 1
+  },
+  "lyrics": null,
+  "scanTriggered": false
+}

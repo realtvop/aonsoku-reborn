@@ -1,0 +1,404 @@
+import AonsokuKit
+import AppKit
+import SwiftUI
+
+/// The signed-in Mac window: the SwiftUI shell (`MacMainView`), its sidebar
+/// and section stacks, with the AppKit player over it, whose floating bar
+/// opens into the full-window player. The shell's toolbar and page titles
+/// are the window's, bridged by SwiftUI. Over Now Playing the toolbar's
+/// strip holds the chevron that closes it.
+///
+/// The toolbar is clear. It shows the window's own blur
+/// (`titlebarAppearsTransparent` off) once a titled page scrolls under it,
+/// and over any page but Home while the pointer is over it; the section
+/// stacks report the scrolling and give it the even edge (`MacStackPage`).
+final class MacShellController: NSViewController, MacWindowChrome {
+    /// Where the selected section is saved, restored as the shell opens.
+    static let sectionStorageKey = "mac.sidebar.section"
+
+    private let shell: MacShellEnvironment
+    private let player: MacPlayerView
+    /// Over Now Playing, the chevron that closes it.
+    private let closeBar: MacCloseBarHost
+    /// Follows the pointer over the toolbar's strip.
+    private let toolbarHover = MacToolbarHoverTracker()
+    private var isToolbarHovered = false
+    private var isPageScrolled = false
+    private var isHomeRoot = false
+    private var titleObservation: NSKeyValueObservation?
+    private var context: AppContext { shell.context }
+    /// SwiftUI's split view, followed as the sidebar resizes.
+    private weak var splitView: NSSplitView?
+    private var splitObserver: NSObjectProtocol?
+    private weak var coveredResponder: NSView?
+    private var playbackStarts: Int?
+    private var wasCovered = false
+    private var windowObservers: [NSObjectProtocol] = []
+
+    init(context: AppContext, presentation: NowPlayingState) {
+        let shell = MacShellEnvironment(
+            context: context,
+            presentation: presentation,
+            chrome: PadNavigationChromeState()
+        )
+        self.shell = shell
+        if let stored = UserDefaults.standard.string(forKey: Self.sectionStorageKey),
+           let section = SidebarSection(storageKey: stored) {
+            context.router.section = section
+        }
+        player = MacPlayerView(shell: shell)
+        closeBar = MacCloseBarHost(rootView: AnyView(shell.hosted(MacCloseNowPlayingBar())))
+        closeBar.sceneBridgingOptions = []
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func loadView() {
+        let view = MacShellRootView(frame: NSRect(origin: .zero, size: MacMainWindowController.defaultSize))
+        let page = NSHostingController(rootView: AnyView(shell.hosted(MacMainView { [weak self] in
+            // Reported while the split view lays out its columns.
+            DispatchQueue.main.async { [weak self] in self?.publishPlacement() }
+        })))
+        page.sceneBridgingOptions = [.toolbars, .title]
+        page.sizingOptions = []
+        addChild(page)
+        page.view.frame = view.bounds
+        page.view.autoresizingMask = [.width, .height]
+        view.addSubview(page.view)
+        player.frame = view.bounds
+        player.autoresizingMask = [.width, .height]
+        view.addSubview(player)
+        view.player = player
+        closeBar.frame = view.bounds
+        closeBar.autoresizingMask = [.width, .height]
+        view.addSubview(closeBar)
+        toolbarHover.onHoverChange = { [weak self] isHovered in
+            self?.isToolbarHovered = isHovered
+            self?.applyToolbarBlur()
+        }
+        toolbarHover.attach(to: view)
+        self.view = view
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let context = context
+        let router = context.router
+        observe { [weak self] in
+            let section = router.section
+            DispatchQueue.main.async { [weak self] in
+                guard self != nil else { return }
+                UserDefaults.standard.set(section.storageKey, forKey: Self.sectionStorageKey)
+            }
+        }
+        observe { [weak self] in
+            let ids = context.playlists.playlists.map(\.id)
+            let isLoaded = context.playlists.phase == .loaded
+            DispatchQueue.main.async { [weak self] in
+                guard self != nil else { return }
+                // A playlist deleted from its own page leaves its section.
+                if case let .playlist(id) = peek({ router.section }), id != Playlist.favoritesID,
+                   isLoaded, !ids.contains(id) {
+                    router.select(section: .home)
+                }
+            }
+        }
+        observe { [weak self] in
+            let starts = context.player.playbackStarts
+            DispatchQueue.main.async { [weak self] in self?.playbackStarted(starts) }
+        }
+        observe { [weak self] in
+            let isCovered = router.isNowPlayingPresented
+            DispatchQueue.main.async { [weak self] in self?.coverChanged(isCovered) }
+        }
+        observe { [weak self] in
+            let isHomeRoot = router.section == .home && router.sectionPaths[.home, default: []].isEmpty
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isHomeRoot != isHomeRoot else { return }
+                self.isHomeRoot = isHomeRoot
+                self.applyToolbarBlur()
+            }
+        }
+        let chrome = shell.chrome
+        observe { [weak self] in
+            let isScrolled = chrome.isPageScrolled
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isPageScrolled != isScrolled else { return }
+                self.isPageScrolled = isScrolled
+                self.applyToolbarBlur()
+            }
+        }
+        observe {
+            let items = context.pinned.items
+            Task { _ = items; await context.pinned.refresh() }
+        }
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        guard let window = view.window else { return }
+        let playlists = context.playlists
+        Task { await playlists.loadIfNeeded() }
+        (window as? MacMainWindow)?.cancelHandler = { [weak self] in self?.cancelOperation() ?? false }
+        publishPlacement()
+        if titleObservation == nil {
+            // The title SwiftUI bridges from the page on top.
+            titleObservation = window.observe(\.title) { [weak self] _, _ in
+                DispatchQueue.main.async { [weak self] in self?.applyToolbarBlur() }
+            }
+        }
+        applyToolbarBlur()
+        guard windowObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification] {
+            windowObservers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.publishPlacement() }
+            })
+        }
+    }
+
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
+        windowObservers.removeAll()
+        titleObservation?.invalidate()
+        titleObservation = nil
+        splitObserver.map(NotificationCenter.default.removeObserver)
+        splitObserver = nil
+        splitView = nil
+        if let window = view.window {
+            (window as? MacMainWindow)?.cancelHandler = nil
+        }
+        shell.presentation.dock = nil
+        shell.presentation.panel = nil
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        publishPlacement()
+    }
+
+    // MARK: Window chrome
+
+    /// SwiftUI bridges the shell's toolbar and title into the window.
+    var windowToolbar: NSToolbar? { nil }
+
+    func windowDidChangeFullScreen(_ window: NSWindow) {
+        applyToolbarBlur(in: window)
+    }
+
+    /// The toolbar's blur: once a titled page has scrolled under the
+    /// toolbar, and over any page but Home while the pointer is over the
+    /// toolbar. Never over Now Playing.
+    private func applyToolbarBlur(in window: NSWindow? = nil) {
+        guard let window = window ?? view.window else { return }
+        let isTitled = !window.title.isEmpty
+        let blurs = !wasCovered && !isHomeRoot && ((isTitled && isPageScrolled) || isToolbarHovered)
+        if window.titlebarAppearsTransparent == blurs { window.titlebarAppearsTransparent = !blurs }
+    }
+
+    // MARK: Player
+
+    /// The floating bar sits in the detail column, over the window's bottom
+    /// edge (`MacPlayerBarPlacement`).
+    private func publishPlacement() {
+        guard view.window != nil, player.bounds.width > 0, let columnLeading = columnLeading() else { return }
+        guard let frame = MacPlayerBarPlacement.frame(in: player.bounds, columnLeading: columnLeading) else { return }
+        let dock = PlayerDockLayout(frame: frame)
+        let presentation = shell.presentation
+        if peek({ presentation.dock }) != dock { presentation.dock = dock }
+    }
+
+    /// Where the detail column starts in the player: past SwiftUI's sidebar
+    /// column. The column's own frame can reach under the sidebar.
+    private func columnLeading() -> CGFloat? {
+        if splitView?.window == nil {
+            splitObserver.map(NotificationCenter.default.removeObserver)
+            splitObserver = nil
+            splitView = Self.sidebarSplitView(under: view)
+            if let splitView {
+                splitObserver = NotificationCenter.default.addObserver(
+                    forName: NSSplitView.didResizeSubviewsNotification, object: splitView, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.publishPlacement() }
+                }
+            }
+        }
+        guard let controller = splitView?.delegate as? NSSplitViewController,
+              let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }),
+              !sidebar.isCollapsed, sidebar.viewController.isViewLoaded else { return nil }
+        let column = sidebar.viewController.view
+        return column.convert(column.bounds, to: player).maxX
+    }
+
+    private static func sidebarSplitView(under root: NSView) -> NSSplitView? {
+        if let split = root as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
+           controller.splitViewItems.contains(where: { $0.behavior == .sidebar }) {
+            return split
+        }
+        for subview in root.subviews {
+            if let split = sidebarSplitView(under: subview) { return split }
+        }
+        return nil
+    }
+
+    private func playbackStarted(_ starts: Int) {
+        defer { playbackStarts = starts }
+        guard let previous = playbackStarts, previous != starts else { return }
+        let context = context
+        let opens = peek { context.settings.settings.playback.autoOpenNowPlaying && context.router.topLayer == .root }
+        if opens { context.router.presentNowPlaying() }
+    }
+
+    /// The covered page's fields and lists give up the keyboard, and the one
+    /// that had it takes it back when the page shows.
+    private func coverChanged(_ isCovered: Bool) {
+        guard isCovered != wasCovered, let window = view.window else { return }
+        wasCovered = isCovered
+        (view as? MacShellRootView)?.isCovered = isCovered
+        closeBar.isCovered = isCovered
+        toolbarHover.isEnabled = !isCovered
+        applyToolbarBlur(in: window)
+        if isCovered {
+            coveredResponder = Self.view(holding: window)
+            window.makeFirstResponder(nil)
+        } else if let responder = coveredResponder, responder.window === window,
+                  !responder.isHiddenOrHasHiddenAncestor {
+            window.makeFirstResponder(responder)
+        }
+    }
+
+    /// The view holding `window`'s keyboard: a text field rather than the
+    /// window's shared field editor that edits it.
+    private static func view(holding window: NSWindow) -> NSView? {
+        let responder = window.firstResponder
+        if let editor = responder as? NSText, editor.isFieldEditor {
+            return editor.delegate as? NSView
+        }
+        return (responder as? NSView).flatMap { $0.window === window ? $0 : nil }
+    }
+
+    /// Esc closes Now Playing, unless a sheet or a text field takes it.
+    private func cancelOperation() -> Bool {
+        guard let window = view.window, window.attachedSheet == nil, !(window.firstResponder is NSText) else {
+            return false
+        }
+        let router = context.router
+        guard peek({ router.isNowPlayingPresented }) else { return false }
+        router.isNowPlayingPresented = false
+        return true
+    }
+}
+
+/// What the shell shares with the player's hosted views: the app
+/// environment, the player's presentation and the iPad chrome the shared
+/// pages read.
+@MainActor
+struct MacShellEnvironment {
+    let context: AppContext
+    let presentation: NowPlayingState
+    let chrome: PadNavigationChromeState
+
+    func hosted<Content: View>(_ content: Content) -> some View {
+        HostedRoot(
+            content: content
+                .environment(chrome)
+                .environment(\.horizontalSizeClass, .regular),
+            context: context
+        )
+    }
+}
+
+// MARK: - Root view
+
+/// The window's content: the SwiftUI shell and the player over it. While Now
+/// Playing covers the window, VoiceOver sees only the player.
+private final class MacShellRootView: NSView {
+    weak var player: NSView?
+    var isCovered = false {
+        didSet {
+            guard isCovered != oldValue else { return }
+            NSAccessibility.post(element: self, notification: .layoutChanged)
+        }
+    }
+
+    override func accessibilityChildren() -> [Any]? {
+        if isCovered, let player { return [player] }
+        return super.accessibilityChildren()
+    }
+}
+
+/// Whether the pointer is over the toolbar's strip, the window's top
+/// `MacToolbarLayout.height` points, decided from the pointer's place in
+/// the window alone. Every move, entry and exit over the window's content
+/// asks again, so the titlebar re-laying out as the blur toggles cannot
+/// change the answer. Leaving the window clears it.
+private final class MacToolbarHoverTracker: NSObject {
+    var onHoverChange: ((Bool) -> Void)?
+    /// Off while Now Playing covers the window.
+    var isEnabled = true {
+        didSet { update() }
+    }
+    private weak var view: NSView?
+    private var isHovered = false
+
+    func attach(to view: NSView) {
+        self.view = view
+        view.addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self
+        ))
+    }
+
+    // The tracking area sends a responder's selectors.
+    @objc(mouseMoved:) func mouseMoved(with event: NSEvent) { update() }
+    @objc(mouseEntered:) func mouseEntered(with event: NSEvent) { update() }
+    @objc(mouseExited:) func mouseExited(with event: NSEvent) { update() }
+
+    private func update() {
+        let hovered = isEnabled && isPointerOverToolbar()
+        guard hovered != isHovered else { return }
+        isHovered = hovered
+        onHoverChange?(hovered)
+    }
+
+    private func isPointerOverToolbar() -> Bool {
+        guard let window = view?.window, window.isVisible else { return false }
+        let point = window.mouseLocationOutsideOfEventStream
+        let size = window.frame.size
+        guard point.x >= 0, point.x <= size.width, point.y <= size.height,
+              point.y > size.height - MacToolbarLayout.height else { return false }
+        // Not under another window. In full screen the toolbar is a window
+        // of its own.
+        if window.styleMask.contains(.fullScreen) { return true }
+        return NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
+    }
+}
+
+/// Hosts the chevron that closes Now Playing, in the toolbar's strip, and
+/// takes no clicks while the window shows its pages.
+private final class MacCloseBarHost: NSHostingView<AnyView> {
+    var isCovered = false
+
+    required init(rootView: AnyView) {
+        super.init(rootView: rootView)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard isCovered, let superview else { return nil }
+        let local = convert(point, from: superview)
+        let fromTop = isFlipped ? local.y : bounds.height - local.y
+        guard fromTop <= MacToolbarLayout.height else { return nil }
+        return super.hitTest(point)
+    }
+}

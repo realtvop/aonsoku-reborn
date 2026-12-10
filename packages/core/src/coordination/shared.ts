@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "../companion/preview-song.ts";
 import { sanitizePlaybackSeconds } from "../playback/timing.ts";
 import type { QueueSourceId } from "../queue/models.ts";
 import { normalizeServerUrl } from "../subsonic/shared.ts";
@@ -11,7 +12,11 @@ export const CoordinationCapability = {
   OBSERVE: 1 << 1,
   CONTROL: 1 << 2,
   HANDOFF: 1 << 3,
+  /** Account preferences sync (`/v1/preferences`, see preferences.ts). */
+  PREFERENCES: 1 << 4,
 } as const;
+
+export * from "./preferences.ts";
 
 export const COORDINATION_REPEAT_MODES = ["off", "one", "all"] as const;
 type RepeatMode = (typeof COORDINATION_REPEAT_MODES)[number];
@@ -283,11 +288,35 @@ interface NativeSnapshotState {
   loopState: RepeatMode;
 }
 
+/** Whether the current song or any queued song is a Companion preview. */
+export function hasCompanionPreview(
+  state: Pick<
+    NativeSnapshotState,
+    "contextQueue" | "userQueue" | "playedUserQueueHistory"
+  >,
+  currentSongId: string | null = null,
+): boolean {
+  return (
+    isCompanionPreviewId(currentSongId) ||
+    [
+      state.contextQueue.songs,
+      state.userQueue,
+      state.playedUserQueueHistory,
+    ].some((songs) => songs.some((song) => isCompanionPreviewId(song.id)))
+  );
+}
+
 export interface NativeFullStateSnapshotOptions {
   volume: number | null;
   sampledAt?: number;
 }
 
+/**
+ * The snapshot this device publishes, or null when it has nothing to share
+ * (the caller withdraws its snapshot then): no current song, or a queue that
+ * holds a Companion preview. Previews stay on this device, and a controller's
+ * index-based commands must never meet a queue it was shown only in part.
+ */
 export function buildPlaybackSnapshotFromNativeFullState(
   sessionId: string,
   state: NativeSnapshotState,
@@ -298,7 +327,7 @@ export function buildPlaybackSnapshotFromNativeFullState(
     state.contextQueue.songs[state.contextQueue.currentIndex]?.id ??
     null;
 
-  if (!currentSongId) return null;
+  if (!currentSongId || hasCompanionPreview(state, currentSongId)) return null;
 
   const currentSong =
     state.contextQueue.songs.find((song) => song.id === currentSongId) ??

@@ -160,6 +160,7 @@ export class DesktopNativeDataService {
     includeFullSongs?: boolean;
     coverArtConcurrency?: number;
     useAlbumCoverForSongs?: boolean;
+    trackCoverAlbumIds?: string[];
   }): Promise<void> {
     await this.sync(false, options?.includeFullSongs ?? false, options);
   }
@@ -169,6 +170,7 @@ export class DesktopNativeDataService {
     includeFullSongs?: boolean;
     coverArtConcurrency?: number;
     useAlbumCoverForSongs?: boolean;
+    trackCoverAlbumIds?: string[];
   }): Promise<void> {
     await this.sync(true, false, options);
   }
@@ -185,6 +187,7 @@ export class DesktopNativeDataService {
       includeCoverArt?: boolean;
       coverArtConcurrency?: number;
       useAlbumCoverForSongs?: boolean;
+      trackCoverAlbumIds?: string[];
     },
   ): Promise<void> {
     if (this.syncState.isSyncing) return;
@@ -291,6 +294,7 @@ export class DesktopNativeDataService {
             songs: this.store.get("songs"),
             concurrency: options.coverArtConcurrency,
             useAlbumCoverForSongs: options.useAlbumCoverForSongs,
+            trackCoverAlbumIds: options.trackCoverAlbumIds,
           });
           if (
             generation !== this.accountGeneration ||
@@ -363,6 +367,7 @@ export class DesktopNativeDataService {
           songs: mergedSongs,
           concurrency: options.coverArtConcurrency,
           useAlbumCoverForSongs: options.useAlbumCoverForSongs,
+          trackCoverAlbumIds: options.trackCoverAlbumIds,
         });
         if (
           generation !== this.accountGeneration ||
@@ -389,6 +394,7 @@ export class DesktopNativeDataService {
     songs,
     concurrency = 4,
     useAlbumCoverForSongs = false,
+    trackCoverAlbumIds = [],
   }: {
     artists: NativeArtist[];
     albums: NativeAlbum[];
@@ -396,6 +402,8 @@ export class DesktopNativeDataService {
     songs: NativeSong[];
     concurrency?: number;
     useAlbumCoverForSongs?: boolean;
+    /** Albums whose songs keep their own covers despite the option above. */
+    trackCoverAlbumIds?: string[];
   }): Promise<void> {
     const coverArtIds = new Set<string>();
     const isLms = this.bridge.getCredentials()?.serverType === "lms";
@@ -416,6 +424,13 @@ export class DesktopNativeDataService {
     if (!useAlbumCoverForSongs) {
       for (const song of songs) {
         if (song.coverArt) coverArtIds.add(song.coverArt);
+      }
+    } else if (Array.isArray(trackCoverAlbumIds)) {
+      for (const coverArtId of await this.trackCoverIds(
+        trackCoverAlbumIds,
+        songs,
+      )) {
+        coverArtIds.add(coverArtId);
       }
     }
 
@@ -465,6 +480,45 @@ export class DesktopNativeDataService {
     };
 
     await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  }
+
+  /**
+   * The covers of the songs of `albumIds`, from the synced songs when they
+   * include them, otherwise from the server.
+   */
+  private async trackCoverIds(
+    albumIds: string[],
+    songs: NativeSong[],
+  ): Promise<Set<string>> {
+    const wanted = new Set(
+      albumIds.filter((id): id is string => typeof id === "string" && !!id),
+    );
+    const coverArtIds = new Set<string>();
+    const known = new Set<string>();
+    for (const song of songs) {
+      if (!song.albumId || !wanted.has(song.albumId)) continue;
+      known.add(song.albumId);
+      if (song.coverArt) coverArtIds.add(song.coverArt);
+    }
+    for (const albumId of wanted) {
+      if (known.has(albumId) || this.cancelled) continue;
+      try {
+        const response = await this.bridge.request({
+          path: "/getAlbum.view",
+          query: { id: albumId },
+        });
+        const album = response.data.album as { song?: NativeSong[] } | null;
+        for (const song of album?.song ?? []) {
+          if (song.coverArt) coverArtIds.add(song.coverArt);
+        }
+      } catch (error) {
+        console.warn(
+          `[desktopNativeData] failed to load album ${albumId}:`,
+          error,
+        );
+      }
+    }
+    return coverArtIds;
   }
 
   private mergeStarredSongs(

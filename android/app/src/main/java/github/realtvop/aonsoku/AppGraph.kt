@@ -4,12 +4,15 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.compose.runtime.staticCompositionLocalOf
 import github.realtvop.aonsoku.actions.LibraryActions
+import github.realtvop.aonsoku.data.AlbumTrackCovers
 import github.realtvop.aonsoku.data.HomeCache
 import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.api.ApiException
+import github.realtvop.aonsoku.data.companion.CompanionRepository
+import github.realtvop.aonsoku.data.companion.CompanionStationPlayer
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
@@ -118,7 +121,18 @@ class AppGraph(
     val network = NetworkMonitor(application, scope) {
         session.credentials != null && session.isServerReachable()
     }
-    val artwork = ArtworkStore(services.library, network, scope)
+
+    /** The optional Companion Server; its connection belongs to the device, not to the account. */
+    val companion = CompanionRepository(
+        client = { accountClient().rpcCompanion },
+        bridge = { accountBridge() },
+        http = httpClient,
+        scope = scope,
+    )
+    val artwork = ArtworkStore(services.library, network, scope, previewArtwork = companion::previewArtwork)
+
+    /** Albums of the account whose songs keep their own covers. */
+    val trackCovers = AlbumTrackCovers(client = ::accountClient, scope = scope)
     val library = LibraryRepository(
         core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
@@ -140,6 +154,7 @@ class AppGraph(
         library = services.library,
         repository = library,
         settings = settings,
+        trackCoverAlbumIds = trackCovers.albumIds,
         network = network,
         artwork = artwork,
         lyrics = lyrics,
@@ -167,6 +182,7 @@ class AppGraph(
         toaster = toaster,
         strings = ::strings,
         client = ::accountClient,
+        trackCoverAlbumIds = trackCovers.albumIds,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -175,6 +191,15 @@ class AppGraph(
         settings = settings,
         toaster = toaster,
         strings = ::strings,
+    )
+
+    /** A Companion station playing on this device. */
+    val companionStation = CompanionStationPlayer(
+        companion = companion,
+        player = player,
+        toaster = toaster,
+        strings = ::strings,
+        scope = scope,
     )
     val coordination = CoordinationManager(
         context = application,
@@ -191,6 +216,12 @@ class AppGraph(
 
     /** Strings for the current language, for code that runs outside composition. */
     fun strings(): Translations = I18n.load(application, settings.current.language)
+
+    init {
+        // The notification and media session load preview covers with the
+        // device's Companion connection, never from the Subsonic server.
+        services.companionPreviewArtwork = companion::previewArtwork
+    }
 
     private val _initialized = MutableStateFlow(false)
     val initialized = _initialized.asStateFlow()
@@ -228,9 +259,11 @@ class AppGraph(
         network.start()
         network.scheduleCheck(0)
         sync.onSessionStarted()
+        trackCovers.start()
         offline.start()
         player.connect()
         coordination.start()
+        companion.start()
     }
 
     /** The session moved to another address of the server: look at it afresh. */
@@ -334,7 +367,10 @@ class AppGraph(
         lyrics.stopAccount()
         sync.onSessionEnded()
         coordination.end()
+        trackCovers.stop()
         offline.stop()
+        companionStation.stop()
+        companion.reset()
         player.shutdown()
     }
 

@@ -681,6 +681,18 @@ svg#bars .eq-bar--4 {
   @apply w-fit m-auto max-w-[80%] text-balance;
 }
 
+/*
+ * AMLL sizes synced lyrics from the window (`max(5vh, 2.5vw)`, or `8vw` up to
+ * 768px), far too large in a big window for a column narrower than it: the
+ * right panel (at most 480px) and the wide full player's panel (the right
+ * half). There they follow the column with AMLL's narrow-screen rule, up to
+ * the 40px of iOS's two-column player.
+ */
+.lyrics-column .lrc-box {
+  container-type: inline-size;
+  --amll-lp-font-size: clamp(12px, 8cqw, 40px);
+}
+
 /* Fix synced lyrics visibility on light themes and light player backdrops */
 :is(
     .light,
@@ -946,18 +958,70 @@ html {
   }
 
   /* While the progress is pointed at, the artwork and titles behind its
-     times blur (PadPlayerBar.macTrackControls). */
+     times dim and take no clicks (MacPlayerBarView.updateHover). */
   .player-bar-song > :not(:has([data-player-progress])) {
-    transition:
-      opacity 150ms ease-out,
-      filter 150ms ease-out;
+    transition: opacity 150ms ease-out;
   }
 
   .player-bar-song:has([data-player-progress][data-expanded])
     > :not(:has([data-player-progress])) {
     opacity: 0.6;
-    filter: blur(4px);
     pointer-events: none;
+  }
+
+  /* And blur, progressively: four backdrop blurs over the song column, each
+     masked to start lower, so the blur grows from none near the top to its
+     strongest behind the times and the scrubber, which paint above them.
+     Each layer fades itself: an ancestor's opacity would cut off what its
+     backdrop blur sees. */
+  .player-bar-blur {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .player-bar-blur > * {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 150ms ease-out,
+      visibility 0s linear 150ms;
+  }
+
+  .player-bar-blur[data-expanded] > * {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 150ms ease-out;
+  }
+
+  .player-bar-blur > :nth-child(1) {
+    -webkit-backdrop-filter: blur(0.75px);
+    backdrop-filter: blur(0.75px);
+    -webkit-mask-image: linear-gradient(transparent 10%, #000 30%);
+    mask-image: linear-gradient(transparent 10%, #000 30%);
+  }
+
+  .player-bar-blur > :nth-child(2) {
+    -webkit-backdrop-filter: blur(1.5px);
+    backdrop-filter: blur(1.5px);
+    -webkit-mask-image: linear-gradient(transparent 25%, #000 45%);
+    mask-image: linear-gradient(transparent 25%, #000 45%);
+  }
+
+  .player-bar-blur > :nth-child(3) {
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    -webkit-mask-image: linear-gradient(transparent 40%, #000 62%);
+    mask-image: linear-gradient(transparent 40%, #000 62%);
+  }
+
+  .player-bar-blur > :nth-child(4) {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    -webkit-mask-image: linear-gradient(transparent 55%, #000 82%);
+    mask-image: linear-gradient(transparent 55%, #000 82%);
   }
 
   @media (min-width: 768px) {

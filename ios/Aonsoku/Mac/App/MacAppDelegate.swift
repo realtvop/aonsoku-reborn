@@ -1,0 +1,176 @@
+import AonsokuKit
+import AppKit
+
+/// Window identifiers of the main, About and Native Player Debug windows,
+/// shared by the window controllers and the DEBUG snapshot driver.
+enum MacWindowID {
+    static let main = "main"
+    static let settings = "settings"
+    static let about = "about"
+    static let debug = "debug"
+}
+
+/// The macOS entry point: an AppKit application over the same `AppModel`
+/// and `AppServices.shared` as iOS. It keeps the app and playback running
+/// when the main window closes, brings the window back from the Dock, gives
+/// the Dock menu what plays with the transport, and forwards activation to
+/// `AppLifecycleService` without the background semantics of iOS: a Mac app
+/// keeps playing and drawing behind other apps, so resigning never goes to
+/// `didEnterBackground`. Termination shuts the audio service down.
+@main
+final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    /// The running delegate; `NSApplication` holds its delegate weakly.
+    private(set) static var shared: MacAppDelegate!
+
+    private(set) var context: AppContext!
+    private(set) var presentation: NowPlayingState!
+    private var mainMenu: MacMainMenu?
+    private var toasts: MacToastPresenter?
+    private var mainWindowController: MacMainWindowController?
+    private var settingsWindowController: MacSettingsWindowController?
+    private var aboutWindowController: MacAboutWindowController?
+    private var debugWindowController: MacDebugWindowController?
+
+    static func main() {
+        let delegate = MacAppDelegate()
+        shared = delegate
+        NSApplication.shared.delegate = delegate
+        _ = NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv)
+    }
+
+    // MARK: Launch
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // Before any view asks for a heading font.
+        BrandFont.registerBundledFonts()
+        #if DEBUG
+        if MacSnapshotDriver.options != nil {
+            KeychainManager.debugServiceSuffix = "snapshot.\(UUID().uuidString)"
+        }
+        #endif
+        let services = AppServices.shared
+        services.lifecycle.didFinishLaunching()
+        let app = AppModel(services: services)
+        app.start()
+        let router = Router(style: .sidebar)
+        let context = AppContext(app: app, router: router)
+        self.context = context
+        presentation = NowPlayingState()
+        ThemeRuntime.shared.bind(to: app.settings)
+        router.settingsWindowOpener = { [weak self] in self?.showSettings() }
+        router.aboutWindowOpener = { [weak self] in self?.showAbout() }
+
+        NSWindow.allowsAutomaticWindowTabbing = false
+        mainMenu = MacMainMenu(context: context, presentation: presentation, delegate: self)
+        toasts = MacToastPresenter(context: context)
+        #if DEBUG
+        MacSnapshotDriver.startIfRequested(app: app, router: router, presentation: presentation)
+        #endif
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        showMainWindow()
+    }
+
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
+        true
+    }
+
+    // MARK: Windows
+
+    /// The main window, created once and reopened rather than duplicated.
+    var mainWindow: NSWindow? { mainWindowController?.window }
+
+    /// Opens the main window, or brings it forward.
+    func showMainWindow() {
+        let controller = mainWindowController ?? MacMainWindowController(context: context, presentation: presentation)
+        mainWindowController = controller
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+    }
+
+    func showSettings() {
+        let controller = settingsWindowController ?? MacSettingsWindowController(context: context)
+        settingsWindowController = controller
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+    }
+
+    func showAbout() {
+        let controller = aboutWindowController ?? MacAboutWindowController(context: context)
+        aboutWindowController = controller
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+    }
+
+    func showDebug() {
+        let controller = debugWindowController ?? MacDebugWindowController(context: context)
+        debugWindowController = controller
+        controller.showWindow(nil)
+        controller.window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: App
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !flag else { return true }
+        showMainWindow()
+        return false
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AppServices.shared.lifecycle.didBecomeActive()
+        context?.app.didBecomeActive()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        AppServices.shared.lifecycle.willTerminate()
+    }
+
+    // MARK: Dock
+
+    /// What plays, Play/Pause, Next, Previous and Like.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        guard let app = context?.app, app.player.hasMedia else { return nil }
+        let t = app.localizer
+        let player = app.player
+        let menu = NSMenu()
+        let nowPlaying = NSMenuItem(title: PlayerTitles.title(player, t), action: nil, keyEquivalent: "")
+        nowPlaying.isEnabled = false
+        menu.addItem(nowPlaying)
+        if let subtitle = PlayerTitles.subtitle(player, t) {
+            let item = NSMenuItem(title: subtitle, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(dockItem(t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play"), #selector(togglePlayPause)))
+        menu.addItem(dockItem(t("player.tooltips.next"), #selector(next)))
+        menu.addItem(dockItem(t("player.tooltips.previous"), #selector(previous)))
+        // A Companion preview is not a library song: it has no favorite.
+        if let song = player.currentSong, !song.isCompanionPreview {
+            menu.addItem(.separator())
+            let isFavorite = app.favorites.isFavorite(.song, id: song.id)
+            menu.addItem(dockItem(t(isFavorite ? "options.unlike" : "options.like"), #selector(toggleLike)))
+        }
+        return menu
+    }
+
+    private func dockItem(_ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func togglePlayPause() { context?.player.togglePlayPause() }
+    @objc private func next() { context?.player.next() }
+    @objc private func previous() { context?.player.previous() }
+    @objc private func toggleLike() {
+        guard let player = context?.player else { return }
+        Task { await player.toggleFavoriteCurrent() }
+    }
+}

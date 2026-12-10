@@ -124,6 +124,10 @@ export class WebQueueController implements QueueController {
     this.#getActions().setLastOnQueue(songs, sourceId, sourceName);
   }
 
+  appendToContext(songs: ISong[]): void {
+    this.#getActions().appendToContextQueue(songs);
+  }
+
   removeFromQueue(id: string, tier?: "context" | "user"): void {
     this.#getActions().removeSongFromQueue(id, tier);
   }

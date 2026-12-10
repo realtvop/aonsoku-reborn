@@ -1,3 +1,4 @@
+import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { useMiniPlayerContext } from "./context";
 
@@ -9,7 +10,7 @@ export function MiniPlayerSongImage() {
   const song = state.currentSong;
 
   return (
-    <div className="min-w-[20%] h-full max-w-full aspect-square flex items-center justify-center rounded">
+    <div className="relative min-w-[20%] h-full max-w-full aspect-square flex items-center justify-center rounded">
       <CachedImage
         coverArtId={song.coverArt}
         coverArtType="song"
@@ -21,6 +22,7 @@ export function MiniPlayerSongImage() {
         data-testid="track-image"
         alt={`${song.artist} - ${song.title}`}
       />
+      <CompanionPreviewBadge songId={song.id} />
     </div>
   );
 }

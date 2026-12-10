@@ -202,7 +202,10 @@ private final class SystemMediaArtworkProjection {
         Task.detached { [weak self] in
             do {
                 let data: Data
-                if let id = NowPlayingArtworkSource.coverArtId(in: urlString) {
+                if let id = NowPlayingArtworkSource.coverArtId(in: urlString), CompanionPreviewSong.isPreviewId(id) {
+                    guard let preview = await CompanionPreviewArtwork.shared.data(for: id) else { return }
+                    data = preview
+                } else if let id = NowPlayingArtworkSource.coverArtId(in: urlString) {
                     let cache = ImageCacheManager(db: DatabaseManager.shared.dbPool)
                     if let cached = cache.readCoverImage(coverArtId: id) {
                         data = cached.data

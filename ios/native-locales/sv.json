@@ -245,6 +245,43 @@
       "emptyMessage": "Öppna Aonsoku för att börja lyssna",
       "name": "Spelas nu",
       "description": "Visar låten du spelade senast och spelar eller pausar den."
+    },
+    "companion": {
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app.",
+      "workflowId": "Workflow ID",
+      "workflowFileTaken": "A workflow file with this name already exists.",
+      "files": {
+        "select": "Select",
+        "deselectAll": "Deselect All",
+        "modified": "Date Modified",
+        "scopeFolder": "This Folder",
+        "scopeSubfolders": "Including Subfolders",
+        "items_one": "{{count}} item",
+        "items_other": "{{count}} items",
+        "itemsOf": "{{shown}} of {{total}} items",
+        "readOnly": "Read-Only",
+        "open": "Open",
+        "rename": "Rename",
+        "moveTo": "Move…",
+        "moveHere": "Move Here",
+        "newFolder": "New Folder",
+        "newFolderWithSelection": "New Folder with Selection",
+        "reveal": "Show in Enclosing Folder",
+        "enclosingFolder": "Enclosing Folder",
+        "noFolders": "No folders",
+        "exists": "An item named “{{name}}” already exists there.",
+        "invalidName": "That name can't be used.",
+        "movedCount_one": "Moved {{count}} item",
+        "movedCount_other": "Moved {{count}} items",
+        "trashedCount_one": "Moved {{count}} item to trash",
+        "trashedCount_other": "Moved {{count}} items to trash",
+        "trashTitle_one": "Move {{count}} item to trash?",
+        "trashTitle_other": "Move {{count}} items to trash?",
+        "progressMove": "Moving {{current}} of {{total}}…",
+        "progressTrash": "Moving {{current}} of {{total}} to trash…",
+        "failed_one": "{{count}} item failed: {{message}}",
+        "failed_other": "{{count}} items failed: {{message}}"
+      }
     }
   }
 }

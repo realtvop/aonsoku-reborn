@@ -44,7 +44,7 @@ struct GenresView: View {
             .themedBackground()
             .padListNavigationChrome(t("table.columns.genres"))
             .appFilterField(text: $searchText, prompt: t("album.list.genre.search"))
-            .refreshable { await load() }
+            .appRefreshable { await load() }
             .task {
                 guard phase == .idle else { return }
                 await load()
@@ -90,7 +90,7 @@ struct GenreLink: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationLink(value: AppRoute.albums(AlbumListQuery(filter: .byGenre(genre.name)))) {
+            AppNavigationLink(route: .albums(AlbumListQuery(filter: .byGenre(genre.name)))) {
                 GenreTile(genre: genre)
             }
             .buttonStyle(.pressable)

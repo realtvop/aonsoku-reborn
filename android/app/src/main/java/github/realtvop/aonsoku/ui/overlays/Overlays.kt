@@ -13,6 +13,9 @@ import github.realtvop.aonsoku.data.model.Artist
 import github.realtvop.aonsoku.data.model.Playlist
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.data.model.Song
+import github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryResult
+import github.realtvop.aonsoku.ui.companion.CompanionDisconnectDialog
+import github.realtvop.aonsoku.ui.companion.CompanionResultMenuSheet
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.devices.DevicesSheet
 
@@ -73,6 +76,12 @@ sealed interface Overlay {
     /** The devices of the cross-device account: control them, or continue their playback here. */
     data object Devices : Overlay
 
+    /** Options of a Companion result: its artist's page and its link. */
+    data class CompanionResultMenu(val result: CompanionDiscoveryResult) : Overlay
+
+    /** Asks before this device forgets its Companion Server. */
+    data object CompanionDisconnect : Overlay
+
     /** Full-screen view of an artwork. */
     data class Artwork(
         val art: CoverArt,
@@ -121,6 +130,8 @@ fun OverlayHost(controller: OverlayController) {
             Overlay.SleepTimer -> SleepTimerSheet(controller)
             Overlay.PlayerColors -> PlayerColorsSheet(controller)
             Overlay.Devices -> DevicesSheet(controller)
+            is Overlay.CompanionResultMenu -> CompanionResultMenuSheet(overlay, controller)
+            Overlay.CompanionDisconnect -> CompanionDisconnectDialog(controller)
             is Overlay.Artwork -> ArtworkViewer(overlay, controller)
         }
     }

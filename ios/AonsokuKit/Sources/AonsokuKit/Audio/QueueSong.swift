@@ -42,7 +42,7 @@ public struct QueueSong: Codable, Equatable, Sendable {
         self.replayGain = replayGain
     }
 
-    init(song: Song, useAlbumCover: Bool) {
+    init(song: Song, coverPolicy: SongCoverPolicy) {
         self.init(
             id: song.id,
             title: song.title,
@@ -51,7 +51,7 @@ public struct QueueSong: Codable, Equatable, Sendable {
             album: song.album,
             albumId: song.albumId,
             duration: Double(song.duration),
-            coverArtId: useAlbumCover ? (song.albumId ?? song.coverArt) : song.coverArt,
+            coverArtId: song.coverArtId(coverPolicy),
             streamUrl: LibraryMediaReference(songID: song.id).urlString,
             replayGain: song.replayGain.map {
                 AudioReplayGain(

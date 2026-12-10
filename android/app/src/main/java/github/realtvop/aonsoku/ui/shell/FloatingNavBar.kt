@@ -1,7 +1,12 @@
 package github.realtvop.aonsoku.ui.shell
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -17,8 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -35,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,14 +56,18 @@ val FloatingNavBarHeight = 64.dp
 
 /**
  * Floating bottom navigation: a pill holding the Home and Library tabs with a
- * detached circular Search action beside it.
+ * detached circular Search action beside it. [showDiscover] adds the Discover
+ * tab between them while a Companion Server is set up; on a phone only the
+ * selected tab then keeps its label, so the bar still fits.
  */
 @Composable
 fun FloatingNavBar(
     currentTab: TopLevelTab,
     onSelect: (TopLevelTab) -> Unit,
     modifier: Modifier = Modifier,
+    showDiscover: Boolean = false,
 ) {
+    val compact = showDiscover && LocalConfiguration.current.screenWidthDp < COMPACT_BAR_WIDTH_DP
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -80,13 +92,29 @@ fun FloatingNavBar(
                     selectedIcon = Icons.Rounded.Home,
                     selected = currentTab == TopLevelTab.Home,
                     onClick = { onSelect(TopLevelTab.Home) },
+                    showLabel = !compact || currentTab == TopLevelTab.Home,
                 )
+                AnimatedVisibility(
+                    visible = showDiscover,
+                    enter = expandHorizontally() + fadeIn(),
+                    exit = shrinkHorizontally() + fadeOut(),
+                ) {
+                    NavPill(
+                        label = t("companion.title"),
+                        icon = Icons.Outlined.Explore,
+                        selectedIcon = Icons.Rounded.Explore,
+                        selected = currentTab == TopLevelTab.Discover,
+                        onClick = { onSelect(TopLevelTab.Discover) },
+                        showLabel = !compact || currentTab == TopLevelTab.Discover,
+                    )
+                }
                 NavPill(
                     label = t("sidebar.library"),
                     icon = Icons.Outlined.LibraryMusic,
                     selectedIcon = Icons.Rounded.LibraryMusic,
                     selected = currentTab == TopLevelTab.Library,
                     onClick = { onSelect(TopLevelTab.Library) },
+                    showLabel = !compact || currentTab == TopLevelTab.Library,
                 )
             }
         }
@@ -139,6 +167,7 @@ private fun NavPill(
     selectedIcon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
+    showLabel: Boolean = true,
 ) {
     val container by animateColorAsState(
         targetValue = if (selected) {
@@ -172,6 +201,7 @@ private fun NavPill(
                 interactionSource = interaction,
                 indication = ripple(),
             )
+            .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = label })
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -181,16 +211,27 @@ private fun NavPill(
             tint = content,
             modifier = Modifier.size(22.dp),
         )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        AnimatedVisibility(
+            visible = showLabel,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
+
+/** Below this width, three labeled tabs and Search do not fit side by side. */
+private const val COMPACT_BAR_WIDTH_DP = 480
 
 /** Expressive press feedback: the element springs slightly smaller while held. */
 @Composable

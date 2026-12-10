@@ -1,0 +1,65 @@
+{
+  "$schema": "../../plugin.schema.json",
+  "id": "yt-dlp",
+  "name": "YouTube / Universal",
+  "version": "1.1.0",
+  "description": "Search, preview and download audio from YouTube and the other sites yt-dlp supports. Bundled with the server and the reference plugin.",
+  "homepage": "https://github.com/yt-dlp/yt-dlp",
+  "engines": { "companion": ">=0.2.0" },
+  "protocolVersion": 1,
+  "command": ["bun", "src/main.ts"],
+  "capabilities": {
+    "search": true,
+    "instantPreview": true,
+    "download": true
+  },
+  "requiresServices": [],
+  "recommendedWorkflowId": "yt-dlp-standard",
+  "callTimeoutMs": 60000,
+  "env": ["YTDLP_BIN", "YTDLP_ARGS"],
+  "settings": [
+    {
+      "key": "cookies",
+      "type": "file",
+      "label": "YouTube sign-in (cookies.txt)",
+      "description": "Sign in to youtube.com in a browser, export its cookies in Netscape cookies.txt format with a cookies.txt extension, and upload the file here. Needed for age-restricted and members-only videos, and helps when YouTube asks to confirm you are not a bot. Use a separate account if you can: YouTube may flag accounts used this way.",
+      "maxBytes": 1048576
+    },
+    {
+      "key": "proxy",
+      "type": "secret",
+      "label": "Proxy",
+      "description": "Send yt-dlp's traffic through this proxy, e.g. socks5://user:password@host:1080. Empty connects directly.",
+      "placeholder": "socks5://host:1080"
+    },
+    {
+      "key": "sponsorblock",
+      "type": "boolean",
+      "label": "Cut non-music parts",
+      "description": "Remove intros, talking and other non-music sections that SponsorBlock users marked in music videos.",
+      "default": false
+    },
+    {
+      "key": "auto_update",
+      "type": "boolean",
+      "label": "Update yt-dlp automatically",
+      "default": true
+    },
+    {
+      "key": "channel",
+      "type": "select",
+      "label": "yt-dlp release channel",
+      "options": ["stable", "nightly"],
+      "default": "stable"
+    }
+  ],
+  "actions": [
+    {
+      "id": "check_sign_in",
+      "label": "Check YouTube sign-in",
+      "description": "Asks YouTube for your watch history, which only works when the cookies are valid."
+    },
+    { "id": "update_yt_dlp", "label": "Update yt-dlp" },
+    { "id": "reinstall_yt_dlp", "label": "Reinstall yt-dlp" }
+  ]
+}

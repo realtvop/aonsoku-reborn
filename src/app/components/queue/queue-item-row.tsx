@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { EllipsisVertical, GripVertical, PlayIcon } from "lucide-react";
 import { CSSProperties, forwardRef } from "react";
 import { useHaptic } from "@/app/hooks/use-haptic";
+import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { CacheButton } from "@/app/components/table/cache-button";
 import { CachedIndicator } from "@/app/components/table/cached-indicator";
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 import { ALBUM_ARTISTS_MAX_NUMBER } from "@/utils/multipleArtists";
@@ -96,6 +98,7 @@ export const QueueItemRow = forwardRef<
   } = useTouchMenuGuard();
   const { trigger } = useHaptic();
   const hapticTrigger = trigger ? () => trigger() : undefined;
+  const isPreview = isCompanionPreviewId(song.id);
 
   const content = (
     <div
@@ -142,6 +145,7 @@ export const QueueItemRow = forwardRef<
         >
           <PlayIcon size={16} className="text-white fill-white" />
         </div>
+        <CompanionPreviewBadge songId={song.id} />
       </div>
 
       <div className="flex flex-col min-w-0 flex-1">
@@ -156,8 +160,11 @@ export const QueueItemRow = forwardRef<
         onTouchMove={(e) => e.stopPropagation()}
         onTouchEnd={(e) => e.stopPropagation()}
       >
-        {!hideDownload && <CachedIndicator songId={song.id} />}
-        {!hideDownload && <CacheButton songId={song.id} groupName="queuerow" />}
+        {/* Companion previews are never cached or downloaded. */}
+        {!hideDownload && !isPreview && <CachedIndicator songId={song.id} />}
+        {!hideDownload && !isPreview && (
+          <CacheButton songId={song.id} groupName="queuerow" />
+        )}
         {!hideDuration && (
           <span
             className={clsx(

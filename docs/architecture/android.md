@@ -191,7 +191,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   (`ArtworkStore` → `LibraryService.resolveCoverImage`/`downloadCoverImage`,
   one 700px copy per cover id, bounded parallel downloads). The loader is
   configured in one place, `artworkImageLoader`, used by `AonsokuApplication`. Screens use `CoverImage`; never build authenticated
-  image URLs in UI code.
+  image URLs in UI code. Song covers go through
+  `AppSettings.usesAlbumCover(albumId, trackCoverAlbumIds)`; the set is
+  `AppGraph.trackCovers` (`data/AlbumTrackCovers.kt`), a mirror of the
+  core's `watchAlbumTrackCovers` for the session, toggled from the album
+  menu. Queued songs bake the decision into `QueueSong.coverArtId`, and
+  offline cover downloads include the track covers of those albums.
 - `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
   the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and
@@ -226,7 +231,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   the web app's, a newer one replaces the one on screen, and a tap dismisses
   one. `ui/shell/MainShell` hosts the type-safe Navigation Compose graph
   (`ui/navigation/Routes.kt`) with one back stack per top-level tab and the
-  floating navigation bar (`FloatingNavBar`: Home/Library pill plus a detached
+  floating navigation bar (`FloatingNavBar`: Home/Library pill, with Discover
+  between them while a Companion Server is configured, plus a detached
   Search button), with the floating `ui/player/MiniPlayer` above it once
   something is loaded. Scrolling pages add `LocalFloatingBarsPadding` to
   their content padding. Going back, the page on top shrinks and then fades
@@ -310,8 +316,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
     de-duplicated before they reach a lazy layout.
 - `ui/settings/`: `SettingsScreen` shows the grouped settings categories, or the
   page `SettingsRoute.page` names (`SettingsCategory`: general, appearance,
-  audio, lyrics, server, storage, cross-device, aligned with the macOS
-  hierarchy; General also pushes `"language"` and legacy route IDs redirect;
+  audio, lyrics, server, storage, cross-device, and companion in its own
+  group, aligned with the macOS hierarchy; General also pushes `"language"` and legacy route IDs redirect;
   opened from the account sheet in
   `ui/shell/UserSheet.kt`, which also opens `AboutDialog`). Pages are built
   from `SettingsComponents.kt` (`SettingsPage` with `settingsSection` groups
@@ -374,6 +380,75 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `Overlay` subtypes rather than page-local sheet state. An `ActionSheet`
   item runs after the sheet has closed, so resolve what it acts on (a queue
   index, for example) at that moment rather than when the sheet opened.
+
+## Companion Server
+
+Discover only (search, Explore, See all, provider pages, stations and
+previews); `data/companion/` mirrors the iOS store.
+
+- `CompanionRepository` (`AppGraph.companion`) calls the core's
+  `Companion.*` RPCs. The connection belongs to the device (the core's
+  secure storage): it survives sign-out and account switches, and `reset`
+  only drops loaded data. Address, `CompanionStatus` and capabilities are
+  `StateFlow`s; Explore (kept 15 minutes, `refresh` also skips the server's
+  cache) and stations are `CompanionLoad`s; search, `feed`, `item` and
+  `stationNext` are suspending calls. A `generation` counter drops answers
+  for an old connection. `CompanionFailure` maps error codes to the web's
+  `companion.*` strings.
+- Artwork paths become URLs only when they load: `{ url, token }` comes from
+  `CoreRuntimeBridge.readCompanionConnection` (Companion keys only),
+  `?token=` goes on the server's own origin only, and the bytes stay in
+  memory keyed by the path. `CoverImage` loads `companionCoverArt(path)`
+  through `ArtworkStore.preview`, `PlaybackService` through
+  `AppServices.companionPreviewArtwork`; `ImageCacheManager` refuses
+  preview IDs.
+- Previews are queue songs of the core's scheme (`CompanionPreviewIds` in
+  `:core`, `CompanionPreviewSong`, `Song.isCompanionPreview`).
+  `PlayerController.playCompanionPreviews` replaces the queue through the
+  standard confirmation without its play-next choice, toggles the current
+  song and ends remote control first; `appendCompanionPreviews` extends a
+  station. They stay on the device: no history, lyrics lookup, like,
+  playlist, download, legacy cache, go-to or info (the queue menu keeps
+  Remove, the player's menu the sleep timer), queueing drops them, and
+  `CoordinationManager` withdraws the snapshot while the queue holds one
+  (`holdsCompanionPreview`), refusing remote commands and handoffs.
+- `CompanionStationPlayer` (`AppGraph.companionStation`) starts a station
+  with `playCompanionPreviews`, fetches the next page with history and
+  `skip` feedback (left before 30 s or half its length) when three or fewer
+  of its songs are left, stops refilling after two empty pages, and ends
+  when anything else plays or the account changes.
+- Screens are in `ui/companion/`. `TopLevelTab.Discover` (`DiscoverRoute`)
+  shows in the floating bar only while a server is configured; when the
+  server is removed, `AppNavigator.closeTab` drops its back stack and goes
+  Home. `DiscoverScreen` is the web's Explore: the search field (submitted
+  with the keyboard's search key; the type and provider chips show only
+  while it has text) over the landing (`companionSection`: a shelf as a
+  `LazyRow` of tiles, artists round, a grid as rows of tiles, a list or
+  chart as rows, charts numbered, See all when the section has `more`;
+  then the Stations shelf), with pull to refresh; `CompanionUnavailable`
+  covers "not configured", "checking" and "unreachable or unauthorized".
+  `CompanionFeedRoute` (See all) appends each page's items to the sections
+  with the same id; `CompanionItemRoute` is a provider page in the detail
+  pages' style (`DetailPage`, `DetailHeader`; Play is the first track
+  list's previews; an album's tracks numbered without covers; no
+  Download). Result rows are laid out like `SongRow` (two lines, the
+  playing preview marked on its cover or number, a menu button). A tap opens
+  a result's page when its provider has one, otherwise plays its page's
+  `CompanionPreviewList` from it; the menu button or holding it opens
+  `Overlay.CompanionResultMenu` (go to artist, the source link). Page loads
+  go through `companionResult`, which treats an answer dropped for an old
+  connection as no answer.
+- `CompanionPreviewButton` (on tiles) plays its page's `CompanionPreviewList`
+  and shows the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
+  marks a preview's cover in the mini player, the full player's artwork, the
+  queue header (`CurrentSongRow`) and queue rows: the Discover icon in a
+  theme-primary circle, a fifth of the cover's width kept within 14–36 dp,
+  named by `companion.preview.label`.
+- Settings → Companion Server (`CompanionSettings`, `SettingsRoute("companion")`)
+  edits the address and token (the token is never kept in saved state; an
+  empty one keeps the saved token), with Connect, the status, Test, and
+  Disconnect behind `Overlay.CompanionDisconnect`, which stops a station
+  first.
 
 ## Tests
 

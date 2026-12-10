@@ -7,7 +7,7 @@ import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { PlaylistOptions } from "@/app/components/playlist/options";
 import { ContextMenuProvider } from "@/app/components/table/context-menu";
 import { Button } from "@/app/components/ui/button";
-import { SidebarItems } from "@/app/layout/sidebar-items";
+import { isSidebarRouteActive, SidebarItems } from "@/app/layout/sidebar-items";
 import { ROUTES } from "@/routes/routesList";
 import { useAppStore } from "@/store/app.store";
 import { Playlist } from "@/types/responses/playlist";
@@ -30,9 +30,7 @@ export function SidebarGenerator({ list }: { list: ISidebarItem[] }) {
   const hideRadiosSection = useAppStore().pages.hideRadiosSection;
 
   const isActive = useCallback(
-    (route: string) => {
-      return location.pathname === route;
-    },
+    (route: string) => isSidebarRouteActive(route, location.pathname),
     [location.pathname],
   );
 
@@ -49,7 +47,8 @@ export function SidebarGenerator({ list }: { list: ISidebarItem[] }) {
             tabIndex={-1}
             className={clsx(
               "block",
-              isActive(item.route) && "pointer-events-none",
+              // A section's inner pages still lead back to its first page.
+              location.pathname === item.route && "pointer-events-none",
             )}
             onClick={() => {
               resetGridClickedItem({

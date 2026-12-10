@@ -10,6 +10,7 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 
 class CoreRpcClient(client: EffectRpcClient) {
+    val rpcCompanion = CompanionClient(client)
     val coordination = CoordinationClient(client)
     val library = LibraryClient(client)
     val lyrics = LyricsClient(client)
@@ -19,6 +20,472 @@ class CoreRpcClient(client: EffectRpcClient) {
     val session = SessionClient(client)
     val subsonic = SubsonicClient(client)
     val sync = SyncClient(client)
+}
+
+class CompanionClient(private val client: EffectRpcClient) {
+    suspend fun adminSettings(): CompanionAdminSettings =
+        client.callUnary(
+            tag = "Companion.adminSettings",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionAdminSettings.serializer(),
+            errorSerializer = CompanionAdminSettingsErrorException.Serializer,
+        )
+
+    suspend fun adminWorkflow(payload: CompanionAdminWorkflowPayload): CompanionWorkflowText =
+        client.callUnary(
+            tag = "Companion.adminWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionAdminWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowText.serializer(),
+            errorSerializer = CompanionAdminWorkflowErrorException.Serializer,
+        )
+
+    suspend fun adminWorkflows(): CompanionWorkflowFileList =
+        client.callUnary(
+            tag = "Companion.adminWorkflows",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionWorkflowFileList.serializer(),
+            errorSerializer = CompanionAdminWorkflowsErrorException.Serializer,
+        )
+
+    suspend fun cancelRun(payload: CompanionCancelRunPayload): CompanionRun =
+        client.callUnary(
+            tag = "Companion.cancelRun",
+            payload = payload,
+            payloadSerializer = CompanionCancelRunPayload.serializer(),
+            successSerializer = CompanionRun.serializer(),
+            errorSerializer = CompanionCancelRunErrorException.Serializer,
+        )
+
+    suspend fun capabilities(): CompanionCapabilities =
+        client.callUnary(
+            tag = "Companion.capabilities",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionCapabilities.serializer(),
+            errorSerializer = CompanionCapabilitiesErrorException.Serializer,
+        )
+
+    suspend fun clearConnection(): Unit {
+        client.callUnary(
+            tag = "Companion.clearConnection",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CompanionClearConnectionErrorException.Serializer,
+        )
+    }
+
+    suspend fun commitRun(payload: CompanionCommitRunPayload): CompanionCommitResult =
+        client.callUnary(
+            tag = "Companion.commitRun",
+            payload = payload,
+            payloadSerializer = CompanionCommitRunPayload.serializer(),
+            successSerializer = CompanionCommitResult.serializer(),
+            errorSerializer = CompanionCommitRunErrorException.Serializer,
+        )
+
+    suspend fun connection(): CompanionConnectionInfo =
+        client.callUnary(
+            tag = "Companion.connection",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionConnectionInfo.serializer(),
+            errorSerializer = CompanionConnectionErrorException.Serializer,
+        )
+
+    suspend fun deleteRun(payload: CompanionDeleteRunPayload): Unit {
+        client.callUnary(
+            tag = "Companion.deleteRun",
+            payload = payload,
+            payloadSerializer = CompanionDeleteRunPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CompanionDeleteRunErrorException.Serializer,
+        )
+    }
+
+    suspend fun deleteWorkflow(payload: CompanionDeleteWorkflowPayload): CompanionWorkflowRemoved =
+        client.callUnary(
+            tag = "Companion.deleteWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionDeleteWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowRemoved.serializer(),
+            errorSerializer = CompanionDeleteWorkflowErrorException.Serializer,
+        )
+
+    suspend fun explore(payload: CompanionExplorePayload): CompanionExplore =
+        client.callUnary(
+            tag = "Companion.explore",
+            payload = payload,
+            payloadSerializer = CompanionExplorePayload.serializer(),
+            successSerializer = CompanionExplore.serializer(),
+            errorSerializer = CompanionExploreErrorException.Serializer,
+        )
+
+    suspend fun feed(payload: CompanionFeedPayload): CompanionFeedPage =
+        client.callUnary(
+            tag = "Companion.feed",
+            payload = payload,
+            payloadSerializer = CompanionFeedPayload.serializer(),
+            successSerializer = CompanionFeedPage.serializer(),
+            errorSerializer = CompanionFeedErrorException.Serializer,
+        )
+
+    suspend fun fileMetadata(payload: CompanionFileMetadataPayload): CompanionFileMetadata =
+        client.callUnary(
+            tag = "Companion.fileMetadata",
+            payload = payload,
+            payloadSerializer = CompanionFileMetadataPayload.serializer(),
+            successSerializer = CompanionFileMetadata.serializer(),
+            errorSerializer = CompanionFileMetadataErrorException.Serializer,
+        )
+
+    suspend fun githubReleases(payload: CompanionGithubReleasesPayload): CompanionGitHubReleases =
+        client.callUnary(
+            tag = "Companion.githubReleases",
+            payload = payload,
+            payloadSerializer = CompanionGithubReleasesPayload.serializer(),
+            successSerializer = CompanionGitHubReleases.serializer(),
+            errorSerializer = CompanionGithubReleasesErrorException.Serializer,
+        )
+
+    suspend fun installPluginArchive(payload: CompanionInstallPluginArchivePayload): CompanionPluginInstall =
+        client.callUnary(
+            tag = "Companion.installPluginArchive",
+            payload = payload,
+            payloadSerializer = CompanionInstallPluginArchivePayload.serializer(),
+            successSerializer = CompanionPluginInstall.serializer(),
+            errorSerializer = CompanionInstallPluginArchiveErrorException.Serializer,
+        )
+
+    suspend fun installPluginFromGitHub(payload: CompanionInstallPluginFromGitHubPayload): CompanionPluginInstall =
+        client.callUnary(
+            tag = "Companion.installPluginFromGitHub",
+            payload = payload,
+            payloadSerializer = CompanionInstallPluginFromGitHubPayload.serializer(),
+            successSerializer = CompanionPluginInstall.serializer(),
+            errorSerializer = CompanionInstallPluginFromGitHubErrorException.Serializer,
+        )
+
+    suspend fun item(payload: CompanionItemPayload): CompanionItemPage =
+        client.callUnary(
+            tag = "Companion.item",
+            payload = payload,
+            payloadSerializer = CompanionItemPayload.serializer(),
+            successSerializer = CompanionItemPage.serializer(),
+            errorSerializer = CompanionItemErrorException.Serializer,
+        )
+
+    suspend fun libraryFiles(payload: CompanionLibraryFilesPayload): CompanionLibraryListing =
+        client.callUnary(
+            tag = "Companion.libraryFiles",
+            payload = payload,
+            payloadSerializer = CompanionLibraryFilesPayload.serializer(),
+            successSerializer = CompanionLibraryListing.serializer(),
+            errorSerializer = CompanionLibraryFilesErrorException.Serializer,
+        )
+
+    suspend fun moveFile(payload: CompanionMoveFilePayload): CompanionMoveResult =
+        client.callUnary(
+            tag = "Companion.moveFile",
+            payload = payload,
+            payloadSerializer = CompanionMoveFilePayload.serializer(),
+            successSerializer = CompanionMoveResult.serializer(),
+            errorSerializer = CompanionMoveFileErrorException.Serializer,
+        )
+
+    suspend fun pluginUpdates(payload: CompanionPluginUpdatesPayload): CompanionPluginUpdates =
+        client.callUnary(
+            tag = "Companion.pluginUpdates",
+            payload = payload,
+            payloadSerializer = CompanionPluginUpdatesPayload.serializer(),
+            successSerializer = CompanionPluginUpdates.serializer(),
+            errorSerializer = CompanionPluginUpdatesErrorException.Serializer,
+        )
+
+    suspend fun pluginVersions(payload: CompanionPluginVersionsPayload): CompanionPluginVersions =
+        client.callUnary(
+            tag = "Companion.pluginVersions",
+            payload = payload,
+            payloadSerializer = CompanionPluginVersionsPayload.serializer(),
+            successSerializer = CompanionPluginVersions.serializer(),
+            errorSerializer = CompanionPluginVersionsErrorException.Serializer,
+        )
+
+    suspend fun plugins(): CompanionPluginList =
+        client.callUnary(
+            tag = "Companion.plugins",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionPluginList.serializer(),
+            errorSerializer = CompanionPluginsErrorException.Serializer,
+        )
+
+    suspend fun reload(payload: CompanionReloadPayload): Unit {
+        client.callUnary(
+            tag = "Companion.reload",
+            payload = payload,
+            payloadSerializer = CompanionReloadPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CompanionReloadErrorException.Serializer,
+        )
+    }
+
+    suspend fun removePlugin(payload: CompanionRemovePluginPayload): Unit {
+        client.callUnary(
+            tag = "Companion.removePlugin",
+            payload = payload,
+            payloadSerializer = CompanionRemovePluginPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CompanionRemovePluginErrorException.Serializer,
+        )
+    }
+
+    suspend fun rescanPlugins(): CompanionPluginRescan =
+        client.callUnary(
+            tag = "Companion.rescanPlugins",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionPluginRescan.serializer(),
+            errorSerializer = CompanionRescanPluginsErrorException.Serializer,
+        )
+
+    suspend fun restartPlugin(payload: CompanionRestartPluginPayload): CompanionPlugin =
+        client.callUnary(
+            tag = "Companion.restartPlugin",
+            payload = payload,
+            payloadSerializer = CompanionRestartPluginPayload.serializer(),
+            successSerializer = CompanionPlugin.serializer(),
+            errorSerializer = CompanionRestartPluginErrorException.Serializer,
+        )
+
+    suspend fun retryRun(payload: CompanionRetryRunPayload): CompanionRun =
+        client.callUnary(
+            tag = "Companion.retryRun",
+            payload = payload,
+            payloadSerializer = CompanionRetryRunPayload.serializer(),
+            successSerializer = CompanionRun.serializer(),
+            errorSerializer = CompanionRetryRunErrorException.Serializer,
+        )
+
+    suspend fun rollbackPlugin(payload: CompanionRollbackPluginPayload): CompanionPluginInstall =
+        client.callUnary(
+            tag = "Companion.rollbackPlugin",
+            payload = payload,
+            payloadSerializer = CompanionRollbackPluginPayload.serializer(),
+            successSerializer = CompanionPluginInstall.serializer(),
+            errorSerializer = CompanionRollbackPluginErrorException.Serializer,
+        )
+
+    suspend fun run(payload: CompanionRunPayload): CompanionRun =
+        client.callUnary(
+            tag = "Companion.run",
+            payload = payload,
+            payloadSerializer = CompanionRunPayload.serializer(),
+            successSerializer = CompanionRun.serializer(),
+            errorSerializer = CompanionRunErrorException.Serializer,
+        )
+
+    suspend fun runPluginAction(payload: CompanionRunPluginActionPayload): CompanionActionResult =
+        client.callUnary(
+            tag = "Companion.runPluginAction",
+            payload = payload,
+            payloadSerializer = CompanionRunPluginActionPayload.serializer(),
+            successSerializer = CompanionActionResult.serializer(),
+            errorSerializer = CompanionRunPluginActionErrorException.Serializer,
+        )
+
+    suspend fun runs(payload: CompanionRunsPayload): CompanionRunList =
+        client.callUnary(
+            tag = "Companion.runs",
+            payload = payload,
+            payloadSerializer = CompanionRunsPayload.serializer(),
+            successSerializer = CompanionRunList.serializer(),
+            errorSerializer = CompanionRunsErrorException.Serializer,
+        )
+
+    suspend fun savePluginSettings(payload: CompanionSavePluginSettingsPayload): CompanionPlugin =
+        client.callUnary(
+            tag = "Companion.savePluginSettings",
+            payload = payload,
+            payloadSerializer = CompanionSavePluginSettingsPayload.serializer(),
+            successSerializer = CompanionPlugin.serializer(),
+            errorSerializer = CompanionSavePluginSettingsErrorException.Serializer,
+        )
+
+    suspend fun saveSettings(payload: CompanionSaveSettingsPayload): CompanionAdminSettings =
+        client.callUnary(
+            tag = "Companion.saveSettings",
+            payload = payload,
+            payloadSerializer = CompanionSaveSettingsPayload.serializer(),
+            successSerializer = CompanionAdminSettings.serializer(),
+            errorSerializer = CompanionSaveSettingsErrorException.Serializer,
+        )
+
+    suspend fun saveWorkflow(payload: CompanionSaveWorkflowPayload): CompanionWorkflowText =
+        client.callUnary(
+            tag = "Companion.saveWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionSaveWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowText.serializer(),
+            errorSerializer = CompanionSaveWorkflowErrorException.Serializer,
+        )
+
+    suspend fun scanLibrary(): CompanionScanResult =
+        client.callUnary(
+            tag = "Companion.scanLibrary",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionScanResult.serializer(),
+            errorSerializer = CompanionScanLibraryErrorException.Serializer,
+        )
+
+    suspend fun search(payload: CompanionSearchPayload): CompanionSearch =
+        client.callUnary(
+            tag = "Companion.search",
+            payload = payload,
+            payloadSerializer = CompanionSearchPayload.serializer(),
+            successSerializer = CompanionSearch.serializer(),
+            errorSerializer = CompanionSearchErrorException.Serializer,
+        )
+
+    suspend fun services(): List<CompanionServiceInfo> =
+        client.callUnary(
+            tag = "Companion.services",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = ListSerializer(CompanionServiceInfo.serializer()),
+            errorSerializer = CompanionServicesErrorException.Serializer,
+        )
+
+    suspend fun setConnection(payload: CompanionSetConnectionPayload): CompanionConnectionInfo =
+        client.callUnary(
+            tag = "Companion.setConnection",
+            payload = payload,
+            payloadSerializer = CompanionSetConnectionPayload.serializer(),
+            successSerializer = CompanionConnectionInfo.serializer(),
+            errorSerializer = CompanionSetConnectionErrorException.Serializer,
+        )
+
+    suspend fun setPlugin(payload: CompanionSetPluginPayload): CompanionPlugin =
+        client.callUnary(
+            tag = "Companion.setPlugin",
+            payload = payload,
+            payloadSerializer = CompanionSetPluginPayload.serializer(),
+            successSerializer = CompanionPlugin.serializer(),
+            errorSerializer = CompanionSetPluginErrorException.Serializer,
+        )
+
+    suspend fun stationNext(payload: CompanionStationNextPayload): CompanionStationNext =
+        client.callUnary(
+            tag = "Companion.stationNext",
+            payload = payload,
+            payloadSerializer = CompanionStationNextPayload.serializer(),
+            successSerializer = CompanionStationNext.serializer(),
+            errorSerializer = CompanionStationNextErrorException.Serializer,
+        )
+
+    suspend fun stations(payload: CompanionStationsPayload): CompanionStations =
+        client.callUnary(
+            tag = "Companion.stations",
+            payload = payload,
+            payloadSerializer = CompanionStationsPayload.serializer(),
+            successSerializer = CompanionStations.serializer(),
+            errorSerializer = CompanionStationsErrorException.Serializer,
+        )
+
+    suspend fun trashFile(payload: CompanionTrashFilePayload): CompanionTrashResult =
+        client.callUnary(
+            tag = "Companion.trashFile",
+            payload = payload,
+            payloadSerializer = CompanionTrashFilePayload.serializer(),
+            successSerializer = CompanionTrashResult.serializer(),
+            errorSerializer = CompanionTrashFileErrorException.Serializer,
+        )
+
+    suspend fun triggerRun(payload: CompanionTriggerRunPayload): CompanionRun =
+        client.callUnary(
+            tag = "Companion.triggerRun",
+            payload = payload,
+            payloadSerializer = CompanionTriggerRunPayload.serializer(),
+            successSerializer = CompanionRun.serializer(),
+            errorSerializer = CompanionTriggerRunErrorException.Serializer,
+        )
+
+    suspend fun updateAllPlugins(payload: CompanionUpdateAllPluginsPayload): CompanionUpdateAll =
+        client.callUnary(
+            tag = "Companion.updateAllPlugins",
+            payload = payload,
+            payloadSerializer = CompanionUpdateAllPluginsPayload.serializer(),
+            successSerializer = CompanionUpdateAll.serializer(),
+            errorSerializer = CompanionUpdateAllPluginsErrorException.Serializer,
+        )
+
+    suspend fun updateArtifact(payload: CompanionUpdateArtifactPayload): CompanionArtifact =
+        client.callUnary(
+            tag = "Companion.updateArtifact",
+            payload = payload,
+            payloadSerializer = CompanionUpdateArtifactPayload.serializer(),
+            successSerializer = CompanionArtifact.serializer(),
+            errorSerializer = CompanionUpdateArtifactErrorException.Serializer,
+        )
+
+    suspend fun updateFile(payload: CompanionUpdateFilePayload): CompanionFileUpdateResult =
+        client.callUnary(
+            tag = "Companion.updateFile",
+            payload = payload,
+            payloadSerializer = CompanionUpdateFilePayload.serializer(),
+            successSerializer = CompanionFileUpdateResult.serializer(),
+            errorSerializer = CompanionUpdateFileErrorException.Serializer,
+        )
+
+    suspend fun updatePlugin(payload: CompanionUpdatePluginPayload): CompanionPluginInstall =
+        client.callUnary(
+            tag = "Companion.updatePlugin",
+            payload = payload,
+            payloadSerializer = CompanionUpdatePluginPayload.serializer(),
+            successSerializer = CompanionPluginInstall.serializer(),
+            errorSerializer = CompanionUpdatePluginErrorException.Serializer,
+        )
+
+    suspend fun validateWorkflow(payload: CompanionValidateWorkflowPayload): CompanionWorkflowCheck =
+        client.callUnary(
+            tag = "Companion.validateWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionValidateWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowCheck.serializer(),
+            errorSerializer = CompanionValidateWorkflowErrorException.Serializer,
+        )
+
+    suspend fun warmupService(payload: CompanionWarmupServicePayload): CompanionServiceInfo =
+        client.callUnary(
+            tag = "Companion.warmupService",
+            payload = payload,
+            payloadSerializer = CompanionWarmupServicePayload.serializer(),
+            successSerializer = CompanionServiceInfo.serializer(),
+            errorSerializer = CompanionWarmupServiceErrorException.Serializer,
+        )
+
+    fun watchRun(payload: CompanionWatchRunPayload): Flow<CompanionRunUpdate> =
+        client.callStream(
+            tag = "Companion.watchRun",
+            payload = payload,
+            payloadSerializer = CompanionWatchRunPayload.serializer(),
+            itemSerializer = CompanionRunUpdate.serializer(),
+            errorSerializer = CompanionWatchRunErrorException.Serializer,
+        )
+
+    suspend fun workflows(): CompanionWorkflowList =
+        client.callUnary(
+            tag = "Companion.workflows",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionWorkflowList.serializer(),
+            errorSerializer = CompanionWorkflowsErrorException.Serializer,
+        )
+
 }
 
 class CoordinationClient(private val client: EffectRpcClient) {
@@ -91,6 +558,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
             errorSerializer = CoordinationForgetDeviceErrorException.Serializer,
         )
     }
+
+    suspend fun getAlbumTrackCovers(): CoordinationAlbumTrackCovers =
+        client.callUnary(
+            tag = "Coordination.getAlbumTrackCovers",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CoordinationAlbumTrackCovers.serializer(),
+            errorSerializer = CoordinationGetAlbumTrackCoversErrorException.Serializer,
+        )
 
     suspend fun getState(): CoordinationState =
         client.callUnary(
@@ -171,6 +647,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun setAlbumTrackCover(payload: CoordinationSetAlbumTrackCoverPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.setAlbumTrackCover",
+            payload = payload,
+            payloadSerializer = CoordinationSetAlbumTrackCoverPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationSetAlbumTrackCoverErrorException.Serializer,
+        )
+    }
+
     suspend fun targetReady(payload: CoordinationTargetReadyPayload): Unit {
         client.callUnary(
             tag = "Coordination.targetReady",
@@ -180,6 +666,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
             errorSerializer = CoordinationTargetReadyErrorException.Serializer,
         )
     }
+
+    fun watchAlbumTrackCovers(): Flow<CoordinationAlbumTrackCovers> =
+        client.callStream(
+            tag = "Coordination.watchAlbumTrackCovers",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = CoordinationAlbumTrackCovers.serializer(),
+            errorSerializer = CoordinationWatchAlbumTrackCoversErrorException.Serializer,
+        )
 
     fun watchEvents(): Flow<CoordinationEvent> =
         client.callStream(

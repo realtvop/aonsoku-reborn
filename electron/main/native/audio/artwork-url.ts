@@ -1,3 +1,8 @@
+import {
+  companionPreviewPath,
+  isCompanionPreviewId,
+} from "@aonsoku/core/companion-shared";
+
 export interface DesktopArtworkUrlResolvers {
   isLinux: boolean;
   resolveCachedFile: (coverArtId: string) => string | undefined;
@@ -5,6 +10,19 @@ export interface DesktopArtworkUrlResolvers {
     coverArtId: string,
     params: Record<string, string>,
   ) => string;
+  /**
+   * Artwork for a Companion preview cover art ID that carries no token (a
+   * provider URL on another origin), or undefined to omit it.
+   */
+  resolveCompanionPreview?: (coverArtId: string) => string | undefined;
+}
+
+/** The Companion preview cover art ID an artwork reference names, if any. */
+function companionPreviewCoverArtId(artworkUrl: string): string | null {
+  if (companionPreviewPath(artworkUrl) !== null) return artworkUrl;
+  if (!artworkUrl.startsWith("aonsoku-media://")) return null;
+  const id = new URL(artworkUrl).searchParams.get("id");
+  return isCompanionPreviewId(id) ? id : null;
 }
 
 function parseCoverReference(
@@ -36,6 +54,13 @@ export function resolveDesktopSystemArtworkUrl(
   if (!artworkUrl) return undefined;
 
   try {
+    // A preview's artwork is never a Subsonic cover, and its Companion URL
+    // carries the token: only a token-free provider URL may pass.
+    const previewCoverArtId = companionPreviewCoverArtId(artworkUrl);
+    if (previewCoverArtId) {
+      return resolvers.resolveCompanionPreview?.(previewCoverArtId);
+    }
+
     const reference = parseCoverReference(artworkUrl);
     if (artworkUrl.startsWith("aonsoku-media://") && !reference) {
       return undefined;

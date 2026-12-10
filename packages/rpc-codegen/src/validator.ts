@@ -479,6 +479,7 @@ function channel(
   names: Set<string>,
   prefix: string,
   groupedByPrefix: boolean,
+  optional: readonly string[] = [],
 ): ChannelIR {
   const side = id === 0 ? "core" : "host";
   const standalone = isRpcGroup(input) && !groupedByPrefix;
@@ -584,9 +585,15 @@ function channel(
     return {
       name,
       member: allocateName(identifier(key, false), members),
+      ...(optional.includes(key) ? { optional: true } : {}),
       rpcs,
     };
   });
+  for (const key of optional) {
+    if (!(key in groups)) {
+      throw new TypeError(`${side}.${key}: unknown optional group`);
+    }
+  }
   return {
     channel: id,
     standaloneName,
@@ -662,6 +669,7 @@ export function validateContract(
       names,
       prefix,
       groupByPrefix && isRpcGroup(contract.host),
+      contract.optionalHost,
     ),
   };
 }

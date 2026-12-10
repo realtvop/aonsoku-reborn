@@ -54,7 +54,7 @@ struct DevicesView: View {
                             router.openSettings(.crossDevice)
                         }
                     }
-                    .refreshable {
+                    .appRefreshable {
                         try? await coordination.refreshDevices()
                     }
                     .task {

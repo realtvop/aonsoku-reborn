@@ -1,0 +1,47 @@
+# Publishes a release that the Aonsoku Companion Server can install:
+# push a tag such as v0.2.0 (matching "version" in plugin.json) and this
+# packs <id>-<version>.tar.gz with plugin.json at its root, writes
+# SHA256SUMS, and attaches both to a GitHub release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the version
+        id: meta
+        run: |
+          id=$(jq -r .id plugin.json)
+          version=$(jq -r .version plugin.json)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "plugin.json version $version does not match tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "archive=$id-$version.tar.gz" >> "$GITHUB_OUTPUT"
+
+      - name: Pack
+        run: |
+          mkdir -p dist
+          tar --exclude=.git --exclude=.github --exclude=dist \
+            --exclude='*.tar.gz' --exclude='*.tgz' --exclude=node_modules \
+            -czf "dist/${{ steps.meta.outputs.archive }}" .
+          (cd dist && sha256sum "${{ steps.meta.outputs.archive }}" > SHA256SUMS)
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" $prerelease --generate-notes \
+            "dist/${{ steps.meta.outputs.archive }}" dist/SHA256SUMS

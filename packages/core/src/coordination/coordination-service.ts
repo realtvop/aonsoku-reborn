@@ -16,11 +16,7 @@ import {
   SubscriptionRef,
 } from "effect";
 import { HostHttp, HostSecureStorage, HostWebSocket } from "../host/index.ts";
-import {
-  coordinationTicketUrl,
-  coordinationWebSocketUrl,
-  normalizeCoordinationUrl,
-} from "./shared.ts";
+import { CoreSqlClient } from "../library/sql-client.ts";
 import { SessionScope } from "../session/session-scope.ts";
 import { SUBSONIC_SALT, type SubsonicCredentials } from "../subsonic/auth.ts";
 import { hex } from "../subsonic/md5.ts";
@@ -38,6 +34,32 @@ import {
   PlaybackSnapshot,
   type RemoteCommand,
 } from "./models.ts";
+import {
+  ALBUM_TRACK_COVERS_KEY,
+  readPreferenceDocument,
+  writePreferenceDocument,
+} from "./preference-store.ts";
+import {
+  ALBUM_TRACK_COVERS_NAMESPACE,
+  applyPreferencePull,
+  applyPreferencePush,
+  coordinationTicketUrl,
+  coordinationWebSocketUrl,
+  decodePreferencePull,
+  decodePreferencePush,
+  hasPendingPreferences,
+  isPreferenceSyncUnsupported,
+  normalizeCoordinationUrl,
+  PREFERENCES_PATH,
+  type PreferenceDocument,
+  pendingPreferenceOperations,
+  preferenceKeys,
+  preferenceSyncScope,
+  preferencesChangeConcerns,
+  preferencesPullPath,
+  rebasePreferenceDocument,
+  setPreference,
+} from "./shared.ts";
 
 export const CoordinationConnectInput = Schema.Struct({
   serverUrl: Schema.String,
@@ -53,7 +75,33 @@ const defaultCapabilities =
   CoordinationCapability.HISTORY |
   CoordinationCapability.OBSERVE |
   CoordinationCapability.CONTROL |
-  CoordinationCapability.HANDOFF;
+  CoordinationCapability.HANDOFF |
+  CoordinationCapability.PREFERENCES;
+
+/**
+ * What `hello` asks for. Hosts may restore inputs saved before preference
+ * sync existed, so the core always adds it; only `welcome.negotiated` says
+ * whether the server supports it.
+ */
+function helloCapabilities(config: CoordinationConnectInput) {
+  return (
+    (config.capabilities ?? defaultCapabilities) |
+    CoordinationCapability.PREFERENCES
+  );
+}
+
+/** Server keys are 1..256 UTF-8 bytes. */
+function validPreferenceKey(key: string) {
+  return key.length > 0 && new TextEncoder().encode(key).length <= 256;
+}
+
+function sameIds(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((id, i) => id === right[i]);
+}
+
+function albumTrackCoverIds(document: PreferenceDocument) {
+  return preferenceKeys(document, (value) => value === true);
+}
 const snapshotInterval = 1000;
 const handoffTimeout = 15_000;
 const backoff = Schedule.exponential("1 second").pipe(
@@ -111,6 +159,13 @@ const Message = Schema.Union([
     type: Schema.Literal("welcome"),
     serverProtocolVersion: Schema.Int,
     deviceId: Schema.String,
+    negotiated: Schema.optional(Schema.NullOr(Schema.Int)),
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("preferences_changed"),
+    latestRevision: Schema.optional(Schema.Unknown),
+    namespaces: Schema.optional(Schema.Unknown),
   }),
   Schema.Struct({
     ...routing,
@@ -258,6 +313,7 @@ function makeAccountCoordination(
   http: HostHttp["Service"],
   ws: HostWebSocket["Service"],
   secure: HostSecureStorage["Service"],
+  sql: CoreSqlClient["Service"],
   setEpisodeOwnership: SetEpisodeOwnership,
 ) {
   return Effect.gen(function* () {
@@ -324,6 +380,7 @@ function makeAccountCoordination(
       accessToken?: string,
       method = "POST",
       onUnauthorized?: () => void,
+      onStatus?: (status: number) => void,
     ) {
       return Effect.gen(function* () {
         const result = yield* transportResult(
@@ -342,6 +399,7 @@ function makeAccountCoordination(
           }),
         );
         if (result.status < 200 || result.status >= 300) {
+          onStatus?.(result.status);
           const code = decode(ErrorResponse, result.body)?.code;
           if (result.status === 401 && code !== "device_revoked") onUnauthorized?.();
           return yield* failure(
@@ -463,16 +521,18 @@ function makeAccountCoordination(
     function authenticated<S extends Schema.ConstraintDecoder<unknown>>(
       config: CoordinationConnectInput, key: string, allowRegister: boolean,
       path: string, method: string, body: object | null, schema: S,
+      onStatus?: (status: number) => void,
     ) {
       return Effect.gen(function* () {
         let registration = yield* currentRegistration(config, key, allowRegister);
         let unauthorized = false;
         const attempt = yield* Effect.result(post(config.serverUrl, path, body, schema,
-          registration.accessToken, method, () => { unauthorized = true; }));
+          registration.accessToken, method, () => { unauthorized = true; }, onStatus));
         if (attempt._tag === "Success") return { response: attempt.success, deviceId: registration.deviceId };
         if (!unauthorized) return yield* attempt.failure;
         registration = yield* currentRegistration(config, key, allowRegister, registration.accessToken);
-        const response = yield* post(config.serverUrl, path, body, schema, registration.accessToken, method);
+        const response = yield* post(config.serverUrl, path, body, schema,
+          registration.accessToken, method, undefined, onStatus);
         return { response, deviceId: registration.deviceId };
       });
     }
@@ -482,6 +542,184 @@ function makeAccountCoordination(
         Effect.map(({ response, deviceId }) => ({ ticket: response.ticket, deviceId })),
       );
     }
+
+    // Account preferences (preferences.ts). The album-track-cover document
+    // lives in the account's core storage whether or not coordination is
+    // configured. It syncs over `/v1/preferences` only while the current
+    // connection negotiated `PREFERENCES`; otherwise edits stay pending.
+    const preferenceLock = yield* Semaphore.make(1);
+    const albumTrackCovers = yield* SubscriptionRef.make<readonly string[]>([]);
+    let preferenceDocument: PreferenceDocument | undefined;
+    interface PreferenceTarget {
+      readonly config: CoordinationConnectInput;
+      readonly key: string;
+      readonly scope: string;
+    }
+    /** Set from `welcome` when the connection negotiated preferences. */
+    let preferenceTarget: PreferenceTarget | undefined;
+    /** The server answered 404/405; cleared by the next `welcome`. */
+    let preferencesUnsupported = false;
+    /** A sync failed; the heartbeat tick tries again. */
+    let preferenceRetry = false;
+    let preferenceSyncRunning = false;
+    let preferenceSyncWanted = false;
+
+    function publishPreferences(document: PreferenceDocument) {
+      return Effect.suspend(() => {
+        preferenceDocument = document;
+        const albumIds = albumTrackCoverIds(document);
+        return sameIds(SubscriptionRef.getUnsafe(albumTrackCovers), albumIds)
+          ? Effect.void
+          : SubscriptionRef.set(albumTrackCovers, albumIds);
+      });
+    }
+
+    const { account } = credentials;
+    // Callers hold preferenceLock.
+    const loadPreferences = Effect.suspend(() =>
+      preferenceDocument
+        ? Effect.succeed(preferenceDocument)
+        : storageResult(
+            readPreferenceDocument(sql, account, ALBUM_TRACK_COVERS_KEY),
+          ).pipe(Effect.tap(publishPreferences)),
+    );
+    const readPreferences = preferenceLock.withPermit(loadPreferences);
+
+    /** Applies `change` to the document and persists it before publishing. */
+    function changePreferences(
+      change: (document: PreferenceDocument) => PreferenceDocument,
+    ) {
+      return preferenceLock.withPermit(
+        Effect.gen(function* () {
+          const document = yield* loadPreferences;
+          const next = change(document);
+          if (next === document) return document;
+          const now = yield* Clock.currentTimeMillis;
+          yield* storageResult(
+            writePreferenceDocument(
+              sql,
+              account,
+              ALBUM_TRACK_COVERS_KEY,
+              next,
+              now,
+            ),
+          );
+          yield* publishPreferences(next);
+          return next;
+        }),
+      );
+    }
+
+    function preferenceRequest(
+      target: PreferenceTarget,
+      path: string,
+      method: string,
+      body: object | null,
+    ) {
+      let status: number | undefined;
+      return authenticated(
+        target.config,
+        target.key,
+        false,
+        path,
+        method,
+        body,
+        Schema.Unknown,
+        (code) => {
+          status = code;
+        },
+      ).pipe(
+        Effect.map(({ response }) => response),
+        Effect.tapError(() =>
+          Effect.sync(() => {
+            if (preferenceTarget !== target) return;
+            if (isPreferenceSyncUnsupported(status)) {
+              preferencesUnsupported = true;
+            } else {
+              preferenceRetry = true;
+            }
+          }),
+        ),
+      );
+    }
+
+    const namespace = ALBUM_TRACK_COVERS_NAMESPACE;
+    const syncPreferencesOnce = Effect.gen(function* () {
+      const target = preferenceTarget;
+      if (!target || preferencesUnsupported) return;
+      preferenceRetry = false;
+      const live = () => preferenceTarget === target && !preferencesUnsupported;
+      const inScope =
+        (change: (document: PreferenceDocument) => PreferenceDocument) =>
+        (document: PreferenceDocument) =>
+          document.scope === target.scope ? change(document) : document;
+      let document = yield* changePreferences((stored) =>
+        rebasePreferenceDocument(stored, target.scope),
+      );
+      // Push this device's edits while the server keeps settling them.
+      while (live() && document.scope === target.scope) {
+        const operations = pendingPreferenceOperations(document, namespace);
+        if (operations.length === 0) break;
+        const response = decodePreferencePush(
+          yield* preferenceRequest(target, PREFERENCES_PATH, "POST", {
+            operations,
+          }),
+        );
+        if (!response) return yield* failure("bad_message");
+        document = yield* changePreferences(
+          inScope((stored) =>
+            applyPreferencePush(stored, namespace, operations, response),
+          ),
+        );
+        const settled = operations.some(({ key, operationId }) => {
+          const entry = document.entries[key];
+          return !entry?.pending || entry.operationId !== operationId;
+        });
+        if (!settled) break;
+      }
+      // Then catch up with the other devices' edits.
+      while (live() && document.scope === target.scope) {
+        const { cursor } = document;
+        const path = preferencesPullPath(namespace, cursor);
+        const response = decodePreferencePull(
+          yield* preferenceRequest(target, path, "GET", null),
+        );
+        if (!response) return yield* failure("bad_message");
+        document = yield* changePreferences(
+          inScope((stored) => applyPreferencePull(stored, namespace, response)),
+        );
+        if (!response.hasMore || document.cursor <= cursor) break;
+      }
+    });
+
+    // One sync at a time; requests made meanwhile run once more afterwards.
+    const preferenceSyncLoop = Effect.gen(function* () {
+      while (
+        yield* Effect.sync(() => {
+          if (!preferenceSyncWanted) {
+            preferenceSyncRunning = false;
+            return false;
+          }
+          preferenceSyncWanted = false;
+          return true;
+        })
+      ) {
+        yield* Effect.exit(syncPreferencesOnce);
+      }
+    });
+
+    /** Starts a push-then-pull without blocking the caller. */
+    const requestPreferenceSync = Effect.suspend(() => {
+      if (!preferenceTarget || preferencesUnsupported) return Effect.void;
+      preferenceSyncWanted = true;
+      if (preferenceSyncRunning) return Effect.void;
+      preferenceSyncRunning = true;
+      return Effect.asVoid(Effect.forkIn(preferenceSyncLoop, accountScope));
+    });
+
+    const retryPreferenceSync = Effect.suspend(() =>
+      preferenceRetry ? requestPreferenceSync : Effect.void,
+    );
 
     function sendRaw(type: string, fields: object = {}, id = messageId()) {
       return Effect.suspend(() =>
@@ -678,6 +916,8 @@ function makeAccountCoordination(
       json: string,
       deviceId: string,
       welcomed: Deferred.Deferred<void>,
+      config: CoordinationConnectInput,
+      key: string,
     ) {
       return Effect.gen(function* () {
         const message = decode(Message, json);
@@ -713,11 +953,27 @@ function makeAccountCoordination(
           if (message.deviceId !== deviceId)
             return yield* failure("authentication_failed");
           ready = true;
+          preferencesUnsupported = false;
+          preferenceRetry = false;
+          const negotiated = message.negotiated ?? 0;
+          preferenceTarget =
+            (negotiated & CoordinationCapability.PREFERENCES) !== 0
+              ? {
+                  config,
+                  key,
+                  scope: preferenceSyncScope(
+                    config.serverUrl,
+                    current().accountId ?? credentials.account.username,
+                  ),
+                }
+              : undefined;
           yield* Deferred.succeed(welcomed, undefined);
           yield* update({ connectionState: "connected", lastError: null, deviceSnapshots: {} });
           yield* send("request_snapshots");
           if (handoff?.awaitingOutcome) yield* requestOutcome(handoff);
           yield* flushSnapshot;
+          // Forked: the HTTP round trips must not hold the mutations permit.
+          yield* requestPreferenceSync;
           return;
         }
         if (!ready) return;
@@ -969,6 +1225,14 @@ function makeAccountCoordination(
           case "handoff_failed":
             if (handoff?.transactionId === message.transactionId)
               yield* rollback(message.code);
+            return;
+          case "preferences_changed":
+            if (
+              !preferenceDocument ||
+              preferencesChangeConcerns(preferenceDocument, namespace, message)
+            )
+              yield* requestPreferenceSync;
+            return;
         }
       });
     }
@@ -1003,14 +1267,14 @@ function makeAccountCoordination(
                     yield* update({ connectionState: "authenticating" });
                     yield* sendRaw("hello", {
                       protocolVersion: COORDINATION_PROTOCOL_VERSION,
-                      capabilities: config.capabilities ?? defaultCapabilities,
+                      capabilities: helloCapabilities(config),
                       deviceId,
                       ticket,
                       lastSeq,
                     });
                     return;
                   case "message":
-                    yield* handle(event.payload, deviceId, welcomed);
+                    yield* handle(event.payload, deviceId, welcomed, config, key);
                     return;
                   case "closed":
                     return yield* failure(
@@ -1038,6 +1302,7 @@ function makeAccountCoordination(
                 Effect.forever(
                   Effect.sleep("15 seconds").pipe(
                     Effect.andThen(mutations.withPermit(send("heartbeat"))),
+                    Effect.andThen(retryPreferenceSync),
                   ),
                 ),
                 Effect.forever(
@@ -1058,6 +1323,7 @@ function makeAccountCoordination(
               const id = connection;
               ready = false;
               connection = undefined;
+              preferenceTarget = undefined;
               snapshotDirty = current().localSnapshot !== null;
               withdrawalSent = false;
               for (const reply of commandReplies.values())
@@ -1167,9 +1433,43 @@ function makeAccountCoordination(
         )),
       )),
       forgetDevice: lifecycle.withPermit(forgetDevice),
-      deleteAccount: lifecycle.withPermit(manage("/v1/account", "DELETE", null, empty).pipe(Effect.andThen(forgetDevice))),
+      deleteAccount: lifecycle.withPermit(
+        manage("/v1/account", "DELETE", null, empty).pipe(
+          Effect.andThen(forgetDevice),
+          // The server dropped its copy: push everything again next time.
+          Effect.andThen(
+            Effect.ignore(
+              changePreferences((document) =>
+                document.scope === null
+                  ? document
+                  : { ...document, scope: null },
+              ),
+            ),
+          ),
+        ),
+      ),
       watchState: SubscriptionRef.changes(state),
       watchEvents: Stream.fromPubSub(events),
+      getAlbumTrackCovers: Effect.map(readPreferences, (document) => ({
+        albumIds: albumTrackCoverIds(document),
+      })),
+      watchAlbumTrackCovers: Stream.unwrap(
+        Effect.as(readPreferences, SubscriptionRef.changes(albumTrackCovers)),
+      ).pipe(Stream.map((albumIds) => ({ albumIds }))),
+      setAlbumTrackCover: (albumId: string, enabled: boolean) =>
+        Effect.gen(function* () {
+          if (!validPreferenceKey(albumId)) {
+            return yield* failure("bad_message");
+          }
+          const now = yield* Clock.currentTimeMillis;
+          const document = yield* changePreferences((stored) =>
+            setPreference(stored, albumId, enabled ? true : null, {
+              now,
+              operationId: messageId(),
+            }),
+          );
+          if (hasPendingPreferences(document)) yield* requestPreferenceSync;
+        }),
       connect: (input: CoordinationConnectInput) =>
         lifecycle.withPermit(
           Effect.gen(function* () {
@@ -1410,6 +1710,7 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
   const http = yield* HostHttp;
   const ws = yield* HostWebSocket;
   const secure = yield* HostSecureStorage;
+  const sql = yield* CoreSqlClient;
   const accounts = new WeakMap<Scope.Scope, Runtime>();
   const initialize = yield* Semaphore.make(1);
 
@@ -1427,6 +1728,7 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
                 http,
                 ws,
                 secure,
+                sql,
                 setEpisodeOwnership,
               );
               accounts.set(scope, runtime);
@@ -1442,7 +1744,7 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
       );
   }
 
-  function watch<A>(select: (runtime: Runtime) => Stream.Stream<A>) {
+  function watch<A, E>(select: (runtime: Runtime) => Stream.Stream<A, E>) {
     return Stream.unwrap(
       withRuntime((runtime) =>
         Effect.succeed(
@@ -1464,6 +1766,10 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
     deleteAccount: withRuntime((runtime) => runtime.deleteAccount),
     watchState: watch((runtime) => runtime.watchState),
     watchEvents: watch((runtime) => runtime.watchEvents),
+    getAlbumTrackCovers: withRuntime((runtime) => runtime.getAlbumTrackCovers),
+    watchAlbumTrackCovers: watch((runtime) => runtime.watchAlbumTrackCovers),
+    setAlbumTrackCover: (albumId: string, enabled: boolean) =>
+      withRuntime((runtime) => runtime.setAlbumTrackCover(albumId, enabled)),
     connect: (input: CoordinationConnectInput) =>
       withRuntime((runtime) => runtime.connect(input)),
     disconnect: withRuntime((runtime) => runtime.disconnect),

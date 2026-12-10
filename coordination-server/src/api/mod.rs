@@ -11,12 +11,15 @@
 //! - `GET  /v1/history` — incremental history sync.
 //! - `POST /v1/history` — upload history operations.
 //! - `POST /v1/history/legacy-import` — one-time legacy history import.
+//! - `GET  /v1/preferences` — incremental account preference sync.
+//! - `POST /v1/preferences` — upload last-writer-wins preference writes.
 //! - `DELETE /v1/account` — delete coordination data for this account.
 
 pub mod auth;
 pub mod devices;
 pub mod extract;
 pub mod history;
+pub mod preferences;
 
 #[cfg(test)]
 mod tests;
@@ -44,5 +47,9 @@ pub fn router() -> Router<AppState> {
             get(history::get_history).post(history::post_history),
         )
         .route("/history/legacy-import", post(history::legacy_import))
+        .route(
+            "/preferences",
+            get(preferences::get_preferences).post(preferences::post_preferences),
+        )
         .route("/account", delete(auth::delete_account))
 }

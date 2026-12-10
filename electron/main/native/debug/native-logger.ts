@@ -15,6 +15,14 @@ export type { NativeDebugLogLevel };
 
 const MAX_ENTRIES_PER_SOURCE = 200;
 
+/**
+ * A media URL for a log line, with its secrets left out: the Companion
+ * `token` and the Subsonic `p`, `t` and `s` parameters.
+ */
+export function redactMediaSecrets(text: string): string {
+  return text.replace(/([?&](?:token|p|t|s)=)[^&#\s]*/gi, "$1…");
+}
+
 const LEVEL_ORDER: readonly NativeDebugLogLevel[] = [
   "debug",
   "info",

@@ -1,0 +1,27 @@
+{
+  "path": "Tester/Album/Song.mp3",
+  "info": {
+    "durationSec": 215.4,
+    "bitrateKbps": 320,
+    "sampleRateHz": 44100,
+    "channels": 2,
+    "bitsPerSample": null,
+    "codec": "mp3",
+    "mimeType": "audio/mp3"
+  },
+  "tags": {
+    "title": "Song",
+    "artist": "Tester",
+    "album": "Album",
+    "albumArtist": "Tester",
+    "genre": "Pop",
+    "year": 2024,
+    "trackNumber": 1,
+    "discNumber": 1
+  },
+  "lyrics": null,
+  "lrc": null,
+  "hasCover": true,
+  "coverUrl": "/v1/library/files/cover?path=Tester%2FAlbum%2FSong.mp3",
+  "streamUrl": "/v1/library/files/stream?path=Tester%2FAlbum%2FSong.mp3"
+}

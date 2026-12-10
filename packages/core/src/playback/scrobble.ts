@@ -1,4 +1,5 @@
 import { Clock, Effect, Schema, Semaphore } from "effect";
+import { isCompanionPreviewId } from "../companion/preview-song.ts";
 import { type CoreSqlClient, statement } from "../library/sql-client.ts";
 import type { AccountScope } from "../session/account.ts";
 import type { SubsonicError } from "../subsonic/models.ts";
@@ -42,13 +43,20 @@ export class PlaybackEpisode {
       (start, now) => Number(now - start) / 1e9,
       record.accumulatedPlaySeconds,
     );
-    this.nowPlayingOutcome = record.nowPlayingSent ? "acknowledged" : record.nowPlayingOutcome ?? "pending";
+    // A preview's now playing is settled as never sent, so nothing retries it.
+    this.nowPlayingOutcome = record.nowPlayingSent ? "acknowledged"
+      : !this.reported ? "rejected" : record.nowPlayingOutcome ?? "pending";
     this.scrobbleSent = record.scrobbleSent;
     this.ownership = record.ownership ?? "local";
   }
 
   get id() {
     return this.record.id;
+  }
+
+  /** Companion previews stay on the device: no now playing, no scrobble. */
+  get reported() {
+    return !isCompanionPreviewId(this.songId);
   }
 
   setPlaying(playing: boolean, now: bigint) {
@@ -97,7 +105,7 @@ export function makeScrobbleQueue(
     }).pipe(gate.withPermit);
 
     const sendNowPlaying = (episode: PlaybackEpisode) => Effect.gen(function* () {
-      if (episode.nowPlayingOutcome !== "pending" || episode.ownership !== "local") return;
+      if (episode.nowPlayingOutcome !== "pending" || episode.ownership !== "local" || !episode.reported) return;
       episode.nowPlayingOutcome = "uncertain";
       const result = yield* Effect.result(subsonic.scrobble({
         songId: episode.songId, timeMs: yield* Clock.currentTimeMillis, submission: false,
@@ -109,7 +117,8 @@ export function makeScrobbleQueue(
       Effect.gen(function* () {
         const { episodeId, songId, startedAtMs } = entry;
         const timeMs = Number(startedAtMs);
-        const valid = isPlaybackTimestamp(startedAtMs) && Number.isSafeInteger(timeMs);
+        const valid = isPlaybackTimestamp(startedAtMs) && Number.isSafeInteger(timeMs) &&
+          !isCompanionPreviewId(songId);
         // An interrupted request or lost acknowledgement must never be replayed.
         const claimed = yield* gate.withPermit(playbackStorage(sql.execute(statement(
           `UPDATE playback_scrobble_queue SET outcome = ?, attempts = attempts + 1
@@ -134,7 +143,7 @@ export function makeScrobbleQueue(
         const now = yield* Clock.monotonicTimeNanos;
         episode.setPlaying(false, now);
         const record = episode.snapshot(now);
-        if (episode.ownership === "local" && !record.scrobbleSent &&
+        if (episode.ownership === "local" && episode.reported && !record.scrobbleSent &&
           meetsScrobbleThreshold(record.accumulatedPlaySeconds, durationSec)) {
           pendingWrites.set(record.id, { episode, startedAtMs: record.startedAtMs });
         }

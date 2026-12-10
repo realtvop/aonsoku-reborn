@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -19,11 +20,13 @@ import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.i18n.LocalStrings
@@ -34,6 +37,7 @@ import github.realtvop.aonsoku.theme.LikedColor
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
 import github.realtvop.aonsoku.ui.components.ActionSheet
+import github.realtvop.aonsoku.ui.components.CheckActionItem
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.SheetHeader
 import github.realtvop.aonsoku.ui.components.humanDuration
@@ -72,6 +76,10 @@ private fun rememberPinned(item: PinnedHomeItem): Boolean {
 
 @Composable
 fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
+    if (overlay.song.isCompanionPreview) {
+        PreviewMenuSheet(overlay, controller)
+        return
+    }
     val graph = LocalAppGraph.current
     val navigator = LocalNavigator.current
     val song = overlay.song
@@ -168,6 +176,37 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
     }
 }
 
+/**
+ * A Companion preview in the queue: it has no favorite, playlist, download,
+ * link or details, so only "remove from queue" is left.
+ */
+@Composable
+private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
+    val remove = overlay.queueRemove
+    if (remove == null) {
+        LaunchedEffect(Unit) { controller.dismiss() }
+        return
+    }
+    val song = overlay.song
+    ActionSheet(
+        onDismiss = controller::dismiss,
+        header = {
+            SheetHeader(
+                title = song.title,
+                subtitle = song.artistLabel,
+                art = songCoverArt(song),
+                kind = CoverKind.Song,
+            )
+        },
+    ) {
+        ActionItem(
+            icon = Icons.Rounded.PlaylistRemove,
+            label = t("options.removeFromQueue"),
+            onClick = remove,
+        )
+    }
+}
+
 /** Keeps [song] on the device, or lets go of the copy that is there or on its way. */
 @Composable
 internal fun DownloadAction(song: Song) {
@@ -196,6 +235,8 @@ fun AlbumMenuSheet(overlay: Overlay.AlbumMenu, controller: OverlayController) {
     val userQueueEmpty = rememberUserQueueEmpty()
     val pin = PinnedHomeItem(album.id, "album")
     val pinned = rememberPinned(pin)
+    val settings by graph.settings.state.collectAsStateWithLifecycle()
+    val trackCoverAlbumIds by graph.trackCovers.albumIds.collectAsStateWithLifecycle()
 
     ActionSheet(
         onDismiss = controller::dismiss,
@@ -246,6 +287,16 @@ fun AlbumMenuSheet(overlay: Overlay.AlbumMenu, controller: OverlayController) {
             label = t(if (pinned) "options.unpin" else "options.pin"),
             onClick = { graph.actions.togglePin(pin) },
         )
+        // Only means something while songs show their album's cover.
+        if (settings.useAlbumCoverForSongs) {
+            val useTrackCovers = album.id in trackCoverAlbumIds
+            CheckActionItem(
+                icon = Icons.Rounded.Image,
+                label = t("options.alwaysUseTrackCovers"),
+                checked = useTrackCovers,
+                onToggle = { graph.trackCovers.set(album.id, !useTrackCovers) },
+            )
+        }
     }
 }
 

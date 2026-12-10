@@ -33,6 +33,7 @@ public final class AppModel {
     @PerceptionIgnored public let sync: LibrarySyncStore
     @PerceptionIgnored public let home: HomeStore
     @PerceptionIgnored public let pinned: PinnedHomeStore
+    @PerceptionIgnored public let trackCovers: AlbumTrackCoverStore
     @PerceptionIgnored public let favorites: FavoritesStore
     @PerceptionIgnored public let playlists: PlaylistsStore
     @PerceptionIgnored public let radios: RadioStore
@@ -42,6 +43,10 @@ public final class AppModel {
     @PerceptionIgnored public let downloads: DownloadsStore
     @PerceptionIgnored public let coordination: CoordinationStore
     @PerceptionIgnored public let desktopMigration: DesktopMigrationStore
+    /// The optional Companion Server; its connection belongs to the device.
+    @PerceptionIgnored public let companion: CompanionStore
+    /// A Companion station playing on this device.
+    @PerceptionIgnored public let companionStation: CompanionStationStore
 
     @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
     @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
@@ -121,6 +126,11 @@ public final class AppModel {
         )
         home = HomeStore(repository: repository, preferences: services.preferences, coreLibrary: coreLibrary)
         pinned = PinnedHomeStore(preferences: services.preferences, repository: repository)
+        trackCovers = AlbumTrackCoverStore(
+            settings: settings,
+            toasts: toasts,
+            coreCoordination: session.afterCoreStartup(services.coreCoordination)
+        )
         favorites = FavoritesStore(repository: repository)
         playlists = PlaylistsStore(repository: repository)
         radios = RadioStore(repository: repository)
@@ -148,6 +158,16 @@ public final class AppModel {
             preferences: services.preferences,
             downloads: downloads
         )
+        companion = CompanionStore(
+            client: session.afterCoreStartup(services.coreCompanion),
+            storage: services.coreSecureStorage,
+            toasts: toasts
+        )
+        companionStation = CompanionStationStore(companion: companion, player: player)
+        // Preview covers load with the device's own Companion connection.
+        CompanionPreviewArtwork.shared.register { [weak companion] path in
+            await companion?.artworkData(path)
+        }
 
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
@@ -155,7 +175,13 @@ public final class AppModel {
         services.audio.corePlayerStore = player
         let coreOffline = session.afterCoreStartup(services.coreOffline)
         downloads.coreOffline = coreOffline
-        services.audio.carPlayLibrary.useCore(repository: repository, offline: coreOffline)
+        let trackCoverSnapshot = trackCovers.snapshot
+        services.audio.carPlayLibrary.useCore(
+            repository: repository, offline: coreOffline,
+            trackCoverAlbumIds: { trackCoverSnapshot.albumIds }
+        )
+        player.trackCovers = trackCovers
+        sync.trackCovers = trackCovers
         coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
         coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
         coordination.coreSession = session.afterCoreStartup(services.coreSession)
@@ -388,6 +414,8 @@ public final class AppModel {
         downloads.stop()
         sync.stop()
         coordination.stop()
+        companion.reset()
+        companionStation.stop()
         resetAccountStores()
     }
 
@@ -456,11 +484,13 @@ public final class AppModel {
             player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account))
         }
         pinned.load()
+        trackCovers.start()
         history.load()
         player.start()
         observePlayback()
         sync.start()
         coordination.start()
+        companion.start()
         activation = Task { [weak self, services] in
             // Reading the web view's data can take long, and the model may go
             // away meanwhile.
@@ -704,6 +734,7 @@ public final class AppModel {
     private func resetAccountStores() {
         home.reset()
         pinned.reset()
+        trackCovers.reset()
         favorites.reset()
         playlists.reset()
         radios.reset()
@@ -730,8 +761,10 @@ public final class AppModel {
 
     private func playbackChanged() {
         guard isActive else { return }
+        // A Companion preview is never written to the history.
+        let song = player.currentSong.flatMap { $0.isCompanionPreview ? nil : $0 }
         history.trackPlayback(
-            song: player.currentSong,
+            song: song,
             isPlaying: player.isPlaying,
             isRemote: player.target.isRemote
         )
@@ -805,14 +838,18 @@ public final class AppModel {
         if isActive {
             player.setCoreReplayGain(replayGain)
         }
-        services.audio.setReplayGain(
-            replayGain.enabled
-                ? AudioReplayGainConfig(
-                    mode: replayGain.mode == .album ? .album : .track,
-                    preAmp: replayGain.preAmp,
-                    defaultGain: replayGain.defaultGain
-                )
-                : nil
+        services.audio.setReplayGain(replayGain.audioConfig)
+    }
+}
+
+private extension ReplayGainSettings {
+    /// What `AudioService` applies; nil while ReplayGain is off.
+    var audioConfig: AudioReplayGainConfig? {
+        guard enabled else { return nil }
+        return AudioReplayGainConfig(
+            mode: mode == .album ? .album : .track,
+            preAmp: preAmp,
+            defaultGain: defaultGain
         )
     }
 }

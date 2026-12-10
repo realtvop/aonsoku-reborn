@@ -41,7 +41,7 @@ import {
   useReplayGainState,
 } from "@/store/player.store";
 import { getPlaybackCapabilities, getRuntime } from "@/utils/capabilities";
-import { logger } from "@/utils/logger";
+import { logger, redactMediaUrl } from "@/utils/logger";
 import { calculateReplayGain, ReplayGainParams } from "@/utils/replayGain";
 import { manageMediaSession } from "@/utils/setMediaSession";
 import { perceptualToGain } from "@/utils/volume";
@@ -223,7 +223,7 @@ export function AudioPlayer({
         resumePosition: currentProgress > 0 ? currentProgress : undefined,
       });
       logger.info(
-        `[AudioSrcChange] newSrc=${src?.slice(-60)} | oldSrc=${audioSrc?.slice(-60)} | cancelledRetry=${sourceChange.cancelledRetry} | retryCount=${sourceChange.retryCount} | resumePosition=${currentProgress} | srcChangingRef=true`,
+        `[AudioSrcChange] newSrc=${redactMediaUrl(src).slice(-60)} | oldSrc=${redactMediaUrl(audioSrc).slice(-60)} | cancelledRetry=${sourceChange.cancelledRetry} | retryCount=${sourceChange.retryCount} | resumePosition=${currentProgress} | srcChangingRef=true`,
       );
 
       const state = usePlayerStore.getState();
@@ -235,7 +235,7 @@ export function AudioPlayer({
         getQueueController().consumeNativeDrivenTransition();
       if (isNativeTransition) {
         logger.info(
-          `[AudioSrcChange:SKIP] reason=nativeDrivenTransition | songId=${songId} | src=${src?.slice(-60)}`,
+          `[AudioSrcChange:SKIP] reason=nativeDrivenTransition | songId=${songId} | src=${redactMediaUrl(src).slice(-60)}`,
         );
         sessionRef.current.markLoopRestartSyncHandled();
         setAudioSrc(src || undefined);
@@ -339,7 +339,7 @@ export function AudioPlayer({
     (audio: HTMLAudioElement, contextLabel: string) => {
       const state = usePlayerStore.getState();
       logger.info(
-        `[safePlay] source=${contextLabel} | readyState=${audio.readyState} | currentTime=${audio.currentTime.toFixed(2)} | paused=${audio.paused} | ended=${audio.ended} | src=${audio.src?.slice(-60)}`,
+        `[safePlay] source=${contextLabel} | readyState=${audio.readyState} | currentTime=${audio.currentTime.toFixed(2)} | paused=${audio.paused} | ended=${audio.ended} | src=${redactMediaUrl(audio.src).slice(-60)}`,
       );
       if (state.playerState.isPlaying && !state.remoteControl.active) {
         manageMediaSession.ensurePlaybackStatePlaying();
@@ -375,7 +375,7 @@ export function AudioPlayer({
   const pauseAudio = useCallback(
     (audio: HTMLAudioElement) => {
       logger.info(
-        `[pauseAudio] currentTime=${audio.currentTime.toFixed(2)} | duration=${audio.duration?.toFixed(2)} | src=${audio.src?.slice(-60)}`,
+        `[pauseAudio] currentTime=${audio.currentTime.toFixed(2)} | duration=${audio.duration?.toFixed(2)} | src=${redactMediaUrl(audio.src).slice(-60)}`,
       );
       const pending = sessionRef.current.consumePlayPromise();
       if (pending) {
@@ -449,7 +449,7 @@ export function AudioPlayer({
 
     const errorCode = audio.error?.code;
     logger.info(
-      `[onError] code=${errorCode} | message=${audio.error?.message} | mediaType=${isSong ? "song" : isRadio ? "radio" : "unknown"} | retryAttempt=${sessionRef.current.retryCount + 1}/5 | src=${audio.src?.slice(-60)}`,
+      `[onError] code=${errorCode} | message=${audio.error?.message} | mediaType=${isSong ? "song" : isRadio ? "radio" : "unknown"} | retryAttempt=${sessionRef.current.retryCount + 1}/5 | src=${redactMediaUrl(audio.src).slice(-60)}`,
     );
 
     switch (errorCode) {
@@ -720,7 +720,7 @@ export function AudioPlayer({
       if (!audioSrc) return;
 
       logger.info(
-        `[PlayEffect] isPlaying=${isPlaying} | seekToStart=${seekToStart} | audio.paused=${audio.paused} | audio.ended=${audio.ended} | audio.currentTime=${audio.currentTime.toFixed(2)} | audio.readyState=${audio.readyState} | syncPlayHandled=${sessionRef.current.syncPlayHandled} | srcChanging=${sessionRef.current.sourceChanging} | src=${audio.src?.slice(-60)}`,
+        `[PlayEffect] isPlaying=${isPlaying} | seekToStart=${seekToStart} | audio.paused=${audio.paused} | audio.ended=${audio.ended} | audio.currentTime=${audio.currentTime.toFixed(2)} | audio.readyState=${audio.readyState} | syncPlayHandled=${sessionRef.current.syncPlayHandled} | srcChanging=${sessionRef.current.sourceChanging} | src=${redactMediaUrl(audio.src).slice(-60)}`,
       );
 
       try {

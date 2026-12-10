@@ -1,0 +1,60 @@
+{
+  "serverVersion": "0.2.0",
+  "auth": {
+    "required": true,
+    "modes": ["bearer"],
+    "authenticated": true
+  },
+  "modules": {
+    "discovery": {
+      "enabled": true
+    },
+    "workflow": {
+      "enabled": true,
+      "allowShellSteps": false
+    },
+    "library": {
+      "enabled": true,
+      "readOnly": false,
+      "tagEditing": false
+    }
+  },
+  "navidrome": {
+    "scanConfigured": false
+  },
+  "admin": {
+    "pluginUpdates": 0
+  },
+  "providers": [
+    {
+      "id": "yt-dlp",
+      "name": "YouTube / Universal",
+      "supportsSearch": true,
+      "supportsInstantPreview": true,
+      "supportsDownload": true,
+      "requiresServices": [],
+      "status": "degraded",
+      "kind": "bundled",
+      "message": "Not started",
+      "lookup": [],
+      "feeds": [],
+      "stations": false,
+      "recommendedWorkflowId": "yt-dlp-standard"
+    },
+    {
+      "id": "fake",
+      "name": "Fake Provider",
+      "supportsSearch": true,
+      "supportsInstantPreview": true,
+      "supportsDownload": true,
+      "requiresServices": [],
+      "status": "degraded",
+      "kind": "plugin",
+      "message": "Not started",
+      "lookup": ["album", "artist"],
+      "feeds": ["charts", "x-picks"],
+      "stations": true,
+      "recommendedWorkflowId": "fake-download"
+    }
+  ]
+}

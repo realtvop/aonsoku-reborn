@@ -7,6 +7,12 @@ import type { WireRemoteCommand as RemoteCommand } from "@aonsoku/core/coordinat
 export {
   COORDINATION_PROTOCOL_VERSION,
   CoordinationCapability,
+  type PreferenceEntryWire,
+  type PreferenceOperation,
+  type PreferencePullResponse,
+  type PreferencePushRequest,
+  type PreferencePushResponse,
+  type PreferencePushResult,
   type WireRemoteCommand as RemoteCommand,
 } from "@aonsoku/core/coordination-shared";
 
@@ -137,6 +143,7 @@ export type Payload =
   | { type: "heartbeat" }
   | { type: "heartbeat_ack"; serverTime: number }
   | { type: "devices_changed"; devices: DeviceDto[] }
+  | { type: "withdraw_snapshot" }
   | { type: "snapshot_withdrawn"; deviceId: DeviceId }
   | {
       type: "snapshot";
@@ -240,7 +247,14 @@ export type Payload =
       targetDeviceId: DeviceId;
     }
   | { type: "control_session_end" }
-  | { type: "request_snapshots" };
+  | { type: "request_snapshots" }
+  // Another device of the account changed preferences (capability
+  // PREFERENCES); pull `/v1/preferences` to catch up.
+  | {
+      type: "preferences_changed";
+      latestRevision: number;
+      namespaces: string[];
+    };
 
 export type CommandResult =
   | { status: "ok" }

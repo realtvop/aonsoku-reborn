@@ -150,6 +150,10 @@ export interface AonsokuNativeCoordinationPlugin extends Plugin {
   /// Publish a playback snapshot to the server (design §9.2).
   publishSnapshot(options: CoordinationSnapshotOptions): Promise<void>;
 
+  /// Withdraw this device's published snapshot, e.g. while its queue holds a
+  /// Companion preview, which never leaves the device.
+  withdrawSnapshot(): Promise<void>;
+
   /// Send a remote control command to a target device (design §10).
   sendCommand(options: CoordinationCommandOptions): Promise<void>;
 

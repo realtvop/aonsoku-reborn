@@ -1,0 +1,172 @@
+import type { TrackMetadata } from "../workflow/types";
+
+export type ProviderStatus = "healthy" | "degraded" | "unavailable";
+
+export interface ProviderInfo {
+  id: string;
+  name: string;
+  supportsSearch: boolean;
+  supportsInstantPreview: boolean;
+  supportsDownload: boolean;
+  requiresServices: string[];
+  status: ProviderStatus;
+  /**
+   * `bundled`: a plugin shipped with the server (`companion-server/plugins`,
+   * e.g. yt-dlp); `plugin`: installed in `${DATA_DIR}/plugins`; `builtin`:
+   * registered in code (tests and embedders).
+   */
+  kind: "builtin" | "bundled" | "plugin";
+  message?: string | null;
+  /** Kinds of item the provider has a page for (`lookup`). */
+  lookup: LookupKind[];
+  /** Feeds the provider serves on Explore (`feed`). */
+  feeds: string[];
+  /** It lists stations and plays them (`stations`, `stationNext`). */
+  stations: boolean;
+}
+
+export type SearchType = "track" | "album" | "playlist";
+/**
+ * What an item is. Artists come from feeds and pages, stations from
+ * `stations`; neither from search.
+ */
+export type ItemType = SearchType | "artist" | "station";
+export type LookupKind = "album" | "artist" | "playlist";
+export const LOOKUP_KINDS: readonly LookupKind[] = [
+  "album",
+  "artist",
+  "playlist",
+];
+/** The standard feeds, in Explore's order; plugins may add `x-<id>` feeds. */
+export const STANDARD_FEEDS = ["for-you", "new-releases", "charts"] as const;
+export const FEED_ID =
+  /^(for-you|new-releases|charts|x-[a-z0-9][a-z0-9-]{0,39})$/;
+export type SectionLayout = "shelf" | "grid" | "list" | "chart";
+
+/** One item of a search, a feed section or a page. */
+export interface SearchItem {
+  externalId: string;
+  type: ItemType;
+  title: string;
+  artist: string | null;
+  album: string | null;
+  durationSec: number | null;
+  /** Upstream artwork URL; the API rewrites it to the artwork proxy. */
+  artworkUrl: string | null;
+  sourceUrl: string | null;
+  qualityHint: string | null;
+  supportsInstantPreview: boolean;
+  /** The artist's own external id, when the provider has a page for it. */
+  artistId: string | null;
+  /** `YYYY-MM-DD` or `YYYY`. */
+  releaseDate: string | null;
+  trackCount: number | null;
+  /** Its number on its album, in an album's track list. */
+  trackNumber: number | null;
+  /** A short editorial note. */
+  description: string | null;
+}
+
+export interface FeedSection {
+  /** Unique within its answer. */
+  id: string;
+  title: string;
+  subtitle: string | null;
+  layout: SectionLayout;
+  items: SearchItem[];
+  /** The cursor of its See all page, or null when it has none. */
+  more: string | null;
+}
+
+export interface FeedPage {
+  /** The feed's own name; null uses the standard feed's. */
+  title: string | null;
+  sections: FeedSection[];
+  nextCursor: string | null;
+}
+
+export interface LookupPage {
+  item: SearchItem;
+  sections: FeedSection[];
+}
+
+/** How the listener took a station track. */
+export type StationSignal = "more" | "less" | "skip";
+
+export interface StationFeedback {
+  externalId: string;
+  signal: StationSignal;
+}
+
+export interface StationTracks {
+  tracks: SearchItem[];
+  /** The plugin's own state for its next call; null when it keeps none. */
+  session: string | null;
+}
+
+/** A playable media location returned by a provider. */
+export type MediaLocation =
+  | { url: string; headers?: Record<string, string>; mimeType?: string }
+  | { path: string; mimeType?: string };
+
+export interface DownloadedFile {
+  path: string;
+  metadata?: TrackMetadata;
+  externalId?: string;
+  sourceUrl?: string;
+  /** Optional remote artwork to attach to the staged artifact. */
+  artworkUrl?: string;
+}
+
+export interface DownloadContext {
+  params: Record<string, unknown>;
+  workDir: string;
+  services: Record<string, { url: string }>;
+  signal: AbortSignal;
+  log: (stream: "stdout" | "stderr", line: string) => void;
+  progress: (percent: number) => void;
+}
+
+export interface Provider {
+  readonly id: string;
+  readonly recommendedWorkflowId: string | null;
+  /** Changes when the provider restarts with new settings. */
+  readonly generation?: number;
+  info(): ProviderInfo;
+  /** Called once at startup and then periodically. */
+  refreshHealth(): Promise<void>;
+  search(
+    query: string,
+    options: { type: SearchType; limit: number; signal: AbortSignal },
+  ): Promise<SearchItem[]>;
+  preview(externalId: string, signal: AbortSignal): Promise<MediaLocation>;
+  artwork(
+    externalId: string,
+    signal: AbortSignal,
+  ): Promise<MediaLocation | null>;
+  download(context: DownloadContext): Promise<DownloadedFile[]>;
+  /** For providers whose info lists the feed. */
+  feed?(
+    feed: string,
+    options: { cursor: string | null; limit: number; signal: AbortSignal },
+  ): Promise<FeedPage>;
+  /** For providers whose info has `stations`. */
+  stations?(signal: AbortSignal): Promise<SearchItem[]>;
+  stationNext?(
+    stationId: string,
+    options: {
+      session: string | null;
+      history: string[];
+      feedback: StationFeedback[];
+      limit: number;
+      signal: AbortSignal;
+    },
+  ): Promise<StationTracks>;
+  /** For providers whose info lists the kind. */
+  lookup?(
+    kind: LookupKind,
+    externalId: string,
+    signal: AbortSignal,
+  ): Promise<LookupPage>;
+  dispose(): void;
+}

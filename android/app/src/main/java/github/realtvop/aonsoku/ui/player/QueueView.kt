@@ -67,6 +67,8 @@ import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.player.RepeatMode
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.ui.components.CachedIndicator
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
+import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.ReorderState
@@ -615,12 +617,15 @@ private fun QueueRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CoverImage(
-            art = art,
-            modifier = Modifier.size(40.dp),
-            kind = CoverKind.Song,
-            shape = MaterialTheme.shapes.extraSmall,
-        )
+        Box(modifier = Modifier.size(40.dp)) {
+            CoverImage(
+                art = art,
+                modifier = Modifier.fillMaxSize(),
+                kind = CoverKind.Song,
+                shape = MaterialTheme.shapes.extraSmall,
+            )
+            if (CompanionPreviewIds.isPreviewId(songId)) CompanionPreviewBadge(Modifier.matchParentSize())
+        }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

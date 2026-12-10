@@ -1,0 +1,68 @@
+[
+  {
+    "type": "run.updated",
+    "data": {
+      "runId": "run_01M9B40CBJ5V311KAT76",
+      "status": "awaiting_review",
+      "updatedAt": "2026-12-08T15:22:57.270Z"
+    }
+  },
+  {
+    "type": "step.updated",
+    "data": {
+      "runId": "run_01M9B40CBJ5V311KAT76",
+      "stepId": "fetch",
+      "status": "succeeded",
+      "progress": 100
+    }
+  },
+  {
+    "type": "step.updated",
+    "data": {
+      "runId": "run_01M9B40CBJ5V311KAT76",
+      "stepId": "import",
+      "status": "skipped",
+      "progress": null
+    }
+  },
+  {
+    "type": "step.log",
+    "data": {
+      "runId": "run_01M9B40CBJ5V311KAT76",
+      "stepId": "fetch",
+      "stream": "stdout",
+      "line": "downloading",
+      "ts": "2026-12-08T15:22:57.268Z"
+    }
+  },
+  {
+    "type": "artifact.ready",
+    "data": {
+      "runId": "run_01M9B40CBJ5V311KAT76",
+      "artifact": {
+        "id": "art_01M9B40CBP15KZ2BVYNX",
+        "filename": "track.mp3",
+        "mimeType": "audio/mpeg",
+        "sizeBytes": 4096,
+        "durationSec": null,
+        "codec": null,
+        "bitrateKbps": null,
+        "sampleRateHz": null,
+        "streamUrl": "/v1/runs/run_01M9B40CBJ5V311KAT76/artifacts/art_01M9B40CBP15KZ2BVYNX/stream",
+        "artworkUrl": null,
+        "metadata": {
+          "title": "Song",
+          "artist": "Tester",
+          "album": "Fixtures",
+          "trackNumber": 3
+        },
+        "source": {
+          "provider": "fake",
+          "externalId": "one"
+        },
+        "committedPath": null,
+        "inLibraryMatch": null
+      }
+    }
+  }
+]

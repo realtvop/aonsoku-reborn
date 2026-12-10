@@ -57,6 +57,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.ui.navigation.AppNavigator
+import github.realtvop.aonsoku.ui.navigation.DiscoverRoute
 import github.realtvop.aonsoku.ui.navigation.HomeRoute
 import github.realtvop.aonsoku.ui.navigation.LibraryRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
@@ -111,6 +112,15 @@ fun MainShell() {
     val imeVisible = WindowInsets.isImeVisible
 
     NotificationPermissionEffect(isPlaying = playerState.isPlaying)
+
+    // Discover is a tab while a Companion Server is set up. When the server
+    // goes away, so do its pages, and Home is selected if Discover was.
+    val companionConfigured by graph.companion.configured.collectAsStateWithLifecycle()
+    var hadCompanion by remember { mutableStateOf(companionConfigured) }
+    LaunchedEffect(companionConfigured) {
+        if (hadCompanion && !companionConfigured) navigator.closeTab(TopLevelTab.Discover)
+        hadCompanion = companionConfigured
+    }
 
     // A tap on the playback notification opens the player, once it has bound.
     val playerLink = LocalPlayerSheetLink.current
@@ -194,6 +204,8 @@ fun MainShell() {
                         FloatingNavBar(
                             currentTab = navigator.currentTab,
                             onSelect = navigator::selectTab,
+                            // A page restored before the connection is read keeps its tab.
+                            showDiscover = companionConfigured || navigator.currentTab == TopLevelTab.Discover,
                         )
                     }
                 }
@@ -256,7 +268,7 @@ private fun forwardExit(effects: FiniteAnimationSpec<Float>): ExitTransition =
     fadeOut(effects) + scaleOut(effects, targetScale = 0.98f)
 
 private fun androidx.navigation.NavDestination.isBottomNavigationDestination(): Boolean =
-    hasRoute<HomeRoute>() || hasRoute<LibraryRoute>() || hasRoute<SearchRoute>()
+    hasRoute<HomeRoute>() || hasRoute<DiscoverRoute>() || hasRoute<LibraryRoute>() || hasRoute<SearchRoute>()
 
 /**
  * Going back, the page on top shrinks and then fades away while the page below

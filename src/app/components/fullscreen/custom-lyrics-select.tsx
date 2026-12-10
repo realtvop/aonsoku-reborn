@@ -9,6 +9,7 @@ import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { ScrollArea } from "@/app/components/ui/scroll-area";
 import { Slider } from "@/app/components/ui/slider";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import type { CustomLyricsCandidate } from "@/service/lyrics";
 import {
@@ -112,8 +113,10 @@ export function CustomLyricsSelect({ onBack }: CustomLyricsSelectProps) {
       querySongData
         ? subsonic.lyrics.getCustomLyricsCandidates(querySongData)
         : Promise.resolve([]),
+    // A Companion preview has no lyrics; none are requested for it.
     enabled:
       !!querySongData &&
+      !isCompanionPreviewId(currentSong?.id) &&
       customServerEnabled &&
       customServerUrl.trim().length > 0,
     staleTime: 5 * 60 * 1000,

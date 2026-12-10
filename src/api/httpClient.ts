@@ -6,6 +6,10 @@ import {
 } from "@aonsoku/core/subsonic-shared";
 import omit from "lodash/omit";
 import { markServerUnreachable } from "@/app/hooks/use-network-status";
+import {
+  companionPreviewMediaUrl,
+  isCompanionPreviewId,
+} from "@/companion/preview-song";
 import { isNativeBridgeAvailable } from "@/native/bridge/facade";
 import { useAppStore } from "@/store/app.store";
 import type { CoverArt } from "@/types/coverArtType";
@@ -144,6 +148,11 @@ export function getCoverArtUrl(
     const params = new URLSearchParams({ id, size });
     return `aonsoku-media://getCoverArt?${params.toString()}`;
   }
+  // A Companion preview's artwork comes from this device's Companion
+  // connection (Electron's main process resolves it the same way).
+  if (isCompanionPreviewId(id)) {
+    return companionPreviewMediaUrl(id) ?? undefined;
+  }
   return _buildCoverArtUrl(getAuthConfig(), id, type, size);
 }
 
@@ -163,5 +172,8 @@ export function getSongStreamUrl(
     if (format) params.set("format", format);
     return `aonsoku-media://stream?${params.toString()}`;
   }
+  // A Companion preview streams from this device's Companion connection
+  // (Electron's main process resolves it the same way).
+  if (isCompanionPreviewId(id)) return companionPreviewMediaUrl(id) ?? "";
   return _buildSongStreamUrl(getAuthConfig(), id, maxBitRate, format);
 }

@@ -1,0 +1,319 @@
+{
+  "plugins": [
+    {
+      "id": "fake",
+      "name": "Fake Provider",
+      "version": null,
+      "description": null,
+      "homepage": null,
+      "source": "manual",
+      "location": "installed",
+      "repository": null,
+      "installedTag": null,
+      "sha256": null,
+      "installedAt": null,
+      "pinned": false,
+      "overridesBundled": false,
+      "removable": true,
+      "enabled": true,
+      "status": "healthy",
+      "message": "Not started",
+      "capabilities": {
+        "search": true,
+        "instantPreview": true,
+        "download": true,
+        "lookup": ["album", "artist"],
+        "feeds": ["charts", "x-picks"],
+        "stations": true
+      },
+      "requiresServices": [],
+      "engines": {
+        "companion": null
+      },
+      "settings": [],
+      "values": {},
+      "actions": [],
+      "update": null,
+      "updateError": null,
+      "previousVersions": [],
+      "busy": {
+        "calls": 0,
+        "runs": []
+      }
+    },
+    {
+      "id": "gh-echo",
+      "name": "GitHub Echo",
+      "version": "1.1.0",
+      "description": "Says hello",
+      "homepage": null,
+      "source": "github",
+      "location": "installed",
+      "repository": "acme/gh-echo",
+      "installedTag": "v1.1.0",
+      "sha256": "a44956b079be39333af145f92d41da4f63deb41aaa1c9298ef1040c931715721",
+      "installedAt": "2026-12-09T10:47:59.606Z",
+      "pinned": false,
+      "overridesBundled": false,
+      "removable": true,
+      "enabled": true,
+      "status": "healthy",
+      "message": "ok",
+      "capabilities": {
+        "search": true,
+        "instantPreview": false,
+        "download": false,
+        "lookup": [],
+        "feeds": [],
+        "stations": false
+      },
+      "requiresServices": [],
+      "engines": {
+        "companion": ">=0.2.0"
+      },
+      "settings": [
+        {
+          "key": "greeting",
+          "type": "string",
+          "label": "Greeting",
+          "description": null,
+          "default": "hi",
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "api_key",
+          "type": "secret",
+          "label": "API key",
+          "description": null,
+          "default": null,
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "loud",
+          "type": "boolean",
+          "label": "Loud",
+          "description": null,
+          "default": false,
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "mode",
+          "type": "select",
+          "label": "Mode",
+          "description": null,
+          "default": "a",
+          "options": ["a", "b"],
+          "placeholder": null,
+          "maxBytes": 1048576
+        }
+      ],
+      "values": {
+        "greeting": "hi",
+        "api_key": {
+          "isSet": false
+        },
+        "loud": false,
+        "mode": "a"
+      },
+      "actions": [
+        {
+          "id": "hello",
+          "label": "Hello",
+          "description": "Greets",
+          "inputs": []
+        },
+        {
+          "id": "sign_in",
+          "label": "Sign in",
+          "description": "Signs in",
+          "inputs": [
+            {
+              "key": "user",
+              "type": "string",
+              "label": "User",
+              "description": null,
+              "default": null,
+              "options": [],
+              "placeholder": null,
+              "required": true
+            },
+            {
+              "key": "password",
+              "type": "secret",
+              "label": "Password",
+              "description": null,
+              "default": null,
+              "options": [],
+              "placeholder": null,
+              "required": false
+            },
+            {
+              "key": "region",
+              "type": "select",
+              "label": "Region",
+              "description": "Where",
+              "default": "us",
+              "options": ["us", "jp"],
+              "placeholder": "us",
+              "required": false
+            }
+          ]
+        }
+      ],
+      "update": {
+        "latest": "1.2.0",
+        "tag": "v1.2.0",
+        "name": "Echo 1.2.0",
+        "publishedAt": "2026-11-03T00:00:00Z",
+        "notes": "## 1.2.0\n\n- changes",
+        "url": "https://github.com/acme/gh-echo/releases/tag/v1.2.0",
+        "prerelease": false,
+        "kind": "minor"
+      },
+      "updateError": null,
+      "previousVersions": [
+        {
+          "version": "1.0.0",
+          "savedAt": "2026-12-09T10:47:59.606Z"
+        }
+      ],
+      "busy": {
+        "calls": 0,
+        "runs": []
+      }
+    },
+    {
+      "id": "yt-dlp",
+      "name": "YouTube / Universal",
+      "version": "1.1.0",
+      "description": "Search, preview and download audio from YouTube and the other sites yt-dlp supports. Bundled with the server and the reference plugin.",
+      "homepage": "https://github.com/yt-dlp/yt-dlp",
+      "source": "bundled",
+      "location": "bundled",
+      "repository": null,
+      "installedTag": null,
+      "sha256": null,
+      "installedAt": null,
+      "pinned": false,
+      "overridesBundled": false,
+      "removable": false,
+      "enabled": true,
+      "status": "degraded",
+      "message": "Not started",
+      "capabilities": {
+        "search": true,
+        "instantPreview": true,
+        "download": true,
+        "lookup": [],
+        "feeds": [],
+        "stations": false
+      },
+      "requiresServices": [],
+      "engines": {
+        "companion": ">=0.2.0"
+      },
+      "settings": [
+        {
+          "key": "cookies",
+          "type": "file",
+          "label": "YouTube sign-in (cookies.txt)",
+          "description": "Sign in to youtube.com in a browser, export its cookies in Netscape cookies.txt format with a cookies.txt extension, and upload the file here. Needed for age-restricted and members-only videos, and helps when YouTube asks to confirm you are not a bot. Use a separate account if you can: YouTube may flag accounts used this way.",
+          "default": null,
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "proxy",
+          "type": "secret",
+          "label": "Proxy",
+          "description": "Send yt-dlp's traffic through this proxy, e.g. socks5://user:password@host:1080. Empty connects directly.",
+          "default": null,
+          "options": [],
+          "placeholder": "socks5://host:1080",
+          "maxBytes": 1048576
+        },
+        {
+          "key": "sponsorblock",
+          "type": "boolean",
+          "label": "Cut non-music parts",
+          "description": "Remove intros, talking and other non-music sections that SponsorBlock users marked in music videos.",
+          "default": false,
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "auto_update",
+          "type": "boolean",
+          "label": "Update yt-dlp automatically",
+          "description": null,
+          "default": true,
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "channel",
+          "type": "select",
+          "label": "yt-dlp release channel",
+          "description": null,
+          "default": "stable",
+          "options": ["stable", "nightly"],
+          "placeholder": null,
+          "maxBytes": 1048576
+        }
+      ],
+      "values": {
+        "cookies": {
+          "isSet": false
+        },
+        "proxy": {
+          "isSet": false
+        },
+        "sponsorblock": false,
+        "auto_update": true,
+        "channel": "stable"
+      },
+      "actions": [
+        {
+          "id": "check_sign_in",
+          "label": "Check YouTube sign-in",
+          "description": "Asks YouTube for your watch history, which only works when the cookies are valid.",
+          "inputs": []
+        },
+        {
+          "id": "update_yt_dlp",
+          "label": "Update yt-dlp",
+          "description": null,
+          "inputs": []
+        },
+        {
+          "id": "reinstall_yt_dlp",
+          "label": "Reinstall yt-dlp",
+          "description": null,
+          "inputs": []
+        }
+      ],
+      "update": null,
+      "updateError": null,
+      "previousVersions": [],
+      "busy": {
+        "calls": 0,
+        "runs": []
+      }
+    }
+  ],
+  "errors": [],
+  "installAllowed": true,
+  "maxArchiveBytes": 104857600,
+  "updatesCheckedAt": "2026-12-09T10:47:59.635Z",
+  "autoUpdate": "off",
+  "githubToken": false
+}

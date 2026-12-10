@@ -1,4 +1,4 @@
-import { SettingsOptions } from "@/app/components/settings/options";
+import { SettingsPageId } from "@/app/components/settings/options";
 import { useAppSettings } from "@/store/app.store";
 import { Appearance } from "./appearance";
 import { Audio } from "./audio";
@@ -9,7 +9,7 @@ import { Lyrics } from "./lyrics";
 import { ServerSettings } from "./server";
 import { Storage } from "./storage";
 
-const pages: Record<SettingsOptions, JSX.Element> = {
+const pages: Record<SettingsPageId, JSX.Element> = {
   general: <General />,
   appearance: <Appearance />,
   audio: <Audio />,

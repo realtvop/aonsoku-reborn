@@ -16,6 +16,7 @@ import { useRemotePlaybackProjection } from "@/app/components/remote-control/use
 import { useAppWindow } from "@/app/hooks/use-app-window";
 import { useBackdropStyle } from "@/app/hooks/use-backdrop-bg";
 import { useIsWideFullscreenViewport } from "@/app/hooks/use-mobile";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { isDynamicCoverAvailable } from "@/native/artwork";
 import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import {
@@ -70,8 +71,12 @@ export default function FullscreenMode({
   const displaySong = remoteProjection.song ?? currentSong;
   const displayCoverArt = displaySong?.coverArt;
   const displayAlbumId = displaySong?.albumId;
+  // A Companion preview's artwork is no Subsonic cover to animate.
   const immersive =
-    !!dynamicArtworkEnabled && isDynamicCoverAvailable() && !!displayCoverArt;
+    !!dynamicArtworkEnabled &&
+    isDynamicCoverAvailable() &&
+    !!displayCoverArt &&
+    !isCompanionPreviewId(displayCoverArt);
 
   const backdropStyle = useBackdropStyle();
   const drawerContentRef = useRef<HTMLDivElement>(null);

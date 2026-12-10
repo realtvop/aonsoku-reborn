@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.SleepTimerState
 import github.realtvop.aonsoku.ui.components.ActionDivider
@@ -71,45 +72,51 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
             )
         },
     ) {
-        ActionItem(
-            icon = Icons.Rounded.Add,
-            label = t("options.playlist.add"),
-            onClick = {
-                controller.show(Overlay.AddToPlaylist(song.title, songIds = listOf(song.id)))
-            },
-        )
-        ActionDivider()
+        // A Companion preview has no playlist, link, download or details.
+        val preview = song.isCompanionPreview
+        if (!preview) {
+            ActionItem(
+                icon = Icons.Rounded.Add,
+                label = t("options.playlist.add"),
+                onClick = {
+                    controller.show(Overlay.AddToPlaylist(song.title, songIds = listOf(song.id)))
+                },
+            )
+            ActionDivider()
+        }
         ActionItem(
             icon = Icons.Rounded.Timer,
             label = t("player.sleepTimer.title"),
             trailingText = sleepTimerStatus(timer),
             onClick = { controller.show(Overlay.SleepTimer) },
         )
-        if (!song.artistId.isNullOrEmpty() || !song.albumId.isNullOrEmpty()) {
+        if (!preview) {
+            if (!song.artistId.isNullOrEmpty() || !song.albumId.isNullOrEmpty()) {
+                ActionDivider()
+                song.artistId?.takeIf { it.isNotEmpty() }?.let { artistId ->
+                    ActionItem(
+                        icon = Icons.Rounded.Person,
+                        label = t("options.goto.artist"),
+                        onClick = { navigator.open(ArtistRoute(artistId)) },
+                    )
+                }
+                song.albumId?.takeIf { it.isNotEmpty() }?.let { albumId ->
+                    ActionItem(
+                        icon = Icons.Rounded.Album,
+                        label = t("options.goto.album"),
+                        onClick = { navigator.open(AlbumRoute(albumId)) },
+                    )
+                }
+            }
             ActionDivider()
-            song.artistId?.takeIf { it.isNotEmpty() }?.let { artistId ->
-                ActionItem(
-                    icon = Icons.Rounded.Person,
-                    label = t("options.goto.artist"),
-                    onClick = { navigator.open(ArtistRoute(artistId)) },
-                )
-            }
-            song.albumId?.takeIf { it.isNotEmpty() }?.let { albumId ->
-                ActionItem(
-                    icon = Icons.Rounded.Album,
-                    label = t("options.goto.album"),
-                    onClick = { navigator.open(AlbumRoute(albumId)) },
-                )
-            }
+            DownloadAction(song)
+            ActionDivider()
+            ActionItem(
+                icon = Icons.Rounded.Info,
+                label = t("options.info"),
+                onClick = { controller.show(Overlay.SongInfo(song.id)) },
+            )
         }
-        ActionDivider()
-        DownloadAction(song)
-        ActionDivider()
-        ActionItem(
-            icon = Icons.Rounded.Info,
-            label = t("options.info"),
-            onClick = { controller.show(Overlay.SongInfo(song.id)) },
-        )
     }
 }
 

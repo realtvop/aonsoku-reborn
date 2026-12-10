@@ -57,28 +57,3 @@ struct SleepTimerMenuItems: View {
         }
     }
 }
-
-/// What the sleep timer will do: the time left, or the end of the song.
-struct SleepTimerStatus: View {
-    @Environment(PlayerStore.self) private var player
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            switch player.sleepTimer {
-            case .off:
-                EmptyView()
-            case .endOfTrack:
-                Text(t("player.sleepTimer.endOfTrack"))
-            case let .countdown(endsAt):
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(t(
-                        "player.sleepTimer.remaining",
-                        ["time": Formatters.clock(max(endsAt.timeIntervalSince(context.date), 0))]
-                    ))
-                    .monospacedDigit()
-                }
-            }
-        }
-    }
-}

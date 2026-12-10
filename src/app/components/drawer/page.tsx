@@ -112,10 +112,10 @@ export function MainDrawerPage() {
               hideModeButtons
               hideRepeatIndicator
               useVirtualization
-              scrollAreaClassName="w-full h-full overflow-auto"
+              scrollAreaClassName="w-full h-full overflow-auto overscroll-contain [&_[data-radix-scroll-area-viewport]]:overscroll-contain"
             />
           </ActiveContent>
-          <ActiveContent active={lyricsState}>
+          <ActiveContent active={lyricsState} className="lyrics-column">
             <LyricsTab />
           </ActiveContent>
         </div>

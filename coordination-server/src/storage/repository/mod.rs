@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use super::models::{
     Account, Device, DevicePresence, HandoffCommit, HistoryEntry, HistoryOperation,
-    HistoryTombstone, PlaybackSession, SessionStatus,
+    HistoryTombstone, PlaybackSession, PreferenceApplyOutcome, PreferencePage, PreferenceWrite,
+    SessionStatus,
 };
 use crate::errors::CoordinationError;
 
@@ -147,6 +148,32 @@ pub trait HistoryRepository: Send + Sync + 'static {
 }
 
 #[async_trait]
+pub trait PreferenceRepository: Send + Sync + 'static {
+    /// Entries with `revision > after_revision` (of one namespace when
+    /// given), oldest first, at most `limit`, read in one snapshot together
+    /// with the account's latest revision.
+    async fn list_after(
+        &self,
+        account_id: Uuid,
+        namespace: Option<&str>,
+        after_revision: i64,
+        limit: u32,
+    ) -> Result<PreferencePage, CoordinationError>;
+    /// Apply the writes in order inside one transaction: replays and stale
+    /// writes change nothing, a new key is refused once the account holds
+    /// `max_entries` rows, and every stored write takes the next revision.
+    /// Fails with `not_found` when the account is missing or deleted.
+    async fn apply(
+        &self,
+        account_id: Uuid,
+        writes: &[PreferenceWrite],
+        max_entries: u32,
+    ) -> Result<PreferenceApplyOutcome, CoordinationError>;
+    /// Remove every preference row of the account, tombstones included.
+    async fn delete_for_account(&self, account_id: Uuid) -> Result<u64, CoordinationError>;
+}
+
+#[async_trait]
 pub trait PresenceRepository: Send + Sync + 'static {
     async fn upsert(&self, presence: &DevicePresence) -> Result<(), CoordinationError>;
     async fn find(&self, device_id: Uuid) -> Result<Option<DevicePresence>, CoordinationError>;
@@ -192,6 +219,7 @@ pub trait FullRepository:
     + DeviceRepository
     + SessionRepository
     + HistoryRepository
+    + PreferenceRepository
     + PresenceRepository
     + ChallengeRepository
     + TicketRepository
@@ -203,6 +231,7 @@ impl<T> FullRepository for T where
         + DeviceRepository
         + SessionRepository
         + HistoryRepository
+        + PreferenceRepository
         + PresenceRepository
         + ChallengeRepository
         + TicketRepository

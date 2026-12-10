@@ -1,10 +1,19 @@
+import {
+  companionPreviewPublicArtworkUrl,
+  isCompanionPreviewId,
+  loadCompanionPreviewArtwork,
+} from "@/companion/preview-song";
 import { shouldUseNativePlaybackBackend } from "@/player/playback/backend-factory";
 import { getNativeQueueController } from "@/player/queue-controller";
 import { cacheManager } from "@/service/cache";
 import { usePlayerStore } from "@/store/player.store";
 import { LanControlMessageType } from "@/types/lanControl";
 import { ISong } from "@/types/responses/song";
-import { getCoverArtUrlFromSongPreference, resolveCacheKeys } from "./coverArt";
+import {
+  getCoverArtUrlFromSongPreference,
+  getSongUsesAlbumCover,
+  resolveCacheKeys,
+} from "./coverArt";
 import { isValidDuration } from "./duration";
 import { logger } from "./logger";
 
@@ -115,6 +124,15 @@ async function setMediaSession(
     return;
   }
 
+  if (isCompanionPreviewId(song.coverArt)) {
+    await setCompanionPreviewArtwork(
+      song.coverArt,
+      { title, artist, album },
+      sessionId,
+    );
+    return;
+  }
+
   try {
     if (lastArtworkUrl) {
       URL.revokeObjectURL(lastArtworkUrl);
@@ -130,7 +148,12 @@ async function setMediaSession(
 
     let artworkFromCache = false;
 
-    const cacheKeys = resolveCacheKeys(song.coverArt, "song", song.albumId);
+    const cacheKeys = resolveCacheKeys(
+      song.coverArt,
+      "song",
+      song.albumId,
+      getSongUsesAlbumCover(song.albumId),
+    );
     for (const key of cacheKeys) {
       try {
         const cachedUrl = await cacheManager.getCachedCoverUrl(key);
@@ -201,6 +224,46 @@ async function setMediaSession(
     }
   } catch (error) {
     logger.error("[MediaSession] Failed to set metadata:", error);
+  }
+}
+
+/**
+ * A Companion preview's artwork never reaches the Media Session by its
+ * Companion URL, which carries the token: a provider URL on another origin
+ * passes as is, the Companion's own artwork as a blob, and otherwise there
+ * is none.
+ */
+async function setCompanionPreviewArtwork(
+  coverArtId: string,
+  base: { title: string; artist: string; album: string },
+  sessionId: number,
+) {
+  try {
+    if (lastArtworkUrl) {
+      URL.revokeObjectURL(lastArtworkUrl);
+      lastArtworkUrl = null;
+    }
+    navigator.mediaSession.metadata = new MediaMetadata({
+      ...base,
+      artwork: [],
+    });
+
+    const publicUrl = companionPreviewPublicArtworkUrl(coverArtId);
+    const src = publicUrl ?? (await loadCompanionPreviewArtwork(coverArtId));
+    if (sessionId !== currentSessionId) {
+      if (src && !publicUrl) URL.revokeObjectURL(src);
+      return;
+    }
+    if (!src) return;
+    if (!publicUrl) lastArtworkUrl = src;
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      ...base,
+      artwork: [{ src }],
+    });
+    ensurePlaybackStatePlaying();
+  } catch (error) {
+    logger.error("[MediaSession] Failed to set preview metadata:", error);
   }
 }
 

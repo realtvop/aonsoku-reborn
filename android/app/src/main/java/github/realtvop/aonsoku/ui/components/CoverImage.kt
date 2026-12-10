@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -36,6 +38,9 @@ import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
+import github.realtvop.aonsoku.settings.usesAlbumCover
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 internal val FavoritePlaylistHeaderColor = Color(0xFF843549)
 
@@ -48,13 +53,27 @@ enum class CoverKind(val placeholder: ImageVector) {
     Song(Icons.Rounded.MusicNote),
     Artist(Icons.Rounded.Person),
     Playlist(Icons.AutoMirrored.Rounded.QueueMusic),
+
+    /** A Companion station. */
+    Station(Icons.Rounded.Radio),
 }
 
-/** Cover ids for a song: its own cover and the album cover as fallback. */
+/**
+ * Cover ids for a song: its own cover and the album cover as fallback, or the
+ * other way round while the song uses its album's cover. Follows changes of
+ * the setting and of the account's track-cover albums.
+ */
 @Composable
 fun songCoverArt(song: Song): CoverArt {
-    val settings = LocalAppGraph.current.settings.state
-    val useAlbumCover = settings.value.useAlbumCoverForSongs
+    val graph = LocalAppGraph.current
+    val albumId = song.albumId
+    val useAlbumCover by remember(graph, albumId) {
+        combine(graph.settings.state, graph.trackCovers.albumIds) { settings, trackCoverAlbumIds ->
+            settings.usesAlbumCover(albumId, trackCoverAlbumIds)
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        graph.settings.current.usesAlbumCover(albumId, graph.trackCovers.albumIds.value),
+    )
     return remember(song.id, song.coverArt, song.albumId, useAlbumCover) {
         songCoverArt(song.coverArt, song.albumId, useAlbumCover)
     }

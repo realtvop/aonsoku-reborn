@@ -1,0 +1,104 @@
+{
+  "files": [
+    {
+      "file": "provider-download.yml",
+      "source": "preset",
+      "id": "provider-download",
+      "name": "Download from music source",
+      "description": "Download with the selected plugin and stage the audio for review.",
+      "active": true,
+      "replacesPreset": false,
+      "error": null,
+      "warnings": []
+    },
+    {
+      "file": "yt-dlp-playlist.yml",
+      "source": "preset",
+      "id": "yt-dlp-playlist",
+      "name": "Download a playlist with yt-dlp",
+      "description": "Fetch every entry of a playlist or album URL, tidy the tags and stage the tracks for review.",
+      "active": false,
+      "replacesPreset": false,
+      "error": null,
+      "warnings": []
+    },
+    {
+      "file": "yt-dlp-standard.yml",
+      "source": "preset",
+      "id": "yt-dlp-standard",
+      "name": "Download with yt-dlp",
+      "description": "Fetch the best audio for one track, tidy its tags, look up lyrics and stage it for review.",
+      "active": true,
+      "replacesPreset": false,
+      "error": null,
+      "warnings": []
+    },
+    {
+      "file": "fake.yml",
+      "source": "custom",
+      "id": "fake-download",
+      "name": "Fake download",
+      "description": "",
+      "active": true,
+      "replacesPreset": false,
+      "error": null,
+      "warnings": []
+    },
+    {
+      "file": "mine.yml",
+      "source": "custom",
+      "id": "yt-dlp-playlist",
+      "name": "Mine",
+      "description": "",
+      "active": true,
+      "replacesPreset": true,
+      "error": null,
+      "warnings": ["Replaces the built-in preset yt-dlp-playlist"]
+    }
+  ],
+  "allowShellSteps": false,
+  "stepTypes": [
+    {
+      "uses": "builtin/ffmpeg-transcode",
+      "kind": "builtin",
+      "name": "ffmpeg-transcode",
+      "withKeys": ["input", "format", "bitrate"]
+    },
+    {
+      "uses": "builtin/metadata-normalize",
+      "kind": "builtin",
+      "name": "metadata-normalize",
+      "withKeys": ["input", "album", "album_artist", "embed_artwork"]
+    },
+    {
+      "uses": "builtin/lyrics-fetch",
+      "kind": "builtin",
+      "name": "lyrics-fetch",
+      "withKeys": ["input", "overwrite"]
+    },
+    {
+      "uses": "builtin/replaygain",
+      "kind": "builtin",
+      "name": "replaygain",
+      "withKeys": ["input", "reference_lufs"]
+    },
+    {
+      "uses": "builtin/navidrome-import",
+      "kind": "builtin",
+      "name": "navidrome-import",
+      "withKeys": ["input", "on_duplicate", "naming_template"]
+    },
+    {
+      "uses": "provider/fake",
+      "kind": "provider",
+      "name": "Fake Provider",
+      "withKeys": []
+    },
+    {
+      "uses": "provider/yt-dlp",
+      "kind": "provider",
+      "name": "YouTube / Universal",
+      "withKeys": []
+    }
+  ]
+}

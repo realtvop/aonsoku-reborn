@@ -92,6 +92,8 @@ final class ImageCacheManager: @unchecked Sendable {
         size: String,
         expectedPublication: ImageCachePublicationToken? = nil
     ) async throws -> URL {
+        // A Companion preview's cover is not the Subsonic server's.
+        guard !CompanionPreviewSong.isPreviewId(coverArtId) else { throw ImageCacheError.invalidCoverArtId }
         let requestPublication = expectedPublication ?? publicationToken(for: coverArtId)
         guard let credentials = credentialsProvider() else {
             throw ImageCacheError.noCredentials

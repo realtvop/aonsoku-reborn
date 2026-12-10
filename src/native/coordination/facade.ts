@@ -404,6 +404,10 @@ export class NativeCoordinationClient implements CoordinationClient {
       .catch(() => {});
   }
 
+  withdrawSnapshot(): void {
+    this.plugin.withdrawSnapshot().catch(() => {});
+  }
+
   sendCommand(
     targetDeviceId: DeviceId,
     expectedGeneration: SessionGeneration,
@@ -758,6 +762,10 @@ export class NativeCoordinationClient implements CoordinationClient {
       case "session_superseded":
         // Playback teardown is native-owned on mobile.
         if (!this.playbackOwned) this.callbacks.onSessionSuperseded(env);
+        break;
+      case "preferences_changed":
+        // Electron main forwards it unchanged as a `coordinationEvent`.
+        this.callbacks.onPreferencesChanged?.(env);
         break;
       case "error":
         this.callbacks.onError(env.code, env.reason);

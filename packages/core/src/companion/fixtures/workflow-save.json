@@ -1,0 +1,25 @@
+{
+  "file": "mine.yml",
+  "source": "custom",
+  "id": "yt-dlp-playlist",
+  "name": "Mine",
+  "description": "",
+  "active": true,
+  "replacesPreset": true,
+  "error": null,
+  "warnings": ["Replaces the built-in preset yt-dlp-playlist"],
+  "yaml": "# Replaces the preset\nid: yt-dlp-playlist\nname: Mine\nsteps:\n  - id: fetch\n    uses: provider/fake\n    with:\n      title: x\n",
+  "document": {
+    "id": "yt-dlp-playlist",
+    "name": "Mine",
+    "steps": [
+      {
+        "id": "fetch",
+        "uses": "provider/fake",
+        "with": {
+          "title": "x"
+        }
+      }
+    ]
+  }
+}

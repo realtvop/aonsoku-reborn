@@ -1,4 +1,5 @@
 import { Clock, Context, Effect, Layer, Schema, Semaphore } from "effect";
+import { erasePreferenceDocuments } from "../coordination/preference-store.ts";
 import type { AccountScope } from "../session/account.ts";
 import {
   type StarTarget,
@@ -681,6 +682,7 @@ export function eraseLibraryAccount(account: AccountScope) {
           "DELETE FROM kv_snapshots WHERE key = ? AND primaryServerUrl = '' AND username = ''",
           LEGACY_HOME_SNAPSHOT_KEY,
         ),
+        erasePreferenceDocuments(account),
       ]),
     );
   });

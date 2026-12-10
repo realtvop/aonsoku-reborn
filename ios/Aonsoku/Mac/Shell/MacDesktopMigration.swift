@@ -1,35 +1,31 @@
 import AonsokuKit
+import AppKit
 import Perception
 import SwiftUI
 
-extension View {
-    /// Asks whether to take over the Electron app's data and shows how that
-    /// goes, over the sign-in screen and the main one that replaces it.
-    func macDesktopMigration() -> some View {
-        modifier(MacDesktopMigrationModifier())
+/// Asks whether to take over the Electron app's data and shows how that
+/// goes, as a sheet over the sign-in screen and the main one that replaces
+/// it. Esc closes it except while the data is copied.
+final class MacDesktopMigrationSheetController: NSHostingController<HostedRoot<MacDesktopMigrationSheet>> {
+    private let migration: DesktopMigrationStore
+
+    init(context: AppContext) {
+        migration = context.desktopMigration
+        super.init(rootView: HostedRoot(content: MacDesktopMigrationSheet(), context: context))
+        sizingOptions = [.preferredContentSize]
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if migration.phase != .copying { migration.close() }
     }
 }
 
-private struct MacDesktopMigrationModifier: ViewModifier {
-    @Environment(DesktopMigrationStore.self) private var migration
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            content.sheet(isPresented: isPresented) {
-                MacDesktopMigrationSheet()
-            }
-        }
-    }
-
-    private var isPresented: Binding<Bool> {
-        Binding(
-            get: { migration.isPresented },
-            set: { if !$0 { migration.close() } }
-        )
-    }
-}
-
-private struct MacDesktopMigrationSheet: View {
+struct MacDesktopMigrationSheet: View {
     @Environment(DesktopMigrationStore.self) private var migration
     @Environment(DownloadsStore.self) private var downloads
     @Environment(Localizer.self) private var t

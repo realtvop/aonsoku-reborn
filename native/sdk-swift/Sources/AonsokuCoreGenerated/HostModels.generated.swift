@@ -835,6 +835,95 @@ public enum HostSystemMediaCommand: Codable, Sendable, Equatable {
     }
 }
 
+public struct HostUploadRequest: Codable, Sendable, Equatable {
+    public let fieldName: String
+    public let fileName: String
+    public let filePath: String
+    public let headers: [String: String]
+    public let method: String
+    public let mimeType: String?
+    public let timeoutMs: Int64
+    public let url: String
+
+    public init(fieldName: String, fileName: String, filePath: String, headers: [String: String], method: String, mimeType: String?, timeoutMs: Int64, url: String) {
+        self.fieldName = fieldName
+        self.fileName = fileName
+        self.filePath = filePath
+        self.headers = headers
+        self.method = method
+        self.mimeType = mimeType
+        self.timeoutMs = timeoutMs
+        self.url = url
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "fieldName"
+        case field1 = "fileName"
+        case field2 = "filePath"
+        case field3 = "headers"
+        case field4 = "method"
+        case field5 = "mimeType"
+        case field6 = "timeoutMs"
+        case field7 = "url"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.fieldName = try container.decode(String.self, forKey: .field0)
+        self.fileName = try container.decode(String.self, forKey: .field1)
+        self.filePath = try container.decode(String.self, forKey: .field2)
+        self.headers = try container.decode([String: String].self, forKey: .field3)
+        self.method = try container.decode(String.self, forKey: .field4)
+        self.mimeType = try container.decode(String?.self, forKey: .field5)
+        self.timeoutMs = try container.decode(Int64.self, forKey: .field6)
+        self.url = try container.decode(String.self, forKey: .field7)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.fieldName, forKey: .field0)
+        try container.encode(self.fileName, forKey: .field1)
+        try container.encode(self.filePath, forKey: .field2)
+        try container.encode(self.headers, forKey: .field3)
+        try container.encode(self.method, forKey: .field4)
+        try container.encode(self.mimeType, forKey: .field5)
+        try container.encode(self.timeoutMs, forKey: .field6)
+        try container.encode(self.url, forKey: .field7)
+    }
+}
+
+public struct HostUploadResponse: Codable, Sendable, Equatable {
+    public let body: String
+    public let headers: [String: String]
+    public let status: Int64
+
+    public init(body: String, headers: [String: String], status: Int64) {
+        self.body = body
+        self.headers = headers
+        self.status = status
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "body"
+        case field1 = "headers"
+        case field2 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.body = try container.decode(String.self, forKey: .field0)
+        self.headers = try container.decode([String: String].self, forKey: .field1)
+        self.status = try container.decode(Int64.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.body, forKey: .field0)
+        try container.encode(self.headers, forKey: .field1)
+        try container.encode(self.status, forKey: .field2)
+    }
+}
+
 public enum HostWebSocketEvent: Codable, Sendable, Equatable {
     case rpcOpen(connectionId: String)
     case message(payload: String)
@@ -2781,6 +2870,39 @@ public enum HostSystemMediaCommandsError: Error, Codable, Sendable, Equatable {
 }
 
 public enum HostSystemMediaPublishNowPlayingError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostUploadUploadFileError: Error, Codable, Sendable, Equatable {
     case hostError(kind: HostErrorKind)
 
     private enum CodingKeys: String, CodingKey {

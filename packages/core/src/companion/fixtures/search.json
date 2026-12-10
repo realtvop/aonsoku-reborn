@@ -1,0 +1,33 @@
+{
+  "query": "song",
+  "results": [
+    {
+      "provider": "fake",
+      "externalId": "one",
+      "type": "track",
+      "title": "Result for song",
+      "artist": "Tester",
+      "album": null,
+      "durationSec": 3,
+      "artworkUrl": null,
+      "sourceUrl": null,
+      "qualityHint": null,
+      "supportsInstantPreview": true,
+      "recommendedWorkflowId": "fake-download",
+      "downloadWorkflowIds": ["fake-download", "provider-download"],
+      "inLibrary": false,
+      "artistId": null,
+      "releaseDate": null,
+      "trackCount": null,
+      "trackNumber": null,
+      "description": null
+    }
+  ],
+  "providerErrors": [
+    {
+      "provider": "nope",
+      "code": "NOT_FOUND",
+      "message": "Unknown provider"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import {
+  CompassIcon,
   DiscAlbumIcon,
   HomeIcon,
   ListMusicIcon,
@@ -10,6 +11,7 @@ import {
 import { memo, useCallback, useMemo } from "react";
 import { ROUTES } from "@/routes/routesList";
 import { useAppPages } from "@/store/app.store";
+import { useCompanionStore } from "@/store/companion.store";
 
 const ListMusic = memo(ListMusicIcon);
 const Mic2 = memo(Mic2Icon);
@@ -18,6 +20,7 @@ const Radio = memo(RadioIcon);
 const DiscAlbum = memo(DiscAlbumIcon);
 const Home = memo(HomeIcon);
 const Search = memo(SearchIcon);
+const Compass = memo(CompassIcon);
 
 export enum SidebarItems {
   Search = "search",
@@ -27,6 +30,7 @@ export enum SidebarItems {
   Albums = "albums",
   Playlists = "playlists",
   Radios = "radios",
+  Companion = "companion",
 }
 
 /** Search, then Home, as the native iPad and Mac sidebars start. */
@@ -44,6 +48,36 @@ export const mainMenuItems = [
     icon: Home,
   },
 ];
+
+const companionMenuItem = {
+  id: SidebarItems.Companion,
+  title: "sidebar.companion",
+  route: ROUTES.COMPANION.DISCOVER,
+  icon: Compass,
+};
+
+/**
+ * Whether a sidebar row is the current page. Companion stays selected on
+ * all of its pages (every tab, a run, a feed, an item), as one section.
+ */
+export function isSidebarRouteActive(route: string, pathname: string) {
+  if (route === ROUTES.COMPANION.DISCOVER) {
+    return pathname === route || pathname.startsWith(`${route}/`);
+  }
+  return pathname === route;
+}
+
+/**
+ * The main menu, with Companion after Home once a Companion Server is set
+ * up. Without one, nothing about it shows.
+ */
+export function useMainMenuItems() {
+  const configured = useCompanionStore((state) => Boolean(state.url));
+  return useMemo(
+    () => (configured ? [...mainMenuItems, companionMenuItem] : mainMenuItems),
+    [configured],
+  );
+}
 
 export const libraryItems = [
   {

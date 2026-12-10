@@ -1,0 +1,44 @@
+id: yt-dlp-playlist
+name: Download a playlist with yt-dlp
+description: Fetch every entry of a playlist or album URL, tidy the tags and stage the tracks for review.
+version: 1
+discovery_types: [album, playlist]
+
+inputs:
+  url:
+    type: string
+    label: Playlist or album URL
+    required: true
+    pattern: "^https?://"
+  album:
+    type: string
+    label: Album name (optional, applied to every track)
+  audio_format:
+    type: select
+    label: Audio format
+    options: ["best", "opus", "m4a", "mp3", "flac"]
+    default: "best"
+
+concurrency:
+  group: yt-dlp
+  max_parallel: 2
+
+steps:
+  - id: fetch
+    name: Download playlist
+    uses: provider/yt-dlp
+    with:
+      url: "${{ inputs.url }}"
+      audio_format: "${{ inputs.audio_format }}"
+      playlist: true
+
+  - id: normalize
+    name: Normalize metadata and artwork
+    uses: builtin/metadata-normalize
+    with:
+      album: "${{ inputs.album }}"
+
+  - id: replaygain
+    name: Measure ReplayGain
+    continue_on_error: true
+    uses: builtin/replaygain

@@ -1,12 +1,14 @@
-import { encodeSnapshotSource } from "../coordination/shared.ts";
+import { encodeSnapshotSource, hasCompanionPreview } from "../coordination/shared.ts";
 import {
   Clock, Context, Effect, Fiber, Layer, Queue, Scope,
   Semaphore, Stream, SubscriptionRef,
 } from "effect";
+import { companionPreviewStreamUrl } from "../companion/companion-service.ts";
+import { isCompanionPreviewId } from "../companion/preview-song.ts";
 import type { PlaybackSnapshot } from "../coordination/models.ts";
 import {
-  HostAudioPlayer, type HostAudioPlayerEvent, type HostAudioSource,
-  HostLifecycle, type HostLifecycleEvent, HostSystemMedia, type HostSystemMediaCommand,
+  HostAudioPlayer, type HostAudioPlayerEvent, type HostAudioSource, type HostError,
+  HostLifecycle, type HostLifecycleEvent, HostSecureStorage, HostSystemMedia, type HostSystemMediaCommand,
 } from "../host/index.ts";
 import { CoreSqlClient } from "../library/sql-client.ts";
 import { OfflineService } from "../offline/index.ts";
@@ -52,6 +54,8 @@ const makePlayback = Effect.gen(function* () {
   const player = yield* HostAudioPlayer;
   const media = yield* HostSystemMedia;
   const lifecycle = yield* HostLifecycle;
+  // Companion previews stream from the device's connection, not the account's.
+  const secure = yield* HostSecureStorage;
   const offline = yield* OfflineService;
   const sql = yield* CoreSqlClient;
   const initialize = yield* Semaphore.make(1);
@@ -189,8 +193,22 @@ const makePlayback = Effect.gen(function* () {
         }
       });
 
+      // Null when a Companion preview cannot be played: no usable connection is
+      // saved on this device, or it cannot be read.
       function resolve(song: QueueSong, forceRemote = false) {
         return Effect.gen(function* () {
+          if (isCompanionPreviewId(song.id)) {
+            // Never from the offline cache, never a Subsonic URL. The URL carries
+            // the Companion token and exists only in this load or preload request.
+            const url = yield* companionPreviewStreamUrl(secure, song.id).pipe(
+              Effect.orElseSucceed(() => null),
+            );
+            if (url === null) return null;
+            return {
+              mode: "remoteStream", lease: null,
+              source: { urlOrPath: url, mimeType: null, headers: {}, songId: song.id },
+            } satisfies { mode: PlaybackSourceMode; source: HostAudioSource; lease: null };
+          }
           const lease = forceRemote ? null : yield* offline.forAccount(accountScope, owner, subsonic).pipe(
             Effect.flatMap((account) => account.acquireCacheLease(song.id)),
             Effect.orElseSucceed(() => null),
@@ -319,7 +337,10 @@ const makePlayback = Effect.gen(function* () {
         return Effect.uninterruptible(Effect.gen(function* () {
           if (!song.id.trim() || song.id.includes("\0")) return yield* invalidInput;
           const selection = playbackSong(song);
-          const { mode, source, lease } = yield* resolve(selection, forceRemote);
+          // An unplayable preview fails like unreadable audio: the player shows
+          // it and its list stays navigable.
+          const resolved = yield* resolve(selection, forceRemote);
+          const lease = resolved?.lease ?? null;
           if (lease) retainedLeases.add(lease);
           if (!keepEpisode) yield* startEpisode(song.id, tracking);
           wantsPlay = autoplay;
@@ -329,15 +350,16 @@ const makePlayback = Effect.gen(function* () {
           const effectiveGain = clampLinearGain(current.volume * calculateReplayGain(replayGain, selection.replayGain));
           const loading = {
             status: "loading", currentSong: selection, positionSec: startTimeSec, durationSec, bufferedSec: 0,
-            clockAnchor: null, sourceMode: mode, errorMessage: null, effectiveGain,
+            clockAnchor: null, sourceMode: resolved?.mode ?? "remoteStream", errorMessage: null, effectiveGain,
           } satisfies Partial<PlaybackState>;
           const issuedGeneration = ++nextLoadGeneration;
           loadGeneration = issuedGeneration;
           yield* update(loading);
           const gain = yield* Effect.result(applyGain(current.volume, replayGain, selection));
-          const loaded = gain._tag === "Failure" ? gain : yield* Effect.result(
-            player.load({ source, startTimeSec, autoplay: canPlay(), loadGeneration: issuedGeneration }),
-          );
+          const loadAudio: Effect.Effect<void, HostError | PlaybackError> = resolved
+            ? player.load({ source: resolved.source, startTimeSec, autoplay: canPlay(), loadGeneration: issuedGeneration })
+            : Effect.fail(networkError);
+          const loaded = gain._tag === "Failure" ? gain : yield* Effect.result(loadAudio);
           if (loaded._tag === "Failure") {
             yield* ignoreFailure(stopHost);
             loadGeneration = null;
@@ -580,8 +602,9 @@ const makePlayback = Effect.gen(function* () {
                 ...(status !== "playing" && { clockAnchor: null }),
                 ...(status === "playing" && { errorMessage: null }),
               });
+              // Previews are never cached for offline use.
               if (status === "playing" && current.sourceMode === "remoteStream" &&
-                  cacheFillGeneration !== event.loadGeneration) {
+                  !isCompanionPreviewId(song.id) && cacheFillGeneration !== event.loadGeneration) {
                 cacheFillGeneration = event.loadGeneration;
                 yield* Queue.offer(cacheFills, song.id);
               }
@@ -868,6 +891,11 @@ const makePlayback = Effect.gen(function* () {
           if (!current.currentSong || !episode || episode.ownership === "preparing") return null;
           const queueState = queueForPlayback(yield* queue.exportHandoffState, current.currentSong);
           const context = queueState.contextQueue;
+          // Companion previews stay on this device: while the queue holds one,
+          // there is nothing to publish or hand off, and hosts withdraw their
+          // snapshot. The check reads song IDs only; sources are encoded below.
+          const songs = { ...queueState, contextQueue: { ...context, sourceId: null } };
+          if (hasCompanionPreview(songs, current.currentSong.id)) return null;
           yield* ignoreFailure(scrobble.reconcileDelivery(episode));
           const tracking = episode.snapshot(yield* Clock.monotonicTimeNanos);
           return {

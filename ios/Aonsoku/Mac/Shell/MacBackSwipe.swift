@@ -268,6 +268,8 @@ struct MacBackSwipe: NSViewRepresentable {
             CATransaction.commit()
         }
 
+        /// Once the fingers lift the swipe has ended, as a desktop app's
+        /// does: the page it lands on shows at once.
         private func releaseSwipe(in window: NSWindow, cancelled: Bool) {
             guard let path = swipePath else { return }
             let frame = detailFrame(in: window)
@@ -275,38 +277,17 @@ struct MacBackSwipe: NSViewRepresentable {
                 && gesture.shouldReturn(pageWidth: frame.width)
             if shouldReturn, let router {
                 var transaction = Transaction()
-                transaction.disablesAnimations = reduceMotion || !surface.isHidden
+                transaction.disablesAnimations = true
                 withTransaction(transaction) { router.goBack() }
-                if preview.contents == nil {
-                    CATransaction.begin()
-                    CATransaction.setDisableActions(true)
-                    surface.backgroundColor = nil
-                    CATransaction.commit()
-                }
             }
             guard !surface.isHidden else { return finishSwipe() }
-
+            // The snapshot stays up until the stack has drawn the page.
             settling = true
             let revision = animationRevision
-            let layers = [preview, outgoing]
-            let positions = layers.map { $0.presentation()?.position.x ?? $0.position.x }
-            CATransaction.begin()
-            CATransaction.setCompletionBlock { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.animationRevision == revision else { return }
-                    self.finishSwipe()
-                }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.animationRevision == revision else { return }
+                self.finishSwipe()
             }
-            positionPages(progress: shouldReturn ? 1 : 0)
-            for (layer, position) in zip(layers, positions) {
-                let animation = CABasicAnimation(keyPath: "position.x")
-                animation.fromValue = position
-                animation.toValue = layer.position.x
-                animation.duration = shouldReturn ? 0.26 : 0.22
-                animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                layer.add(animation, forKey: "backSwipe")
-            }
-            CATransaction.commit()
         }
 
         private func positionPages(progress: CGFloat) {

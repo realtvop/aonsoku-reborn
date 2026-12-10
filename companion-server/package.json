@@ -1,0 +1,23 @@
+{
+  "name": "@aonsoku/companion-server",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "dev": "bun --watch run src/index.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "plugin:new": "bun scripts/plugin.ts new",
+    "plugin:pack": "bun scripts/plugin.ts pack",
+    "plugin:run": "bun scripts/plugin.ts run"
+  },
+  "dependencies": {
+    "hono": "4.13.24",
+    "opencc-js": "1.4.2"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,6 +1,7 @@
 package github.realtvop.aonsoku.player
 
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.plugins.audio.QueueSong
@@ -94,6 +95,44 @@ data class PlayerState(
             (playedUserQueueHistory.isNotEmpty() || isInUserQueue || contextIndex > 0)
 
     val isPlayingOneSong: Boolean get() = contextSongs.size + userQueue.size <= 1
+
+    /** The current song is a Companion preview. */
+    val isCompanionPreview: Boolean get() = !isRadio && current?.isCompanionPreview == true
+
+    /**
+     * Whether the queue holds a Companion preview, which keeps this device
+     * from publishing a coordination snapshot or taking remote commands.
+     */
+    val holdsCompanionPreview: Boolean
+        get() = !isRadio && (
+            current?.isCompanionPreview == true ||
+                contextSongs.any { it.isCompanionPreview } ||
+                userQueue.any { it.isCompanionPreview } ||
+                playedUserQueueHistory.any { it.isCompanionPreview }
+            )
+
+    /** How the player has the song [songId]: not current, paused, playing, or waiting for audio. */
+    fun playbackOf(songId: String): SongPlayback = when {
+        isRadio || current?.id != songId -> SongPlayback.Idle
+        isPlaying && isLoading -> SongPlayback.Buffering
+        isPlaying -> SongPlayback.Playing
+        else -> SongPlayback.Paused
+    }
+}
+
+/** A song as the main player has it ([PlayerState.playbackOf]). */
+enum class SongPlayback {
+    /** Not the current song. */
+    Idle,
+    Paused,
+    Playing,
+
+    /** Meant to play, waiting for audio. */
+    Buffering,
+    ;
+
+    /** Current and meant to play: a play button shows Pause. */
+    val isActive: Boolean get() = this == Playing || this == Buffering
 }
 
 data class SleepTimerState(
@@ -117,6 +156,8 @@ data class ReplacementRequest(
     val targetDeviceId: String? = null,
     /** One song picked on its own rather than a list (`play_song` on another device). */
     val single: Boolean = false,
+    /** Whether "play next" is offered instead; not for Companion previews, which replace the queue. */
+    val allowsPlayNext: Boolean = true,
 )
 
 /** Another device under remote control, with its latest snapshot. */

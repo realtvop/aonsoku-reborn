@@ -114,6 +114,9 @@ public final class CoordinationStore: RemotePlaybackSource {
 
 
     @PerceptionIgnored private var songCache: [String: Song] = [:]
+    /// Song ids being fetched, so that a snapshot arriving meanwhile does not
+    /// ask for them again.
+    @PerceptionIgnored private var resolvingSongIds: Set<String> = []
     @PerceptionIgnored private var rebuildGeneration = 0
     @PerceptionIgnored private var observationGeneration = 0
 
@@ -158,6 +161,7 @@ public final class CoordinationStore: RemotePlaybackSource {
         coreInput = nil
         rebuildGeneration += 1
         songCache.removeAll()
+        resolvingSongIds.removeAll()
         state = CoordinationState()
         groups = DeviceGroups()
         handoffStatus = .idle
@@ -325,19 +329,36 @@ public final class CoordinationStore: RemotePlaybackSource {
         state = newState
         rebuildGeneration += 1
         let generation = rebuildGeneration
-        let ids = Set(newState.deviceSnapshots.values.map(\.snapshot.songId))
-            .union(newState.deviceSnapshots.values.flatMap(\.snapshot.contextQueue))
-            .union(newState.deviceSnapshots.values.flatMap(\.snapshot.userQueue))
         rebuildGroups(state: newState, generation: generation)
 
-        let unresolved = ids.filter { songCache[$0] == nil }
+        // What each device plays first, so that its card fills in at once,
+        // then the queues, which only the remote queue shows.
+        let snapshots = newState.deviceSnapshots.values
+        let current = Set(snapshots.map(\.snapshot.songId)).subtracting([""])
+        let queued = Set(snapshots.flatMap { $0.snapshot.contextQueue + $0.snapshot.userQueue })
+            .subtracting(current)
+        resolveSongs(current)
+        resolveSongs(queued)
+    }
+
+    /// Fetches the songs not known yet and rebuilds the groups from the
+    /// latest state. A fetch is kept whatever arrives meanwhile: snapshots
+    /// come every few seconds, and dropping the songs fetched for an older
+    /// one left the cards waiting until the snapshots paused.
+    private func resolveSongs(_ ids: Set<String>) {
+        let unresolved = ids.filter { songCache[$0] == nil && !resolvingSongIds.contains($0) }
         guard !unresolved.isEmpty else { return }
+        resolvingSongIds.formUnion(unresolved)
+        let session = observationGeneration
         Task { @MainActor [weak self] in
             guard let self else { return }
             let songs = (try? await repository.songs(ids: Array(unresolved))) ?? []
-            guard rebuildGeneration == generation else { return }
+            // Signed out or restarted meanwhile: these belong to another session.
+            guard observationGeneration == session else { return }
+            resolvingSongIds.subtract(unresolved)
+            guard !songs.isEmpty else { return }
             for song in songs { songCache[song.id] = song }
-            rebuildGroups(state: state, generation: generation)
+            rebuildGroups(state: state, generation: rebuildGeneration)
         }
     }
 
@@ -562,6 +583,11 @@ extension CoordinationStore {
         }
     }
 
+    /// Publishes this device's playback, or withdraws it when there is
+    /// nothing to share: no song, radio, or a queue that holds a Companion
+    /// preview. Previews stay on this device, so it cannot be handed off or
+    /// controlled until its queue is library-only again; the core's export
+    /// is null meanwhile.
     private func updateCoreSnapshot(
         coordination: CoordinationClient, playback: PlaybackClient, hasSong: Bool? = nil
     ) async {
@@ -572,14 +598,28 @@ extension CoordinationStore {
             try? await coordination.withdrawSnapshot()
             return
         }
-        guard state.isConnected, transactionId == nil else { return }
+        guard state.isConnected, transactionId == nil else {
+            // Offline too, so a reconnect never sends the last library snapshot.
+            if transactionId == nil, player?.holdsCompanionPreview == true {
+                try? await coordination.withdrawSnapshot()
+            }
+            return
+        }
         do {
             let snapshot = try await playback.exportHandoffSnapshot()
             // The connection and playback observers can overlap while exporting.
             guard revision == coreSnapshotRevision, !Task.isCancelled, transactionId == nil else { return }
-            if let snapshot, player?.radio == nil {
+            // A null export is also transient while a song loads. The player's
+            // mirror of the queue can lag behind the core, so a null export
+            // asks the core's queue whether it holds a preview.
+            var holdsPreview = snapshot?.holdsCompanionPreview ?? (player?.holdsCompanionPreview == true)
+            if snapshot == nil, !holdsPreview, let queue = try? await player?.coreQueue().getState() {
+                guard revision == coreSnapshotRevision, !Task.isCancelled, transactionId == nil else { return }
+                holdsPreview = queue.holdsCompanionPreview
+            }
+            if let snapshot, player?.radio == nil, !holdsPreview {
                 try await coordination.publishSnapshot(snapshot)
-            } else if hasSong == nil || player?.radio != nil {
+            } else if hasSong == nil || player?.radio != nil || holdsPreview {
                 try await coordination.withdrawSnapshot()
             }
         } catch {
@@ -605,8 +645,11 @@ extension CoordinationStore {
             do {
                 rollbackSnapshot = try await playback.exportHandoffSnapshot()
                 if role == .source {
+                    // A queue with a Companion preview never leaves this device.
+                    guard player?.holdsCompanionPreview != true else { throw CoreHostFailure(.other) }
                     try await playback.pause()
-                    guard let relinquished = try await playback.exportHandoffSnapshot() else { throw CoreHostFailure(.other) }
+                    guard let relinquished = try await playback.exportHandoffSnapshot(),
+                          !relinquished.holdsCompanionPreview else { throw CoreHostFailure(.other) }
                     try await coordination.relinquish(.init(snapshot: relinquished, transactionId: id))
                 } else {
                     guard let player else { throw CoreHostFailure(.other) }
@@ -758,6 +801,8 @@ extension CoordinationStore {
 
 private extension PlaybackSnapshot {
     var songIds: [String] { Array(Set([songId] + contextQueue + userQueue + restorePrevious)).sorted() }
+
+    var holdsCompanionPreview: Bool { songIds.contains { CompanionPreviewSong.isPreviewId($0) } }
 }
 
 private extension CoordinationPlaybackSnapshot {

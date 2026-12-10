@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/realtvop/aonsoku-reborn/main/companion-server/plugin.schema.json",
+  "title": "Aonsoku Companion plugin manifest (plugin.json)",
+  "description": "Describes a provider plugin for the Aonsoku Companion Server. See companion-server/plugins/yt-dlp/README.md.",
+  "type": "object",
+  "required": ["id", "command"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "description": "Stable identifier; also the folder name it installs into. Lowercase letters, digits and dashes.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "name": {
+      "description": "Name shown in the app. Defaults to the id.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Semantic version. Required to install from GitHub, where it should equal the release tag (with or without a leading v).",
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z-.]+)?(?:\\+[0-9A-Za-z-.]+)?$"
+    },
+    "description": { "type": "string" },
+    "homepage": { "type": "string", "format": "uri" },
+    "repository": {
+      "description": "GitHub repository whose releases publish this plugin, as owner/name. Lets the server offer updates for uploaded or hand-placed copies.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+    },
+    "engines": {
+      "type": "object",
+      "properties": {
+        "companion": {
+          "description": "Server versions the plugin runs on, e.g. \">=0.2.0\" or \"^0.2.0 || ^1.0.0\". An incompatible plugin is refused at install and skipped at load.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "protocolVersion": {
+      "description": "The stdio protocol the plugin speaks. The server speaks 1.",
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "command": {
+      "description": "Argument array to start the plugin, run with the plugin folder as working directory, e.g. [\"bun\", \"src/main.ts\"]. Never a shell string.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "capabilities": {
+      "type": "object",
+      "properties": {
+        "search": { "type": "boolean", "default": false },
+        "instantPreview": { "type": "boolean", "default": false },
+        "download": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": false
+    },
+    "requiresServices": {
+      "description": "Ids of managed services ([[services]] in config.toml) the plugin needs. Their URLs arrive in each call as params.services.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recommendedWorkflowId": {
+      "description": "Workflow the app offers for downloads from this plugin's search results.",
+      "type": "string"
+    },
+    "callTimeoutMs": {
+      "description": "Timeout for search, preview and artwork calls. Downloads use the server's download timeout.",
+      "type": "number",
+      "minimum": 1000
+    },
+    "env": {
+      "description": "Host environment variables the plugin may read (e.g. YTDLP_BIN). COMPANION_TOKEN, NAVIDROME_*, ALLOWED_IDENTITY_ORIGINS, DATA_DIR and MUSIC_DIR are never passed.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$" }
+    },
+    "settings": {
+      "description": "Settings the app shows. Values arrive in initialize; saving them restarts the plugin.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/setting" }
+    },
+    "actions": {
+      "description": "Buttons the app shows; each calls the plugin's action method.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+          "label": { "type": "string" },
+          "description": { "type": "string" },
+          "inputs": {
+            "description": "Fields the app asks for before it runs the action; the plugin gets them as `inputs`. An action may answer `next: { message, inputs, context }` to ask for more (a two-step code); the app sends those fields back and the plugin gets its `context` again.",
+            "type": "array",
+            "maxItems": 16,
+            "items": { "$ref": "#/$defs/input" }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": ["key", "type"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "type": {
+          "description": "Like a setting's, without file. Inputs are never stored; a secret's default is ignored.",
+          "enum": ["string", "secret", "text", "boolean", "number", "select"]
+        },
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "default": { "type": ["string", "number", "boolean"] },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "required": {
+          "description": "The app must not send it empty.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "type": { "const": "select" } } },
+      "then": { "required": ["options"] }
+    },
+    "setting": {
+      "type": "object",
+      "required": ["key", "type"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "type": {
+          "description": "secret values are never sent back to the app; file settings arrive as a path to a server-owned copy.",
+          "enum": [
+            "string",
+            "secret",
+            "text",
+            "boolean",
+            "number",
+            "select",
+            "file"
+          ]
+        },
+        "label": { "type": "string" },
+        "description": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "default": { "type": ["string", "number", "boolean"] },
+        "options": {
+          "description": "Choices of a select setting.",
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "maxBytes": {
+          "description": "Largest accepted file for a file setting (default 1 MiB, at most 8 MiB).",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 8388608
+        }
+      },
+      "additionalProperties": false,
+      "if": { "properties": { "type": { "const": "select" } } },
+      "then": { "required": ["options"] }
+    }
+  }
+}

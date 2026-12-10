@@ -5,7 +5,11 @@ import { Link, useLocation } from "react-router-dom";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
 import { useDisplayedPlaylists } from "@/app/hooks/use-displayed-playlists";
-import { useLibraryCategories } from "@/app/layout/sidebar-items";
+import {
+  SidebarItems,
+  useLibraryCategories,
+  useMainMenuItems,
+} from "@/app/layout/sidebar-items";
 import { cn } from "@/lib/utils";
 import { ROUTES } from "@/routes/routesList";
 import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
@@ -49,16 +53,23 @@ export default function MobileLibrary() {
   const { t } = useTranslation();
   const location = useLocation();
   const { visible } = useLibraryCategories();
+  // Companion has no tab of its own on phones; it joins the Library rows
+  // once a Companion Server is set up.
+  const companion = useMainMenuItems().find(
+    (item) => item.id === SidebarItems.Companion,
+  );
 
   const playlists = useDisplayedPlaylists();
 
   // The categories the user keeps, in their order, as the sidebar's edit
   // mode arranges them.
-  const libraryLinks = visible.map((item) => ({
-    icon: item.icon,
-    label: t(item.title),
-    to: item.route,
-  }));
+  const libraryLinks = [...visible, ...(companion ? [companion] : [])].map(
+    (item) => ({
+      icon: item.icon,
+      label: t(item.title),
+      to: item.route,
+    }),
+  );
 
   return (
     <div className="w-full flex flex-col">

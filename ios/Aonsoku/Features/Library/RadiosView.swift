@@ -76,7 +76,7 @@ struct RadiosView: View {
                     }
                 }
             }
-            .refreshable { await radios.load() }
+            .appRefreshable { await radios.load() }
             .task {
                 guard radios.phase == .idle else { return }
                 await radios.load()

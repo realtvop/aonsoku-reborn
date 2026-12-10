@@ -73,7 +73,7 @@ struct MetadataLine: View {
                                 Text(verbatim: " · ")
                             }
                             if let route = item.route {
-                                NavigationLink(value: route) {
+                                AppNavigationLink(route: route) {
                                     Text(item.text)
                                 }
                                 .buttonStyle(.plain)

@@ -561,6 +561,8 @@ public final class DownloadsStore {
     }
 
     private func enqueue(songs: [Song], source: CacheSource, triggers: [String]) async {
+        // A Companion preview is never kept for offline use.
+        let songs = songs.filter { !$0.isCompanionPreview }
         guard !songs.isEmpty else { return }
         for song in songs {
             if let existing = rows[Self.audioKey(song.id)], fileExists(for: existing) {

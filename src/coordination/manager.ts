@@ -23,6 +23,11 @@ import {
 } from "./httpClient";
 import { HistoryOutbox } from "./outbox";
 import {
+  albumTrackCoversPreferences,
+  coordinationPreferenceScope,
+  PreferenceSync,
+} from "./preferences-sync";
+import {
   type CoordinationConfig,
   clearTokens as tsClearTokens,
   loadConfig as tsLoadConfig,
@@ -125,6 +130,8 @@ export class CoordinationManager {
   /// or `NativeCoordinationClient` (Electron/iOS/Android).
   private coordClient: CoordinationClient | null = null;
   private outbox = new HistoryOutbox();
+  /// Account preferences synced through servers that support them.
+  private preferences = new PreferenceSync([albumTrackCoversPreferences]);
   private tokens: StoredDeviceTokens | null = null;
   private config: CoordinationConfig | null = null;
   private deviceId: DeviceId | null = null;
@@ -132,7 +139,8 @@ export class CoordinationManager {
     CoordinationCapability.HISTORY |
     CoordinationCapability.OBSERVE |
     CoordinationCapability.CONTROL |
-    CoordinationCapability.HANDOFF;
+    CoordinationCapability.HANDOFF |
+    CoordinationCapability.PREFERENCES;
   private outboxTimer: ReturnType<typeof setInterval> | null = null;
   private flushPromise: Promise<void> | null = null;
   private sessionGeneration = 0;
@@ -313,8 +321,9 @@ export class CoordinationManager {
     const wsUrl = coordinationWebSocketUrl(serverUrl);
     const cb: ConnectionCallbacks = {
       onStateChange: (s) => this.callbacks.onConnectionStateChange(s),
-      onWelcome: (deviceId) => {
+      onWelcome: (deviceId, _connectionId, negotiated) => {
         this.deviceId = deviceId;
+        this.startPreferenceSync(negotiated);
         this.refreshDevices().catch(() => {});
         // Bootstrap: fetch current online peer snapshots so the cross-device
         // panel shows A's live playback as soon as B connects, without
@@ -393,6 +402,9 @@ export class CoordinationManager {
           }
           this.callbacks.onHandoffFailed(env.transactionId, env.code);
         }
+      },
+      onPreferencesChanged: (env) => {
+        if (env.type === "preferences_changed") this.preferences.changed(env);
       },
       onSessionSuperseded: (env) => {
         if (env.type === "session_superseded") {
@@ -501,9 +513,33 @@ export class CoordinationManager {
     }
   }
 
+  /// Support is per connection: only a `welcome` that negotiated
+  /// PREFERENCES turns preference sync on (it stays local otherwise).
+  private startPreferenceSync(negotiated: number): void {
+    const httpClient = this.httpClient;
+    const serverUrl =
+      this.config && normalizeCoordinationUrl(this.config.serverUrl);
+    if (!httpClient || !serverUrl) {
+      this.preferences.disconnected();
+      return;
+    }
+    this.preferences.connected(
+      negotiated,
+      coordinationPreferenceScope(serverUrl, this.tokens?.accountId),
+      {
+        pull: (namespace, afterRevision) =>
+          httpClient.pullPreferences(namespace, afterRevision),
+        push: (operations) => httpClient.pushPreferences(operations),
+      },
+    );
+  }
+
   private startOutboxProcessor() {
     if (this.outboxTimer) return;
-    this.outboxTimer = setInterval(() => this.flushOutbox(), 10_000);
+    this.outboxTimer = setInterval(() => {
+      this.preferences.tick();
+      return this.flushOutbox();
+    }, 10_000);
   }
 
   async enqueueHistoryOperation(
@@ -600,6 +636,12 @@ export class CoordinationManager {
       snapshotRevision,
       snapshot,
     );
+  }
+
+  /// Withdraws this device's published snapshot (a queue of Companion
+  /// previews stays on this device). Publishing again restores it.
+  withdrawSnapshot(): void {
+    this.coordClient?.withdrawSnapshot?.();
   }
 
   sendCommand(
@@ -765,6 +807,7 @@ export class CoordinationManager {
 
   async disconnect(): Promise<void> {
     this.sessionGeneration++;
+    this.preferences.disconnected();
     this.coordClient?.disconnect();
     this.coordClient = null;
     if (this.outboxTimer) {

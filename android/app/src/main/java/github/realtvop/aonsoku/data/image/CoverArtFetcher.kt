@@ -10,6 +10,8 @@ import coil3.fetch.SourceFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.request.crossfade
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
+import okio.Buffer
 import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 
@@ -39,8 +41,23 @@ class CoverArtFetcher(
     }
 
     class CoverFactory(private val store: ArtworkStore) : Fetcher.Factory<CoverArt> {
-        override fun create(data: CoverArt, options: Options, imageLoader: ImageLoader): Fetcher? =
-            if (data.isEmpty) null else CoverArtFetcher { store.cover(data.ids) }
+        override fun create(data: CoverArt, options: Options, imageLoader: ImageLoader): Fetcher? {
+            if (data.isEmpty) return null
+            val preview = data.ids.first().takeIf(CompanionPreviewIds::isPreviewId)
+            return if (preview != null) PreviewFetcher { store.preview(preview) } else CoverArtFetcher { store.cover(data.ids) }
+        }
+    }
+
+    /** A Companion preview's artwork, from memory: it never goes to the disk cover cache. */
+    private class PreviewFetcher(private val load: suspend () -> ByteArray?) : Fetcher {
+        override suspend fun fetch(): FetchResult {
+            val bytes = load() ?: throw IllegalStateException("Artwork is not available")
+            return SourceFetchResult(
+                source = ImageSource(source = Buffer().write(bytes), fileSystem = FileSystem.SYSTEM),
+                mimeType = null,
+                dataSource = DataSource.MEMORY,
+            )
+        }
     }
 
     class AvatarFactory(private val store: ArtworkStore) : Fetcher.Factory<AvatarArt> {

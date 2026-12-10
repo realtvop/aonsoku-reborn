@@ -1,0 +1,59 @@
+id: yt-dlp-standard
+name: Download with yt-dlp
+description: Fetch the best audio for one track, tidy its tags, look up lyrics and stage it for review.
+version: 1
+discovery_types: [track]
+
+inputs:
+  url:
+    type: string
+    label: Track URL
+    required: true
+    pattern: "^https?://"
+  audio_format:
+    type: select
+    label: Audio format
+    options: ["best", "opus", "m4a", "mp3", "flac"]
+    default: "best"
+  fetch_lyrics:
+    type: boolean
+    label: Look up lyrics on LRCLIB
+    default: true
+  auto_import:
+    type: boolean
+    label: Import to Navidrome immediately
+    default: false
+
+concurrency:
+  group: yt-dlp
+  max_parallel: 2
+
+steps:
+  - id: fetch
+    name: Download audio
+    uses: provider/yt-dlp
+    with:
+      url: "${{ inputs.url }}"
+      audio_format: "${{ inputs.audio_format }}"
+
+  - id: normalize
+    name: Normalize metadata and artwork
+    uses: builtin/metadata-normalize
+    with:
+      input: "${{ steps.fetch.outputs.audio_paths }}"
+
+  - id: lyrics
+    name: Fetch lyrics
+    if: "${{ inputs.fetch_lyrics == true }}"
+    continue_on_error: true
+    uses: builtin/lyrics-fetch
+    with:
+      input: "${{ steps.normalize.outputs.audio_paths }}"
+
+  - id: import
+    name: Import to Navidrome library
+    if: "${{ inputs.auto_import == true }}"
+    uses: builtin/navidrome-import
+    with:
+      on_duplicate: skip
+      # naming_template: "Downloads/{artist}/{title}"  # inside MUSIC_DIR; also used for manual imports

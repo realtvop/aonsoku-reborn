@@ -57,15 +57,6 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                     LibraryMenu(isFiltered: isFiltered, items: menu)
                         .tint(nil)
                 }
-            } macItems: {
-                HStack(spacing: 8) {
-                    if let shownPlayback {
-                        playButton(shownPlayback)
-                        shuffleButton(shownPlayback)
-                    }
-                    if let link { LibraryLinkButton(link: link) }
-                    LibraryMenu(isFiltered: isFiltered, items: menu)
-                }
             }
         }
     }

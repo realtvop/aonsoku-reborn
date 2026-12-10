@@ -1,0 +1,14 @@
+{
+  "path": "Tester/Album",
+  "total": 1,
+  "entries": [
+    {
+      "name": "Song.mp3",
+      "path": "Tester/Album/Song.mp3",
+      "type": "file",
+      "sizeBytes": 1,
+      "modifiedAt": "2026-12-08T15:22:57.201Z",
+      "isAudio": true
+    }
+  ]
+}

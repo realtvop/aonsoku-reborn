@@ -38,6 +38,7 @@ import type {
   NativeSystemVolumeResult,
   NativeUpdateContextQueueOptions,
 } from "@aonsoku/audio-contract";
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import { clampLinearGain, sanitizePlaybackSeconds } from "@aonsoku/core/playback-shared";
 import { nativeLogger } from "../debug/native-logger";
 import { DesktopAudioFileStore } from "./cache";
@@ -1240,6 +1241,16 @@ export class NativeAudioService implements AonsokuAudioApi {
     if (!options.songId) {
       throw new Error("Missing songId for desktop audio download.");
     }
+    // Companion previews are never cached or downloaded.
+    if (isCompanionPreviewId(options.songId)) {
+      if (options.reportFailure) {
+        this.#emit("downloadFailed", {
+          songId: options.songId,
+          error: "Companion previews are not downloaded.",
+        });
+      }
+      return;
+    }
 
     try {
       const url = await this.#resolveDownloadUrl(options);
@@ -1325,6 +1336,8 @@ export class NativeAudioService implements AonsokuAudioApi {
   }
 
   #startScrobbleTrackingForSong(song: NativeQueueSong): void {
+    // Companion previews are never scrobbled, not even as now-playing.
+    if (isCompanionPreviewId(song.id)) return;
     this.#scrobbleBuffer.startTracking(
       song.id,
       song.duration,
@@ -1687,7 +1700,10 @@ function getScrobbleSongId(source: NativeAudioSource): string | null {
     case "stream":
     case "blob":
     case "native-file":
-      return source.songId ?? null;
+      // Companion previews are never scrobbled.
+      return source.songId && !isCompanionPreviewId(source.songId)
+        ? source.songId
+        : null;
     case "radio":
       return null;
   }

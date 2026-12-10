@@ -1,0 +1,28 @@
+id: fake-download
+name: Fake download
+version: 1
+inputs:
+  title:
+    type: string
+    label: Title
+    required: true
+  mode:
+    type: select
+    label: Mode
+    options: ["normal", "slow", "escape"]
+    default: "normal"
+  auto_import:
+    type: boolean
+    label: Import
+    default: false
+steps:
+  - id: fetch
+    name: Fetch
+    uses: provider/fake
+    with:
+      title: "${{ inputs.title }}"
+      mode: "${{ inputs.mode }}"
+  - id: import
+    name: Import
+    if: "${{ inputs.auto_import == true }}"
+    uses: builtin/navidrome-import
