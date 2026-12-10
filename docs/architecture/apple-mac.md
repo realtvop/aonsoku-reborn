@@ -272,7 +272,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   The first opening after launch shows the page last shown. The full player has the
   remote-control and sleep-timer capsules, the song with Favorite and More, the
   scrubber with the quality badge, the transport at 0.85, the volume, and
-  Lyrics, AirPlay (`LabeledRoutePickerView`), Devices and Queue. The window's
+  Lyrics, AirPlay (`LabeledRoutePickerView`), Devices and Queue. Its buttons
+  press as the SwiftUI ones did (`MacPlayerButton.Feedback`): the transport
+  and mode buttons light a circle and shrink, Favorite, More, Lyrics, Queue
+  and Devices drop to 60% at once, the sleep capsule to 75%, and the floating
+  bar's buttons dim and shrink on a spring. The window's
   toolbar stays above it with only a light chevron that closes it, the covered
   page gives up the keyboard until it shows again and VoiceOver sees only the
   player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:

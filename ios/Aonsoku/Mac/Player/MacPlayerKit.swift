@@ -173,19 +173,30 @@ enum MacSymbol {
 
 // MARK: - Buttons
 
-/// A symbol that acts as a button: it dims and shrinks a little while
-/// pressed and dims further while disabled, like the iPad bar's buttons, or
-/// lights a white circle like the full player's transport.
+/// A symbol that acts as a button, pressed as the SwiftUI button it stands
+/// for was: dimming and shrinking a little like the iPad bar's buttons,
+/// lighting a white circle like the full player's transport, or dimming at
+/// once like the full player's other buttons. It dims further while
+/// disabled.
 class MacPlayerButton: NSView {
     enum Feedback {
-        /// Dims to 55% and shrinks to `scale` while pressed.
+        /// Dims to 55% and shrinks to `scale` on a spring while pressed.
         case dim(scale: CGFloat)
         /// A white circle lights behind it and it shrinks to 86%.
         case circle
+        /// Drops to 60% at once while pressed and stays still, as SwiftUI's
+        /// `.touchFeedback` style.
+        case touch
+        /// Drops to 75% at once while pressed, as a plain SwiftUI button on a
+        /// Mac.
+        case plain
     }
 
     var onPress: (() -> Void)?
     var feedback: Feedback = .dim(scale: 0.88)
+    /// What shows the press, when the button lies over the view it stands
+    /// for; the button itself otherwise.
+    weak var pressTarget: NSView?
     var disabledAlpha: CGFloat = 0.35
     var isEnabled = true {
         didSet {
@@ -278,8 +289,8 @@ class MacPlayerButton: NSView {
     }
 
     private func updateLook(animated: Bool) {
-        guard let layer else { return }
-        let timing: MacAnimation = animated ? .spring(PlayerMotion.press) : .none
+        guard let layer = (pressTarget ?? self).layer else { return }
+        var timing: MacAnimation = animated ? .spring(PlayerMotion.press) : .none
         var scale: CGFloat = 1
         var opacity: Float = isEnabled ? 1 : Float(disabledAlpha)
         switch feedback {
@@ -291,6 +302,12 @@ class MacPlayerButton: NSView {
         case .circle:
             if isPressed { scale = 0.86 }
             highlight.animate("opacity", to: Float(isPressed ? 1 : 0), timing)
+        case .touch:
+            timing = .none
+            if isPressed { opacity = 0.6 }
+        case .plain:
+            timing = .none
+            if isPressed { opacity = 0.75 }
         }
         layer.animate("transform", to: NSValue(caTransform3D: layer.transform(scale: scale)), timing)
         layer.animate("opacity", to: opacity, timing)

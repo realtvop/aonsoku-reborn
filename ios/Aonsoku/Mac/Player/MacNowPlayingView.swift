@@ -83,7 +83,7 @@ final class MacNowPlayingView: NSView {
         routePicker.isRoutePickerButtonBordered = false
         routePicker.setRoutePickerButtonColor(.white.withAlphaComponent(0.65), for: .normal)
         routePicker.setRoutePickerButtonColor(.white, for: .active)
-        devicesButton.feedback = .dim(scale: 0.88)
+        devicesButton.feedback = .touch
         sidePanel.show(nil, animated: false)
         wire()
         observeStores()
@@ -397,6 +397,8 @@ final class MacNowPlayingTitleRow: NSView {
         texts.addSubview(artist)
         addSubview(favorite)
         addSubview(more)
+        favorite.feedback = .touch
+        more.feedback = .touch
         title.setAccessibilityRole(.staticText)
         more.tint = .white
         let player = context.player
@@ -743,7 +745,7 @@ private final class MacPanelButton: MacPlayerButton {
 
     init(symbol: String) {
         super.init(symbol: symbol, size: PlatformFont.text(.title3).pointSize, weight: .medium)
-        feedback = .dim(scale: 0.9)
+        feedback = .touch
         circle.backgroundColor = NSColor.white.withAlphaComponent(0.92).cgColor
         circle.opacity = 0
         layer?.insertSublayer(circle, at: 0)
@@ -898,7 +900,9 @@ private final class MacStatusCapsules: NSView {
         addSubview(sleep)
         for view in [remoteIcon, remoteLabel, exit] as [NSView] { remote.contentView.addSubview(view) }
         for view in [sleepIcon, sleepLabel, sleepButton] as [NSView] { sleep.contentView.addSubview(view) }
-        sleepButton.feedback = .dim(scale: 1)
+        // The SwiftUI capsule was a plain menu button's label.
+        sleepButton.feedback = .plain
+        sleepButton.pressTarget = sleep
         sleepButton.onPress = { [weak self] in
             guard let self else { return }
             sleepButton.popUpMenuBelow(menus.sleepTimerMenu())
