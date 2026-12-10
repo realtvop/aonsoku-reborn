@@ -17,6 +17,18 @@ then resume the same context song from its start. The context index is held
 while the user queue plays. With no context song, the last user-queued song
 repeats.
 
+Every stack plays a selection the Web way: the queue starts at the chosen
+song, shuffle keeps it first and shuffles the rest, and repeat-all repeats the
+order just played (shuffled too) instead of reshuffling; Previous on the
+queue's first song restarts it. The core queue implements this for Android,
+iOS and macOS, and Electron's renderer mirrors the desktop engine's repeat
+append; see the Queue domain in `unified-core.md`. On Electron the renderer
+keeps the selection as its source queue while it holds every song in main's
+queue, since main's queue is only the window from the chosen song (doubled by
+repeat-all); turning shuffle off inside a repeat copy keeps the playing song.
+Removing a song drops it from the selection once no queued copy remains, as
+the core's original order does, so a later rebuild does not bring it back.
+
 Waiting for audio looks the same on every stack, after the native iOS player.
 Once this device's song has waited 800ms for audio while meant to play, the
 full player's progress track shows moving stripes over the part still to play:
@@ -134,8 +146,8 @@ Key files:
   `skipInPlaylists` setting to main with `setShuffleSkip` on start and on
   every change; `DesktopQueueEngine.setShuffleSkip` hands them to the core
   `QueueEngine`, so shuffles main runs itself (remote `set_shuffle`,
-  `play_album`/`play_playlist` with shuffle) and its repeat-all wrap skip the
-  same songs. It only stores the set and never reorders the queue.
+  `play_album`/`play_playlist` with shuffle) skip the same songs. It only
+  stores the set and never reorders the queue.
   Special desktop volume behavior: the
   Electron bridge keeps the mobile `setSystemVolume` method name for contract
   parity, but it controls only the embedded player/libmpv volume and must not

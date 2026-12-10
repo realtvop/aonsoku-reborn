@@ -52,12 +52,13 @@ internal class CorePlayback(
             is AudioCommand.SetContextQueue -> {
                 val songs = command.songs.let { nativeSongs(it) }
                 leaveRadio()
-                queue.setContextQueue(QueueSetContextQueuePayload(
+                // The core starts the queue at the selected song: play where it put it.
+                val started = queue.setContextQueue(QueueSetContextQueuePayload(
                     currentIndex = command.currentIndex.toLong(), songs = songs,
                     sourceId = command.sourceId?.toCore(), sourceName = command.sourceName,
                     repeatMode = command.repeatMode?.let(::loopMode),
                 ))
-                playback.playAtIndex(PlaybackPlayAtIndexPayload(command.currentIndex.toLong(), command.startTime))
+                playback.playAtIndex(PlaybackPlayAtIndexPayload(started.state.contextQueue.currentIndex, command.startTime))
             }
             is AudioCommand.UpdateContextQueue -> queue.updateContextQueue(QueueUpdateContextQueuePayload(
                 command.currentIndex.toLong(), command.songs.let { nativeSongs(it) },
@@ -160,8 +161,8 @@ internal class CorePlayback(
         suspend fun select(songs: List<QueueSong>, index: Long, shuffle: Boolean = false, source: QueueSourceId? = null) {
             require(index in 0 until songs.size.toLong())
             leaveRadio()
-            queue.setContextQueue(QueueSetContextQueuePayload(currentIndex = index, songs = songs, sourceId = source))
-            playback.playAtIndex(PlaybackPlayAtIndexPayload(index))
+            val started = queue.setContextQueue(QueueSetContextQueuePayload(currentIndex = index, songs = songs, sourceId = source))
+            playback.playAtIndex(PlaybackPlayAtIndexPayload(started.state.contextQueue.currentIndex))
             if (shuffle) queue.setShuffle(QueueSetShufflePayload(true))
         }
         val state = queue.getState()

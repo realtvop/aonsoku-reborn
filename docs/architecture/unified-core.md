@@ -105,6 +105,15 @@ before admitting a session.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
+Like the Web queue, `setContextQueue` starts the context queue at the selected
+song (earlier songs follow at the end only with repeat-all), keeps the whole
+selection in `originalContextSongs`, and returns where the song now is: hosts
+play that index, not the one they passed. Shuffle and repeat changes rebuild
+the queue around the current context song from that selection. Moving onto
+the last song with repeat-all appends the queue once more, so the next cycle
+repeats the order just played and Previous crosses the boundary. Electron's
+desktop behavior takes the renderer's prepared queue as given and leaves the
+rebuilds to the renderer, which mirrors the repeat append on queue events.
 `QueueRpcs` exposes queue state and returns playback actions and events for
 callers to execute. In the production core, `SessionScope` owns a queue per
 admitted account and a separate signed-out queue. Watchers follow the active
@@ -134,18 +143,20 @@ own queue, which starts with nothing skipped. A song is skipped when its id
 or album id is marked and `shuffleSkipApplies` to the queue's source: never
 for an album or radio, for a playlist only with `skipInPlaylists`, always
 otherwise (no source, artist, genre, and the Favorites playlist
-`__aonsoku_favorites__`). `setShuffle(true)` drops skipped entries from the
-whole context, played ones included, except the current entry, then
-shuffles the upcoming part as before; the user queue is never filtered, and
-when every other entry would go nothing is filtered.
+`__aonsoku_favorites__`). In core mode `setShuffle(true)` rebuilds the queue
+from the selection with the current entry first and the other songs not
+skipped, shuffled; desktop mode drops skipped entries from the whole
+context, played ones included, except the current entry, then shuffles the
+upcoming part. The user queue is never filtered, and when every other entry
+would go nothing is filtered.
 `originalContextSongs` keeps the full list, so unshuffle restores skipped
 songs in place, and `updateContextQueue` while shuffled keeps the entries
 only the original holds (an update that adds the same song back takes its
 place). A change of marks or setting never reorders a shuffled queue; it
-applies from the next `setShuffle(true)` and at the repeat-all wrap
-reshuffle, which in core mode also brings back left-out songs that are no
-longer skipped (desktop mode only drops newly skipped ones, since the
-Electron renderer rebuilds its own context). The core keeps whatever entry
+applies from the next `setShuffle(true)` and, in core mode, when a repeat
+change rebuilds the shuffled queue (bringing back songs no longer skipped).
+Repeat-all repeats the order just played, so the cycle boundary applies no
+new marks. The core keeps whatever entry
 is current, so hosts pick a shuffled start among eligible songs
 (`pickRandomStartIndex`'s `isEligible`). Web and the Electron renderer
 apply the same rule through the optional `isSkipped` predicate of

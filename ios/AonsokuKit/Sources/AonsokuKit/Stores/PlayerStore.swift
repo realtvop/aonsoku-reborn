@@ -1164,8 +1164,9 @@ public final class PlayerStore {
             queue.current?.song.id == songs[index].id,
             queue.source == source
         else { return false }
+        // Repeat-all continues past the selection's end, so compare its start.
         let active = ([queue.current].compactMap { $0 } + queue.upNext).map(\.song.id)
-        return active == Array(songs[index...]).map(\.id)
+        return active.starts(with: songs[index...].map(\.id))
     }
 
     private func sendRemotePlayback(
@@ -1527,8 +1528,9 @@ extension PlayerStore {
         source: AonsokuCoreGenerated.QueueSourceId?, name: String? = nil,
         playback: PlaybackClient, queue: QueueClient
     ) async throws {
-        _ = try await queue.setContextQueue(.init(currentIndex: index, songs: songs, sourceId: source, sourceName: name))
-        try await playback.playAtIndex(.init(index: index))
+        // The core starts the queue at the selected song: play where it put it.
+        let started = try await queue.setContextQueue(.init(currentIndex: index, songs: songs, sourceId: source, sourceName: name))
+        try await playback.playAtIndex(.init(index: started.state.contextQueue.currentIndex))
         if shuffle { _ = try await queue.setShuffle(.init(active: true)) }
     }
 

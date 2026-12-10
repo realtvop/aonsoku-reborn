@@ -106,7 +106,11 @@ export interface QueueController {
   /** Adds songs to the end of the playing list (a station refilling). */
   appendToContext(songs: ISong[]): void;
 
-  removeFromQueue(id: string, tier?: "context" | "user"): void;
+  removeFromQueue(
+    id: string,
+    tier?: "context" | "user",
+    queueIndex?: number,
+  ): void;
 
   reorderQueue(fromIndex: number, toIndex: number): void;
 

@@ -44,7 +44,10 @@ survive observer reconnects and unsubscribe without replacing other UI handlers;
 do not stack and restore mutable completion callbacks in component effects.
 
 Mobile handoff restores context/user queues and previous user songs without
-reshuffling the transferred order. Candidate preparation suppresses snapshots;
+reshuffling the transferred order. A shuffled transfer stays marked shuffled;
+Electron refetches the original order of an album, a playlist or Favorite
+Songs (most recently starred first) so turning shuffle off restores it, and
+for other sources only the transferred order is known. Candidate preparation suppresses snapshots;
 failure or disconnect restores the preceding local queue. Native commit events
 reach the UI after queue preparation completes. The compact mobile player owns
 the device drawer outside fullscreen, so home-page device links also work before

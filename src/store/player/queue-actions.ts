@@ -36,6 +36,7 @@ import {
   applyShuffleOff,
   applyShuffleOn,
   buildContextQueueSongs,
+  dropRemovedSourceSong,
   emptyContextQueue,
   findSongTier,
   getCurrentSong,
@@ -762,12 +763,16 @@ export function createQueueActions(shared: SharedDeps) {
       getNativeQueueController()?.pushContextQueue();
     },
 
-    removeSongFromQueue: (id: string, tier?: QueueTier) => {
+    removeSongFromQueue: (
+      id: string,
+      tier?: QueueTier,
+      queueIndex?: number,
+    ) => {
       if (isRemoteActive()) return;
 
       const nativeController = getNativeQueueController();
       if (nativeController) {
-        nativeController.removeFromQueue(id, tier);
+        nativeController.removeFromQueue(id, tier, queueIndex);
         return;
       }
 
@@ -776,7 +781,9 @@ export function createQueueActions(shared: SharedDeps) {
 
       if (detectedTier === "user") {
         const { userQueue, isInUserQueue } = get().songlist;
-        const removedIndex = userQueue.songs.findIndex((s) => s.id === id);
+        const removedIndex =
+          queueIndex ?? userQueue.songs.findIndex((s) => s.id === id);
+        if (userQueue.songs[removedIndex]?.id !== id) return;
         if (removedIndex === -1) return;
 
         const newUserSongs = [...userQueue.songs];
@@ -796,7 +803,9 @@ export function createQueueActions(shared: SharedDeps) {
       }
 
       const { contextQueue, isInUserQueue } = get().songlist;
-      const removedIndex = contextQueue.songs.findIndex((s) => s.id === id);
+      const removedIndex =
+        queueIndex ?? contextQueue.songs.findIndex((s) => s.id === id);
+      if (contextQueue.songs[removedIndex]?.id !== id) return;
       if (removedIndex === -1) return;
 
       const newSongs = [...contextQueue.songs];
@@ -831,6 +840,7 @@ export function createQueueActions(shared: SharedDeps) {
         state.songlist.contextQueue.currentIndex = newIndex;
         state.songlist.originalContextSongs =
           state.songlist.originalContextSongs.filter((s) => s.id !== id);
+        dropRemovedSourceSong(state.songlist, id);
         if (shouldResetProgress) {
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;

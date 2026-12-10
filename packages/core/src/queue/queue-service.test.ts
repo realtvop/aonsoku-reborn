@@ -40,7 +40,7 @@ function context(...songIds: string[]): QueueEngine {
 }
 
 describe("QueueEngine", () => {
-  it("clamps the context index and returns the requested load with source metadata", () => {
+  it("starts at the clamped selection, rotating it for repeat all, and keeps the source", () => {
     const engine = new QueueEngine();
     const sourceId = { _tag: "album", id: "album-1" } as const;
     const songs = [
@@ -58,11 +58,12 @@ describe("QueueEngine", () => {
     });
 
     expect(result.state.contextQueue).toEqual({
-      songs,
-      currentIndex: 1,
+      songs: [songs[1], songs[0]],
+      currentIndex: 0,
       sourceId,
       sourceName: "First album",
     });
+    expect(result.state.originalContextSongs).toEqual(songs);
     expect(result.state.loopState).toBe("all");
     expect(result.action).toEqual({
       _tag: "loadSong",
@@ -207,6 +208,53 @@ describe("QueueEngine", () => {
     expect(exhausted.state.currentSongId).toBeNull();
   });
 
+  it("starts at the selection, appends the played order for repeat all and rebuilds on repeat changes", () => {
+    const engine = new QueueEngine(() => 0);
+    engine.setContextQueue({ songs: tracks("1", "2", "3"), currentIndex: 1 });
+    expect(ids(engine.state.contextQueue.songs)).toEqual(["2", "3"]);
+    expect(engine.previous().action).toEqual({
+      _tag: "seekToStart",
+      song: song("2"),
+    });
+
+    engine.setLoopState("all");
+    expect(ids(engine.state.contextQueue.songs)).toEqual(["2", "3", "1"]);
+    engine.next();
+    engine.next();
+    expect(ids(engine.state.contextQueue.songs)).toEqual([
+      "2",
+      "3",
+      "1",
+      "2",
+      "3",
+      "1",
+    ]);
+    expect(engine.peekNextDeterministic()?.id).toBe("2");
+    engine.next();
+    expect(engine.previous().state.currentSongId).toBe("1");
+
+    engine.setLoopState("off");
+    expect(ids(engine.state.contextQueue.songs)).toEqual(["1", "2", "3"]);
+    expect(ids(engine.state.originalContextSongs)).toEqual(["1", "2", "3"]);
+  });
+
+  it("keeps the playing song when unshuffling inside a repeat-all copy", () => {
+    const engine = new QueueEngine(() => 0);
+    engine.setContextQueue({
+      songs: tracks("1", "2", "3"),
+      currentIndex: 0,
+      repeatMode: "all",
+    });
+    engine.setShuffle(true);
+    for (let ended = 0; ended < 4; ended++) engine.onTrackEnded();
+    const playing = engine.state.currentSongId;
+    expect(engine.state.contextQueue.currentIndex).toBeGreaterThanOrEqual(3);
+
+    const result = engine.setShuffle(false);
+    expect(result.action).toBeNull();
+    expect(result.state.currentSongId).toBe(playing);
+  });
+
   it("repeats the context song after draining the user tier in loop one", () => {
     const engine = context("1", "2", "3");
     engine.playAtIndex({ index: 1 });
@@ -261,22 +309,27 @@ describe("QueueEngine", () => {
       "4",
     ]);
     expect(ids(unshuffled.state.userQueue)).toEqual(["C", "E", "B", "F"]);
-    expect(unshuffled.state.originalContextSongs).toEqual([]);
+    expect(ids(unshuffled.state.originalContextSongs)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
     expect(unshuffled.state.shuffleHistory).toEqual([]);
     expect(unshuffled.events).toEqual([
       { _tag: "queueContentsChanged", reason: "unshuffle" },
     ]);
   });
 
-  it("marks pre-shuffled context and moves the cursor to the same song on unshuffle", () => {
+  it("marks pre-shuffled context and continues from the same song in source order on unshuffle", () => {
     const engine = context("3", "1", "2");
     engine.markAsShuffled(tracks("1", "2", "3"));
     expect(ids(engine.state.contextQueue.songs)).toEqual(["3", "1", "2"]);
     expect(ids(engine.state.originalContextSongs)).toEqual(["1", "2", "3"]);
     expect(engine.state.shuffleStartHistory).toEqual(["3"]);
     engine.setShuffle(false);
-    expect(ids(engine.state.contextQueue.songs)).toEqual(["1", "2", "3"]);
-    expect(engine.state.contextQueue.currentIndex).toBe(2);
+    expect(ids(engine.state.contextQueue.songs)).toEqual(["3"]);
+    expect(engine.state.contextQueue.currentIndex).toBe(0);
     expect(engine.state.currentSongId).toBe("3");
   });
 
@@ -307,13 +360,8 @@ describe("QueueEngine", () => {
     ]);
 
     const result = engine.setShuffle(false);
-    expect(result.state.contextQueue.songs).toEqual([
-      head,
-      first,
-      refreshed,
-      addition,
-    ]);
-    expect(result.state.contextQueue.currentIndex).toBe(2);
+    expect(result.state.contextQueue.songs).toEqual([refreshed, addition]);
+    expect(result.state.contextQueue.currentIndex).toBe(0);
     expect(engine.currentSong).toBe(refreshed);
     expect(result.action).toBeNull();
   });
@@ -359,7 +407,7 @@ describe("QueueEngine", () => {
     engine.setLoopState("all");
     expect(engine.peekNextDeterministic()?.id).toBe("1");
     engine.setShuffle(true);
-    expect(engine.peekNextDeterministic()).toBeNull();
+    expect(engine.peekNextDeterministic()?.id).toBe("1");
     expect(engine.state.currentSongId).toBe("2");
   });
 
