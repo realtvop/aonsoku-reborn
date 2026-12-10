@@ -314,7 +314,6 @@ struct CompanionResultRow: View {
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
     @Environment(\.companionDownload) private var download
-    @State private var isHovered = false
 
     var body: some View {
         WithPerceptionTracking {
@@ -330,7 +329,6 @@ struct CompanionResultRow: View {
             .contextMenu {
                 CompanionResultMenuItems(result: result, previews: previews)
             }
-            .onHover { isHovered = $0 }
             .modifier(CompanionListRowStyle(isEnabled: isListRow, download: downloadAction))
         }
     }
@@ -342,13 +340,6 @@ struct CompanionResultRow: View {
             .padding(.leading, 8)
             .padding(.trailing, hasMenu ? AppMetrics.iconButton + 4 : 8)
             .frame(minHeight: AppMetrics.rowHeight)
-            #if os(macOS)
-            .background {
-                if isHovered && action.isEnabled {
-                    shape.themeFill(.accent)
-                }
-            }
-            #endif
             .contentShape(.interaction, shape)
             .contentShape(.hoverEffect, shape)
         Group {
@@ -452,22 +443,11 @@ struct CompanionResultRow: View {
         .buttonStyle(.borderless)
         #endif
         .menuIndicator(.hidden)
-        .opacity(showsMenuButton ? 1 : 0)
         .contentShape([.interaction, .hoverEffect], Circle())
         .hoverEffect(.highlight)
         .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
         .accessibilityLabel(label)
         .help(label)
-    }
-
-    /// A Mac shows the menu button under the pointer only, as on song rows;
-    /// a right click opens the same menu.
-    private var showsMenuButton: Bool {
-        #if os(macOS)
-        isHovered
-        #else
-        true
-        #endif
     }
 
     private var isCurrent: Bool {
@@ -536,7 +516,6 @@ struct CompanionTile: View {
     @Environment(PlayerStore.self) private var player
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
-    @State private var isHovered = false
 
     var body: some View {
         WithPerceptionTracking {
@@ -556,16 +535,6 @@ struct CompanionTile: View {
             .contextMenu {
                 CompanionResultMenuItems(result: result, previews: previews)
             }
-            #if os(macOS)
-            .background {
-                if isHovered && action.isEnabled {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .themeFill(.accent)
-                        .padding(-6)
-                }
-            }
-            .onHover { isHovered = $0 }
-            #endif
         }
     }
 
@@ -574,12 +543,6 @@ struct CompanionTile: View {
         let alignment: HorizontalAlignment = isArtist ? .center : .leading
         return VStack(alignment: alignment, spacing: 8) {
             CompanionResultArtwork(result: result, indicatorSize: 28)
-                .appHoverPlayButton(
-                    label: t("companion.discover.preview"),
-                    isEnabled: action.route != nil && action.song != nil && !isCurrent
-                ) {
-                    if let song = action.song { previews.play(song, with: player) }
-                }
             VStack(alignment: alignment, spacing: 2) {
                 Text(result.title)
                     .font(.tileTitle)
