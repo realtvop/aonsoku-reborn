@@ -2,23 +2,24 @@ import AonsokuKit
 import AppKit
 import SwiftUI
 
-/// The signed-in Mac window, laid out as a landscape iPad: the sidebar, each
-/// section's own stack with Back in its page's top bar, and the player bar
-/// floating over the content, which opens into the full-window player.
+/// The signed-in Mac window: the SwiftUI shell (`MacMainView`), its sidebar
+/// and section stacks, with the AppKit player over it, whose floating bar
+/// opens into the full-window player. Over Now Playing the strip holds the
+/// chevron that closes it.
 final class MacShellController: NSViewController, MacWindowChrome {
     /// Where the selected section is saved, restored as the shell opens.
     static let sectionStorageKey = "mac.sidebar.section"
 
     private let shell: MacShellEnvironment
-    private let split: MacSplitController
-    private let sidebar: MacSidebarController
-    private let detail: MacDetailController
     private let player: MacPlayerView
-    private let shellToolbar: MacShellToolbar
     private let fullScreenTitlebar = MacFullScreenTitlebar()
+    private lazy var toolbar = MacEmptyToolbar.make(identifier: "AonsokuMainWindowToolbar")
     /// Over Now Playing, the chevron that closes it.
     private let closeBar: MacCloseBarHost
     private var context: AppContext { shell.context }
+    /// SwiftUI's split view, followed as the sidebar resizes.
+    private weak var splitView: NSSplitView?
+    private var splitObserver: NSObjectProtocol?
     private weak var coveredResponder: NSView?
     private var playbackStarts: Int?
     private var wasCovered = false
@@ -35,11 +36,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
            let section = SidebarSection(storageKey: stored) {
             context.router.section = section
         }
-        sidebar = MacSidebarController(context: context)
-        detail = MacDetailController(shell: shell)
-        split = MacSplitController(sidebar: sidebar, detail: detail)
         player = MacPlayerView(shell: shell)
-        shellToolbar = MacShellToolbar(splitView: split.splitView)
         closeBar = MacCloseBarHost(rootView: AnyView(shell.hosted(MacCloseNowPlayingBar())))
         closeBar.sceneBridgingOptions = []
         super.init(nibName: nil, bundle: nil)
@@ -52,10 +49,16 @@ final class MacShellController: NSViewController, MacWindowChrome {
 
     override func loadView() {
         let view = MacShellRootView(frame: NSRect(origin: .zero, size: MacMainWindowController.defaultSize))
-        addChild(split)
-        split.view.frame = view.bounds
-        split.view.autoresizingMask = [.width, .height]
-        view.addSubview(split.view)
+        let page = NSHostingController(rootView: AnyView(shell.hosted(MacMainView { [weak self] in
+            // Reported while the split view lays out its columns.
+            DispatchQueue.main.async { [weak self] in self?.publishPlacement() }
+        })))
+        page.sceneBridgingOptions = []
+        page.sizingOptions = []
+        addChild(page)
+        page.view.frame = view.bounds
+        page.view.autoresizingMask = [.width, .height]
+        view.addSubview(page.view)
         player.frame = view.bounds
         player.autoresizingMask = [.width, .height]
         view.addSubview(player)
@@ -101,7 +104,6 @@ final class MacShellController: NSViewController, MacWindowChrome {
             let items = context.pinned.items
             Task { _ = items; await context.pinned.refresh() }
         }
-        detail.onColumnMove = { [weak self] in self?.publishPlacement() }
     }
 
     override func viewDidAppear() {
@@ -125,6 +127,9 @@ final class MacShellController: NSViewController, MacWindowChrome {
         super.viewWillDisappear()
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers.removeAll()
+        splitObserver.map(NotificationCenter.default.removeObserver)
+        splitObserver = nil
+        splitView = nil
         if let window = view.window {
             (window as? MacMainWindow)?.cancelHandler = nil
             MacTitlebarPassThrough.set(nil, for: window)
@@ -141,21 +146,17 @@ final class MacShellController: NSViewController, MacWindowChrome {
 
     // MARK: Window chrome
 
-    var windowToolbar: NSToolbar { shellToolbar.toolbar }
+    var windowToolbar: NSToolbar { toolbar }
 
+    /// The whole strip is the SwiftUI shell's: the pages' top bars and the
+    /// sidebar's drag strip, or Now Playing's chevron. The traffic lights
+    /// keep their clicks.
     func windowDidChangeFullScreen(_ window: NSWindow) {
         let isFullScreen = window.styleMask.contains(.fullScreen)
         if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
-        MacTitlebarPassThrough.set({ [weak self] point in self?.stripPassesThrough(at: point) ?? false }, for: window)
+        MacTitlebarPassThrough.set({ _ in true }, for: window)
         fullScreenTitlebar.update(window, isFullScreen: isFullScreen)
         if !isFullScreen { fullScreenTitlebar.controls.windowDidExitFullScreen(window) }
-    }
-
-    /// The strip over the detail column is its page's top bar, and the
-    /// whole strip is Now Playing's while it covers the window; over the
-    /// sidebar the titlebar moves and zooms the window.
-    private func stripPassesThrough(at point: NSPoint) -> Bool {
-        wasCovered || point.x >= detail.view.convert(detail.view.bounds, to: nil).minX
     }
 
     // MARK: Player
@@ -163,12 +164,44 @@ final class MacShellController: NSViewController, MacWindowChrome {
     /// The floating bar sits in the detail column, over the window's bottom
     /// edge (`MacPlayerBarPlacement`).
     private func publishPlacement() {
-        guard view.window != nil, player.bounds.width > 0 else { return }
-        let leading = detail.view.convert(detail.view.bounds, to: player).minX
-        guard let frame = MacPlayerBarPlacement.frame(in: player.bounds, columnLeading: leading) else { return }
+        guard view.window != nil, player.bounds.width > 0, let columnLeading = columnLeading() else { return }
+        guard let frame = MacPlayerBarPlacement.frame(in: player.bounds, columnLeading: columnLeading) else { return }
         let dock = PlayerDockLayout(frame: frame)
         let presentation = shell.presentation
         if peek({ presentation.dock }) != dock { presentation.dock = dock }
+    }
+
+    /// Where the detail column starts in the player: past SwiftUI's sidebar
+    /// column. The column's own frame can reach under the sidebar.
+    private func columnLeading() -> CGFloat? {
+        if splitView?.window == nil {
+            splitObserver.map(NotificationCenter.default.removeObserver)
+            splitObserver = nil
+            splitView = Self.sidebarSplitView(under: view)
+            if let splitView {
+                splitObserver = NotificationCenter.default.addObserver(
+                    forName: NSSplitView.didResizeSubviewsNotification, object: splitView, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.publishPlacement() }
+                }
+            }
+        }
+        guard let controller = splitView?.delegate as? NSSplitViewController,
+              let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }),
+              !sidebar.isCollapsed, sidebar.viewController.isViewLoaded else { return nil }
+        let column = sidebar.viewController.view
+        return column.convert(column.bounds, to: player).maxX
+    }
+
+    private static func sidebarSplitView(under root: NSView) -> NSSplitView? {
+        if let split = root as? NSSplitView, let controller = split.delegate as? NSSplitViewController,
+           controller.splitViewItems.contains(where: { $0.behavior == .sidebar }) {
+            return split
+        }
+        for subview in root.subviews {
+            if let split = sidebarSplitView(under: subview) { return split }
+        }
+        return nil
     }
 
     private func playbackStarted(_ starts: Int) {
@@ -217,112 +250,28 @@ final class MacShellController: NSViewController, MacWindowChrome {
     }
 }
 
-// MARK: - Split view
+/// What the shell shares with the player's hosted views: the app
+/// environment, the player's presentation and the iPad chrome the shared
+/// pages read.
+@MainActor
+struct MacShellEnvironment {
+    let context: AppContext
+    let presentation: NowPlayingState
+    let chrome: PadNavigationChromeState
 
-/// The sidebar and the detail column. The sidebar is 200 to 320 points wide
-/// and never collapses: there is no toggle, and neither the divider nor a
-/// narrower window hides it.
-final class MacSplitController: NSSplitViewController {
-    init(sidebar: MacSidebarController, detail: MacDetailController) {
-        super.init(nibName: nil, bundle: nil)
-        let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
-        sidebarItem.minimumThickness = MacSidebarController.widths.lowerBound
-        sidebarItem.maximumThickness = MacSidebarController.widths.upperBound
-        sidebarItem.canCollapse = false
-        sidebarItem.canCollapseFromWindowResize = false
-        sidebarItem.allowsFullHeightLayout = true
-        sidebarItem.titlebarSeparatorStyle = .none
-        sidebarItem.holdingPriority = NSLayoutConstraint.Priority(260)
-        let detailItem = NSSplitViewItem(viewController: detail)
-        detailItem.allowsFullHeightLayout = true
-        detailItem.titlebarSeparatorStyle = .none
-        detailItem.minimumThickness = 400
-        addSplitViewItem(sidebarItem)
-        addSplitViewItem(detailItem)
-        splitView.isVertical = true
-        splitView.dividerStyle = .thin
-        splitView.autosaveName = "AonsokuMainSplitView"
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func toggleSidebar(_ sender: Any?) {}
-
-    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(toggleSidebar(_:)) { return false }
-        return super.validateUserInterfaceItem(item)
-    }
-
-    override func splitView(_ splitView: NSSplitView, canCollapseSubview subview: NSView) -> Bool {
-        false
-    }
-}
-
-/// The detail column: the selected section's stack, replaced as the
-/// section changes. Each page draws its own top bar.
-final class MacDetailController: NSViewController {
-    private let shell: MacShellEnvironment
-    private var stack: MacStackController?
-    private var lastMinX: CGFloat?
-    /// The column moved, as the sidebar resizes.
-    var onColumnMove: (() -> Void)?
-
-    init(shell: MacShellEnvironment) {
-        self.shell = shell
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func loadView() {
-        let view = MacThemeColorView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
-        view.color = .theme(.page)
-        self.view = view
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        let router = shell.context.router
-        observe { [weak self] in
-            let section = router.section
-            DispatchQueue.main.async { [weak self] in self?.show(section) }
-        }
-    }
-
-    override func viewDidLayout() {
-        super.viewDidLayout()
-        MacTopStrip.apply(to: view)
-        let minX = view.frame.minX
-        if minX != lastMinX {
-            lastMinX = minX
-            onColumnMove?()
-        }
-    }
-
-    private func show(_ section: SidebarSection) {
-        guard stack?.section != section else { return }
-        if let stack {
-            stack.view.removeFromSuperview()
-            stack.removeFromParent()
-        }
-        let stack = MacStackController(section: section, shell: shell)
-        addChild(stack)
-        stack.view.frame = view.bounds
-        stack.view.autoresizingMask = [.width, .height]
-        view.addSubview(stack.view)
-        self.stack = stack
+    func hosted<Content: View>(_ content: Content) -> some View {
+        HostedRoot(
+            content: content
+                .environment(chrome)
+                .environment(\.horizontalSizeClass, .regular),
+            context: context
+        )
     }
 }
 
 // MARK: - Root view
 
-/// The window's content: the split view and the player over it. While Now
+/// The window's content: the SwiftUI shell and the player over it. While Now
 /// Playing covers the window, VoiceOver sees only the player.
 private final class MacShellRootView: NSView {
     weak var player: NSView?
@@ -359,5 +308,208 @@ private final class MacCloseBarHost: NSHostingView<AnyView> {
         let fromTop = isFlipped ? local.y : bounds.height - local.y
         guard fromTop <= MacToolbarLayout.height else { return nil }
         return super.hitTest(point)
+    }
+}
+
+// MARK: - Titlebar
+
+/// The close, minimize and exit-full-screen buttons a full-screen window
+/// shows at the sidebar's top, where the windowed traffic lights are: the
+/// shell hides AppKit's detached titlebar, whose own show only with the
+/// menu bar. Closing and minimizing leave full screen first. The rest of
+/// the strip goes to the window.
+final class MacFullScreenWindowControls: NSView {
+    private static let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+    private var actionAfterExit: NSWindow.ButtonType?
+    /// The window they control.
+    weak var controlledWindow: NSWindow?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+        let actions = [#selector(closeClicked), #selector(miniaturizeClicked), #selector(zoomClicked)]
+        var buttons: [NSView] = []
+        for (index, kind) in Self.kinds.enumerated() {
+            guard let button = NSWindow.standardWindowButton(kind, for: style) else { continue }
+            button.target = self
+            button.action = actions[index]
+            buttons.append(button)
+        }
+        let stack = NSStackView(views: buttons)
+        stack.orientation = .horizontal
+        stack.spacing = 9
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            heightAnchor.constraint(equalToConstant: 28),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+
+    @objc private func closeClicked() { exitFullScreen(then: .closeButton) }
+    @objc private func miniaturizeClicked() { exitFullScreen(then: .miniaturizeButton) }
+    @objc private func zoomClicked() { exitFullScreen(then: nil) }
+
+    private func exitFullScreen(then action: NSWindow.ButtonType?) {
+        guard let window = controlledWindow, window.attachedSheet == nil,
+              window.styleMask.contains(.fullScreen) else { return }
+        actionAfterExit = action
+        window.toggleFullScreen(nil)
+    }
+
+    /// Closes or minimizes the window once it left full screen, as asked.
+    func windowDidExitFullScreen(_ window: NSWindow) {
+        let action = actionAfterExit
+        actionAfterExit = nil
+        if action == .closeButton {
+            window.performClose(nil)
+        } else if action == .miniaturizeButton {
+            window.performMiniaturize(nil)
+        }
+    }
+}
+
+/// Lets clicks, hovers and drags in the transparent strip reach the SwiftUI
+/// top bars under AppKit's titlebar, which would take them for itself,
+/// wherever the window's filter says so. The traffic lights keep theirs.
+@MainActor
+enum MacTitlebarPassThrough {
+    private final class Filter {
+        let passesThrough: (NSPoint) -> Bool
+        init(_ passesThrough: @escaping (NSPoint) -> Bool) { self.passesThrough = passesThrough }
+    }
+
+    private static let filters = NSMapTable<NSWindow, Filter>.weakToStrongObjects()
+    private static var installedClasses: Set<ObjectIdentifier> = []
+
+    /// `passesThrough` gets a point in the window's coordinates; nil gives
+    /// the whole titlebar back to AppKit.
+    static func set(_ passesThrough: ((NSPoint) -> Bool)?, for window: NSWindow) {
+        guard let passesThrough else {
+            filters.removeObject(forKey: window)
+            return
+        }
+        filters.setObject(Filter(passesThrough), forKey: window)
+        if let container = titlebarContainer(in: window) { installIfNeeded(on: type(of: container)) }
+    }
+
+    fileprivate static func filteredHit(_ hit: NSView, at point: NSPoint, in container: NSView) -> NSView? {
+        guard let window = container.window, let filter = filters.object(forKey: window) else { return hit }
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { kind in
+            window.standardWindowButton(kind).flatMap { $0.isHidden ? nil : $0 }
+        }
+        if buttons.contains(where: { hit === $0 || hit.isDescendant(of: $0) }) { return hit }
+        let inContainer = container.convert(point, from: container.superview)
+        let lights = buttons.reduce(CGRect.null) { $0.union($1.convert($1.bounds, to: container)) }
+        if lights.contains(inContainer) { return hit }
+        return filter.passesThrough(container.convert(inContainer, to: nil)) ? nil : hit
+    }
+
+    /// The theme frame's subview that holds the traffic lights.
+    private static func titlebarContainer(in window: NSWindow) -> NSView? {
+        guard let closeButton = window.standardWindowButton(.closeButton),
+              let themeFrame = window.contentView?.superview else { return nil }
+        var current: NSView? = closeButton
+        while let view = current {
+            if view.superview === themeFrame, view !== window.contentView, !(view is NSControl) {
+                return view
+            }
+            current = view.superview
+        }
+        return nil
+    }
+
+    private static func installIfNeeded(on type: AnyClass) {
+        let identifier = ObjectIdentifier(type)
+        guard !installedClasses.contains(identifier) else { return }
+        installedClasses.insert(identifier)
+        let originalSelector = #selector(NSView.hitTest(_:))
+        let replacementSelector = #selector(NSView.aonsoku_titlebarHitTest(_:))
+        guard let original = class_getInstanceMethod(type, originalSelector),
+              let replacement = class_getInstanceMethod(NSView.self, replacementSelector) else { return }
+        let originalIMP = method_getImplementation(original)
+        let replacementIMP = method_getImplementation(replacement)
+        guard originalIMP != replacementIMP else { return }
+        class_replaceMethod(type, replacementSelector, originalIMP, method_getTypeEncoding(original))
+        class_replaceMethod(type, originalSelector, replacementIMP, method_getTypeEncoding(replacement))
+    }
+}
+
+extension NSView {
+    @objc fileprivate dynamic func aonsoku_titlebarHitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = aonsoku_titlebarHitTest(point) else { return nil }
+        return MacTitlebarPassThrough.filteredHit(hit, at: point, in: self)
+    }
+}
+
+/// In full screen AppKit moves the titlebar into a window of its own over
+/// the strip, which would take its clicks and show the toolbar on a bar.
+/// The shell hides that window, keeping its views for AppKit's way back,
+/// and shows `MacFullScreenWindowControls` in the main window instead.
+@MainActor
+final class MacFullScreenTitlebar {
+    let controls = MacFullScreenWindowControls()
+    private weak var detached: NSWindow?
+    private weak var detachedFrame: NSView?
+    private var saved: (isOpaque: Bool, background: NSColor?, hasShadow: Bool, ignoresMouse: Bool, isHidden: Bool)?
+
+    init() {
+        controls.translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    func update(_ window: NSWindow, isFullScreen: Bool) {
+        controls.controlledWindow = window
+        guard isFullScreen else {
+            restore()
+            controls.removeFromSuperview()
+            return
+        }
+        if let overlay = window.standardWindowButton(.closeButton)?.window, overlay !== window,
+           let frame = overlay.contentView?.superview {
+            if detached !== overlay || detachedFrame !== frame {
+                restore()
+                detached = overlay
+                detachedFrame = frame
+                saved = (overlay.isOpaque, overlay.backgroundColor, overlay.hasShadow, overlay.ignoresMouseEvents, frame.isHidden)
+            }
+            overlay.isOpaque = false
+            overlay.backgroundColor = .clear
+            overlay.hasShadow = false
+            overlay.ignoresMouseEvents = true
+            frame.isHidden = true
+        }
+        guard let frameView = window.contentView?.superview, controls.superview !== frameView else { return }
+        controls.removeFromSuperview()
+        frameView.addSubview(controls, positioned: .above, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            // The first light where the windowed one is, 19pt in.
+            controls.leftAnchor.constraint(equalTo: frameView.leftAnchor, constant: 15),
+            controls.centerYAnchor.constraint(equalTo: frameView.topAnchor, constant: MacToolbarLayout.height / 2),
+        ])
+    }
+
+    private func restore() {
+        if let detached, let saved {
+            detached.isOpaque = saved.isOpaque
+            detached.backgroundColor = saved.background
+            detached.hasShadow = saved.hasShadow
+            detached.ignoresMouseEvents = saved.ignoresMouse
+            detachedFrame?.isHidden = saved.isHidden
+        }
+        detached = nil
+        detachedFrame = nil
+        saved = nil
     }
 }

@@ -18,6 +18,7 @@ extension View {
                 .padPlayerBarInset()
                 .appStackPage()
                 .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
+                .environment(\.macTopBar, MacTopBar(showsBack: true, hidesTitle: route.isAlbum))
         }
     }
     #endif
