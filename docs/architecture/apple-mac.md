@@ -210,6 +210,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the carousel does not advance by itself while the pointer is over it. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
   page goes away.
+  Pages have no pull to refresh on a Mac (`appRefreshable`): the refresh
+  action reaches every scroll view under the page, so a horizontal shelf
+  inside one took vertical scrolling and a pull to refresh of its own.
   Home's featured carousel does snap (`AppCarousel`), but on a Mac its scroll view
   has only a hairline of a leading inset: macOS 27 counts one twice, the sidebar's
   safe area and content margins alike, when it aligns a snapping scroll view again
@@ -464,7 +467,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the `.appTrailing` toolbar placement, `AppSheetStack` and `appSheetBar`,
   `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
-  `appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
+  `appResizableSheet`, `appShelfSnapping`, `appRefreshable`, `AppCarousel`, `appSafeAreaBar`,
   `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
   and a field in a labeled row hides its own title and ends at the row's
   trailing edge, on a Mac),

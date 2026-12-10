@@ -44,7 +44,7 @@ struct GenresView: View {
             .themedBackground()
             .padListNavigationChrome(t("table.columns.genres"))
             .appFilterField(text: $searchText, prompt: t("album.list.genre.search"))
-            .refreshable { await load() }
+            .appRefreshable { await load() }
             .task {
                 guard phase == .idle else { return }
                 await load()

@@ -157,7 +157,7 @@ struct AlbumDetailView: View {
             .task(id: sync.revision) {
                 await refreshIfNeeded()
             }
-            .refreshable {
+            .appRefreshable {
                 if await load() {
                     await loadExtras()
                 }

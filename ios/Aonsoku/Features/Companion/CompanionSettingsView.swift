@@ -261,7 +261,7 @@ struct CompanionGeneralView: View {
                 }
             }
             .padListNavigationChrome(t("companion.settings.sections.general"), displayMode: .inline)
-            .refreshable {
+            .appRefreshable {
                 await companion.refresh()
                 if companion.isConnected { await companion.loadServices() }
             }

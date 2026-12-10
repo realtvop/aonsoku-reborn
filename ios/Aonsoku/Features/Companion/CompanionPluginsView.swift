@@ -129,7 +129,7 @@ struct CompanionPluginsView: View {
                 WithPerceptionTracking { addMenu(companion.plugins.value) }
             }
             .task { await companion.loadPlugins() }
-            .refreshable { await companion.loadPlugins() }
+            .appRefreshable { await companion.loadPlugins() }
             .sheet(isPresented: $isAddingFromGitHub) { CompanionGitHubInstallSheet() }
             .fileImporter(isPresented: $isPickingArchive, allowedContentTypes: [.gzip, .archive]) { result in
                 switch result {

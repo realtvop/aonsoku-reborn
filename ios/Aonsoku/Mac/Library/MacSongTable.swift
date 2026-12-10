@@ -39,7 +39,6 @@ struct SongCollectionView<Empty: View>: View {
             }
             .padSidebarPageHeading(pageTitle, trailingItems: 3, keepsTitle: true)
             .pagedStates(collection) { empty }
-            .refreshable { await collection.refresh() }
             // Rows go by their position, so they are other songs now.
             .appOnChange(of: query) { selection = [] }
         }

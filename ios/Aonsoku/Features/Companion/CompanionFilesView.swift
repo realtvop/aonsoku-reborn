@@ -73,7 +73,7 @@ struct CompanionFilesView: View {
             .appTopBarsBlur()
             .appPinnedTopBar { pathBar }
             .appSafeAreaBar(edge: .bottom) { selectionBar(entries) }
-            .refreshable { await load() }
+            .appRefreshable { await load() }
             .task(id: query) { await load() }
             .task(id: searchKey) { await settleSearch() }
             .modifier(dialogs)

@@ -61,7 +61,7 @@ struct LibraryView: View {
             .offlineBanner()
             .themedBackground()
             .rootPageHeader(t("sidebar.library"))
-            .refreshable {
+            .appRefreshable {
                 await playlists.reload()
                 if network.isOnline, !sync.isSyncing {
                     sync.syncIncremental()

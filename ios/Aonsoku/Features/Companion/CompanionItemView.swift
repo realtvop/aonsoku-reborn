@@ -52,7 +52,7 @@ struct CompanionItemView: View {
                 threshold: sizeClass == .regular ? 200 : 290,
                 headerIsDark: theme.palette.isDark
             )
-            .refreshable { await load() }
+            .appRefreshable { await load() }
             .task { if page == nil { await load() } }
             .companionDownloads()
         }
@@ -283,7 +283,7 @@ struct CompanionFeedView: View {
                     }
                 }
             }
-            .refreshable { await load() }
+            .appRefreshable { await load() }
             .task { if !isLoaded { await load() } }
             .companionDownloads()
             .themedBackground()

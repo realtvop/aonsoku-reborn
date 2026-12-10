@@ -834,6 +834,19 @@ extension View {
         #endif
     }
 
+    /// Pull to refresh on iOS. A Mac page has none: the refresh action
+    /// reaches every scroll view under the page, so a horizontal shelf
+    /// would take vertical scrolling and pull to refresh of its own.
+    func appRefreshable(
+        action: @escaping @Sendable () async -> Void
+    ) -> some View {
+        #if os(macOS)
+        self
+        #else
+        refreshable(action: action)
+        #endif
+    }
+
     /// Buttons at the ends of a horizontal shelf that scroll it by a page
     /// while the pointer is over it: a mouse wheel scrolls only vertically
     /// (macOS).

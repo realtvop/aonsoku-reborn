@@ -97,7 +97,7 @@ struct HomeView: View {
             .offlineBanner()
             .themedBackground()
             .rootPageHeader(t("sidebar.home"))
-            .refreshable {
+            .appRefreshable {
                 async let albums: Void = home.refresh()
                 async let pins: Void = pinned.refresh()
                 _ = await (albums, pins)

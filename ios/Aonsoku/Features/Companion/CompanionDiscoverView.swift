@@ -42,7 +42,7 @@ struct CompanionDiscoverView: View {
             }
             .padSidebarPageHeading(t("companion.title"), trailingItems: filter == nil ? 1 : 2, keepsTitle: true)
             .overlay { states }
-            .refreshable { await refresh() }
+            .appRefreshable { await refresh() }
             // Clearing the field brings the landing back, from its cache.
             .appOnChange(of: state.draft) {
                 if state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { query.text = "" }

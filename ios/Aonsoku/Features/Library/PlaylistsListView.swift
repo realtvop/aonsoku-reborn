@@ -50,7 +50,7 @@ struct PlaylistsListView: View {
                 PlaylistSortMenuItems(sort: $sort, isReversed: $isReversed)
             }
             .appFilterField(text: $searchText, prompt: t("options.playlist.search"))
-            .refreshable { await playlists.reload() }
+            .appRefreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }
         }
     }

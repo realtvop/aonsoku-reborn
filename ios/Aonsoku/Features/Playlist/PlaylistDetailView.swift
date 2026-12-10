@@ -181,7 +181,7 @@ struct PlaylistDetailView: View {
             .task(id: reloadKey) {
                 await refreshIfNeeded()
             }
-            .refreshable {
+            .appRefreshable {
                 if isFavorites {
                     await favorites.load()
                 }

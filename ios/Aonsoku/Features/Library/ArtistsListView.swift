@@ -116,7 +116,7 @@ struct PagedArtistList<Empty: View>: View {
             .appPlainListStyle()
             .letterIndex(rows)
             .pagedStates(collection) { empty }
-            .refreshable { await collection.refresh() }
+            .appRefreshable { await collection.refresh() }
         }
     }
 

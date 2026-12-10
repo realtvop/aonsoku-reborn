@@ -48,7 +48,7 @@ struct CompanionRunsView: View {
                     }
                 }
             }
-            .refreshable { await companion.loadRuns() }
+            .appRefreshable { await companion.loadRuns() }
             .task { await companion.loadRuns() }
             .sheet(item: $trigger) { request in
                 CompanionTriggerSheet(request: request)
