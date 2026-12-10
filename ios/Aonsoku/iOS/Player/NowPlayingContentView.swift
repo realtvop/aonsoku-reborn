@@ -58,7 +58,8 @@ final class NowPlayingContentView: UIView {
     private var lastIsRadio: Bool?
     private var lastSongId: String?
     private var coverRect: CGRect = .zero
-    private var contentArea: CGRect = .zero
+    private var displayedArtworkBottom: CGFloat = 0
+    private var pageMetadataHandoff: PageMetadataHandoff?
     private var metadataHeight: CGFloat = 64
     private var columns = NowPlayingColumns(width: 0)
     private var slide = PlayerSpringValue([0], spring: PlayerMotion.wideSlide, epsilon: 0.05)
@@ -78,7 +79,8 @@ final class NowPlayingContentView: UIView {
         didSet {
             guard isPresented != oldValue else { return }
             lyricsControlsHidden = false
-            applyPanelState(previous: shownPanel, animated: window != nil)
+            finishPageMetadataHandoff()
+            applyPanelState(animated: window != nil)
             updateLyricsLoad()
             setNeedsLayout()
         }
@@ -218,7 +220,7 @@ final class NowPlayingContentView: UIView {
             updateLyricsLoad()
         }
         if paused != isPaused {
-            if hasLaidOut { onArtworkChange?(PlayerMotion.pausedCover) }
+            if hasLaidOut, pageMetadataHandoff == nil { onArtworkChange?(PlayerMotion.pausedCover) }
             isPaused = paused
             if hasLaidOut { onArtworkChange?(nil) }
         }
@@ -255,8 +257,15 @@ final class NowPlayingContentView: UIView {
         // the move starts where the cover is. The wide cover keeps its slot
         // in the playback column: it moves only with the column's slide, on
         // the same spring and frames.
-        if animated, !usesWideLayout { onArtworkChange?(PlayerMotion.presentation) }
-        applyPanelState(previous: previous, animated: animated)
+        if animated, isExpanded, !usesWideLayout {
+            if previous == nil || panel == nil || pageMetadataHandoff != nil {
+                beginPageMetadataHandoff()
+            }
+            onArtworkChange?(PlayerMotion.presentation)
+        } else {
+            finishPageMetadataHandoff()
+        }
+        applyPanelState(animated: animated)
         // Publish the new cover destination from the next layout pass.
         setNeedsLayout()
     }
@@ -301,13 +310,11 @@ final class NowPlayingContentView: UIView {
         !usesWideLayout && shownPanel == .lyrics && lyricsControlsHidden
     }
 
-    /// Reveals each page's content for the selected page: content comes up
-    /// after a pause, metadata crossfades, the cover page's title leaves for
-    /// the header. Layout itself never animates.
-    private func applyPanelState(previous: NowPlayingPanel?, animated: Bool) {
+    /// Reveals the selected panel. The artwork clock owns the metadata
+    /// during a handoff to or from the cover page.
+    private func applyPanelState(animated: Bool) {
         let panel = shownPanel
         let compact = !usesWideLayout
-        let enteringFromCover = previous == nil && panel != nil
         lyricsPanel.isCompact = compact
         lyricsPanel.isActive = panel == .lyrics && isPresented
         queuePanel.showsCurrentTrack = compact
@@ -327,67 +334,95 @@ final class NowPlayingContentView: UIView {
         // The compact table stays mounted for row reveals. Only Queue owns its touches.
         queuePanel.isUserInteractionEnabled = panel == .queue
         queuePanel.accessibilityElementsHidden = panel != .queue
-        let metadataDelay = enteringFromCover ? PlayerRevealTiming.metadataEntranceDelay : 0
-        let metadataRise = panel == nil ? PlayerRevealTiming.coverMetadataRise : 0
-        PlayerContentReveal.apply(
-            to: headerTitle, visible: compact && panel == .lyrics, isMetadata: true,
-            rise: metadataRise, entranceDelay: metadataDelay, animated: animated
-        )
-        PlayerContentReveal.apply(
-            to: queueTitle, visible: compact && panel == .queue && isPresented, isMetadata: true,
-            rise: metadataRise, entranceDelay: metadataDelay, animated: animated
-        )
-        headerTitle.isMarqueeActive = panel == .lyrics
-        queueTitle.isMarqueeActive = panel == .queue
-        updateCoverTitle(visible: !compact || panel == nil, animated: animated && compact)
+        applyMetadataState(animated: animated)
         updateFooterInteraction()
     }
 
-    private var isCoverTitleShown = true
+    private var isCoverTitleShown: Bool { usesWideLayout || shownPanel == nil }
+    private var isHeaderTitleShown: Bool { !usesWideLayout && shownPanel == .lyrics }
+    private var isQueueTitleShown: Bool { !usesWideLayout && shownPanel == .queue && isPresented }
 
-    /// The cover page's title leaves upward toward the compact header,
-    /// shrinking to 85%, and comes back from 64 points below.
-    private func updateCoverTitle(visible: Bool, animated: Bool) {
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        coverTitle.isMarqueeActive = visible
-        guard visible != isCoverTitleShown else {
-            if !animated, visible { coverTitle.transform = .identity }
+    private func applyMetadataState(animated: Bool) {
+        // Keep an outgoing marquee in motion until the handoff has faded it out.
+        coverTitle.isMarqueeActive = isCoverTitleShown || (pageMetadataHandoff?.coverAlpha ?? 0) > 0
+        coverTitle.accessibilityElementsHidden = !isCoverTitleShown
+        headerTitle.isMarqueeActive = isHeaderTitleShown || (pageMetadataHandoff?.headerAlpha ?? 0) > 0
+        queueTitle.isMarqueeActive = isQueueTitleShown || (pageMetadataHandoff?.queueAlpha ?? 0) > 0
+        if pageMetadataHandoff != nil {
+            headerTitle.isUserInteractionEnabled = isHeaderTitleShown
+            headerTitle.accessibilityElementsHidden = !isHeaderTitleShown
+            queueTitle.isUserInteractionEnabled = isQueueTitleShown
+            queueTitle.accessibilityElementsHidden = !isQueueTitleShown
+        } else {
+            coverTitle.alpha = isCoverTitleShown ? 1 : 0
+            PlayerContentReveal.apply(
+                to: headerTitle, visible: isHeaderTitleShown, isMetadata: true, rise: 0,
+                entranceDelay: 0, animated: animated
+            )
+            PlayerContentReveal.apply(
+                to: queueTitle, visible: isQueueTitleShown, isMetadata: true, rise: 0,
+                entranceDelay: 0, animated: animated
+            )
+        }
+    }
+
+    private struct PageMetadataHandoff {
+        let coverAlpha: CGFloat
+        let headerAlpha: CGFloat
+        let queueAlpha: CGFloat
+        let titleAnchor: CGFloat?
+        let reduceMotion: Bool
+    }
+
+    private func beginPageMetadataHandoff() {
+        func takeOpacity(of view: UIView) -> CGFloat {
+            if pageMetadataHandoff != nil { return view.alpha }
+            let alpha = view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
+            view.layer.removeAllAnimations()
+            view.alpha = alpha
+            return alpha
+        }
+        pageMetadataHandoff = PageMetadataHandoff(
+            coverAlpha: coverTitle.alpha, headerAlpha: takeOpacity(of: headerTitle),
+            queueAlpha: takeOpacity(of: queueTitle),
+            titleAnchor: coverTitle.alpha > 0 ? displayedArtworkBottom - coverTitle.transform.ty : nil,
+            reduceMotion: UIAccessibility.isReduceMotionEnabled
+        )
+    }
+
+    /// The large title and its actions travel with the live cover edge.
+    /// Fade the outgoing title first and reveal the destination once the
+    /// cover is close to its slot. A reversal starts from the visible alphas.
+    func updatePageMetadata(artworkBottom: CGFloat, progress: CGFloat?) {
+        displayedArtworkBottom = artworkBottom
+        guard let handoff = pageMetadataHandoff else { return }
+        guard let progress, progress < 1 else {
+            finishPageMetadataHandoff()
             return
         }
-        isCoverTitleShown = visible
-        coverTitle.isUserInteractionEnabled = visible && isExpanded
-        coverTitle.accessibilityElementsHidden = !visible
-        if visible {
-            guard animated else {
-                coverTitle.layer.removeAllAnimations()
-                coverTitle.transform = .identity
-                coverTitle.alpha = 1
-                return
-            }
-            coverTitle.transform = reduceMotion
-                ? .identity : CGAffineTransform(translationX: 0, y: PlayerRevealTiming.coverMetadataRise)
-            UIView.animate(PlayerRevealTiming.timing(isVisible: true, isMetadata: true, reduceMotion: reduceMotion)) {
-                self.coverTitle.transform = .identity
-                self.coverTitle.alpha = 1
-            }
-            return
+        if !handoff.reduceMotion {
+            let restingBottom = PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused).maxY
+            let from = handoff.titleAnchor ?? restingBottom
+            let anchor = isCoverTitleShown ? playerMix(from, restingBottom, progress) : from
+            coverTitle.transform = CGAffineTransform(translationX: 0, y: artworkBottom - anchor)
         }
-        let width = coverTitle.bounds.width
-        let scale = PlayerRevealTiming.coverExitScale
-        let distance = max(contentArea.height - metadataHeight - 16, 0)
-        let hidden = reduceMotion ? .identity : CGAffineTransform(
-            translationX: -width / 2 * (1 - scale), y: -distance
-        ).scaledBy(x: scale, y: scale)
-        guard animated else {
-            coverTitle.layer.removeAllAnimations()
-            coverTitle.transform = hidden
-            coverTitle.alpha = 0
-            return
+        func opacity(from: CGFloat, visible: Bool, fadeOut: ClosedRange<CGFloat>) -> CGFloat {
+            if handoff.reduceMotion { return playerMix(from, visible ? 1 : 0, progress) }
+            let range: ClosedRange<CGFloat> = visible ? 0.68...0.96 : fadeOut
+            let fraction = min(max((progress - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+            let eased = fraction * fraction * (3 - 2 * fraction)
+            return playerMix(from, visible ? 1 : 0, eased)
         }
-        UIView.animate(PlayerRevealTiming.timing(isVisible: false, isMetadata: true, reduceMotion: reduceMotion)) {
-            self.coverTitle.transform = hidden
-            self.coverTitle.alpha = 0
-        }
+        coverTitle.alpha = opacity(from: handoff.coverAlpha, visible: isCoverTitleShown, fadeOut: 0.28...0.86)
+        headerTitle.alpha = opacity(from: handoff.headerAlpha, visible: isHeaderTitleShown, fadeOut: 0...0.52)
+        queueTitle.alpha = opacity(from: handoff.queueAlpha, visible: isQueueTitleShown, fadeOut: 0...0.52)
+    }
+
+    private func finishPageMetadataHandoff() {
+        guard pageMetadataHandoff != nil else { return }
+        pageMetadataHandoff = nil
+        coverTitle.transform = .identity
+        applyMetadataState(animated: false)
     }
 
     /// The footer takes touches once the player is open, and stays mounted
@@ -434,13 +469,14 @@ final class NowPlayingContentView: UIView {
         let resizedColumns = NowPlayingColumns(width: content.width)
         if wide != usesWideLayout || !hasLaidOut {
             usesWideLayout = wide
+            finishPageMetadataHandoff()
             if state.usesWideLayout != wide { state.usesWideLayout = wide }
             lyricsControlsHidden = false
             columns = resizedColumns
             slide.snap(to: [Double(columns.playbackOffset(isSplit: wide && shownPanel != nil))])
             slideLink.isEnabled = false
             transport.showsModeButtons = wide
-            applyPanelState(previous: shownPanel, animated: false)
+            applyPanelState(animated: false)
         } else if wide, resizedColumns != columns {
             // A resize within the wide layout puts the column at once.
             columns = resizedColumns
@@ -526,7 +562,7 @@ final class NowPlayingContentView: UIView {
         )
         place(coverTitle, titleFrame)
 
-        contentArea = CGRect(x: area.minX, y: top, width: area.width, height: max(titleFrame.minY - top, 0))
+        let contentArea = CGRect(x: area.minX, y: top, width: area.width, height: max(titleFrame.minY - top, 0))
         metadataHeight = headerTitle.preferredHeight
         let layout = NowPlayingCompactLayout(
             bounds: contentArea, titleHeight: 0, headerMetadataHeight: metadataHeight
@@ -572,8 +608,6 @@ final class NowPlayingContentView: UIView {
         )
         let side = max(min(coverArea.width, coverArea.height), 0)
         coverRect = CGRect(x: coverArea.midX - side / 2, y: coverArea.midY - side / 2, width: side, height: side)
-        contentArea = playback
-
         let panelFrame = CGRect(
             x: content.minX + columns.panelCenterX - columns.panelWidth / 2, y: playback.minY,
             width: columns.panelWidth, height: playback.height

@@ -208,20 +208,13 @@ nonisolated enum PlayerRevealTiming: Equatable, Sendable {
 
     /// Before incoming content starts.
     static let entranceDelay: Double = 0.14
-    /// Before the compact metadata comes in when a panel opens from the cover.
-    static let metadataEntranceDelay: Double = 0.16
     static let entrance = PlayerSpring(duration: 0.38)
     static let exitDuration: Double = 0.18
     static let metadataDuration: Double = 0.22
     /// Lyrics, queue rows and section headers rise this far.
     static let panelRise: CGFloat = 24
-    /// The compact metadata goes down this far toward the cover page, and
-    /// the cover page's title comes up from this far.
-    static let coverMetadataRise: CGFloat = 64
     /// The wide layout's side panel slides in this far from its side.
     static let wideSlide: CGFloat = 16
-    /// The cover page's title shrinks to this as it leaves for the header.
-    static let coverExitScale: CGFloat = 0.85
     /// The compact metadata row is the title row at 17/20 of its size.
     static let compactTitleScale: CGFloat = 17.0 / 20.0
 

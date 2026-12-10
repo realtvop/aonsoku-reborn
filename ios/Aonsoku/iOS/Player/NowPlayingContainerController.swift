@@ -500,6 +500,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         let full = viewport.rect
         var geometry: Geometry
         var artworkVisible = true
+        var artworkProgress: CGFloat?
         if let transition {
             let progress = transitionClock.progress()
             if transitionClock.isRunning {
@@ -517,6 +518,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
                 let progress = artworkClock.progress()
                 geometry.artwork = .follow(artworkFrom.artwork, geometry.artwork, progress)
                 geometry.artworkClip = playerMix(artworkFrom.clip, geometry.artworkClip, progress)
+                artworkProgress = progress
             } else {
                 artworkFrom = nil
             }
@@ -537,6 +539,10 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
 
         content.transform = CGAffineTransform(translationX: geometry.contentOffset.x, y: geometry.contentOffset.y)
         fadeGroup.alpha = min(max(geometry.fade / 0.3, 0), 1)
+        content.updatePageMetadata(
+            artworkBottom: geometry.artwork.frame.maxY - full.minY - geometry.contentOffset.y,
+            progress: artworkProgress
+        )
 
         artworkClip.frame = geometry.artworkClip
         artwork.place(
