@@ -16,8 +16,8 @@ extension ArtworkPalette {
 }
 
 extension View {
-    /// Extracts the palette of `coverArtId` into `palette`, animating the
-    /// change; nil clears it.
+    /// Extracts the palette of `coverArtId` into `palette`; nil clears it.
+    /// Views that show the palette animate it themselves.
     func artworkPalette(_ coverArtId: String?, into palette: Binding<ArtworkPalette?>) -> some View {
         modifier(ArtworkPaletteModifier(coverArtId: coverArtId, palette: palette))
     }
@@ -38,9 +38,10 @@ private struct ArtworkPaletteModifier: ViewModifier {
                 }
                 let extracted = await app.artwork.palette(for: coverArtId)
                 guard !Task.isCancelled, extracted != palette else { return }
-                withAnimation(.smooth(duration: 0.6)) {
-                    palette = extracted
-                }
+                // Not in withAnimation: the band animates its own colors,
+                // and a page-wide transaction would also animate whatever
+                // layout lands with it, such as the sidebar's safe area.
+                palette = extracted
             }
         }
     }
