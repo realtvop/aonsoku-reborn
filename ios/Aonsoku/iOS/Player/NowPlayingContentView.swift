@@ -1,4 +1,5 @@
 import AonsokuKit
+import CoreImage
 import UIKit
 
 /// Where Now Playing wants the one cover, in its own coordinates before the
@@ -37,6 +38,7 @@ final class NowPlayingContentView: UIView {
     private let coverTitle: NowPlayingTitleRow
     private let headerTitle: NowPlayingTitleRow
     private let queueTitle: NowPlayingTitleRow
+    private let movingMetadata = NowPlayingMovingMetadataView()
     private let headerArtworkButton = UIButton(type: .custom)
     private let controls = UIView()
     private let scrubber: PlaybackScrubberView
@@ -59,7 +61,6 @@ final class NowPlayingContentView: UIView {
     private var lastIsRadio: Bool?
     private var lastSongId: String?
     private var coverRect: CGRect = .zero
-    private var displayedArtworkBottom: CGFloat = 0
     private var pageMetadataHandoff: PageMetadataHandoff?
     private var metadataHeight: CGFloat = 64
     private var columns = NowPlayingColumns(width: 0)
@@ -170,7 +171,7 @@ final class NowPlayingContentView: UIView {
             bottomBar.addSubview(view)
         }
 
-        for view: UIView in [panels, headerArtworkButton, headerTitle, column, bottomBar, grabber] {
+        for view: UIView in [panels, headerArtworkButton, headerTitle, column, movingMetadata, bottomBar, grabber] {
             addSubview(view)
         }
 
@@ -223,6 +224,7 @@ final class NowPlayingContentView: UIView {
         lastIsRadio = isRadio
         if songId != lastSongId {
             lastSongId = songId
+            finishPageMetadataHandoff()
             setLyricsControlsHidden(false)
             updateLyricsLoad()
         }
@@ -266,7 +268,7 @@ final class NowPlayingContentView: UIView {
         // the same spring and frames.
         if animated, isExpanded, !usesWideLayout {
             if previous == nil || panel == nil || pageMetadataHandoff != nil {
-                beginPageMetadataHandoff()
+                beginPageMetadataHandoff(from: previous)
             }
             onArtworkChange?(PlayerMotion.presentation)
         } else {
@@ -357,8 +359,8 @@ final class NowPlayingContentView: UIView {
         // Keep an outgoing marquee in motion until the handoff has faded it out.
         coverTitle.isMarqueeActive = isCoverTitleShown || (pageMetadataHandoff?.coverAlpha ?? 0) > 0
         coverTitle.accessibilityElementsHidden = !isCoverTitleShown
-        headerTitle.isMarqueeActive = isHeaderTitleShown || (pageMetadataHandoff?.header.alpha ?? 0) > 0
-        queueTitle.isMarqueeActive = isQueueTitleShown || (pageMetadataHandoff?.queue.alpha ?? 0) > 0
+        headerTitle.isMarqueeActive = isHeaderTitleShown || (pageMetadataHandoff?.headerAlpha ?? 0) > 0
+        queueTitle.isMarqueeActive = isQueueTitleShown || (pageMetadataHandoff?.queueAlpha ?? 0) > 0
         if pageMetadataHandoff != nil {
             headerTitle.isUserInteractionEnabled = isHeaderTitleShown
             headerTitle.accessibilityElementsHidden = !isHeaderTitleShown
@@ -379,49 +381,57 @@ final class NowPlayingContentView: UIView {
 
     private struct PageMetadataHandoff {
         let coverAlpha: CGFloat
-        let header: CompactMetadataPose
-        let queue: CompactMetadataPose
-        let titleAnchor: CGFloat?
+        let headerAlpha: CGFloat
+        let queueAlpha: CGFloat
+        let textFrame: CGRect?
+        let blur: CGFloat
         let reduceMotion: Bool
     }
 
-    private struct CompactMetadataPose {
-        let alpha: CGFloat
-        let offset: CGFloat
+    private func titleRow(for panel: NowPlayingPanel?) -> NowPlayingTitleRow {
+        switch panel {
+        case .lyrics: headerTitle
+        case .queue: queueTitle
+        case nil: coverTitle
+        }
     }
 
-    private func beginPageMetadataHandoff() {
-        func takePose(of view: UIView) -> CompactMetadataPose {
-            if pageMetadataHandoff == nil {
+    private func beginPageMetadataHandoff(from previous: NowPlayingPanel?) {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        let interrupted = pageMetadataHandoff != nil
+        let source = titleRow(for: previous)
+        if reduceMotion {
+            resetMovingMetadata()
+        } else if movingMetadata.isHidden, previous != .queue || queuePanel.isCurrentRowVisible,
+                  let frame = source.textFrame(in: self), let image = source.textImage() {
+            movingMetadata.show(image, in: frame)
+        }
+        if !movingMetadata.isHidden {
+            // The live rows keep their actual action buttons in place.
+            for row in [coverTitle, headerTitle, queueTitle] { row.setTextOpacity(0) }
+        }
+        func takeOpacity(of view: UIView) -> CGFloat {
+            if !interrupted {
                 let alpha = view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
                 view.layer.removeAllAnimations()
                 view.alpha = alpha
             }
-            let offset = view.alpha > 0 ? view.transform.ty : PlayerRevealTiming.panelRise
-            return CompactMetadataPose(alpha: view.alpha, offset: offset)
+            return view.alpha
         }
         pageMetadataHandoff = PageMetadataHandoff(
-            coverAlpha: coverTitle.alpha, header: takePose(of: headerTitle), queue: takePose(of: queueTitle),
-            titleAnchor: coverTitle.alpha > 0 ? displayedArtworkBottom - coverTitle.transform.ty : nil,
-            reduceMotion: UIAccessibility.isReduceMotionEnabled
+            coverAlpha: takeOpacity(of: coverTitle), headerAlpha: takeOpacity(of: headerTitle),
+            queueAlpha: takeOpacity(of: queueTitle), textFrame: movingMetadata.isHidden ? nil : movingMetadata.frame,
+            blur: movingMetadata.blur, reduceMotion: reduceMotion
         )
     }
 
-    /// The large title and its actions travel with the live cover edge.
-    /// As the large title lifts out, the compact one rises into its slot.
-    /// A reversal starts from the titles' displayed positions and opacities.
-    func updatePageMetadata(artworkBottom: CGFloat, progress: CGFloat?) {
-        displayedArtworkBottom = artworkBottom
+    /// One text image travels into the new row on the artwork spring. The
+    /// real text takes over at rest, and actions fade in their own slots.
+    func updatePageMetadata(artwork: CGRect, progress: CGFloat?) {
         guard let handoff = pageMetadataHandoff else { return }
         guard let progress, progress < 1 else {
             finishPageMetadataHandoff()
             return
-        }
-        if !handoff.reduceMotion {
-            let restingBottom = PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused).maxY
-            let from = handoff.titleAnchor ?? restingBottom
-            let anchor = isCoverTitleShown ? playerMix(from, restingBottom, progress) : from
-            coverTitle.transform = CGAffineTransform(translationX: 0, y: artworkBottom - anchor)
         }
         func phase(_ range: ClosedRange<CGFloat>) -> CGFloat {
             if handoff.reduceMotion { return progress }
@@ -430,24 +440,45 @@ final class NowPlayingContentView: UIView {
         }
         let coverFade = phase(isCoverTitleShown ? 0.68...0.96 : 0.28...0.86)
         coverTitle.alpha = playerMix(handoff.coverAlpha, isCoverTitleShown ? 1 : 0, coverFade)
-
-        func placeCompactTitle(_ title: UIView, from pose: CompactMetadataPose, visible: Bool) {
-            // Begin rising during the tail of the large title's motion.
+        func compactOpacity(from: CGFloat, visible: Bool) -> CGFloat {
             let fade = phase(visible ? 0.60...0.95 : 0...0.52)
-            let travel = phase(visible ? 0.60...1 : 0...0.52)
-            let offset = handoff.reduceMotion ? 0 : playerMix(pose.offset, 0, travel)
-            title.transform = CGAffineTransform(translationX: 0, y: offset)
-            title.alpha = playerMix(pose.alpha, visible ? 1 : 0, fade)
+            return playerMix(from, visible ? 1 : 0, fade)
         }
-        placeCompactTitle(headerTitle, from: handoff.header, visible: isHeaderTitleShown)
-        placeCompactTitle(queueTitle, from: handoff.queue, visible: isQueueTitleShown)
+        headerTitle.alpha = compactOpacity(from: handoff.headerAlpha, visible: isHeaderTitleShown)
+        queueTitle.alpha = compactOpacity(from: handoff.queueAlpha, visible: isQueueTitleShown)
+
+        let destination = titleRow(for: shownPanel)
+        guard let from = handoff.textFrame, !movingMetadata.isHidden else { return }
+        if shownPanel == .queue, queuePanel.currentRowFrame != nil, !queuePanel.isCurrentRowVisible {
+            resetMovingMetadata()
+            return
+        }
+        let target = destination.textFrame(in: self) ?? (shownPanel == .queue ? headerTitle.textFrame(in: self) : nil)
+        guard let to = target else { return }
+        var frame = playerMix(from, to, progress)
+        // Round the cover's lower corner on the way to its side.
+        let overlap = min(max((artwork.maxY - frame.minY) / max(frame.height, 1), 0), 1)
+        let clearance = max(artwork.maxX + 14 - frame.minX, 0)
+        let pathWeight = min(progress * 8, (1 - progress) * 8, 1)
+        let cornerOffset = clearance * overlap * pathWeight
+        frame.origin.x += cornerOffset
+        frame.size.width = max(frame.width - cornerOffset, 0)
+        let landing = phase(0.91...1)
+        let blur = max(handoff.blur * (1 - progress), sin(progress * .pi) * 0.9)
+        movingMetadata.place(frame, blur: blur, opacity: 1 - landing)
+        destination.setTextOpacity(landing)
     }
 
     private func finishPageMetadataHandoff() {
         guard pageMetadataHandoff != nil else { return }
         pageMetadataHandoff = nil
-        coverTitle.transform = .identity
+        resetMovingMetadata()
         applyMetadataState(animated: false)
+    }
+
+    private func resetMovingMetadata() {
+        movingMetadata.reset()
+        for row in [coverTitle, headerTitle, queueTitle] { row.setTextOpacity(1) }
     }
 
     /// The footer takes touches once the player is open, and stays mounted
@@ -779,6 +810,61 @@ private final class NowPlayingColumnView: UIView {
     }
 }
 
+/// The text's sharp and blurred renderings, prepared once for a page move.
+/// Resizing the viewport crops long labels without stretching their glyphs.
+private final class NowPlayingMovingMetadataView: UIView {
+    private static let filterContext = CIContext(options: [.cacheIntermediates: false])
+    private let sharp = UIImageView()
+    private let soft = UIImageView()
+    private(set) var blur: CGFloat = 0
+
+    init() {
+        super.init(frame: .zero)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+        accessibilityElementsHidden = true
+        isHidden = true
+        addSubview(sharp)
+        addSubview(soft)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func show(_ image: UIImage, in frame: CGRect) {
+        sharp.image = image
+        if let source = CIImage(image: image) {
+            let softened = source.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: image.scale * 3])
+            if let rendered = Self.filterContext.createCGImage(softened, from: source.extent) {
+                soft.image = UIImage(cgImage: rendered, scale: image.scale, orientation: .up)
+            }
+        }
+        isHidden = false
+        place(frame, blur: 0, opacity: 1)
+    }
+
+    func place(_ frame: CGRect, blur: CGFloat, opacity: CGFloat) {
+        guard let image = sharp.image else { return }
+        self.frame = frame
+        self.blur = blur
+        alpha = opacity
+        let imageWidth = image.size.width * frame.height / image.size.height
+        sharp.frame = CGRect(x: 0, y: 0, width: imageWidth, height: frame.height)
+        soft.frame = sharp.frame
+        sharp.alpha = soft.image == nil ? 1 : 1 - blur
+        soft.alpha = blur
+    }
+
+    func reset() {
+        isHidden = true
+        sharp.image = nil
+        soft.image = nil
+        blur = 0
+    }
+}
+
 /// The song's title over its artist, which opens a menu to the artist or
 /// album, with Favorite and More beside them. The compact row (lyrics
 /// header, queue row) is the same row at 17/20 of its size.
@@ -892,6 +978,26 @@ final class NowPlayingTitleRow: UIView, UIGestureRecognizerDelegate {
         guard !isCompact else { return }
         swipeRegion = region
         host.addGestureRecognizer(swipePan)
+    }
+
+    func setTextOpacity(_ opacity: CGFloat) {
+        (isCompact ? texts : textClip).alpha = opacity
+    }
+
+    func textFrame(in view: UIView) -> CGRect? {
+        guard window != nil else { return nil }
+        layoutIfNeeded()
+        guard !texts.bounds.isEmpty else { return nil }
+        return texts.convert(texts.bounds, to: view)
+    }
+
+    func textImage() -> UIImage? {
+        guard alpha > 0, !texts.bounds.isEmpty else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = max(traitCollection.displayScale, 1)
+        return UIGraphicsImageRenderer(bounds: texts.bounds, format: format).image { renderer in
+            (texts.layer.presentation() ?? texts.layer).render(in: renderer.cgContext)
+        }
     }
 
     private func updateMarqueeActivity() {

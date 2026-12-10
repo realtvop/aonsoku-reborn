@@ -540,7 +540,9 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         content.transform = CGAffineTransform(translationX: geometry.contentOffset.x, y: geometry.contentOffset.y)
         fadeGroup.alpha = min(max(geometry.fade / 0.3, 0), 1)
         content.updatePageMetadata(
-            artworkBottom: geometry.artwork.frame.maxY - full.minY - geometry.contentOffset.y,
+            artwork: geometry.artwork.frame.offsetBy(
+                dx: -full.minX - geometry.contentOffset.x, dy: -full.minY - geometry.contentOffset.y
+            ),
             progress: artworkProgress
         )
 
