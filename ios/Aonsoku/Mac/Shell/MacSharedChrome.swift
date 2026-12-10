@@ -109,23 +109,51 @@ struct MacCloseNowPlayingBar: View {
 /// A page of the main window's stacks, in the window toolbar that SwiftUI
 /// bridges from the shell: the stack's own Back and the title the page
 /// reports (`MacTopBarTitle`). While Now Playing covers the page, neither
-/// shows over the player.
+/// shows over the player. The page on top reports whether it has scrolled
+/// under the toolbar, for the toolbar's blur (`MacShellController`), which
+/// it scrolls under as one even edge, not the fading soft one.
 struct MacStackPage: ViewModifier {
     @Environment(Router.self) private var router
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
     @Environment(\.macTopBar) private var topBar
+    @Environment(\.padPageDestination) private var destination
 
     @State private var pageTitle = MacTopBarTitle()
+    @State private var isScrolled = false
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isCovered = router.isNowPlayingPresented
             let showsTitle = !isCovered && topBar?.hidesTitle != true && pageTitle.isVisible
+            let path = router.sectionPaths[router.section, default: []]
+            let isOnTop = destination.map { path.last == $0.route } ?? path.isEmpty
             content
                 .onPreferenceChange(MacTopBarTitleKey.self) { title in
                     MainActor.assumeIsolated { pageTitle = title }
                 }
                 .navigationTitle(showsTitle ? pageTitle.text : "")
                 .navigationBarBackButtonHidden(isCovered)
+                .macHardTopScrollEdge()
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 0.5
+                } action: { _, scrolled in
+                    isScrolled = scrolled
+                    if isOnTop { chrome?.isPageScrolled = scrolled }
+                }
+                .onChange(of: isOnTop, initial: true) { _, isOnTop in
+                    if isOnTop { chrome?.isPageScrolled = isScrolled }
+                }
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func macHardTopScrollEdge() -> some View {
+        if #available(macOS 26, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
         }
     }
 }
@@ -249,6 +277,8 @@ final class PadNavigationChromeState {
     let isPadRegular = true
     let isSidebarShown = true
     var homeScrollOffset: CGFloat = 0
+    /// The section's page on top has scrolled under the toolbar.
+    var isPageScrolled = false
     var isTopBarMode: Bool { false }
     var hidesPageTitleBar: Bool { true }
 }

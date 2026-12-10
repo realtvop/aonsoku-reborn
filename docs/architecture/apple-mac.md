@@ -101,7 +101,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   shell's hosting controller; `MacWindowChrome.windowToolbar` is nil), so
   the system draws and handles everything in it: the Liquid Glass items and
   their hit areas, Back, the title, window dragging and double-click on the
-  empty toolbar, the scroll edge effect under it and full screen. SwiftUI
+  empty toolbar and full screen. SwiftUI
   keeps the title as visible as it was when its toolbar arrived in the
   window, so `MacRootViewController` shows the title before a bridged screen
   arrives (`prepare(_:)` for the first one) and hides it, with the app's
@@ -109,6 +109,18 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   with no title or actions would take the toolbar away, and the traffic
   lights and the page's top with it, so `MacMainView` keeps a flexible
   `ToolbarSpacer` in it (an invisible item before macOS 26).
+  The toolbar is clear and shows the window's own blur, with no fade, only
+  once a titled page has scrolled under it, or over any page but Home while
+  the pointer is over it (`MacShellController.applyToolbarBlur`). The blur
+  is the titlebar's: `titlebarAppearsTransparent` off; a transparent
+  titlebar draws no scroll edge effect, and on macOS 27
+  `toolbarBackgroundVisibility` and `scrollEdgeEffectHidden` change nothing
+  in it. `MacStackPage` gives the stacks' pages the `.hard` edge (an even
+  blur and a line) and has the page on top report whether it has scrolled
+  (`PadNavigationChromeState.isPageScrolled`); the title is the window's,
+  which SwiftUI bridges, and an invisible `MacToolbarHoverStrip` over the
+  toolbar's strip follows the pointer. Posted pointer moves reach no
+  tracking area, so the snapshot driver tells the strip directly.
   `MacSplitViewChrome` keeps SwiftUI's split view from collapsing the
   sidebar, locking its item again whenever SwiftUI sets it up anew; both
   columns reach under the toolbar.

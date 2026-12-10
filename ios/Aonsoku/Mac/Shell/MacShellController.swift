@@ -7,6 +7,11 @@ import SwiftUI
 /// opens into the full-window player. The shell's toolbar and page titles
 /// are the window's, bridged by SwiftUI. Over Now Playing the toolbar's
 /// strip holds the chevron that closes it.
+///
+/// The toolbar is clear. It shows the window's own blur
+/// (`titlebarAppearsTransparent` off) once a titled page scrolls under it,
+/// and over any page but Home while the pointer is over it; the section
+/// stacks report the scrolling and give it the even edge (`MacStackPage`).
 final class MacShellController: NSViewController, MacWindowChrome {
     /// Where the selected section is saved, restored as the shell opens.
     static let sectionStorageKey = "mac.sidebar.section"
@@ -15,6 +20,12 @@ final class MacShellController: NSViewController, MacWindowChrome {
     private let player: MacPlayerView
     /// Over Now Playing, the chevron that closes it.
     private let closeBar: MacCloseBarHost
+    /// Follows the pointer over the toolbar's strip.
+    private let toolbarHover = MacToolbarHoverStrip()
+    private var isToolbarHovered = false
+    private var isPageScrolled = false
+    private var isHomeRoot = false
+    private var titleObservation: NSKeyValueObservation?
     private var context: AppContext { shell.context }
     /// SwiftUI's split view, followed as the sidebar resizes.
     private weak var splitView: NSSplitView?
@@ -65,6 +76,14 @@ final class MacShellController: NSViewController, MacWindowChrome {
         closeBar.frame = view.bounds
         closeBar.autoresizingMask = [.width, .height]
         view.addSubview(closeBar)
+        let height = MacToolbarLayout.height
+        toolbarHover.frame = NSRect(x: 0, y: view.bounds.height - height, width: view.bounds.width, height: height)
+        toolbarHover.autoresizingMask = [.width, .minYMargin]
+        toolbarHover.onHoverChange = { [weak self] isHovered in
+            self?.isToolbarHovered = isHovered
+            self?.applyToolbarBlur()
+        }
+        view.addSubview(toolbarHover)
         self.view = view
     }
 
@@ -99,6 +118,23 @@ final class MacShellController: NSViewController, MacWindowChrome {
             let isCovered = router.isNowPlayingPresented
             DispatchQueue.main.async { [weak self] in self?.coverChanged(isCovered) }
         }
+        observe { [weak self] in
+            let isHomeRoot = router.section == .home && router.sectionPaths[.home, default: []].isEmpty
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isHomeRoot != isHomeRoot else { return }
+                self.isHomeRoot = isHomeRoot
+                self.applyToolbarBlur()
+            }
+        }
+        let chrome = shell.chrome
+        observe { [weak self] in
+            let isScrolled = chrome.isPageScrolled
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isPageScrolled != isScrolled else { return }
+                self.isPageScrolled = isScrolled
+                self.applyToolbarBlur()
+            }
+        }
         observe {
             let items = context.pinned.items
             Task { _ = items; await context.pinned.refresh() }
@@ -112,6 +148,13 @@ final class MacShellController: NSViewController, MacWindowChrome {
         Task { await playlists.loadIfNeeded() }
         (window as? MacMainWindow)?.cancelHandler = { [weak self] in self?.cancelOperation() ?? false }
         publishPlacement()
+        if titleObservation == nil {
+            // The title SwiftUI bridges from the page on top.
+            titleObservation = window.observe(\.title) { [weak self] _, _ in
+                DispatchQueue.main.async { [weak self] in self?.applyToolbarBlur() }
+            }
+        }
+        applyToolbarBlur()
         guard windowObservers.isEmpty else { return }
         let center = NotificationCenter.default
         for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification] {
@@ -125,6 +168,8 @@ final class MacShellController: NSViewController, MacWindowChrome {
         super.viewWillDisappear()
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers.removeAll()
+        titleObservation?.invalidate()
+        titleObservation = nil
         splitObserver.map(NotificationCenter.default.removeObserver)
         splitObserver = nil
         splitView = nil
@@ -145,9 +190,18 @@ final class MacShellController: NSViewController, MacWindowChrome {
     /// SwiftUI bridges the shell's toolbar and title into the window.
     var windowToolbar: NSToolbar? { nil }
 
-    /// The toolbar stays transparent in full screen too.
     func windowDidChangeFullScreen(_ window: NSWindow) {
-        if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
+        applyToolbarBlur(in: window)
+    }
+
+    /// The toolbar's blur: once a titled page has scrolled under the
+    /// toolbar, and over any page but Home while the pointer is over the
+    /// toolbar. Never over Now Playing.
+    private func applyToolbarBlur(in window: NSWindow? = nil) {
+        guard let window = window ?? view.window else { return }
+        let isTitled = !window.title.isEmpty
+        let blurs = !wasCovered && !isHomeRoot && ((isTitled && isPageScrolled) || isToolbarHovered)
+        if window.titlebarAppearsTransparent == blurs { window.titlebarAppearsTransparent = !blurs }
     }
 
     // MARK: Player
@@ -210,6 +264,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
         wasCovered = isCovered
         (view as? MacShellRootView)?.isCovered = isCovered
         closeBar.isCovered = isCovered
+        applyToolbarBlur(in: window)
         if isCovered {
             coveredResponder = Self.view(holding: window)
             window.makeFirstResponder(nil)
@@ -276,6 +331,37 @@ private final class MacShellRootView: NSView {
     override func accessibilityChildren() -> [Any]? {
         if isCovered, let player { return [player] }
         return super.accessibilityChildren()
+    }
+}
+
+/// The toolbar's strip, reporting the pointer entering and leaving it. Takes
+/// no clicks.
+private final class MacToolbarHoverStrip: NSView {
+    var onHoverChange: ((Bool) -> Void)?
+    private var isHovered = false
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self
+        ))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func mouseEntered(with event: NSEvent) { setHovered(true) }
+    override func mouseExited(with event: NSEvent) { setHovered(false) }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    private func setHovered(_ hovered: Bool) {
+        guard hovered != isHovered else { return }
+        isHovered = hovered
+        onHoverChange?(hovered)
     }
 }
 

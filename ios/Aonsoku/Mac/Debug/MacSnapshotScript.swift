@@ -319,6 +319,54 @@ enum MacSnapshotScript {
             try? await Task.sleep(for: .seconds(1))
             driver.scrollPage(to: 100_000)
         },
+        // The toolbar's blur: a titled page shows it scrolled or with the
+        // pointer over the toolbar, an untitled one only with the pointer,
+        // Home never.
+        .init(name: "toolbar-blur", captures: false) { driver in
+            // Posted pointer moves reach no tracking area, so the toolbar's
+            // strip hears of the pointer directly.
+            @MainActor func pointer(overToolbar: Bool) async {
+                func strip(under view: NSView) -> NSView? {
+                    if NSStringFromClass(type(of: view)).hasSuffix("MacToolbarHoverStrip") { return view }
+                    return view.subviews.lazy.compactMap(strip(under:)).first
+                }
+                guard let window = driver.mainWindow, let content = window.contentView,
+                      let strip = strip(under: content),
+                      let event = NSEvent.enterExitEvent(
+                          with: overToolbar ? .mouseEntered : .mouseExited, location: .zero, modifierFlags: [],
+                          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                          context: nil, eventNumber: 0, trackingNumber: 0, userData: nil
+                      ) else { return driver.note("no toolbar strip") }
+                if overToolbar { strip.mouseEntered(with: event) } else { strip.mouseExited(with: event) }
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            driver.router.searchText = ""
+            await driver.select(.albums)
+            driver.scrollPage(to: 0)
+            await pointer(overToolbar: false)
+            driver.capture("toolbar-albums")
+            await pointer(overToolbar: true)
+            driver.capture("toolbar-albums-hover")
+            driver.scrollPage(to: 200)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("toolbar-albums-scrolled-hover")
+            await pointer(overToolbar: false)
+            driver.capture("toolbar-albums-scrolled")
+            driver.router.navigate(to: .album(id: "al7", preview: nil))
+            try? await Task.sleep(for: .seconds(2))
+            driver.scrollPage(to: 300)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("toolbar-album-scrolled")
+            await pointer(overToolbar: true)
+            driver.capture("toolbar-album-scrolled-hover")
+            await pointer(overToolbar: false)
+            await driver.select(.home)
+            try? await Task.sleep(for: .seconds(1))
+            driver.scrollPage(to: 300)
+            await pointer(overToolbar: true)
+            driver.capture("toolbar-home-scrolled-hover")
+            await pointer(overToolbar: false)
+        },
         .init(name: "artist") { driver in
             driver.router.navigate(to: .artist(id: "ar4", name: "Delta Static"))
             driver.notePath()
