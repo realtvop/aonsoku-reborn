@@ -72,7 +72,6 @@ public final class CompanionStore {
     public private(set) var liveRuns: [String: CompanionRun] = [:]
     public private(set) var runFailures: [String: CompanionFailure] = [:]
     public private(set) var runLogs: [String: [CompanionLogLine]] = [:]
-    public private(set) var files = CompanionLoad<CompanionLibraryListing>()
     /// The music folder's listings by folder and search, kept for the
     /// session (`loadFolder`).
     public private(set) var folders: [CompanionFolderQuery: CompanionLoad<CompanionLibraryListing>] = [:]
@@ -203,7 +202,6 @@ public final class CompanionStore {
         liveRuns = [:]
         runFailures = [:]
         runLogs = [:]
-        files = .init()
         folders = [:]
         fileSummaries = [:]
         services = .init()
@@ -511,13 +509,6 @@ public final class CompanionStore {
     }
 
     // MARK: Library files
-
-    public func loadFiles(path: String, query: String?) async {
-        let filter = query?.trimmingCharacters(in: .whitespacesAndNewlines)
-        await load(\.files) {
-            try await $0.libraryFiles(.init(limit: 500, path: path, query: filter?.isEmpty == false ? filter : nil))
-        }
-    }
 
     /// A folder's listing, as last loaded; empty before its first load.
     public func folder(_ query: CompanionFolderQuery) -> CompanionLoad<CompanionLibraryListing> {

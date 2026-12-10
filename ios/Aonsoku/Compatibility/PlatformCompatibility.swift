@@ -687,6 +687,31 @@ extension View {
         #endif
     }
 
+    /// A row of a Mac list that selects its rows that is not one to select,
+    /// such as a header or a footer. iOS lists select no rows of their own.
+    func appSelectionDisabled() -> some View {
+        #if os(macOS)
+        selectionDisabled()
+        #else
+        self
+        #endif
+    }
+
+    /// The "…" menu at the end of a row: its symbol alone, answering taps and
+    /// clicks on itself only, beside the row's own button.
+    func appRowMenuStyle() -> some View {
+        #if os(macOS)
+        // A borderless button draws the symbol in the accent color, which a
+        // selected row's highlight hides.
+        menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+        #else
+        buttonStyle(.borderless)
+            .menuIndicator(.hidden)
+        #endif
+    }
+
     /// Lets a row be dragged onto a playlist or the queue (macOS).
     func appDraggableSongs(_ songs: @escaping () -> [Song]) -> some View {
         #if os(macOS)
@@ -765,6 +790,27 @@ enum AppMetrics {
         false
         #else
         true
+        #endif
+    }
+
+    /// Whether a list's rows are selected with clicks, Shift and Command, as
+    /// on a Mac (`AppList(selection:)`). iOS selects them in a page's own
+    /// Select mode instead.
+    static var selectsListRows: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// Whether a row's "…" button shows only under the pointer, as on a Mac,
+    /// where a right click opens the same menu.
+    static var revealsRowMenuOnHover: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
         #endif
     }
 

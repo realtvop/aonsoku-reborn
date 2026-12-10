@@ -61,11 +61,18 @@ struct CompanionToolPage: View {
                 }
             }
             .themedBackground(grouped: page == .settings)
-            .padListNavigationChrome(t("companion.tabs.\(page.rawValue)"))
+            // Files is titled after the folder open, inline: its path bar is
+            // pinned under the title.
+            .padListNavigationChrome(title, displayMode: page == .files ? .inline : .large)
             .task {
                 if case .failed = companion.status { await companion.refresh() }
             }
         }
+    }
+
+    private var title: String {
+        if page == .files, companion.isConnected, let name = folder.name { return name }
+        return t("companion.tabs.\(page.rawValue)")
     }
 }
 
