@@ -94,8 +94,6 @@ struct CompanionPathBar: View {
             }
             .buttonStyle(.touchFeedback)
             .hoverEffect(.highlight)
-            .appLinkPointer()
-            .help(crumb.name)
         }
     }
 }

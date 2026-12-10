@@ -820,16 +820,6 @@ enum AppMetrics {
         #endif
     }
 
-    /// Whether a row's "…" button shows only under the pointer, as on a Mac,
-    /// where a right click opens the same menu.
-    static var revealsRowMenuOnHover: Bool {
-        #if os(macOS)
-        true
-        #else
-        false
-        #endif
-    }
-
     /// Whether the library's songs are a table with sortable columns (macOS).
     static var tabulatesSongs: Bool {
         #if os(macOS)

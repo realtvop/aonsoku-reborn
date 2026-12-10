@@ -295,7 +295,6 @@ struct CompanionFileRow: View {
     @Environment(\.appRowsSelectable) private var rowsSelectable
     @Environment(\.themeContext) private var theme
     @State private var summary: CompanionFileMetadata?
-    @State private var isHovered = false
 
     var body: some View {
         WithPerceptionTracking {
@@ -343,7 +342,6 @@ struct CompanionFileRow: View {
                     .tint(.accentColor)
                 }
             }
-            .onHover { isHovered = $0 }
             .task(id: summaryKey) { await loadSummary(kind) }
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
@@ -396,8 +394,7 @@ struct CompanionFileRow: View {
                 kind: kind,
                 coverPath: summary?.hasCover == true ? summary?.coverUrl : nil,
                 isCurrent: isCurrent,
-                side: iconSide,
-                play: showsHoverPlay(kind) ? { actions.perform(.play(entry)) } : nil
+                side: iconSide
             )
             switch layout {
             case .stacked:
@@ -441,7 +438,6 @@ struct CompanionFileRow: View {
             .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary))
             .lineLimit(1)
             .truncationMode(.middle)
-            .help(entry.rpcName)
     }
 
     private func column(_ text: String, width: CGFloat) -> some View {
@@ -467,12 +463,10 @@ struct CompanionFileRow: View {
                 .contentShape(Circle())
         }
         .appRowMenuStyle()
-        .opacity(!AppMetrics.revealsRowMenuOnHover || isHovered ? 1 : 0)
         .contentShape([.interaction, .hoverEffect], Circle())
         .hoverEffect(.highlight)
         .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
         .accessibilityLabel(label)
-        .help(label)
     }
 
     // MARK: Details
@@ -483,12 +477,6 @@ struct CompanionFileRow: View {
 
     private var isCurrent: Bool {
         entry.isAudio && player.currentSong?.id == entry.previewSongId
-    }
-
-    /// A Mac row under the pointer plays its audio from a button over the
-    /// icon, as a song row does.
-    private func showsHoverPlay(_ kind: CompanionFileKind) -> Bool {
-        rowsSelectable && isHovered && kind == .audio && !isCurrent
     }
 
     private var duration: String? {
@@ -576,10 +564,6 @@ struct CompanionFileIcon: View {
     var coverPath: String?
     var isCurrent = false
     let side: CGFloat
-    /// A play button over the icon, under the pointer.
-    var play: (() -> Void)?
-
-    @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
@@ -608,20 +592,6 @@ struct CompanionFileIcon: View {
                     CompanionPlaybackMark(size: side * 0.42)
                         .foregroundStyle(.white)
                         .environment(\.colorScheme, .dark)
-                } else if let play {
-                    ArtworkShape()
-                        .fill(.black.opacity(0.35))
-                        .frame(width: side, height: side)
-                    Button(action: play) {
-                        Image(systemName: "play.fill")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .frame(width: side, height: side)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .help(t("options.play"))
-                    .accessibilityLabel(t("options.play"))
                 }
             }
             .frame(width: side, height: side)

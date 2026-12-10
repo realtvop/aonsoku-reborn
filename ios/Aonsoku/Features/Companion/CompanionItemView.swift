@@ -145,7 +145,6 @@ struct CompanionItemView: View {
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
-                .appLinkPointer()
                 .foregroundStyle(.tint)
             } else {
                 Text(artist)
