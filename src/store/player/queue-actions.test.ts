@@ -74,6 +74,7 @@ function makeState() {
       originalUserSongs: [],
       radioList: [],
     },
+    settings: { shuffle: { skipInPlaylists: false } },
   };
 }
 
