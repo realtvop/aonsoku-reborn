@@ -543,19 +543,21 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   positions the column immediately and fades the right panel. On compact
   layouts, `NowPlayingCompactLayout` positions the cover/lyrics metadata and
   the cover slots above those controls. The metadata stays mounted.
-  On compact page changes, the native title and artist labels move only
-  vertically on the artwork spring. The departing title fades before the
-  arrival starts, so each frame draws at most one set of labels. Favorite
-  and More stay in their own slots and fade between rows. Reduce Motion
-  keeps the text in place.
-  Compact lyrics float up 24pt after a 140ms delay, with a 380ms zero-bounce
-  spring and fade. Outgoing lyrics fade downward over 180ms
-  (`PlayerContentReveal`, `PlayerRevealTiming`). Compact queue rows and section
-  headers rise together as the cover approaches its slot, using the artwork
-  clock. The table moves inside a fixed clipping viewport without changing
-  its scroll offset. The current-song cell compensates for the move so its artwork
-  slot and actions stay aligned. The viewport clips the moving list above
-  the fixed playback controls.
+  On compact page changes, each metadata row (title, artist, Favorite and More)
+  moves and fades as one unit on the artwork spring (`PlayerMotion.pageTransition`).
+  Cover <-> panel transitions mirror each other: the cover row rides directly
+  beneath the artwork's bottom edge (`artwork.maxY`), fading out as the cover
+  shrinks and fading back in beneath the expanding cover on return, while the
+  compact header row fades in and out in place beside the thumbnail. Direct
+  switches between Lyrics and a pinned Queue crossfade the header in place
+  without vertical bounce. Reduce Motion keeps all text in place with linear
+  crossfades.
+  Compact lyrics and queue rows synchronize with the same artwork clock:
+  entering panels wait until the cover clears the top area before rising and
+  fading in; leaving panels fade downward ahead of the expanding cover. The
+  queue table moves inside a fixed clipping viewport without changing its
+  scroll offset, and its current-song cell compensates for the move so its
+  artwork slot and actions stay aligned.
   Page buttons (`NowPlayingPanelButton`) animate their selection appearance
   while staying bottom-aligned. In the compact footer the outer glyphs (Lyrics,
   Queue) line up with the controls' edges and the middle buttons share the
@@ -585,9 +587,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   section with pinned mode/title controls. Rows start hidden in the compact
   layout and follow queue activation. A pinned header moves and fades with
   its background. The entire live table hides when Queue is deselected, even
-  if history is still scrolling. Returning to the cover from a settled queue
-  briefly draws a clipped snapshot of the upcoming rows below the current
-  song. It falls and fades as the cover expands.
+  if history is still scrolling. Leaving Queue captures a clipped snapshot:
+  pinned exits draw the upcoming rows below the current song falling and
+  fading as the cover expands, and scrolled exits fade the visible list out
+  with an edge mask.
   Cover/lyrics metadata stays mounted. It gives up visibility, touches and
   accessibility while the queue owns that row, so scrolling also starts on
   its buttons. The same artwork follows the slot on every frame during

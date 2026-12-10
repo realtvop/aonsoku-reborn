@@ -503,16 +503,30 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         view.accessibilityElementsHidden = !isActive
     }
 
-    /// Only the list below the current song can follow the cover down.
-    /// An unpinned table may contain History and disappears immediately.
-    func snapshotUpcomingRows() -> (view: UIView, frame: CGRect)? {
-        guard reorderState == nil, isPinned, let row = currentRowFrame else { return nil }
-        let top = row.maxY + 8
-        let frame = CGRect(x: bounds.minX, y: top, width: bounds.width, height: max(bounds.maxY - top, 0))
-        guard !frame.isEmpty,
-              let snapshot = resizableSnapshotView(from: frame, afterScreenUpdates: false, withCapInsets: .zero)
+    struct DepartureSnapshot {
+        let view: UIView
+        let frame: CGRect
+        let tracksArtwork: Bool
+    }
+
+    /// Captures the leaving queue before it hides: when pinned at the current
+    /// track, only the upcoming rows below it (which follow the expanding cover
+    /// down); otherwise the whole visible list so unpinned exits still fade.
+    func snapshotForDeparture(hidingCurrentMetadata: () -> Void) -> DepartureSnapshot? {
+        guard reorderState == nil, !bounds.isEmpty else { return nil }
+        if isPinned, let row = currentRowFrame {
+            let top = row.maxY + 8
+            let frame = CGRect(x: bounds.minX, y: top, width: bounds.width, height: max(bounds.maxY - top, 0))
+            guard !frame.isEmpty,
+                  let snapshot = resizableSnapshotView(from: frame, afterScreenUpdates: false, withCapInsets: .zero)
+            else { return nil }
+            return DepartureSnapshot(view: snapshot, frame: frame, tracksArtwork: true)
+        }
+        let needsUpdate = isCurrentRowVisible
+        if needsUpdate { hidingCurrentMetadata() }
+        guard let snapshot = resizableSnapshotView(from: bounds, afterScreenUpdates: needsUpdate, withCapInsets: .zero)
         else { return nil }
-        return (snapshot, frame)
+        return DepartureSnapshot(view: snapshot, frame: bounds, tracksArtwork: false)
     }
 
     // MARK: Data source

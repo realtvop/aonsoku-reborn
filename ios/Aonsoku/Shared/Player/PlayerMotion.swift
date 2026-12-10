@@ -150,6 +150,8 @@ nonisolated enum PlayerMotion {
     /// Opening and closing the full player, and the cover moving between
     /// its places.
     static let presentation = PlayerSpring(duration: 0.32)
+    /// Compact full-screen page switches (Cover, Lyrics, Queue).
+    static let pageTransition = PlayerSpring(duration: 0.38)
     /// The wide layout's playback column sliding between centered and split.
     static let wideSlide = PlayerSpring(duration: 0.38)
     /// The full player's cover shrinking while paused.

@@ -61,8 +61,8 @@ final class NowPlayingContentView: UIView {
     private var lastSongId: String?
     private var coverRect: CGRect = .zero
     private var displayedArtworkBottom: CGFloat = 0
-    private var pageMetadataHandoff: PageMetadataHandoff?
-    private var queuePageMotion: QueuePageMotion?
+    private var compactTransition: CompactPageTransition?
+    private let departingQueueMask = CAGradientLayer()
     private var metadataHeight: CGFloat = 64
     private var columns = NowPlayingColumns(width: 0)
     private var slide = PlayerSpringValue([0], spring: PlayerMotion.wideSlide, epsilon: 0.05)
@@ -82,8 +82,7 @@ final class NowPlayingContentView: UIView {
         didSet {
             guard isPresented != oldValue else { return }
             lyricsControlsHidden = false
-            finishPageMetadataHandoff()
-            finishQueuePageMotion()
+            finishCompactPageTransition()
             applyPanelState(animated: window != nil)
             updateLyricsLoad()
             setNeedsLayout()
@@ -176,6 +175,10 @@ final class NowPlayingContentView: UIView {
         departingQueue.clipsToBounds = true
         departingQueue.isUserInteractionEnabled = false
         departingQueue.accessibilityElementsHidden = true
+        departingQueueMask.colors = [
+            UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor,
+        ]
+        departingQueue.layer.mask = departingQueueMask
         for view: UIView in [panels, departingQueue, headerArtworkButton, headerTitle, column, bottomBar, grabber] {
             addSubview(view)
         }
@@ -229,12 +232,12 @@ final class NowPlayingContentView: UIView {
         lastIsRadio = isRadio
         if songId != lastSongId {
             lastSongId = songId
-            finishPageMetadataHandoff()
+            finishCompactPageTransition()
             setLyricsControlsHidden(false)
             updateLyricsLoad()
         }
         if paused != isPaused {
-            if hasLaidOut, pageMetadataHandoff == nil, queuePageMotion == nil { onArtworkChange?(PlayerMotion.pausedCover) }
+            if hasLaidOut, compactTransition == nil { onArtworkChange?(PlayerMotion.pausedCover) }
             isPaused = paused
             if hasLaidOut { onArtworkChange?(nil) }
         }
@@ -272,12 +275,10 @@ final class NowPlayingContentView: UIView {
         // in the playback column: it moves only with the column's slide, on
         // the same spring and frames.
         if animated, isExpanded, !usesWideLayout {
-            beginQueuePageMotion(from: previous)
-            beginPageMetadataHandoff(from: previous)
-            onArtworkChange?(PlayerMotion.presentation)
+            beginCompactPageTransition(from: previous)
+            onArtworkChange?(PlayerMotion.pageTransition)
         } else {
-            finishPageMetadataHandoff()
-            finishQueuePageMotion()
+            finishCompactPageTransition()
         }
         applyPanelState(animated: animated)
         setNeedsLayout()
@@ -325,61 +326,138 @@ final class NowPlayingContentView: UIView {
         !usesWideLayout && shownPanel == .lyrics && lyricsControlsHidden
     }
 
-    private enum QueuePageMotion {
-        case entering(from: QueuePanelView.RowsPresentation, reduceMotion: Bool)
-        case leaving(snapshot: UIView, artworkBottom: CGFloat)
+    private struct CompactPageTransition {
+        let from: NowPlayingPanel?
+        let to: NowPlayingPanel?
+        let fromCoverAlpha: CGFloat
+        let fromCoverOffset: CGFloat
+        let fromHeaderAlpha: CGFloat
+        let fromHeaderOffset: CGFloat
+        let fromQueueAlpha: CGFloat
+        let fromQueueOffset: CGFloat
+        let fromLyricsAlpha: CGFloat
+        let fromLyricsOffset: CGFloat
+        let fromQueueRows: QueuePanelView.RowsPresentation?
+        let departingSnapshot: UIView?
+        let tracksArtwork: Bool
+        let startArtworkBottom: CGFloat
+        let keepsHeaderInPlace: Bool
+        let reduceMotion: Bool
     }
 
-    private func beginQueuePageMotion(from previous: NowPlayingPanel?) {
-        let continuation: QueuePanelView.RowsPresentation?
-        if case let .leaving(snapshot, _) = queuePageMotion {
-            continuation = .init(offset: snapshot.frame.minY, opacity: snapshot.alpha)
-        } else {
-            continuation = nil
-        }
-        finishQueuePageMotion()
+    private func beginCompactPageTransition(from previous: NowPlayingPanel?) {
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        if shownPanel == .queue {
-            let rise = previous == nil ? min(80, bounds.height * 0.08) : min(44, bounds.height * 0.045)
-            var start = continuation ?? .init(offset: rise, opacity: 0)
-            if reduceMotion { start.offset = 0 }
-            queuePageMotion = .entering(from: start, reduceMotion: reduceMotion)
-            queuePanel.pageRowsPresentation = start
-        } else if previous == .queue, shownPanel == nil, !reduceMotion,
-                  let capture = queuePanel.snapshotUpcomingRows() {
-            // The live table can hide immediately, including any History.
-            departingQueue.frame = queuePanel.convert(capture.frame, to: self)
+        func liveState(of view: UIView) -> (alpha: CGFloat, offset: CGFloat) {
+            if compactTransition != nil {
+                return (view.alpha, view.transform.ty)
+            }
+            let presentation = view.layer.presentation()
+            let alpha = presentation.map { CGFloat($0.opacity) } ?? view.alpha
+            let offset = presentation.map { $0.affineTransform().ty } ?? view.transform.ty
+            view.layer.removeAllAnimations()
+            view.alpha = alpha
+            view.transform = offset == 0 ? .identity : CGAffineTransform(translationX: 0, y: offset)
+            return (alpha, offset)
+        }
+
+        let coverState = liveState(of: coverTitle)
+        let headerState = liveState(of: headerTitle)
+        let queueState = liveState(of: queueTitle)
+        let lyricsState = liveState(of: lyricsPanel)
+
+        var continuationRows: QueuePanelView.RowsPresentation?
+        if let existing = compactTransition?.departingSnapshot {
+            continuationRows = .init(offset: existing.frame.minY, opacity: existing.alpha)
+        } else if shownPanel == .queue, previous == .queue {
+            continuationRows = queuePanel.pageRowsPresentation
+        }
+        clearDepartingQueue()
+
+        var capture: QueuePanelView.DepartureSnapshot?
+        let wasQueuePinned = queuePanel.isPinned
+        if previous == .queue, shownPanel != .queue {
+            capture = queuePanel.snapshotForDeparture { [weak self] in
+                self?.queueTitle.setPagePresentation(offset: 0, opacity: 0)
+            }
+            // Restore queueTitle's live opacity if snapshot hid it.
+            queueTitle.setPagePresentation(offset: queueState.offset, opacity: queueState.alpha)
+        }
+
+        var departingSnapshot: UIView?
+        var tracksArtwork = false
+        if let capture {
+            let containerFrame = queuePanel.convert(capture.frame, to: self)
+            departingQueue.frame = containerFrame
+            departingQueue.isHidden = false
+            updateDepartingQueueMask(topFade: capture.tracksArtwork ? 0 : 24, bottomFade: 28)
             capture.view.frame = departingQueue.bounds
             departingQueue.addSubview(capture.view)
-            queuePageMotion = .leaving(snapshot: capture.view, artworkBottom: displayedArtworkBottom)
+            departingSnapshot = capture.view
+            tracksArtwork = capture.tracksArtwork
         }
-    }
 
-    private func updateQueuePageMotion(artwork: CGRect, progress: CGFloat?) {
-        displayedArtworkBottom = artwork.maxY
-        guard let motion = queuePageMotion else { return }
-        guard let progress, progress < 1 else {
-            finishQueuePageMotion()
-            return
-        }
-        switch motion {
-        case let .entering(from, reduceMotion):
-            let travel = pagePhase(progress, in: 0.50...1)
-            let fade = reduceMotion ? progress : pagePhase(progress, in: 0.45...0.86)
-            queuePanel.pageRowsPresentation = .init(
-                offset: playerMix(from.offset, 0, travel), opacity: playerMix(from.opacity, 1, fade)
+        let defaultQueueOffset: CGFloat = previous == nil ? 18 : 14
+        let fromQueueRows: QueuePanelView.RowsPresentation? = shownPanel == .queue
+            ? .init(
+                offset: reduceMotion ? 0 : (continuationRows?.offset ?? defaultQueueOffset),
+                opacity: continuationRows?.opacity ?? 0
             )
-        case let .leaving(snapshot, artworkBottom):
-            let offset = max(artwork.maxY - artworkBottom, 0)
-            snapshot.center = CGPoint(x: departingQueue.bounds.midX, y: departingQueue.bounds.midY + offset)
-            snapshot.alpha = 1 - pagePhase(progress, in: 0.18...0.82)
+            : nil
+        if let fromQueueRows {
+            queuePanel.pageRowsPresentation = fromQueueRows
         }
+
+        let keepsHeaderInPlace: Bool = {
+            if previous == .lyrics, shownPanel == .queue { return true }
+            if previous == .queue, shownPanel == .lyrics { return wasQueuePinned }
+            return false
+        }()
+
+        let startBottom = displayedArtworkBottom > 0 ? displayedArtworkBottom : artworkTarget().frame.maxY
+        compactTransition = CompactPageTransition(
+            from: previous,
+            to: shownPanel,
+            fromCoverAlpha: coverState.alpha,
+            fromCoverOffset: coverState.offset,
+            fromHeaderAlpha: headerState.alpha,
+            fromHeaderOffset: headerState.offset,
+            fromQueueAlpha: queueState.alpha,
+            fromQueueOffset: queueState.offset,
+            fromLyricsAlpha: lyricsState.alpha,
+            fromLyricsOffset: lyricsState.offset,
+            fromQueueRows: fromQueueRows,
+            departingSnapshot: departingSnapshot,
+            tracksArtwork: tracksArtwork,
+            startArtworkBottom: startBottom,
+            keepsHeaderInPlace: keepsHeaderInPlace,
+            reduceMotion: reduceMotion
+        )
     }
 
-    private func finishQueuePageMotion() {
-        if case let .leaving(snapshot, _) = queuePageMotion { snapshot.removeFromSuperview() }
-        queuePageMotion = nil
+    private func updateDepartingQueueMask(topFade: CGFloat, bottomFade: CGFloat) {
+        let bounds = departingQueue.bounds
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        departingQueueMask.frame = bounds
+        let height = max(bounds.height, 1)
+        let topStop = Double(min(topFade / height, 0.45))
+        let bottomStop = Double(max(1 - bottomFade / height, 0.55))
+        departingQueueMask.locations = [0, NSNumber(value: topStop), NSNumber(value: bottomStop), 1]
+        CATransaction.commit()
+    }
+
+    private func clearDepartingQueue() {
+        departingQueue.subviews.forEach { $0.removeFromSuperview() }
+        departingQueue.isHidden = true
+    }
+
+    private func finishCompactPageTransition() {
+        guard compactTransition != nil else { return }
+        compactTransition = nil
+        clearDepartingQueue()
         queuePanel.pageRowsPresentation = nil
+        for row in [coverTitle, headerTitle, queueTitle] { row.setPagePresentation(offset: 0, opacity: 1) }
+        applyPanelState(animated: false)
     }
 
     private func pagePhase(_ progress: CGFloat, in range: ClosedRange<CGFloat>) -> CGFloat {
@@ -387,8 +465,12 @@ final class NowPlayingContentView: UIView {
         return fraction * fraction * (3 - 2 * fraction)
     }
 
-    /// Reveals the selected panel. The artwork clock owns the metadata
-    /// during a handoff to or from the cover page.
+    private func springWindow(_ progress: CGFloat, in range: ClosedRange<CGFloat>) -> CGFloat {
+        min(max((progress - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+    }
+
+    /// Reveals the selected panel. During compact page switches, `compactTransition`
+    /// owns titles, lyrics and queue row presentation on the artwork clock.
     private func applyPanelState(animated: Bool) {
         let panel = shownPanel
         let compact = !usesWideLayout
@@ -402,15 +484,20 @@ final class NowPlayingContentView: UIView {
         panels.accessibilityElementsHidden = panel == nil
         headerArtworkButton.isHidden = !(compact && panel == .lyrics)
 
-        let rise = compact ? PlayerRevealTiming.panelRise : 0
-        let slide = compact ? 0 : PlayerRevealTiming.wideSlide
-        PlayerContentReveal.apply(
-            to: lyricsPanel, visible: panel == .lyrics, rise: rise, slide: slide, animated: animated
-        )
-        PlayerContentReveal.apply(
-            to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide,
-            animated: animated && panel == .queue
-        )
+        if compactTransition == nil {
+            let rise = compact ? PlayerRevealTiming.panelRise : 0
+            let slide = compact ? 0 : PlayerRevealTiming.wideSlide
+            PlayerContentReveal.apply(
+                to: lyricsPanel, visible: panel == .lyrics, rise: rise, slide: slide, animated: animated
+            )
+            PlayerContentReveal.apply(
+                to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide,
+                animated: animated && panel == .queue
+            )
+        } else {
+            lyricsPanel.isUserInteractionEnabled = panel == .lyrics
+            lyricsPanel.accessibilityElementsHidden = panel != .lyrics
+        }
         // The compact table stays mounted for row reveals. Only Queue owns its touches.
         queuePanel.isUserInteractionEnabled = panel == .queue
         queuePanel.accessibilityElementsHidden = panel != .queue
@@ -423,18 +510,20 @@ final class NowPlayingContentView: UIView {
     private var isQueueTitleShown: Bool { !usesWideLayout && shownPanel == .queue && isPresented }
 
     private func applyMetadataState(animated: Bool) {
-        // Keep an outgoing marquee in motion until the handoff has faded it out.
-        coverTitle.isMarqueeActive = isCoverTitleShown || (pageMetadataHandoff?.coverAlpha ?? 0) > 0
+        // Keep an outgoing marquee in motion while its row is still visible.
+        coverTitle.isMarqueeActive = isCoverTitleShown || coverTitle.alpha > 0.01
         coverTitle.accessibilityElementsHidden = !isCoverTitleShown
-        headerTitle.isMarqueeActive = isHeaderTitleShown || (pageMetadataHandoff?.headerAlpha ?? 0) > 0
-        queueTitle.isMarqueeActive = isQueueTitleShown || (pageMetadataHandoff?.queueAlpha ?? 0) > 0
-        if pageMetadataHandoff != nil {
+        headerTitle.isMarqueeActive = isHeaderTitleShown || headerTitle.alpha > 0.01
+        queueTitle.isMarqueeActive = isQueueTitleShown || queueTitle.alpha > 0.01
+        if compactTransition != nil {
+            coverTitle.isUserInteractionEnabled = isCoverTitleShown
             headerTitle.isUserInteractionEnabled = isHeaderTitleShown
             headerTitle.accessibilityElementsHidden = !isHeaderTitleShown
             queueTitle.isUserInteractionEnabled = isQueueTitleShown
             queueTitle.accessibilityElementsHidden = !isQueueTitleShown
         } else {
-            coverTitle.alpha = isCoverTitleShown ? 1 : 0
+            coverTitle.setPagePresentation(offset: 0, opacity: isCoverTitleShown ? 1 : 0)
+            coverTitle.isUserInteractionEnabled = isCoverTitleShown
             PlayerContentReveal.apply(
                 to: headerTitle, visible: isHeaderTitleShown, isMetadata: true, rise: 0,
                 entranceDelay: 0, animated: animated
@@ -446,101 +535,131 @@ final class NowPlayingContentView: UIView {
         }
     }
 
-    private struct PageMetadataHandoff {
-        let coverAlpha: CGFloat
-        let headerAlpha: CGFloat
-        let queueAlpha: CGFloat
-        let source: NowPlayingTitleRow?
-        let sourceOffset: CGFloat
-        let sourceOpacity: CGFloat
-        let artworkBottom: CGFloat
-        let reduceMotion: Bool
-    }
-
-    private func titleRow(for panel: NowPlayingPanel?) -> NowPlayingTitleRow {
-        switch panel {
-        case .lyrics: headerTitle
-        case .queue: queueTitle
-        case nil: coverTitle
-        }
-    }
-
-    private func beginPageMetadataHandoff(from previous: NowPlayingPanel?) {
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        let interrupted = pageMetadataHandoff != nil
-        let rows = [coverTitle, headerTitle, queueTitle]
-        func takeOpacity(of view: UIView) -> CGFloat {
-            if !interrupted {
-                let alpha = view.layer.presentation().map { CGFloat($0.opacity) } ?? view.alpha
-                view.layer.removeAllAnimations()
-                view.alpha = alpha
-            }
-            return view.alpha
-        }
-        let coverAlpha = takeOpacity(of: coverTitle)
-        let headerAlpha = takeOpacity(of: headerTitle)
-        let queueAlpha = takeOpacity(of: queueTitle)
-        // The queue row belongs to the table that hides as soon as it closes.
-        // If a switch is interrupted, only reuse a title that is still visible.
-        let source = (interrupted ? rows : [titleRow(for: previous)]).first {
-            $0 !== queueTitle && $0.alpha * $0.textOpacity > 0.01
-        }
-        for row in rows where row !== source { row.setPageText(offset: 0, opacity: 0) }
-        pageMetadataHandoff = PageMetadataHandoff(
-            coverAlpha: coverAlpha, headerAlpha: headerAlpha, queueAlpha: queueAlpha,
-            source: source, sourceOffset: source?.textOffset ?? 0, sourceOpacity: source?.textOpacity ?? 0,
-            artworkBottom: displayedArtworkBottom, reduceMotion: reduceMotion
-        )
-    }
-
-    /// The native text rows move on the artwork spring, with separate fade
-    /// phases so a song title and artist are never drawn twice. The actions
-    /// stay in their own slots.
+    /// Drives the compact cover/lyrics/queue transition on the artwork spring,
+    /// keeping the unified title rows (text + actions), cover, and panels
+    /// synchronized with zero overlap or detached buttons.
     func updatePageTransition(artwork: CGRect, progress: CGFloat?) {
-        updateQueuePageMotion(artwork: artwork, progress: progress)
-        guard let handoff = pageMetadataHandoff else { return }
+        displayedArtworkBottom = artwork.maxY
+        guard let transition = compactTransition else { return }
         guard let progress, progress < 1 else {
-            finishPageMetadataHandoff()
+            finishCompactPageTransition()
             return
         }
         func phase(_ range: ClosedRange<CGFloat>) -> CGFloat {
-            handoff.reduceMotion ? progress : pagePhase(progress, in: range)
+            transition.reduceMotion ? progress : pagePhase(progress, in: range)
         }
-        let coverFade = phase(isCoverTitleShown ? 0.68...0.96 : 0.28...0.86)
-        coverTitle.alpha = playerMix(handoff.coverAlpha, isCoverTitleShown ? 1 : 0, coverFade)
-        func compactOpacity(from: CGFloat, visible: Bool) -> CGFloat {
-            let fade = phase(visible ? 0.60...0.95 : 0...0.52)
-            return playerMix(from, visible ? 1 : 0, fade)
-        }
-        headerTitle.alpha = compactOpacity(from: handoff.headerAlpha, visible: isHeaderTitleShown)
-        queueTitle.alpha = compactOpacity(from: handoff.queueAlpha, visible: isQueueTitleShown)
 
-        let destination = titleRow(for: shownPanel)
-        if handoff.source === destination {
-            destination.setPageText(
-                offset: handoff.reduceMotion ? 0 : playerMix(handoff.sourceOffset, 0, progress),
-                opacity: playerMix(handoff.sourceOpacity, 1, progress)
+        // 1. Metadata rows (title + artist + favorite + more move & fade as one).
+        // Cover <-> Panel transitions are exact mirrors of each other:
+        // coverTitle always rides beneath the cover's bottom edge (`artwork.maxY`),
+        // fading out over the first half when shrinking and fading in over the
+        // second half when expanding; compact header titles fade in/out in place.
+        switch (transition.from, transition.to) {
+        case (nil, .lyrics), (nil, .queue):
+            let out = phase(0.00...0.56)
+            let artworkTravel = artwork.maxY - transition.startArtworkBottom
+            let coverOffset = transition.reduceMotion ? 0 : transition.fromCoverOffset + artworkTravel
+            coverTitle.setPagePresentation(offset: coverOffset, opacity: transition.fromCoverAlpha * (1 - out))
+
+            let incoming = transition.to == .lyrics ? headerTitle : queueTitle
+            let otherCompact = transition.to == .lyrics ? queueTitle : headerTitle
+            let fromAlpha = transition.to == .lyrics ? transition.fromHeaderAlpha : transition.fromQueueAlpha
+            let fadeIn = phase(fromAlpha > 0.05 ? 0.00...0.80 : 0.60...0.96)
+            incoming.setPagePresentation(offset: 0, opacity: playerMix(fromAlpha, 1, fadeIn))
+            let otherAlpha = transition.to == .lyrics ? transition.fromQueueAlpha : transition.fromHeaderAlpha
+            otherCompact.setPagePresentation(offset: 0, opacity: otherAlpha * (1 - phase(0.00...0.40)))
+
+        case (.lyrics, nil), (.queue, nil):
+            let outgoing = transition.from == .lyrics ? headerTitle : queueTitle
+            let otherCompact = transition.from == .lyrics ? queueTitle : headerTitle
+            let fromAlpha = transition.from == .lyrics ? transition.fromHeaderAlpha : transition.fromQueueAlpha
+            let fromOffset = transition.from == .lyrics ? transition.fromHeaderOffset : transition.fromQueueOffset
+            let out = phase(0.00...0.40)
+            outgoing.setPagePresentation(offset: fromOffset, opacity: fromAlpha * (1 - out))
+            let otherAlpha = transition.from == .lyrics ? transition.fromQueueAlpha : transition.fromHeaderAlpha
+            otherCompact.setPagePresentation(offset: 0, opacity: otherAlpha * (1 - out))
+
+            let fadeIn = phase(transition.fromCoverAlpha > 0.05 ? 0.00...0.85 : 0.44...0.96)
+            let targetCoverBottom = PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused).maxY
+            let coverOffset = transition.reduceMotion ? 0 : (artwork.maxY - targetCoverBottom)
+            coverTitle.setPagePresentation(
+                offset: coverOffset, opacity: playerMix(transition.fromCoverAlpha, 1, fadeIn)
             )
-            return
-        }
-        let handoffPoint: CGFloat = handoff.reduceMotion ? 0.50 : 0.66
-        let fadeOut = pagePhase(progress, in: 0...handoffPoint)
-        var sourceOffset: CGFloat = 0
-        if !handoff.reduceMotion {
-            let artworkTravel = artwork.maxY - handoff.artworkBottom
-            sourceOffset = handoff.sourceOffset + (handoff.source === coverTitle ? artworkTravel : 0)
-        }
-        handoff.source?.setPageText(offset: sourceOffset, opacity: handoff.sourceOpacity * (1 - fadeOut))
-        let fadeIn = pagePhase(progress, in: handoffPoint...0.97)
-        let rise = handoff.reduceMotion ? 0 : PlayerRevealTiming.panelRise * (1 - fadeIn)
-        destination.setPageText(offset: rise, opacity: fadeIn)
-    }
 
-    private func finishPageMetadataHandoff() {
-        guard pageMetadataHandoff != nil else { return }
-        pageMetadataHandoff = nil
-        for row in [coverTitle, headerTitle, queueTitle] { row.setPageText(offset: 0, opacity: 1) }
-        applyMetadataState(animated: false)
+        case (.lyrics, .queue), (.queue, .lyrics):
+            let coverOut = phase(0.00...0.40)
+            coverTitle.setPagePresentation(
+                offset: transition.fromCoverOffset, opacity: transition.fromCoverAlpha * (1 - coverOut)
+            )
+            let outgoing = transition.from == .lyrics ? headerTitle : queueTitle
+            let incoming = transition.to == .lyrics ? headerTitle : queueTitle
+            let fromOutAlpha = transition.from == .lyrics ? transition.fromHeaderAlpha : transition.fromQueueAlpha
+            let fromInAlpha = transition.to == .lyrics ? transition.fromHeaderAlpha : transition.fromQueueAlpha
+            if transition.keepsHeaderInPlace {
+                let inPhase = phase(0.00...0.45)
+                let outPhase = phase(0.45...0.80)
+                incoming.setPagePresentation(offset: 0, opacity: playerMix(fromInAlpha, 1, inPhase))
+                outgoing.setPagePresentation(offset: 0, opacity: fromOutAlpha * (1 - outPhase))
+            } else {
+                let out = phase(0.00...0.38)
+                outgoing.setPagePresentation(offset: 0, opacity: fromOutAlpha * (1 - out))
+                let fadeIn = phase(fromInAlpha > 0.05 ? 0.00...0.80 : 0.50...0.92)
+                incoming.setPagePresentation(offset: 0, opacity: playerMix(fromInAlpha, 1, fadeIn))
+            }
+
+        default:
+            break
+        }
+
+        // 2. Lyrics panel (follows the spring curve smoothly without smoothstep whip).
+        if transition.to == .lyrics {
+            let travel = transition.reduceMotion ? progress : springWindow(progress, in: 0.20...1.0)
+            let fade = transition.reduceMotion ? progress : phase(transition.from == nil ? 0.36...0.90 : 0.25...0.85)
+            let rise: CGFloat = transition.from == nil ? 18 : 14
+            let startOffset = transition.fromLyricsOffset != 0 ? transition.fromLyricsOffset : rise
+            let offset = transition.reduceMotion ? 0 : playerMix(startOffset, 0, travel)
+            lyricsPanel.transform = offset == 0 ? .identity : CGAffineTransform(translationX: 0, y: offset)
+            lyricsPanel.alpha = playerMix(transition.fromLyricsAlpha, 1, fade)
+        } else if transition.from == .lyrics {
+            let travel = transition.reduceMotion ? progress : springWindow(progress, in: 0.00...0.70)
+            let out = phase(0.00...0.52)
+            let drift: CGFloat = transition.reduceMotion ? 0 : (transition.to == nil ? 18 : 14) * travel
+            lyricsPanel.transform = drift == 0 ? .identity : CGAffineTransform(translationX: 0, y: transition.fromLyricsOffset + drift)
+            lyricsPanel.alpha = transition.fromLyricsAlpha * (1 - out)
+        } else {
+            lyricsPanel.transform = .identity
+            lyricsPanel.alpha = 0
+        }
+
+        // 3. Queue panel (glides smoothly on the spring curve when entering;
+        //    pushed down beneath the expanding cover when leaving).
+        if transition.to == .queue, let fromRows = transition.fromQueueRows {
+            let travel = transition.reduceMotion ? progress : springWindow(progress, in: 0.22...1.0)
+            let fade = transition.reduceMotion ? progress : phase(transition.from == nil ? 0.38...0.92 : 0.25...0.85)
+            queuePanel.pageRowsPresentation = .init(
+                offset: transition.reduceMotion ? 0 : playerMix(fromRows.offset, 0, travel),
+                opacity: playerMix(fromRows.opacity, 1, fade)
+            )
+        } else {
+            queuePanel.pageRowsPresentation = nil
+        }
+
+        if let snapshot = transition.departingSnapshot {
+            if transition.tracksArtwork {
+                let offset = transition.reduceMotion
+                    ? 0 : max(artwork.maxY - transition.startArtworkBottom, 0) + 28 * progress
+                snapshot.center = CGPoint(x: departingQueue.bounds.midX, y: departingQueue.bounds.midY + offset)
+                snapshot.alpha = 1 - phase(0.06...0.64)
+            } else {
+                let out = phase(0.00...0.50)
+                let offset = transition.reduceMotion ? 0 : 18 * springWindow(progress, in: 0.00...0.65)
+                snapshot.center = CGPoint(x: departingQueue.bounds.midX, y: departingQueue.bounds.midY + offset)
+                snapshot.alpha = 1 - out
+            }
+        }
+        coverTitle.isMarqueeActive = isCoverTitleShown || coverTitle.alpha > 0.01
+        headerTitle.isMarqueeActive = isHeaderTitleShown || headerTitle.alpha > 0.01
+        queueTitle.isMarqueeActive = isQueueTitleShown || queueTitle.alpha > 0.01
     }
 
     /// The footer takes touches once the player is open, and stays mounted
@@ -588,8 +707,7 @@ final class NowPlayingContentView: UIView {
         let resizedColumns = NowPlayingColumns(width: content.width)
         if wide != usesWideLayout || !hasLaidOut {
             usesWideLayout = wide
-            finishPageMetadataHandoff()
-            finishQueuePageMotion()
+            finishCompactPageTransition()
             if state.usesWideLayout != wide { state.usesWideLayout = wide }
             lyricsControlsHidden = false
             columns = resizedColumns
@@ -986,12 +1104,9 @@ final class NowPlayingTitleRow: UIView, UIGestureRecognizerDelegate {
         host.addGestureRecognizer(swipePan)
     }
 
-    var textOpacity: CGFloat { textClip.alpha }
-    var textOffset: CGFloat { textClip.transform.ty }
-
-    func setPageText(offset: CGFloat, opacity: CGFloat) {
-        textClip.transform = CGAffineTransform(translationX: 0, y: offset)
-        textClip.alpha = opacity
+    func setPagePresentation(offset: CGFloat, opacity: CGFloat) {
+        transform = offset == 0 ? .identity : CGAffineTransform(translationX: 0, y: offset)
+        alpha = opacity
     }
 
     private func updateMarqueeActivity() {
