@@ -271,10 +271,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   each carry the built-in `CIGaussianBlur`, attached at radius 0 all the
   time, and the hover animates only its radius: adding or removing a filter
   changes how Core Animation draws the layer, and the cover moved by a pixel
-  when it did. The bar's slot is also aligned to the backing pixel grid
-  (`backingAlignedRect`, again when the backing scale changes): at the
-  bar's 0.85 scale it falls between pixels, and the dim or the blur, which
-  have the cover drawn offscreen on whole pixels, moved it by part of one. The progress line and its
+  when it did. The bar, its cover's slot and its song area sit on the
+  backing pixel grid (`backingAlignedRect`, again when the backing scale
+  changes): at the bar's 0.85 scale they fall between pixels, and the dim
+  or the blur, which have the cover and the song drawn offscreen on whole
+  pixels, moved them and their text by part of one. The progress line and its
   times sit in the bar's `overlay` (`MacBarOverlayView`), which the player
   stacks above the cover on the bar's frame and moves with the bar's glass,
   so the times show over the cover as on the web. `MacPlayerArtworkView` is the one current-track cover, above the

@@ -234,7 +234,9 @@ final class MacPlayerView: NSView {
             // On whole pixels: the bar's 0.85 scale leaves its slot between
             // them, and the cover then moved by part of a pixel whenever the
             // scrubber's dim or blur had it drawn offscreen, on the pixel grid.
-            rect = backingAlignedRect(PlayerBarLayout.artworkFrame(in: dock.frame), options: .alignAllEdgesNearest)
+            rect = backingAlignedRect(
+                PlayerBarLayout.artworkFrame(in: barFrame(dock)), options: .alignAllEdgesNearest
+            )
         }
         return [
             rect.minX, rect.minY, rect.width, rect.height,
@@ -403,10 +405,11 @@ final class MacPlayerView: NSView {
         nowPlaying.frame = bounds
         if let dock {
             barGlass.isHidden = false
-            barGlass.frame = dock.frame
-            barGlass.cornerRadius = dock.frame.height / 2
+            let frame = barFrame(dock)
+            barGlass.frame = frame
+            barGlass.cornerRadius = frame.height / 2
             bar.overlay.isHidden = false
-            bar.overlay.frame = dock.frame
+            bar.overlay.frame = frame
         } else {
             barGlass.isHidden = true
             bar.overlay.isHidden = true
@@ -420,9 +423,19 @@ final class MacPlayerView: NSView {
         if newWindow !== window { window?.toastBase = nil }
     }
 
+    /// The bar on whole pixels, as its cover: the bar lays its song out on
+    /// whole pixels from there, so the scrubber's dim and blur, which draw
+    /// the song offscreen on the pixel grid, do not move its text.
+    private func barFrame(_ dock: PlayerDockLayout) -> CGRect {
+        backingAlignedRect(dock.frame, options: .alignAllEdgesNearest)
+    }
+
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        // Another display's pixel grid: the bar's cover lines up with it again.
+        // Another display's pixel grid: the bar and its cover line up with it
+        // again.
+        laidOutSize = nil
+        needsLayout = true
         moveCover(.layout)
     }
 

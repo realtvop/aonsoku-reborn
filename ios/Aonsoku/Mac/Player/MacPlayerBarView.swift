@@ -273,7 +273,10 @@ final class MacPlayerBarView: NSView {
         // The song and its actions.
         let controlsLeading = layout.songLeading
         let controlsFrame = CGRect(x: controlsLeading, y: 0, width: max(trailing - controlsLeading, 0), height: height)
-        trackControls.frame = scaled(controlsFrame)
+        // On whole pixels, as the bar itself: the scrubber's dim and blur
+        // draw the song offscreen on the pixel grid, which moved text that
+        // sat between pixels.
+        trackControls.frame = pixelAligned(scaled(controlsFrame))
         var actionsTrailing = controlsFrame.width
         func placeAction(_ view: NSView) {
             actionsTrailing -= PlayerBarLayout.actionWidth
@@ -296,6 +299,20 @@ final class MacPlayerBarView: NSView {
             width: trackControls.frame.width, height: progressHeight
         )
         updateTrackingAreas()
+    }
+
+    /// `rect` rounded to this window's pixels, for a bar that sits on them.
+    private func pixelAligned(_ rect: CGRect) -> CGRect {
+        let pixels = window?.backingScaleFactor ?? 2
+        func round(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
+        let minX = round(rect.minX)
+        let minY = round(rect.minY)
+        return CGRect(x: minX, y: minY, width: round(rect.maxX) - minX, height: round(rect.maxY) - minY)
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
     }
 
     private func scaled(_ rect: CGRect) -> CGRect {
