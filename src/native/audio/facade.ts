@@ -23,6 +23,7 @@ import {
   type NativeReorderContextQueueOptions,
   type NativeSetContextQueueOptions,
   type NativeSetSleepTimerOptions,
+  type NativeShuffleSkipOptions,
   type NativeUpdateContextQueueOptions,
 } from "./types";
 
@@ -82,6 +83,10 @@ class UnavailableNativeAudioWeb
 
   markAsShuffled(_options: NativeMarkAsShuffledOptions): Promise<void> {
     return Promise.reject(createNativeAudioUnavailableError("markAsShuffled"));
+  }
+
+  setShuffleSkip(_options: NativeShuffleSkipOptions): Promise<void> {
+    return Promise.reject(createNativeAudioUnavailableError("setShuffleSkip"));
   }
 
   setQueue(_options: NativeAudioQueueOptions): Promise<void> {
