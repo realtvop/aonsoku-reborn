@@ -490,7 +490,23 @@ extension View {
             item()
         }
     }
+}
 
+/// Page actions that share one glass capsule in a Mac window's top bar, as
+/// the items of one `ToolbarItemGroup` do in a navigation bar.
+struct AppTopBarGroup<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if os(macOS)
+        MacTopBarGroup(content: content)
+        #else
+        HStack { content() }
+        #endif
+    }
+}
+
+extension View {
     /// Grouped rows like the iOS default, which a Mac form draws as System
     /// Settings does. A Mac text field shows its own title beside it, so a
     /// field inside a labeled row hides it there, and its text ends at the

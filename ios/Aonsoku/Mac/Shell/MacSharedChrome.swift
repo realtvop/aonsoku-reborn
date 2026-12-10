@@ -171,6 +171,42 @@ private struct MacTopBarMenuStyle: MenuStyle {
     }
 }
 
+/// Page actions that share one glass capsule, as the items of one
+/// `ToolbarItemGroup` do in an iOS navigation bar.
+struct MacTopBarGroup<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        HStack(spacing: 0) {
+            content()
+        }
+        .buttonStyle(MacTopBarGroupButtonStyle(side: Self.height))
+        .frame(height: Self.height)
+        .padding(.horizontal, 2)
+        .appInteractiveGlass(in: .capsule)
+    }
+
+    /// As tall as a round top-bar button.
+    private static var height: CGFloat {
+        if #available(macOS 26, *) { 36 } else { 28 }
+    }
+}
+
+/// A borderless icon in a group's capsule, which draws the glass.
+private struct MacTopBarGroupButtonStyle: PrimitiveButtonStyle {
+    let side: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label
+                .labelStyle(.iconOnly)
+                .frame(width: side, height: side)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
 /// A page of the main window's stacks: it hands its inline title to the
 /// toolbar, which also has Back.
 struct MacStackPage: ViewModifier {
