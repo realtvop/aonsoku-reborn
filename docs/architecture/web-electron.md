@@ -336,22 +336,53 @@ re-reading Dexie.
 
 ## Web and Electron playlist order
 
-`PlaylistOptions` (detail-page menu, sidebar context menu, list rows) shows
-Edit order (`ReorderPlaylistOption`) for editable playlists
-(`isPlaylistEditable`) with at least two songs. It opens
+Both layouts save an order with `playlists.reorder`
+(`src/service/playlists.ts`), which reads the playlist again: if the new list
+is not a permutation of the server's entries it writes nothing and throws
+`PlaylistChangedError` (`playlist.form.changed`); an unchanged order sends
+nothing; otherwise one `createPlaylist?playlistId=…&songId=…` replaces the
+tracks (Subsonic has no move endpoint) and the Dexie copy is refreshed. On
+Electron the request goes through the main-process bridge, which keeps the
+repeated `songId` parameters, and the write calls `refreshNativePlaylists`
+like the other playlist writes. Neither touches the playing queue.
+
+**Desktop layout** (`useIsMobile()` false): the playlist page reorders by
+dragging its rows. `DataTable` (`src/app/components/ui/data-table.tsx`) has an
+opt-in `reorder` mode (`enabled`, `getItemId`, `getItemLabel`, `onReorder`)
+that the page passes only for editable playlists (`isPlaylistEditable`,
+never Favorite Songs); dragging is off while offline, with fewer than two
+songs, or while any column sort or filter is active. A mouse drags a row from
+anywhere once it moves 5 px (`TableRowPointerSensor`), so clicks,
+double-clicks, selection and context menus keep working; touch and pen drag
+from the grip in the row's leading cell (shown on hover with a mouse, always
+without one), which is also the keyboard activator (Space/Enter, arrows,
+Escape; the row's Enter-to-play and the table's arrow navigation stand down
+during a drag). Rows are keyed by position + song ID when first seen: a key
+follows its song object through moves and stays at its position when a
+reload brings the same song there, so repeated songs move on their own and
+rows are not remounted. Row selection holds positions, so it is remapped by
+key after every change and drops rows that are gone. A drop shows the new
+order at once and calls `usePlaylistDragOrder`
+(`src/app/hooks/use-playlist-drag-order.ts`), which writes the order into the
+detail query and saves it: one save per playlist at a time, drops made
+meanwhile only update the detail and the newest order is sent once when the
+save ends. Success shows no toast; the server's copy replaces the detail
+quietly (no refetch, so the page neither falls back to its skeleton nor loses
+scroll) and the playlist list is invalidated. A changed playlist shows
+`playlist.form.changed`, any other error `playlist.reorder.toast.error`; both
+reload the playlist from the server (the last confirmed copy if that fails).
+While a save runs, `isPlaylistOrderSaving` (`src/queries/playlists.ts`) keeps
+the Electron native sync adapter from replacing that detail.
+
+**Mobile layout**: `PlaylistOptions` (detail-page menu, sidebar context menu,
+list rows) shows Edit order (`ReorderPlaylistOption`, hidden on the desktop
+layout) for editable playlists with at least two songs. It opens
 `PlaylistReorderDialog` (`src/app/components/playlist/reorder-dialog.tsx`),
 mounted once by the base layout and opened through `reorder-store.ts`. The
 dialog loads the playlist fresh and sorts it with @dnd-kit drag handles
 (pointer, touch, keyboard); rows are keyed by position + song ID, so repeated
-songs work. Save calls `playlists.reorder` (`src/service/playlists.ts`), which
-reads the playlist again: if the new list is not a permutation of the
-server's entries it writes nothing and throws `PlaylistChangedError`
-(`playlist.form.changed`); an unchanged order sends nothing; otherwise one
-`createPlaylist?playlistId=…&songId=…` replaces the tracks (Subsonic has no
-move endpoint). The Dexie copy is refreshed and the dialog invalidates the
-`playlists` queries. On Electron the request goes through the main-process
-bridge, which keeps the repeated `songId` parameters, and the write calls
-`refreshNativePlaylists` like the other playlist writes.
+songs work. Save calls `playlists.reorder` and the dialog invalidates the
+`playlists` queries.
 
 ## Web layout after iPad
 

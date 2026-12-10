@@ -1,3 +1,22 @@
+import type {
+  DragEndEvent,
+  Modifier,
+  PointerSensorOptions,
+} from "@dnd-kit/core";
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import {
   ColumnFiltersState,
   flexRender,
@@ -7,6 +26,7 @@ import {
   getSortedRowModel,
   Row,
   RowData,
+  RowSelectionState,
   SortingFn,
   SortingState,
   Table,
@@ -18,10 +38,12 @@ import {
   Fragment,
   MouseEvent,
   memo,
+  PointerEvent as ReactPointerEvent,
   startTransition,
   TouchEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -37,15 +59,120 @@ import { Button } from "@/app/components/ui/button";
 import { DataTablePagination } from "@/app/components/ui/data-table-pagination";
 import { Input } from "@/app/components/ui/input";
 import { useDataTableKeyboardNavigation } from "@/app/hooks/use-data-table-keyboard-navigation";
+import { useHasHover } from "@/app/hooks/use-input-mode";
 import { ColumnFilter } from "@/types/columnFilter";
 import { ColumnDefType } from "@/types/react-table/columnDef";
 import { Playlist } from "@/types/responses/playlist";
 import { ISong } from "@/types/responses/song";
 import { MouseButton } from "@/utils/browser";
 import { computeMultiSelectedRows } from "@/utils/dataTable";
-import { TableRow } from "./data-table-row";
+import { SortableTableRow, TableRow } from "./data-table-row";
 
 const MemoTableRow = memo(TableRow) as typeof TableRow;
+const MemoSortableTableRow = memo(SortableTableRow) as typeof SortableTableRow;
+
+/**
+ * A mouse drags a row from anywhere in it; touch and pen drag only from the
+ * handle, so they still scroll the table and long-press its rows.
+ */
+class TableRowPointerSensor extends PointerSensor {
+  static activators = [
+    {
+      eventName: "onPointerDown" as const,
+      handler: (
+        { nativeEvent: event }: ReactPointerEvent,
+        { onActivation }: PointerSensorOptions,
+      ) => {
+        if (!event.isPrimary || event.button !== 0) return false;
+        const target = event.target as Element | null;
+        if (
+          event.pointerType !== "mouse" &&
+          !target?.closest("[data-drag-handle]")
+        ) {
+          return false;
+        }
+        onActivation?.({ event });
+        return true;
+      },
+    },
+  ];
+}
+
+const ROW_POINTER_OPTIONS: PointerSensorOptions = {
+  activationConstraint: { distance: 5 },
+};
+
+const KEYBOARD_OPTIONS = { coordinateGetter: sortableKeyboardCoordinates };
+
+const restrictToVerticalAxis: Modifier = ({ transform }) => ({
+  ...transform,
+  x: 0,
+});
+
+const DRAG_MODIFIERS = [restrictToVerticalAxis];
+
+/**
+ * Keys rows by position + item ID when first seen. A key follows its item
+ * when the rows move, and stays at its position when a reload brings the same
+ * item there, so repeated items stay distinct and rows are not remounted.
+ */
+function useStableRowKeys<TData>(
+  data: TData[],
+  getItemId: ((item: TData) => string) | undefined,
+) {
+  const keysByItemRef = useRef(new WeakMap<object, string>());
+  const previousRef = useRef<{ data: TData[]; keys: string[] }>({
+    data: [],
+    keys: [],
+  });
+
+  return useMemo(() => {
+    if (!getItemId) return null;
+
+    const previous = previousRef.current;
+    const keysByItem = keysByItemRef.current;
+    const used = new Set<string>();
+
+    const keys = data.map((item, index) => {
+      const id = getItemId(item);
+      const isObject = typeof item === "object" && item !== null;
+      let key = isObject ? keysByItem.get(item) : undefined;
+
+      const previousItem = previous.data[index];
+      if (
+        key === undefined &&
+        previousItem !== undefined &&
+        getItemId(previousItem) === id
+      ) {
+        key = previous.keys[index];
+      }
+
+      if (key === undefined || used.has(key)) {
+        const base = `${index}-${id}`;
+        key = base;
+        for (let n = 1; used.has(key); n++) key = `${base}-${n}`;
+      }
+
+      used.add(key);
+      if (isObject) keysByItem.set(item, key);
+      return key;
+    });
+
+    previousRef.current = { data, keys };
+    return keys;
+  }, [data, getItemId]);
+}
+
+export interface DataTableReorder<TData> {
+  /** False while the order cannot be saved; sorting or filtering also is. */
+  enabled: boolean;
+  /** The item's identity; repeated items still get rows of their own. */
+  getItemId: (item: TData) => string;
+  /** The accessible name of the row's drag handle. */
+  getItemLabel: (item: TData) => string;
+  /** The items in their new order, shown at once. */
+  onReorder: (items: TData[]) => void;
+}
 
 declare module "@tanstack/react-table" {
   interface TableMeta<TData extends RowData> {
@@ -75,6 +202,8 @@ interface DataTableProps<TData, TValue> {
   showDiscNumber?: boolean;
   variant?: "classic" | "modern";
   dataType?: "song" | "artist" | "playlist" | "radio";
+  /** Opt-in drag reordering of the rows in their own order. */
+  reorder?: DataTableReorder<TData>;
 }
 
 export function DataTable<TData, TValue>({
@@ -92,8 +221,10 @@ export function DataTable<TData, TValue>({
   showDiscNumber = false,
   variant = "classic",
   dataType = "song",
+  reorder,
 }: DataTableProps<TData, TValue>) {
   const { t } = useTranslation();
+  const hasHover = useHasHover();
   const newColumns = useMemo(() => {
     return columns.filter((column) => {
       return columnFilter?.includes(column.id as ColumnFilter);
@@ -102,7 +233,7 @@ export function DataTable<TData, TValue>({
 
   const [columnSearch, setColumnSearch] = useState<ColumnFiltersState>([]);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [rowSelection, setRowSelection] = useState({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [lastRowSelected, setLastRowSelected] = useState<number | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const tapStateRef = useRef({
@@ -112,6 +243,22 @@ export function DataTable<TData, TValue>({
 
   const isClassic = variant === "classic";
   const isModern = variant === "modern";
+
+  // A drop shows the new order before the data the parent passes catches up.
+  const [droppedOrder, setDroppedOrder] = useState<{
+    base: TData[];
+    items: TData[];
+  } | null>(null);
+  const isDropShown = droppedOrder !== null && droppedOrder.base === data;
+  if (droppedOrder && !isDropShown) setDroppedOrder(null);
+  const tableData = isDropShown ? droppedOrder.items : data;
+
+  const rowKeys = useStableRowKeys(tableData, reorder?.getItemId);
+  const dragActiveRef = useRef(false);
+  const sensors = useSensors(
+    useSensor(TableRowPointerSensor, ROW_POINTER_OPTIONS),
+    useSensor(KeyboardSensor, KEYBOARD_OPTIONS),
+  );
 
   const selectedRows = useMemo(
     () => Object.keys(rowSelection).map(Number),
@@ -123,7 +270,7 @@ export function DataTable<TData, TValue>({
   );
 
   const table = useReactTable({
-    data,
+    data: tableData,
     columns: columnFilter ? newColumns : columns,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: showPagination ? getPaginationRowModel() : undefined,
@@ -149,6 +296,65 @@ export function DataTable<TData, TValue>({
   });
 
   const { rows } = table.getRowModel();
+  const canDrag =
+    reorder !== undefined &&
+    reorder.enabled &&
+    sorting.length === 0 &&
+    columnSearch.length === 0;
+
+  // Selection holds positions: after rows move it follows the same rows,
+  // and drops the ones that are gone.
+  const previousRowKeysRef = useRef(rowKeys);
+  useLayoutEffect(() => {
+    const previousKeys = previousRowKeysRef.current;
+    previousRowKeysRef.current = rowKeys;
+    if (!rowKeys || !previousKeys || previousKeys === rowKeys) return;
+
+    const indexByKey = new Map(rowKeys.map((key, index) => [key, index]));
+    const remap = (index: number) => {
+      const key = previousKeys[index];
+      return key === undefined ? undefined : indexByKey.get(key);
+    };
+
+    setRowSelection((selection) => {
+      const next: RowSelectionState = {};
+      let changed = false;
+      for (const [index, selected] of Object.entries(selection)) {
+        if (!selected) continue;
+        const nextIndex = remap(Number(index));
+        if (nextIndex !== Number(index)) changed = true;
+        if (nextIndex !== undefined) next[nextIndex] = true;
+      }
+      return changed ? next : selection;
+    });
+    setLastRowSelected((last) =>
+      last === null ? null : (remap(last) ?? null),
+    );
+  }, [rowKeys]);
+
+  const handleDragStart = useCallback(() => {
+    dragActiveRef.current = true;
+  }, []);
+
+  const handleDragCancel = useCallback(() => {
+    dragActiveRef.current = false;
+  }, []);
+
+  const handleDragEnd = useCallback(
+    ({ active, over }: DragEndEvent) => {
+      dragActiveRef.current = false;
+      if (!reorder || !rowKeys || !over || active.id === over.id) return;
+
+      const from = rowKeys.indexOf(String(active.id));
+      const to = rowKeys.indexOf(String(over.id));
+      if (from < 0 || to < 0) return;
+
+      const items = arrayMove(tableData, from, to);
+      setDroppedOrder({ base: data, items });
+      reorder.onReorder(items);
+    },
+    [data, reorder, rowKeys, tableData],
+  );
 
   const selectAllShortcut = useCallback(
     (state = true) => {
@@ -339,6 +545,8 @@ export function DataTable<TData, TValue>({
 
   const handleRowKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>, row: Row<TData>) => {
+      // Enter drops a row dragged with the keyboard.
+      if (dragActiveRef.current) return;
       if (e.key === "Enter" && handlePlaySong) {
         e.preventDefault();
         e.stopPropagation();
@@ -401,6 +609,82 @@ export function DataTable<TData, TValue>({
     tapStateRef.current.isTap = false;
   }, []);
 
+  function getRowProps(row: Row<TData>, index: number) {
+    return {
+      index,
+      row,
+      contextMenuOptions: getContextMenuOptions(row),
+      isPrevRowSelected: isRowSelected(index - 1),
+      isNextRowSelected: isRowSelected(index + 1),
+      variant,
+      dataType,
+      onClick: (e: MouseEvent<HTMLDivElement>) => handleClicks(e, row),
+      onDoubleClick: (e: MouseEvent<HTMLDivElement>) =>
+        handleRowDbClick(e, row),
+      onTouchStart: handleTouchStart,
+      onTouchMove: handleTouchMove,
+      onTouchEnd: (e: TouchEvent<HTMLDivElement>) => handleRowTap(e, row),
+      onTouchCancel: handleTouchCancel,
+      onContextMenu: (e: MouseEvent<HTMLDivElement>) => handleClicks(e, row),
+      onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) =>
+        handleRowKeyDown(e, row),
+    };
+  }
+
+  const sortableIds = useMemo(
+    () => (rowKeys ? rows.map((row) => rowKeys[row.index]) : []),
+    [rowKeys, rows],
+  );
+
+  const rowList = rows?.length ? (
+    rows.map((row, index) => (
+      <Fragment key={rowKeys?.[row.index] ?? row.id}>
+        {showDiscNumber &&
+          !isSingleDisk &&
+          discNumberIndexes.includes(index) && (
+            <div
+              className={clsx(
+                "w-full h-14 flex flex-row items-center text-muted-foreground",
+                isClassic && "border-b",
+              )}
+              role="row"
+              onClick={() => {
+                if (selectedRows.length > 0) {
+                  setRowSelection({});
+                }
+              }}
+            >
+              <div className="w-12 flex items-center justify-center">
+                <Disc2Icon strokeWidth={1.75} />
+              </div>
+              <span className="font-medium ml-[7px]">
+                {t("album.table.discNumber", {
+                  number: (row.original as DiscNumber).discNumber,
+                })}
+              </span>
+            </div>
+          )}
+        {reorder && rowKeys ? (
+          <MemoSortableTableRow
+            sortableId={rowKeys[row.index]}
+            dragDisabled={!canDrag}
+            handleLabel={reorder.getItemLabel(row.original)}
+            hasHover={hasHover}
+            {...getRowProps(row, index)}
+          />
+        ) : (
+          <MemoTableRow {...getRowProps(row, index)} />
+        )}
+      </Fragment>
+    ))
+  ) : (
+    <div role="row">
+      <div className="flex h-24 items-center justify-center p-2" role="cell">
+        {noRowsMessage}
+      </div>
+    </div>
+  );
+
   return (
     <>
       {showSearch && searchColumn && (
@@ -443,7 +727,11 @@ export function DataTable<TData, TValue>({
           )}
           data-testid="data-table"
           role="table"
-          onKeyDown={handleTableKeyDown}
+          onKeyDown={(e) => {
+            // The arrow keys move a row dragged with the keyboard.
+            if (dragActiveRef.current) return;
+            handleTableKeyDown(e);
+          }}
         >
           {showHeader && (
             <div>
@@ -456,6 +744,9 @@ export function DataTable<TData, TValue>({
                   )}
                   role="row"
                 >
+                  {reorder && (
+                    <div className="w-6 shrink-0" role="columnheader" />
+                  )}
                   {headerGroup.headers.map((header) => {
                     const columnDef = header.column
                       .columnDef as ColumnDefType<TData>;
@@ -492,62 +783,24 @@ export function DataTable<TData, TValue>({
           )}
           <div className="[&_div:last-child]:border-0">
             <div className="w-full h-full overflow-hidden">
-              {rows?.length ? (
-                rows.map((row, index) => (
-                  <Fragment key={row.id}>
-                    {showDiscNumber &&
-                      !isSingleDisk &&
-                      discNumberIndexes.includes(index) && (
-                        <div
-                          className={clsx(
-                            "w-full h-14 flex flex-row items-center text-muted-foreground",
-                            isClassic && "border-b",
-                          )}
-                          role="row"
-                          onClick={() => {
-                            if (selectedRows.length > 0) {
-                              setRowSelection({});
-                            }
-                          }}
-                        >
-                          <div className="w-12 flex items-center justify-center">
-                            <Disc2Icon strokeWidth={1.75} />
-                          </div>
-                          <span className="font-medium ml-[7px]">
-                            {t("album.table.discNumber", {
-                              number: (row.original as DiscNumber).discNumber,
-                            })}
-                          </span>
-                        </div>
-                      )}
-                    <MemoTableRow
-                      index={index}
-                      row={row}
-                      contextMenuOptions={getContextMenuOptions(row)}
-                      isPrevRowSelected={isRowSelected(index - 1)}
-                      isNextRowSelected={isRowSelected(index + 1)}
-                      variant={variant}
-                      dataType={dataType}
-                      onClick={(e) => handleClicks(e, row)}
-                      onDoubleClick={(e) => handleRowDbClick(e, row)}
-                      onTouchStart={handleTouchStart}
-                      onTouchMove={handleTouchMove}
-                      onTouchEnd={(e) => handleRowTap(e, row)}
-                      onTouchCancel={handleTouchCancel}
-                      onContextMenu={(e) => handleClicks(e, row)}
-                      onKeyDown={(e) => handleRowKeyDown(e, row)}
-                    />
-                  </Fragment>
-                ))
-              ) : (
-                <div role="row">
-                  <div
-                    className="flex h-24 items-center justify-center p-2"
-                    role="cell"
+              {reorder && rowKeys ? (
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  modifiers={DRAG_MODIFIERS}
+                  onDragStart={handleDragStart}
+                  onDragCancel={handleDragCancel}
+                  onDragEnd={handleDragEnd}
+                >
+                  <SortableContext
+                    items={sortableIds}
+                    strategy={verticalListSortingStrategy}
                   >
-                    {noRowsMessage}
-                  </div>
-                </div>
+                    {rowList}
+                  </SortableContext>
+                </DndContext>
+              ) : (
+                rowList
               )}
             </div>
           </div>

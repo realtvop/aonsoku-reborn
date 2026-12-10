@@ -1,6 +1,7 @@
 import { ArrowUpDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { MenuItemFactory } from "@/app/components/options/menu-item-factory";
+import { useIsMobile } from "@/app/hooks/use-mobile";
 import { useAppStore } from "@/store/app.store";
 import { Playlist } from "@/types/responses/playlist";
 import { isPlaylistEditable } from "@/utils/playlist-editable";
@@ -11,7 +12,10 @@ interface ReorderPlaylistOptionProps {
   variant?: "context" | "dropdown";
 }
 
-/** "Edit order" for editable playlists with at least two songs. */
+/**
+ * "Edit order" for editable playlists with at least two songs, on the mobile
+ * layout only: the desktop playlist page reorders by dragging its rows.
+ */
 export function ReorderPlaylistOption({
   playlist,
   variant = "dropdown",
@@ -19,8 +23,13 @@ export function ReorderPlaylistOption({
   const { t } = useTranslation();
   const username = useAppStore((state) => state.data.username);
   const openEditor = usePlaylistReorderStore((state) => state.openEditor);
+  const isMobile = useIsMobile();
 
-  if (!isPlaylistEditable(playlist, username) || playlist.songCount < 2) {
+  if (
+    !isMobile ||
+    !isPlaylistEditable(playlist, username) ||
+    playlist.songCount < 2
+  ) {
     return null;
   }
 
