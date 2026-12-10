@@ -1,32 +1,27 @@
-package github.realtvop.aonsoku.ui.detail
+package github.realtvop.aonsoku.ui.overlays
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,12 +32,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import github.realtvop.aonsoku.AppGraph
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.Loadable
@@ -53,19 +45,21 @@ import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
+import github.realtvop.aonsoku.ui.components.ListLoadingFooter
+import github.realtvop.aonsoku.ui.components.ListMessage
 import github.realtvop.aonsoku.ui.components.ReorderState
-import github.realtvop.aonsoku.ui.components.SubPageBarHeight
-import github.realtvop.aonsoku.ui.components.detailPageContentPadding
-import github.realtvop.aonsoku.ui.components.graphViewModel
 import github.realtvop.aonsoku.ui.components.moveActions
 import github.realtvop.aonsoku.ui.components.rememberReorderState
 import github.realtvop.aonsoku.ui.components.reorderHandle
 import github.realtvop.aonsoku.ui.components.reorderItem
 import github.realtvop.aonsoku.ui.components.songCoverArt
-import github.realtvop.aonsoku.ui.navigation.LocalNavigator
-import github.realtvop.aonsoku.ui.navigation.PlaylistOrderRoute
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+/** An editable playlist ([Playlist.isEditableBy]) with at least two songs. */
+internal fun Playlist.canEditOrder(username: String?): Boolean =
+    isEditableBy(username) && maxOf(songCount, entry?.size ?: 0) >= 2
 
 /**
  * A song of the playlist being put in order. [key] is its place and id when
@@ -73,51 +67,56 @@ import kotlinx.coroutines.launch
  * unique when the playlist holds a song more than once.
  */
 @Immutable
-data class OrderRow(val key: String, val song: Song)
+internal data class OrderRow(val key: String, val song: Song)
 
 /**
- * The order editor: loads the playlist from the server, keeps the order on
- * screen while rows are dragged, and saves it with one write.
+ * The song order in a playlist's edit form: loads the playlist from the
+ * server and keeps the order on screen while rows are dragged. The form
+ * saves it; [scope] is the form's, so loading stops when the form closes.
  */
-class PlaylistOrderViewModel(private val graph: AppGraph, private val playlistId: String) : ViewModel() {
-    /** The playlist as the server had it when the editor loaded it. */
-    var playlist by mutableStateOf<Loadable<Playlist>>(Loadable.Loading)
+@Stable
+internal class PlaylistOrderState(
+    private val graph: AppGraph,
+    private val playlistId: String,
+    private val scope: CoroutineScope,
+) {
+    /** The songs as the server had them when they last loaded. */
+    var songs by mutableStateOf<Loadable<List<Song>>>(Loadable.Loading)
         private set
 
     /** The order on screen. */
     var rows by mutableStateOf<List<OrderRow>>(emptyList())
         private set
 
-    var saving by mutableStateOf(false)
-        private set
-
-    /** True once there is nothing left to do here: saved, or nothing changed. */
-    var finished by mutableStateOf(false)
-        private set
-
     private var loadJob: Job? = null
 
-    init {
-        load()
-    }
-
-    private fun load() {
+    /** Loads the playlist from the server; its order replaces the one on screen. */
+    fun load() {
         loadJob?.cancel()
-        playlist = Loadable.Loading
-        loadJob = viewModelScope.launch {
+        songs = Loadable.Loading
+        loadJob = scope.launch {
             runSuspendCatching { graph.library.freshPlaylist(playlistId) }
                 .onSuccess { loaded ->
-                    rows = loaded.entry.orEmpty().mapIndexed { index, song ->
+                    val entries = loaded.entry.orEmpty()
+                    rows = entries.mapIndexed { index, song ->
                         OrderRow("$ROW_KEY$index:${song.id}", song)
                     }
-                    playlist = Loadable.Ready(loaded)
+                    songs = Loadable.Ready(entries)
                 }
                 .onFailure { error ->
-                    playlist = Loadable.Failed(
+                    songs = Loadable.Failed(
                         offline = !graph.network.online || error is ApiException.NetworkUnreachable,
                     )
                 }
         }
+    }
+
+    /** The song ids in the order on screen when it differs from the loaded one, otherwise null. */
+    fun changedOrder(): List<String>? {
+        val loaded = songs
+        if (loaded !is Loadable.Ready) return null
+        val songIds = rows.map { it.song.id }
+        return songIds.takeIf { it != loaded.value.map { song -> song.id } }
     }
 
     /** Moves the row with key [from] to where the row with key [to] is. */
@@ -126,29 +125,8 @@ class PlaylistOrderViewModel(private val graph: AppGraph, private val playlistId
     }
 
     fun moveAt(from: Int, to: Int) {
-        if (saving || from !in rows.indices || to !in rows.indices || from == to) return
+        if (from !in rows.indices || to !in rows.indices || from == to) return
         rows = rows.toMutableList().apply { add(to, removeAt(from)) }
-    }
-
-    fun save() {
-        val loaded = (playlist as? Loadable.Ready<Playlist>)?.value ?: return
-        if (saving) return
-        val songIds = rows.map { it.song.id }
-        if (songIds == loaded.entry.orEmpty().map { it.id }) {
-            finished = true
-            return
-        }
-        saving = true
-        graph.actions.reorderPlaylist(
-            id = playlistId,
-            songIds = songIds,
-            onDone = { finished = true },
-            onChanged = {
-                saving = false
-                load()
-            },
-            onFailed = { saving = false },
-        )
     }
 
     companion object {
@@ -156,38 +134,21 @@ class PlaylistOrderViewModel(private val graph: AppGraph, private val playlistId
     }
 }
 
+/** Drags the rows of [order] in [listState]'s column; nothing moves while [saving]. */
 @Composable
-fun PlaylistOrderScreen(route: PlaylistOrderRoute) {
-    val model = graphViewModel { PlaylistOrderViewModel(it, route.id) }
-    val navigator = LocalNavigator.current
-
-    if (model.finished) {
-        LaunchedEffect(Unit) { navigator.back() }
-    }
-
-    when (val current = model.playlist) {
-        is Loadable.Ready -> PlaylistOrderEditor(model, current.value.name, onCancel = navigator::back)
-        is Loadable.Failed -> DetailFailure(current)
-        Loadable.Loading -> DetailLoading()
-    }
-}
-
-@Composable
-private fun PlaylistOrderEditor(model: PlaylistOrderViewModel, title: String, onCancel: () -> Unit) {
+internal fun rememberPlaylistReorderState(
+    order: PlaylistOrderState,
+    listState: LazyListState,
+    saving: Boolean,
+): ReorderState {
     val graph = LocalAppGraph.current
     val haptics = LocalHapticFeedback.current
     val settings by graph.settings.state.collectAsStateWithLifecycle()
     val hapticsEnabled by rememberUpdatedState(settings.hapticFeedback)
-    val listState = rememberLazyListState()
-    val rows = model.rows
-    val saving = model.saving
-    val moveUp = t("generic.moveUp")
-    val moveDown = t("generic.moveDown")
-
-    val reorder = rememberReorderState(
+    return rememberReorderState(
         listState = listState,
-        canMove = { from, to -> !model.saving && from.isOrderRow() && to.isOrderRow() },
-        onMove = { from, to -> model.moveKey(from, to) },
+        canMove = { from, to -> !saving && from.isOrderRow() && to.isOrderRow() },
+        onMove = { from, to -> order.moveKey(from, to) },
         onDrop = {
             if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
         },
@@ -197,17 +158,33 @@ private fun PlaylistOrderEditor(model: PlaylistOrderViewModel, title: String, on
             }
         },
     )
+}
 
-    // The bar sits above the list, so a row dragged to the list's top edge scrolls it.
-    Column(modifier = Modifier.fillMaxSize()) {
-        PlaylistOrderBar(title = title, saving = saving, onCancel = onCancel, onSave = model::save)
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentPadding = detailPageContentPadding(),
-        ) {
+private fun Any.isOrderRow(): Boolean =
+    (this as? String)?.startsWith(PlaylistOrderState.ROW_KEY) == true
+
+/**
+ * The songs of [order] with their drag handles, once there are two or more to
+ * put in order; while they load, a loading indicator, and an error if they
+ * could not load.
+ */
+internal fun LazyListScope.playlistOrderRows(
+    order: PlaylistOrderState,
+    reorder: ReorderState,
+    saving: Boolean,
+    moveUpLabel: String,
+    moveDownLabel: String,
+) {
+    when (val songs = order.songs) {
+        Loadable.Loading -> item(key = "order-loading", contentType = "status") {
+            ListLoadingFooter()
+        }
+        is Loadable.Failed -> item(key = "order-failed", contentType = "status") {
+            ListMessage(t(if (songs.offline) "offline.disconnected" else "toast.server.error"))
+        }
+        is Loadable.Ready -> {
+            val rows = order.rows
+            if (rows.size < 2) return
             itemsIndexed(
                 items = rows,
                 key = { _, row -> row.key },
@@ -218,43 +195,13 @@ private fun PlaylistOrderEditor(model: PlaylistOrderViewModel, title: String, on
                 OrderRowItem(
                     row = row,
                     reorder = reorder,
-                    moveUpLabel = moveUp,
-                    moveDownLabel = moveDown,
-                    onMoveUp = if (canMoveUp) ({ model.moveAt(index, index - 1) }) else null,
-                    onMoveDown = if (canMoveDown) ({ model.moveAt(index, index + 1) }) else null,
+                    moveUpLabel = moveUpLabel,
+                    moveDownLabel = moveDownLabel,
+                    onMoveUp = if (canMoveUp) ({ order.moveAt(index, index - 1) }) else null,
+                    onMoveDown = if (canMoveDown) ({ order.moveAt(index, index + 1) }) else null,
                 )
             }
         }
-    }
-}
-
-private fun Any.isOrderRow(): Boolean =
-    (this as? String)?.startsWith(PlaylistOrderViewModel.ROW_KEY) == true
-
-/** Cancel, the playlist's name, and Save. */
-@Composable
-private fun PlaylistOrderBar(title: String, saving: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .height(SubPageBarHeight)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = onCancel) { Text(t("generic.cancel")) }
-        Text(
-            text = title,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 4.dp),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        TextButton(onClick = onSave, enabled = !saving) { Text(t("playlist.reorder.save")) }
     }
 }
 

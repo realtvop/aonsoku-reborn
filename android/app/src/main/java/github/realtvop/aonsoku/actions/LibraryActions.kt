@@ -19,6 +19,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+/** The name, comment and visibility of a playlist, as its edit form saves them. */
+data class PlaylistSettings(val name: String, val comment: String, val isPublic: Boolean)
+
 /**
  * Library operations shared by menus, cards, and pages: resolving the songs
  * of an album, artist, or playlist and handing them to the player, playlist
@@ -179,44 +182,47 @@ class LibraryActions(
         onDone()
     }
 
-    fun updatePlaylist(
-        id: String,
-        name: String,
-        comment: String,
-        isPublic: Boolean,
-        onDone: () -> Unit = {},
-        onFailed: () -> Unit = {},
-    ) = mutate(
-        success = { strings().t("playlist.form.edit.toast.success") },
-        failure = { strings().t("playlist.form.edit.toast.error") },
-        onDone = onDone,
-        onFailed = onFailed,
-    ) { library.updatePlaylist(id, name, comment, isPublic) }
-
     /**
-     * Saves a new order of the playlist [id]. [onChanged] runs instead of
-     * [onDone] when it changed elsewhere and nothing was saved.
+     * Saves the edit form of the playlist [id]: its [fields] unless they are
+     * null, then the order [songIds] unless it is null. [onFieldsSaved] runs
+     * once the fields are saved, so a retry need not send them again.
+     * When the playlist changed elsewhere the core writes no order and
+     * [onChanged] runs instead of [onDone]. Each outcome shows one toast.
      */
-    fun reorderPlaylist(
+    fun editPlaylist(
         id: String,
-        songIds: List<String>,
+        fields: PlaylistSettings?,
+        songIds: List<String>?,
+        onFieldsSaved: () -> Unit = {},
         onDone: () -> Unit = {},
         onChanged: () -> Unit = {},
         onFailed: () -> Unit = {},
     ) {
         scope.launch {
-            val saved = runSuspendCatching { library.reorderPlaylist(id, songIds) }.getOrElse {
-                toaster.error(strings().t("playlist.reorder.toast.error"))
-                onFailed()
-                return@launch
+            if (fields != null) {
+                runSuspendCatching {
+                    library.updatePlaylist(id, fields.name, fields.comment, fields.isPublic)
+                }.getOrElse {
+                    toaster.error(strings().t("playlist.form.edit.toast.error"))
+                    onFailed()
+                    return@launch
+                }
+                onFieldsSaved()
             }
-            if (saved) {
-                toaster.success(strings().t("playlist.reorder.toast.success"))
-                onDone()
-            } else {
-                toaster.error(strings().t("playlist.form.changed"))
-                onChanged()
+            if (songIds != null) {
+                val saved = runSuspendCatching { library.reorderPlaylist(id, songIds) }.getOrElse {
+                    toaster.error(strings().t("playlist.reorder.toast.error"))
+                    onFailed()
+                    return@launch
+                }
+                if (!saved) {
+                    toaster.error(strings().t("playlist.form.changed"))
+                    onChanged()
+                    return@launch
+                }
             }
+            toaster.success(strings().t("playlist.form.edit.toast.success"))
+            onDone()
         }
     }
 

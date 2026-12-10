@@ -62,10 +62,6 @@ data class ArtistRoute(val id: String)
 @Serializable
 data class PlaylistRoute(val id: String)
 
-/** The order editor of a playlist the user may change. */
-@Serializable
-data class PlaylistOrderRoute(val id: String)
-
 /** Settings root when [page] is null, otherwise one settings category. */
 @Serializable
 data class SettingsRoute(val page: String? = null)

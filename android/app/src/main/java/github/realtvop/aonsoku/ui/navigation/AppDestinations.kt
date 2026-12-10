@@ -17,7 +17,6 @@ import github.realtvop.aonsoku.ui.companion.CompanionItemScreen
 import github.realtvop.aonsoku.ui.companion.DiscoverScreen
 import github.realtvop.aonsoku.ui.detail.AlbumScreen
 import github.realtvop.aonsoku.ui.detail.ArtistScreen
-import github.realtvop.aonsoku.ui.detail.PlaylistOrderScreen
 import github.realtvop.aonsoku.ui.detail.PlaylistScreen
 import github.realtvop.aonsoku.ui.home.HomeScreen
 import github.realtvop.aonsoku.ui.library.AlbumsScreen
@@ -53,7 +52,6 @@ fun NavGraphBuilder.appDestinations() {
     page<AlbumRoute> { AlbumScreen(it.toRoute()) }
     page<ArtistRoute> { ArtistScreen(it.toRoute()) }
     page<PlaylistRoute> { PlaylistScreen(it.toRoute()) }
-    page<PlaylistOrderRoute> { PlaylistOrderScreen(it.toRoute()) }
 
     page<CompanionFeedRoute> { CompanionFeedScreen(it.toRoute()) }
     page<CompanionItemRoute> { CompanionItemScreen(it.toRoute()) }

@@ -460,7 +460,6 @@ fun PlaylistMenuSheet(overlay: Overlay.PlaylistMenu, controller: OverlayControll
                 label = t("options.playlist.edit"),
                 onClick = { controller.show(Overlay.PlaylistForm(playlist)) },
             )
-            PlaylistOrderAction(playlist)
             ActionItem(
                 icon = Icons.Rounded.Delete,
                 label = t("options.playlist.delete"),
