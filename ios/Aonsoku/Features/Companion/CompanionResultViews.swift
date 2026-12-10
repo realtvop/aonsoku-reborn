@@ -281,7 +281,6 @@ struct CompanionInLibraryMark: View {
             Image(systemName: "checkmark.circle.fill")
                 .imageScale(.small)
                 .foregroundStyle(.green)
-                .help(t("companion.discover.inLibrary"))
                 .accessibilityLabel(t("companion.discover.inLibrary"))
         }
     }
@@ -447,7 +446,6 @@ struct CompanionResultRow: View {
         .hoverEffect(.highlight)
         .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
         .accessibilityLabel(label)
-        .help(label)
     }
 
     private var isCurrent: Bool {
@@ -548,9 +546,6 @@ struct CompanionTile: View {
                     .font(.tileTitle)
                     .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary))
                     .lineLimit(1)
-                    #if os(macOS)
-                    .help(result.title)
-                    #endif
                 if !isArtist, subtitle != nil || result.inLibrary {
                     HStack(spacing: 4) {
                         if let subtitle {
@@ -654,7 +649,6 @@ struct CompanionTopResultCard: View {
                     .menuIndicator(.hidden)
                     .padding(4)
                     .accessibilityLabel(label)
-                    .help(label)
                 }
             }
             .frame(maxWidth: 560, alignment: .leading)

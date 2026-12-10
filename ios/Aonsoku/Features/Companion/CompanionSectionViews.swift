@@ -28,8 +28,6 @@ struct CompanionSectionHeader: View {
                         }
                         .buttonStyle(.touchFeedback)
                         .hoverEffect(.highlight)
-                        .appLinkPointer()
-                        .help(t("companion.explore.seeAll"))
                         .accessibilityHint(t("companion.explore.seeAll"))
                     } else {
                         heading
@@ -178,7 +176,6 @@ struct CompanionChart: View {
             .appShelfSnapping()
             .scrollIndicators(.hidden)
             .appHorizontalScrollMargins(Layout.margin(sizeClass))
-            .appShelfPaging()
         }
     }
 
@@ -290,9 +287,6 @@ private struct CompanionStationCard: View {
             .disabled(stationStore.isStarting)
             .accessibilityLabel(station.title)
             .accessibilityAddTraits(isOnAir ? .isSelected : [])
-            #if os(macOS)
-            .help(station.title)
-            #endif
         }
     }
 
