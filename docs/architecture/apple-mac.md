@@ -249,9 +249,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   layout units) turn it into a 14-unit scrubber with elapsed and remaining
   times above it that seeks on release; it collapses once the pointer leaves
   that scrubber, even onto its times, and stays while dragging. Meanwhile the
-  song, its actions and the cover take no clicks and, as in the SwiftUI
-  bar, blur by 3 points as they fade out (`MacBarBlur`), over 150ms
-  ease-out; Reduce Motion switches at once, without the blur. The
+  song, its actions and the cover take no clicks, dim to 0.6 and blur
+  evenly by 3 points (`MacBarBlur`), over 150ms ease-out; Reduce Motion
+  switches at once. The
   track, colors and 11-point times follow the web's `progress.tsx`.
   Hovering the cover shows the expansion icon.
   Opening slides the full-window surface up from the bottom while the content
@@ -269,10 +269,10 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `backgroundFilters` on a plain layer never render on the Mac. Core
   Animation's private `variableBlur` draws the bar's song, inside the glass,
   as a grey block, so there is no progressive blur: the song and the cover
-  blur uniformly with the built-in `CIGaussianBlur` and fade out entirely,
-  which also hides that grey. The cover keeps its filter attached at radius
-  0 and animates only the radius: adding or removing a filter changes how
-  Core Animation draws it, and the cover moved by a pixel when it did. The progress line and its
+  each carry the built-in `CIGaussianBlur`, attached at radius 0 all the
+  time, and the hover animates only its radius: adding or removing a filter
+  changes how Core Animation draws the layer, and the cover moved by a pixel
+  when it did. The progress line and its
   times sit in the bar's `overlay` (`MacBarOverlayView`), which the player
   stacks above the cover on the bar's frame and moves with the bar's glass,
   so the times show over the cover as on the web. `MacPlayerArtworkView` is the one current-track cover, above the

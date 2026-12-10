@@ -87,6 +87,9 @@ final class MacPlayerBarView: NSView {
         wantsLayer = true
         trackControls.wantsLayer = true
         trackControls.layerUsesCoreImageFilters = true
+        CALayer.performWithoutAnimation {
+            trackControls.layer?.filters = [MacBarBlur.filter()]
+        }
         play.feedback = .dim(scale: 0.9)
         for mode in [shuffle, repeatButton] { mode.offColor = .secondaryLabelColor }
         for view in [shuffle, previous, play, next, repeatButton] { addSubview(view) }
@@ -352,11 +355,11 @@ final class MacPlayerBarView: NSView {
         guard target != hover else { return }
         hover = target
         let showsScrubber = target == .scrubber
-        // As the SwiftUI bar: the song blurs as it fades out behind the times.
+        // As the web bar: the song dims and blurs behind the times.
         let fade = PlayerBarHoverTarget.timing(animated: animated)
         let layer = trackControls.layer
-        layer?.animate("opacity", to: showsScrubber ? MacBarBlur.hiddenOpacity : Float(1), fade)
-        layer?.animateBlur(to: MacBarBlur.radius(hidden: showsScrubber), fade)
+        layer?.animate("opacity", to: MacBarBlur.opacity(blurred: showsScrubber), fade)
+        layer?.animate(MacBarBlur.keyPath, to: MacBarBlur.radius(blurred: showsScrubber), fade)
         progress.setExpanded(showsScrubber, animated: animated)
         songArea.isInteractive = !showsScrubber
         onHoverChange?(target)
@@ -409,17 +412,32 @@ final class MacBarOverlayView: NSView {
     override func accessibilityChildren() -> [Any]? { progress.isHidden ? [] : [progress] }
 }
 
-/// The SwiftUI bar's hover, which the cover shares: the song and its
-/// actions blur by 3 points as they fade out behind the scrubber's times.
-/// With Reduce Motion they only fade. A uniform built-in Gaussian blur on
-/// layers that fade away: Core Animation draws only the filters it knows,
-/// and a filter on the song, inside the glass, draws it as a grey block
-/// that shows only while the song is not fully faded.
+/// The blur behind the expanded scrubber's times, which the song (with its
+/// actions) and the cover share: they dim to the web bar's 0.6 and blur
+/// evenly. A built-in `CIGaussianBlur`, since Core Animation draws only
+/// filters it knows (a `CIFilter` subclass, Core Image's masked blur and
+/// background filters never show), so not the web's progressive one. It
+/// stays attached at radius 0 and only its radius animates: adding or
+/// removing a filter moves the layer by a pixel.
 enum MacBarBlur {
-    static let hiddenOpacity: Float = 0
+    static let name = "blur"
+    static var keyPath: String { "filters.\(name).inputRadius" }
 
-    static func radius(hidden: Bool) -> CGFloat {
-        hidden && !MacAnimation.reduceMotion ? 3 : 0
+    /// A new filter at radius 0, for a view that sets
+    /// `layerUsesCoreImageFilters`.
+    static func filter() -> CIFilter {
+        let filter = CIFilter(name: "CIGaussianBlur") ?? CIFilter()
+        filter.name = name
+        filter.setValue(0, forKey: kCIInputRadiusKey)
+        return filter
+    }
+
+    static func radius(blurred: Bool) -> CGFloat {
+        blurred ? 3 : 0
+    }
+
+    static func opacity(blurred: Bool) -> Float {
+        blurred ? PlayerBarHoverTarget.dimmedOpacity : 1
     }
 }
 
