@@ -36,6 +36,7 @@ import {
   applyShuffleOff,
   applyShuffleOn,
   buildContextQueueSongs,
+  dropRemovedSourceSong,
   emptyContextQueue,
   findSongTier,
   getCurrentSong,
@@ -839,6 +840,7 @@ export function createQueueActions(shared: SharedDeps) {
         state.songlist.contextQueue.currentIndex = newIndex;
         state.songlist.originalContextSongs =
           state.songlist.originalContextSongs.filter((s) => s.id !== id);
+        dropRemovedSourceSong(state.songlist, id);
         if (shouldResetProgress) {
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;

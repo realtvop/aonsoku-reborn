@@ -26,6 +26,8 @@ append; see the Queue domain in `unified-core.md`. On Electron the renderer
 keeps the selection as its source queue while it holds every song in main's
 queue, since main's queue is only the window from the chosen song (doubled by
 repeat-all); turning shuffle off inside a repeat copy keeps the playing song.
+Removing a song drops it from the selection once no queued copy remains, as
+the core's original order does, so a later rebuild does not bring it back.
 
 Waiting for audio looks the same on every stack, after the native iOS player.
 Once this device's song has waited 800ms for audio while meant to play, the

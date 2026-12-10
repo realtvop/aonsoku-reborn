@@ -190,6 +190,28 @@ describe("queue actions", () => {
     expect(state.songlist.contextQueue.songs).toHaveLength(2);
   });
 
+  it("drops a removed song from the selection once no queued copy remains", () => {
+    const { state, actions } = setup();
+    const [a, b, c] = ["a", "b", "c"].map(makeSong);
+    state.songlist.sourceQueue.songs = [c, a, b];
+    state.songlist.sourceQueue.currentIndex = 1;
+    state.songlist.contextQueue.songs = [a, b, c, a, b];
+
+    actions.removeSongFromQueue("b", "context", 4);
+    expect(state.songlist.sourceQueue.songs.map(({ id }) => id)).toEqual([
+      "c",
+      "a",
+      "b",
+    ]);
+
+    actions.removeSongFromQueue("b", "context", 1);
+    expect(state.songlist.sourceQueue.songs.map(({ id }) => id)).toEqual([
+      "c",
+      "a",
+    ]);
+    expect(state.songlist.sourceQueue.currentIndex).toBe(1);
+  });
+
   it("restarts the current song when previous is used without a real previous song", () => {
     const state = makeState();
     const actions = createQueueActions({

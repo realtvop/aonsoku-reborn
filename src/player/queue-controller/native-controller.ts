@@ -15,6 +15,7 @@ import {
 import {
   appendPlaybackQueueCycle,
   buildContextQueueSongs,
+  dropRemovedSourceSong,
   findSongTier,
   getCurrentSong,
   getSourceQueueSongs,
@@ -790,6 +791,7 @@ export class NativeQueueController implements QueueController {
       const prevSongs = [...contextQueue.songs];
       const prevIndex = contextQueue.currentIndex;
       const prevOriginalSongs = [...state.songlist.originalContextSongs];
+      const prevSourceQueue = state.songlist.sourceQueue;
       const prevProgress = state.playerProgress.progress;
       const prevBufferedProgress = state.playerProgress.bufferedProgress;
 
@@ -798,6 +800,7 @@ export class NativeQueueController implements QueueController {
         s.songlist.contextQueue.currentIndex = newIndex;
         s.songlist.originalContextSongs =
           s.songlist.originalContextSongs.filter((s) => s.id !== id);
+        dropRemovedSourceSong(s.songlist, id);
         if (removedIndex === contextQueue.currentIndex && !isInUserQueue) {
           s.playerProgress.progress = 0;
           s.playerProgress.bufferedProgress = 0;
@@ -819,6 +822,7 @@ export class NativeQueueController implements QueueController {
             s.songlist.contextQueue.songs = prevSongs;
             s.songlist.contextQueue.currentIndex = prevIndex;
             s.songlist.originalContextSongs = prevOriginalSongs;
+            s.songlist.sourceQueue = prevSourceQueue;
             s.playerProgress.progress = prevProgress;
             s.playerProgress.bufferedProgress = prevBufferedProgress;
           });
