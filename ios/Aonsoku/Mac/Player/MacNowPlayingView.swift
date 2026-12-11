@@ -311,6 +311,38 @@ final class MacNowPlayingView: NSView {
         cover
     }
 
+    // MARK: Events
+
+    override var mouseDownCanMoveWindow: Bool {
+        isInToolbarStrip(event: nil)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if isInToolbarStrip(event: event) { super.mouseDown(with: event) }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if isInToolbarStrip(event: event) { super.mouseDragged(with: event) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if isInToolbarStrip(event: event) { super.mouseUp(with: event) }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {}
+    override func rightMouseDragged(with event: NSEvent) {}
+    override func rightMouseUp(with event: NSEvent) {}
+    override func otherMouseDown(with event: NSEvent) {}
+    override func otherMouseDragged(with event: NSEvent) {}
+    override func otherMouseUp(with event: NSEvent) {}
+    override func scrollWheel(with event: NSEvent) {}
+
+    private func isInToolbarStrip(event: NSEvent?) -> Bool {
+        let location = event?.locationInWindow ?? window?.mouseLocationOutsideOfEventStream
+        guard let location else { return false }
+        return convert(location, from: nil).y <= MacToolbarLayout.height
+    }
+
     // MARK: Accessibility
 
     override func accessibilityPerformCancel() -> Bool {

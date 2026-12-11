@@ -229,7 +229,8 @@ struct MacBackSwipe: NSViewRepresentable {
         }
 
         private func backPath(in window: NSWindow) -> [AppRoute]? {
-            guard window.isKeyWindow, window.attachedSheet == nil, let router, let section,
+            guard window.isKeyWindow, window.attachedSheet == nil, !isHiddenOrHasHiddenAncestor,
+                  let router, let section,
                   router.section == section, router.topLayer == .root, router.sheet == nil,
                   let path = router.sectionPaths[section], !path.isEmpty
             else { return nil }

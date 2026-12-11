@@ -30,6 +30,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
     /// SwiftUI's split view, followed as the sidebar resizes.
     private weak var splitView: NSSplitView?
     private var splitObserver: NSObjectProtocol?
+    private weak var pageView: NSView?
     private weak var coveredResponder: NSView?
     private var playbackStarts: Int?
     private var wasCovered = false
@@ -66,11 +67,15 @@ final class MacShellController: NSViewController, MacWindowChrome {
         page.sceneBridgingOptions = [.toolbars, .title]
         page.sizingOptions = []
         addChild(page)
+        pageView = page.view
         page.view.frame = view.bounds
         page.view.autoresizingMask = [.width, .height]
         view.addSubview(page.view)
         player.frame = view.bounds
         player.autoresizingMask = [.width, .height]
+        player.onWindowCoveredChange = { [weak self] covered in
+            self?.setPageHidden(covered)
+        }
         view.addSubview(player)
         view.player = player
         closeBar.frame = view.bounds
@@ -266,9 +271,25 @@ final class MacShellController: NSViewController, MacWindowChrome {
         if isCovered {
             coveredResponder = Self.view(holding: window)
             window.makeFirstResponder(nil)
-        } else if let responder = coveredResponder, responder.window === window,
-                  !responder.isHiddenOrHasHiddenAncestor {
-            window.makeFirstResponder(responder)
+        } else {
+            setPageHidden(false)
+            if let responder = coveredResponder, responder.window === window,
+               !responder.isHiddenOrHasHiddenAncestor {
+                window.makeFirstResponder(responder)
+            }
+        }
+    }
+
+    /// Hides the covered SwiftUI shell once the open player covers the
+    /// window so hidden tracking areas, cursor rects and drops stay inert,
+    /// and reveals it again before closing animates.
+    private func setPageHidden(_ hidden: Bool) {
+        let shouldHide = hidden && peek { context.router.isNowPlayingPresented }
+        guard let pageView, pageView.isHidden != shouldHide else { return }
+        pageView.isHidden = shouldHide
+        if let window = view.window {
+            window.invalidateCursorRects(for: pageView)
+            window.invalidateCursorRects(for: view)
         }
     }
 

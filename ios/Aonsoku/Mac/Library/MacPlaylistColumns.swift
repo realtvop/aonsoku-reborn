@@ -309,6 +309,10 @@ struct MacPlaylistHeaderMouseArea: NSViewRepresentable {
         private func handle(_ event: NSEvent) -> Bool {
             guard let window else { return false }
             if let drag, event.type == .leftMouseDragged || event.type == .leftMouseUp {
+                guard isActive, !isHiddenOrHasHiddenAncestor else {
+                    cancelDrag()
+                    return false
+                }
                 let location = event.window === window
                     ? event.locationInWindow : window.convertPoint(fromScreen: NSEvent.mouseLocation)
                 let finished = event.type == .leftMouseUp
@@ -325,7 +329,7 @@ struct MacPlaylistHeaderMouseArea: NSViewRepresentable {
             let point = convert(event.locationInWindow, from: nil)
             guard isActive, event.window === window, window.isKeyWindow, window.attachedSheet == nil,
                   !isHiddenOrHasHiddenAncestor, window.contentLayoutRect.contains(event.locationInWindow),
-                  visibleRect.contains(point)
+                  visibleRect.contains(point), isExposed(at: event.locationInWindow, in: window)
             else { return false }
 
             if event.type == .rightMouseDown ||
@@ -338,6 +342,14 @@ struct MacPlaylistHeaderMouseArea: NSViewRepresentable {
             else { return false }
             drag = Drag(grip: grip, originX: event.locationInWindow.x)
             return true
+        }
+
+        private func isExposed(at locationInWindow: NSPoint, in window: NSWindow) -> Bool {
+            guard let contentView = window.contentView else { return false }
+            let container = enclosingScrollView ?? superview ?? self
+            let point = contentView.superview?.convert(locationInWindow, from: nil) ?? locationInWindow
+            guard let hit = contentView.hitTest(point) else { return false }
+            return hit.isDescendant(of: container)
         }
 
         private func cancelDrag() {

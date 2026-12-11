@@ -326,8 +326,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   bar's buttons dim and shrink on a spring. The window's
   toolbar stays above it with only a light chevron that closes it (the
   page's toolbar items, title, Back and search field step aside), the covered
-  page gives up the keyboard until it shows again and VoiceOver sees only the
-  player. Esc and ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
+  page gives up the keyboard until it shows again, hides once the player
+  finishes opening (reappearing as closing starts), and VoiceOver sees only the
+  player; while open, the player absorbs mouse, scroll and drop events below
+  the toolbar strip so drags and clicks do not pass through behind it. Esc and
+  ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
   the capsules and the side panel start 24 points under the 52-point
   toolbar. The playback column always holds one tight group like the web
   player's (`MacCoverGroup`), at most 480 wide: the cover (at most the

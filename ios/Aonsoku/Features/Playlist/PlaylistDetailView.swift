@@ -429,17 +429,19 @@ struct PlaylistDetailView: View {
         .foregroundStyle(.secondary)
         .padding(.vertical, AppMetrics.macSongRowContentInset)
         .overlay {
-            MacPlaylistHeaderMouseArea(
-                columns: columns,
-                isActive: isSongColumnHeaderActive,
-                titles: Dictionary(uniqueKeysWithValues: MacPlaylistColumn.allCases.map { ($0, t($0.labelKey)) }),
-                resetTitle: t("native.mac.playlist.resetColumns"),
-                resize: resizeSongColumn,
-                setVisibility: setSongColumnVisibility,
-                reset: resetSongColumns
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityHidden(true)
+            WithPerceptionTracking {
+                MacPlaylistHeaderMouseArea(
+                    columns: columns,
+                    isActive: isSongColumnHeaderActive,
+                    titles: Dictionary(uniqueKeysWithValues: MacPlaylistColumn.allCases.map { ($0, t($0.labelKey)) }),
+                    resetTitle: t("native.mac.playlist.resetColumns"),
+                    resize: resizeSongColumn,
+                    setVisibility: setSongColumnVisibility,
+                    reset: resetSongColumns
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(true)
+            }
         }
         .listRowInsets(AppMetrics.macSongRowInsets)
         .listRowSeparator(.hidden)

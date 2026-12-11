@@ -2,6 +2,7 @@ import AonsokuKit
 import AppKit
 import QuartzCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The Mac player over both columns of the window: the floating bar on
 /// Liquid Glass, and Now Playing, which slides up over the whole window
@@ -9,10 +10,26 @@ import SwiftUI
 /// crossfades. One cover moves between the bar and the player's slots.
 ///
 /// Clicks reach it only on the bar, or anywhere while Now Playing covers
-/// the window; elsewhere they pass to the pages beneath. It takes no drops,
-/// so drags reach the sidebar. It also presents the global sheets and
-/// alerts of the window and of Now Playing.
+/// the window; elsewhere they pass to the pages beneath. While closed it
+/// takes no drops, so drags reach the sidebar; while open it absorbs drops
+/// and mouse events so drags and clicks never pass through. It also
+/// presents the global sheets and alerts of the window and of Now Playing.
 final class MacPlayerView: NSView {
+    private static let blockedDragTypes: [NSPasteboard.PasteboardType] = [
+        NSPasteboard.PasteboardType(UTType.aonsokuSongs.identifier),
+        NSPasteboard.PasteboardType("top.realtvop.aonsoku.queue-row"),
+        .fileURL,
+        .URL,
+        .string,
+        .rtf,
+        NSPasteboard.PasteboardType(UTType.item.identifier),
+        NSPasteboard.PasteboardType(UTType.data.identifier),
+    ]
+
+    /// Reports whether the open player fully covers the window (`true` once
+    /// its opening transition settles, and `false` as soon as closing starts).
+    var onWindowCoveredChange: ((Bool) -> Void)?
+
     private let context: AppContext
     private let state: NowPlayingState
     private let barGlass = MacGlassView()
@@ -36,6 +53,7 @@ final class MacPlayerView: NSView {
 
     private var isPresented = false
     private var isExpanded = false
+    private var isWindowCovered = false
     private var hasMedia = false
     private var isPaused = false
     private var isRadio = false
@@ -161,6 +179,12 @@ final class MacPlayerView: NSView {
 
     private func presentedChanged(_ presented: Bool) {
         isPresented = presented
+        if presented {
+            registerForDraggedTypes(Self.blockedDragTypes)
+        } else {
+            unregisterDraggedTypes()
+            setWindowCovered(false)
+        }
         guard presented != isExpanded else { return }
         if presented {
             // The first opening in landscape shows the page it last showed.
@@ -387,6 +411,14 @@ final class MacPlayerView: NSView {
             )
             artwork.place(frame: frame, cornerRadius: values[4], shadowRadius: values[5])
         }
+        let covered = isPresented && isExpanded && progress.isSettled && p >= 1
+        setWindowCovered(covered)
+    }
+
+    private func setWindowCovered(_ covered: Bool) {
+        guard covered != isWindowCovered else { return }
+        isWindowCovered = covered
+        onWindowCoveredChange?(covered)
     }
 
     // MARK: Layout
@@ -447,13 +479,67 @@ final class MacPlayerView: NSView {
 
     // MARK: Events
 
+    override var mouseDownCanMoveWindow: Bool {
+        !isPresented || isInToolbarStrip(event: nil)
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard bounds.contains(local) else { return nil }
-        if isPresented { return super.hitTest(point) ?? self }
+        if isPresented { return surface.hitTest(local) ?? self }
         // While it closes, the sliding player takes no clicks.
         guard let dock, !dock.isCovered, !barGlass.isHidden, barGlass.frame.contains(local) else { return nil }
         return bar.overlay.hitTest(local) ?? barGlass.hitTest(local)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if !isPresented || isInToolbarStrip(event: event) { super.mouseDown(with: event) }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if !isPresented || isInToolbarStrip(event: event) { super.mouseDragged(with: event) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if !isPresented || isInToolbarStrip(event: event) { super.mouseUp(with: event) }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        if !isPresented { super.rightMouseDown(with: event) }
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {
+        if !isPresented { super.rightMouseDragged(with: event) }
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        if !isPresented { super.rightMouseUp(with: event) }
+    }
+
+    override func otherMouseDown(with event: NSEvent) {
+        if !isPresented { super.otherMouseDown(with: event) }
+    }
+
+    override func otherMouseDragged(with event: NSEvent) {
+        if !isPresented { super.otherMouseDragged(with: event) }
+    }
+
+    override func otherMouseUp(with event: NSEvent) {
+        if !isPresented { super.otherMouseUp(with: event) }
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if !isPresented { super.scrollWheel(with: event) }
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { [] }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { [] }
+    override func wantsPeriodicDraggingUpdates() -> Bool { false }
+
+    private func isInToolbarStrip(event: NSEvent?) -> Bool {
+        let location = event?.locationInWindow ?? window?.mouseLocationOutsideOfEventStream
+        guard let location else { return false }
+        return convert(location, from: nil).y <= MacToolbarLayout.height
     }
 
     override func isAccessibilityElement() -> Bool { false }
