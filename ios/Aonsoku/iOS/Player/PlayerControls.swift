@@ -594,8 +594,6 @@ final class PlaybackScrubberView: UIView {
         liveLabel.text = context.t("radios.label").uppercased()
         let text = song.flatMap { Formatters.quality(of: $0) }
         quality.text = text
-        // A pending seek outlives a stopped clock (the player reports a rate
-        // of 0 while it seeks); it ends when playback reaches it or expires.
         refresh()
         updateTimer()
     }
@@ -637,8 +635,10 @@ final class PlaybackScrubberView: UIView {
 
     private func refresh() {
         guard !isRadio else { return }
-        let clock = peek { context.player.clock }
-        if let pending = pendingSeek, pending.isExpired() || pending.isReached(by: clock.position()) {
+        let (clock, isPlaying, songID) = peek {
+            (context.player.clock, context.player.isPlaying, context.player.currentSong?.id)
+        }
+        if pendingSeek?.follow(clock, isPlaying: isPlaying, songID: songID) == false {
             pendingSeek = nil
         }
         let position = PlaybackDisplay.position(clock: clock, dragProgress: dragProgress, pending: pendingSeek)
@@ -682,7 +682,7 @@ final class PlaybackScrubberView: UIView {
     }
 
     private func seek(to position: TimeInterval) {
-        pendingSeek = PendingSeek(position: position)
+        pendingSeek = PendingSeek(position: position, songID: peek { context.player.currentSong?.id })
         context.player.seek(to: position)
     }
 

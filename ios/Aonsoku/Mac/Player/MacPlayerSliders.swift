@@ -352,7 +352,6 @@ final class MacScrubberView: NSView {
 
     private func apply(clock: PlaybackClock, song: Song?, isRadio: Bool, buffering: Bool) {
         self.isRadio = isRadio
-        if let pending, pending.isReached(by: clock.position()) { self.pending = nil }
         let t = context.t
         liveLabel.stringValue = t("radios.label").uppercased()
         let text = song.flatMap { Formatters.quality(of: $0) }
@@ -378,8 +377,10 @@ final class MacScrubberView: NSView {
     }
 
     private func refresh() {
-        let clock = peek { context.player.clock }
-        if let pending, pending.isExpired() { self.pending = nil }
+        let (clock, isPlaying, songID) = peek {
+            (context.player.clock, context.player.isPlaying, context.player.currentSong?.id)
+        }
+        if pending?.follow(clock, isPlaying: isPlaying, songID: songID) == false { pending = nil }
         let position = PlaybackDisplay.position(clock: clock, dragProgress: dragProgress, pending: pending)
         let times = PlaybackDisplay.times(position: position, duration: clock.duration)
         slider.value = PlaybackDisplay.progress(position: position, duration: clock.duration)
@@ -398,7 +399,7 @@ final class MacScrubberView: NSView {
     }
 
     private func seek(to position: TimeInterval) {
-        pending = PendingSeek(position: position)
+        pending = PendingSeek(position: position, songID: peek { context.player.currentSong?.id })
         context.player.seek(to: position)
     }
 
@@ -660,7 +661,6 @@ final class MacMiniProgressView: NSView {
     }
 
     private func clockChanged(_ clock: PlaybackClock) {
-        if let pending, pending.isReached(by: clock.position()) { self.pending = nil }
         updateTicking()
         refresh()
     }
@@ -671,8 +671,10 @@ final class MacMiniProgressView: NSView {
     }
 
     private func refresh() {
-        let clock = peek { context.player.clock }
-        if let pending, pending.isExpired() { self.pending = nil }
+        let (clock, isPlaying, songID) = peek {
+            (context.player.clock, context.player.isPlaying, context.player.currentSong?.id)
+        }
+        if pending?.follow(clock, isPlaying: isPlaying, songID: songID) == false { pending = nil }
         let position = PlaybackDisplay.position(clock: clock, dragProgress: dragProgress, pending: pending)
         let values = PlaybackDisplay.times(position: position, duration: clock.duration)
         elapsed.stringValue = Formatters.clock(values.elapsed)
@@ -772,7 +774,9 @@ final class MacMiniProgressView: NSView {
             if event.type == .leftMouseUp { stop.pointee = true }
         }
         if let dragProgress {
-            pending = PendingSeek(position: dragProgress * duration)
+            pending = PendingSeek(
+                position: dragProgress * duration, songID: peek { context.player.currentSong?.id }
+            )
             context.player.seek(to: dragProgress * duration)
         }
         dragProgress = nil
@@ -810,7 +814,7 @@ final class MacMiniProgressView: NSView {
         let clock = peek { context.player.clock }
         guard clock.duration > 0 else { return false }
         let position = min(max(clock.position() + seconds, 0), clock.duration)
-        pending = PendingSeek(position: position)
+        pending = PendingSeek(position: position, songID: peek { context.player.currentSong?.id })
         context.player.seek(to: position)
         return true
     }

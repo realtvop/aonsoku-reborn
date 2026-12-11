@@ -4,28 +4,55 @@ import Foundation
 
 // What the sliders show and send, without UIKit or AppKit.
 
-/// A seek the player has been asked for but has not reported yet. The
-/// sliders show its position until playback gets there, for at most 1.5
-/// seconds.
+/// A seek the player has been asked for but has not settled at yet. Until
+/// playback runs from the seek's position the sliders show that position;
+/// for a second after, they ignore reports that disagree with it, as stale
+/// ones from before the seek can still arrive. A seek is given up after 5
+/// seconds or when the song changes.
 nonisolated struct PendingSeek: Equatable, Sendable {
-    static let hold: TimeInterval = 1.5
+    static let hold: TimeInterval = 5
+    static let settle: TimeInterval = 1
     static let tolerance: TimeInterval = 1
 
     var position: TimeInterval
+    var songID: String?
     var at: Date
+    /// The first report of playback at the seek's position.
+    var settled: PlaybackClock?
+    var settledAt: Date?
 
-    init(position: TimeInterval, at: Date = .now) {
+    init(position: TimeInterval, songID: String?, at: Date = .now) {
         self.position = position
+        self.songID = songID
         self.at = at
     }
 
-    func isExpired(now: Date = .now) -> Bool {
-        now.timeIntervalSince(at) >= Self.hold
+    /// Takes a clock report; false once the seek is over and the clock can be
+    /// shown as it is.
+    mutating func follow(
+        _ clock: PlaybackClock,
+        isPlaying: Bool,
+        songID: String?,
+        now: Date = .now
+    ) -> Bool {
+        guard songID == self.songID else { return false }
+        if let settledAt { return now.timeIntervalSince(settledAt) < Self.settle }
+        guard now.timeIntervalSince(at) < Self.hold else { return false }
+        // While playback is wanted, a stopped clock is the seek still on its
+        // way, even when it already reports the new position.
+        guard abs(clock.position() - position) < Self.tolerance,
+              clock.rate != 0 || !isPlaying else { return true }
+        settled = clock
+        settledAt = now
+        return true
     }
 
-    /// Playback reports a position near the seek's.
-    func isReached(by position: TimeInterval) -> Bool {
-        abs(position - self.position) < Self.tolerance
+    /// The position to show for the clock's report.
+    func shown(for clock: PlaybackClock) -> TimeInterval {
+        guard let settled else { return position }
+        let expected = settled.position()
+        let reported = clock.position()
+        return abs(reported - expected) < Self.tolerance ? reported : expected
     }
 }
 
@@ -35,17 +62,15 @@ nonisolated enum PlaybackDisplay {
     static func position(
         clock: PlaybackClock,
         dragProgress: Double?,
-        pending: PendingSeek?,
-        now: Date = .now
+        pending: PendingSeek?
     ) -> TimeInterval {
         if let dragProgress {
             return dragProgress * clock.duration
         }
-        let position = clock.position()
-        if let pending, !pending.isExpired(now: now), !pending.isReached(by: position) {
-            return pending.position
+        if let pending {
+            return pending.shown(for: clock)
         }
-        return position
+        return clock.position()
     }
 
     static func progress(position: TimeInterval, duration: TimeInterval) -> Double {
