@@ -277,4 +277,59 @@ final class MainShellController: UIViewController {
         guard usesPadBar, let route = router.currentPath.last else { return nil }
         return environment.padChrome.pageTitle(for: route) ?? route.padPageTitle(context.t, playlists: sidebarPlaylists)
     }
+
+    // MARK: Menu commands
+
+    // The View menu's Now Playing, Lyrics and Queue (`AppCommandsState`):
+    // they act on this window's player.
+
+    @objc func toggleNowPlaying(_ sender: Any?) {
+        if router.isNowPlayingPresented {
+            router.isNowPlayingPresented = false
+        } else {
+            router.presentNowPlaying()
+        }
+    }
+
+    @objc func toggleLyrics(_ sender: Any?) { togglePanel(.lyrics) }
+    @objc func toggleQueue(_ sender: Any?) { togglePanel(.queue) }
+
+    /// Shows `target` in Now Playing; switched off, returns to the cover.
+    private func togglePanel(_ target: NowPlayingPanel) {
+        let state = environment.nowPlaying
+        if router.isNowPlayingPresented, state.panel == target {
+            state.select(nil)
+            return
+        }
+        state.select(target)
+        router.presentNowPlaying()
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        let player = context.player
+        switch action {
+        case #selector(toggleNowPlaying(_:)):
+            return player.hasMedia || router.isNowPlayingPresented
+        case #selector(toggleLyrics(_:)), #selector(toggleQueue(_:)):
+            return player.hasMedia && !player.isRadio
+        default:
+            return super.canPerformAction(action, withSender: sender)
+        }
+    }
+
+    override func validate(_ command: UICommand) {
+        super.validate(command)
+        let isPresented = router.isNowPlayingPresented
+        let panel = environment.nowPlaying.panel
+        switch command.action {
+        case #selector(toggleNowPlaying(_:)):
+            command.title = context.t(isPresented ? "native.mac.player.hideNowPlaying" : "native.mac.player.showNowPlaying")
+        case #selector(toggleLyrics(_:)):
+            command.state = isPresented && panel == .lyrics ? .on : .off
+        case #selector(toggleQueue(_:)):
+            command.state = isPresented && panel == .queue ? .on : .off
+        default:
+            break
+        }
+    }
 }

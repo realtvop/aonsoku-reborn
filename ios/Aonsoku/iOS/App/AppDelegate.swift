@@ -135,20 +135,31 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         commands.validate(command)
     }
 
-    @objc func showAbout(_ sender: Any?) { commands.perform(#selector(showAbout(_:))) }
-    @objc func showSettings(_ sender: Any?) { commands.perform(#selector(showSettings(_:))) }
-    @objc func createPlaylist(_ sender: Any?) { commands.perform(#selector(createPlaylist(_:))) }
-    @objc func togglePadSidebar(_ sender: Any?) { commands.perform(#selector(togglePadSidebar(_:))) }
-    @objc func showHome(_ sender: Any?) { commands.perform(#selector(showHome(_:))) }
-    @objc func showLibrary(_ sender: Any?) { commands.perform(#selector(showLibrary(_:))) }
-    @objc func showSearch(_ sender: Any?) { commands.perform(#selector(showSearch(_:))) }
-    @objc func showPlayerDebug(_ sender: Any?) { commands.perform(#selector(showPlayerDebug(_:))) }
-    @objc func togglePlayPause(_ sender: Any?) { commands.perform(#selector(togglePlayPause(_:))) }
-    @objc func playPrevious(_ sender: Any?) { commands.perform(#selector(playPrevious(_:))) }
-    @objc func playNext(_ sender: Any?) { commands.perform(#selector(playNext(_:))) }
-    @objc func toggleShuffle(_ sender: Any?) { commands.perform(#selector(toggleShuffle(_:))) }
-    @objc func cycleRepeat(_ sender: Any?) { commands.perform(#selector(cycleRepeat(_:))) }
-    @objc func raiseVolume(_ sender: Any?) { commands.perform(#selector(raiseVolume(_:))) }
-    @objc func lowerVolume(_ sender: Any?) { commands.perform(#selector(lowerVolume(_:))) }
-    @objc func openRepository(_ sender: Any?) { commands.perform(#selector(openRepository(_:))) }
+    @objc func showAbout(_ sender: Any?) { commands.perform(#selector(showAbout(_:)), sender: sender) }
+    @objc func showSettings(_ sender: Any?) { commands.perform(#selector(showSettings(_:)), sender: sender) }
+    @objc func createPlaylist(_ sender: Any?) { commands.perform(#selector(createPlaylist(_:)), sender: sender) }
+    @objc func togglePadSidebar(_ sender: Any?) { commands.perform(#selector(togglePadSidebar(_:)), sender: sender) }
+    @objc func showHome(_ sender: Any?) { commands.perform(#selector(showHome(_:)), sender: sender) }
+    @objc func showLibrary(_ sender: Any?) { commands.perform(#selector(showLibrary(_:)), sender: sender) }
+    @objc func showSearch(_ sender: Any?) { commands.perform(#selector(showSearch(_:)), sender: sender) }
+    @objc func goBack(_ sender: Any?) { commands.perform(#selector(goBack(_:)), sender: sender) }
+    @objc func showPlayerDebug(_ sender: Any?) { commands.perform(#selector(showPlayerDebug(_:)), sender: sender) }
+    @objc func togglePlayPause(_ sender: Any?) { commands.perform(#selector(togglePlayPause(_:)), sender: sender) }
+    @objc func playPrevious(_ sender: Any?) { commands.perform(#selector(playPrevious(_:)), sender: sender) }
+    @objc func playNext(_ sender: Any?) { commands.perform(#selector(playNext(_:)), sender: sender) }
+    @objc func seekForward(_ sender: Any?) { commands.perform(#selector(seekForward(_:)), sender: sender) }
+    @objc func seekBackward(_ sender: Any?) { commands.perform(#selector(seekBackward(_:)), sender: sender) }
+    @objc func toggleShuffle(_ sender: Any?) { commands.perform(#selector(toggleShuffle(_:)), sender: sender) }
+    @objc func cycleRepeat(_ sender: Any?) { commands.perform(#selector(cycleRepeat(_:)), sender: sender) }
+    @objc func setRepeatMode(_ sender: Any?) { commands.perform(#selector(setRepeatMode(_:)), sender: sender) }
+    @objc func raiseVolume(_ sender: Any?) { commands.perform(#selector(raiseVolume(_:)), sender: sender) }
+    @objc func lowerVolume(_ sender: Any?) { commands.perform(#selector(lowerVolume(_:)), sender: sender) }
+    @objc func goToCurrentSong(_ sender: Any?) { commands.perform(#selector(goToCurrentSong(_:)), sender: sender) }
+    @objc func toggleLike(_ sender: Any?) { commands.perform(#selector(toggleLike(_:)), sender: sender) }
+    @objc func setSleepTimer(_ sender: Any?) { commands.perform(#selector(setSleepTimer(_:)), sender: sender) }
+    @objc func toggleSleepTimerEndOfSong(_ sender: Any?) { commands.perform(#selector(toggleSleepTimerEndOfSong(_:)), sender: sender) }
+    @objc func cancelSleepTimer(_ sender: Any?) { commands.perform(#selector(cancelSleepTimer(_:)), sender: sender) }
+    @objc func syncNow(_ sender: Any?) { commands.perform(#selector(syncNow(_:)), sender: sender) }
+    @objc func cancelSync(_ sender: Any?) { commands.perform(#selector(cancelSync(_:)), sender: sender) }
+    @objc func openRepository(_ sender: Any?) { commands.perform(#selector(openRepository(_:)), sender: sender) }
 }
