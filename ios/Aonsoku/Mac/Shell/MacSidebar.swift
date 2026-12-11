@@ -240,7 +240,8 @@ private struct MacSidebarRowHighlight: NSViewRepresentable {
     }
 }
 
-private extension LibraryCategory {
+extension LibraryCategory {
+    /// The sidebar row of the category.
     var section: SidebarSection {
         switch self {
         case .artists: .artists

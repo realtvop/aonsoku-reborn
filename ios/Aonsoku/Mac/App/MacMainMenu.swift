@@ -2,7 +2,8 @@ import AonsokuKit
 import AppKit
 
 /// The menu bar: the app, File, Edit, View, Playback, Library, Window and
-/// Help menus with their shortcuts. The app's own items are titled through
+/// Help menus with their shortcuts. iPadOS (`AppCommandsState`) and the
+/// Electron app (`electron/main/core/menu.ts`) lay out the same menus. The app's own items are titled through
 /// the Localizer and retitled when the language changes; the system's items
 /// keep the system's titles. AppKit asks `validateMenuItem(_:)` as a menu
 /// opens and before a key equivalent acts, so titles, check marks and
@@ -95,23 +96,24 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         ))
         menu.addItem(systemItem("Delete", #selector(NSText.delete(_:)), target: nil))
         menu.addItem(systemItem("Select All", #selector(NSText.selectAll(_:)), key: "a", target: nil))
-        menu.addItem(.separator())
-        menu.addItem(item("sidebar.search", #selector(focusSearch), key: "f"))
         return menu
     }
 
     private func viewMenu() -> NSMenu {
         let menu = NSMenu(title: MacSystemMenuText.text("View"))
+        menu.addItem(item("sidebar.home", #selector(showHome), key: "1"))
+        menu.addItem(item("sidebar.library", #selector(showLibrary), key: "2"))
+        menu.addItem(item("sidebar.search", #selector(focusSearch), key: "f"))
+        menu.addItem(.separator())
+        menu.addItem(item("navigation.back", #selector(goBack), key: "["))
+        menu.addItem(item("native.mac.navigation.forward", #selector(goForward), key: "]"))
+        menu.addItem(.separator())
         menu.addItem(item(
             "native.mac.player.showNowPlaying", #selector(toggleNowPlaying),
             key: "i", modifiers: [.command, .control]
         ))
         menu.addItem(item("fullscreen.lyrics", #selector(toggleLyrics), key: "l", modifiers: [.command, .option]))
         menu.addItem(item("fullscreen.queue", #selector(toggleQueue), key: "u", modifiers: [.command, .option]))
-        menu.addItem(item("native.mac.menu.goToCurrentSong", #selector(goToCurrentSong), key: "l"))
-        menu.addItem(.separator())
-        menu.addItem(item("navigation.back", #selector(goBack), key: "["))
-        menu.addItem(item("native.mac.navigation.forward", #selector(goForward), key: "]"))
         menu.addItem(.separator())
         let fullScreen = NSMenuItem(
             title: MacSystemMenuText.appKitText("Enter Full Screen"),
@@ -155,6 +157,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         repeatItem.submenu = repeatMenu
         menu.addItem(repeatItem)
         menu.addItem(.separator())
+        menu.addItem(item("native.mac.menu.goToCurrentSong", #selector(goToCurrentSong), key: "l"))
         menu.addItem(item("options.like", #selector(toggleLike)))
         let sleepMenu = NSMenu(title: "")
         sleepMenu.delegate = self
@@ -195,12 +198,12 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         menu.addItem(systemItem("Minimize", #selector(NSWindow.performMiniaturize(_:)), key: "m", target: nil))
         menu.addItem(systemItem("Zoom", #selector(NSWindow.performZoom(_:)), target: nil))
         menu.addItem(.separator())
-        // The main window's item: the window list leaves every window out,
-        // and About and Native Player Debug… have theirs in the Aonsoku and
-        // Help menus.
+        // The main window's item and the debug window's: the window list
+        // leaves every window out, and About has its item in the Aonsoku menu.
         let main = NSMenuItem(title: AppInfo.name, action: #selector(showMainWindow), keyEquivalent: "")
         main.target = self
         menu.addItem(main)
+        menu.addItem(item("native.mac.menu.debug", #selector(showDebug)))
         menu.addItem(.separator())
         menu.addItem(systemItem("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)), target: nil))
         return menu
@@ -209,8 +212,6 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     private func helpMenu() -> NSMenu {
         let menu = NSMenu(title: MacSystemMenuText.text("Help"))
         menu.addItem(item("native.mac.menu.website", #selector(openWebsite)))
-        menu.addItem(.separator())
-        menu.addItem(item("native.mac.menu.debug", #selector(showDebug)))
         return menu
     }
 
@@ -285,7 +286,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             let hasMedia = player.hasMedia
             let isRadio = player.isRadio
             switch action {
-            case #selector(newPlaylist), #selector(focusSearch):
+            case #selector(newPlaylist), #selector(focusSearch), #selector(showHome), #selector(showLibrary):
                 return app.session.isSignedIn
             case #selector(toggleNowPlaying):
                 let isPresented = router.isNowPlayingPresented
@@ -364,12 +365,24 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         context.router.present(.createPlaylist(songs: []))
     }
 
+    // MARK: View
+
+    @objc private func showHome() {
+        delegate?.showMainWindow()
+        context.router.select(section: .home)
+    }
+
+    /// Library is the first library row the sidebar shows.
+    @objc private func showLibrary() {
+        delegate?.showMainWindow()
+        let content = context.settings.settings.content
+        context.router.select(section: content.visibleLibraryCategories.first?.section ?? .home)
+    }
+
     @objc private func focusSearch() {
         delegate?.showMainWindow()
         context.router.focusSearch()
     }
-
-    // MARK: View
 
     @objc private func toggleNowPlaying() {
         let router = context.router
