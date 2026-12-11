@@ -142,7 +142,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         menu.addItem(item("native.mac.menu.increaseVolume", #selector(volumeUp), key: MacKey.up))
         menu.addItem(item("native.mac.menu.decreaseVolume", #selector(volumeDown), key: MacKey.down))
         menu.addItem(.separator())
-        menu.addItem(item("shortcuts.playback.shuffle", #selector(toggleShuffle)))
+        menu.addItem(item("shortcuts.playback.shuffle", #selector(toggleShuffle), key: "s"))
         let repeatMenu = NSMenu(title: "")
         for (key, mode) in [
             ("native.mac.menu.repeatOff", AudioRepeatMode.off),
@@ -156,6 +156,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let repeatItem = item("shortcuts.playback.repeat", #selector(submenuEnablement(_:)))
         repeatItem.submenu = repeatMenu
         menu.addItem(repeatItem)
+        // Command-R steps through the modes, as on the web and the iPad.
+        let cycleRepeat = item("shortcuts.playback.repeat", #selector(cycleRepeat), key: "r")
+        cycleRepeat.isHidden = true
+        cycleRepeat.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(cycleRepeat)
         menu.addItem(.separator())
         menu.addItem(item("native.mac.menu.goToCurrentSong", #selector(goToCurrentSong), key: "l"))
         menu.addItem(item("options.like", #selector(toggleLike)))
@@ -185,7 +190,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let menu = NSMenu(title: "")
         menu.delegate = self
         localizedMenus.append((menu, "sidebar.library"))
-        menu.addItem(item("settings.storage.sync.syncNow", #selector(syncNow), key: "r"))
+        menu.addItem(item("settings.storage.sync.syncNow", #selector(syncNow)))
         let cancel = item("settings.storage.sync.cancel", #selector(cancelSync))
         menu.addItem(cancel)
         librarySyncCancel = cancel
@@ -309,6 +314,8 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 return hasMedia
             case #selector(seekForward), #selector(seekBackward):
                 return hasMedia && !isRadio && player.clock.duration > 0
+            case #selector(cycleRepeat):
+                return hasMedia && !isRadio
             case #selector(toggleShuffle):
                 menuItem.state = player.isShuffleActive ? .on : .off
                 return hasMedia && !isRadio
@@ -440,6 +447,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     }
 
     @objc private func toggleShuffle() { context.player.toggleShuffle() }
+    @objc private func cycleRepeat() { context.player.cycleRepeat() }
 
     @objc private func setRepeatMode(_ sender: NSMenuItem) {
         guard let mode = sender.representedObject as? AudioRepeatMode else { return }
