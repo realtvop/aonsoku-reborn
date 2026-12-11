@@ -36,8 +36,13 @@ nonisolated enum NowPlayingMetrics {
     static let playbackInset: CGFloat = 30
     /// Leading and trailing space of the wide queue inside its panel.
     static let widePanelInset: CGFloat = 12
-    /// The compact layout is at most this wide, centered.
+    /// The compact layout is at most this wide on standard screens, centered.
     static let compactMaxWidth: CGFloat = 600
+    /// Extra-wide portrait windows (e.g. 13-inch iPads) scale up gently.
+    static func compactWidth(for availableWidth: CGFloat) -> CGFloat {
+        let cap = availableWidth >= wideMinimumWidth ? min(availableWidth * 0.66, 680) : compactMaxWidth
+        return min(availableWidth, cap)
+    }
     /// Landscape windows at least this wide take the wide layout.
     static let wideMinimumWidth: CGFloat = 900
     static let headerArtworkSide: CGFloat = 64
@@ -90,6 +95,44 @@ nonisolated struct NowPlayingColumns: Equatable {
 /// the queue, and the panels below. Both metadata places and both cover
 /// places stay where they are while their content comes and goes.
 nonisolated struct NowPlayingCompactLayout: Equatable {
+    struct ControlSpacing: Equatable, Sendable {
+        let transportPadding: CGFloat
+        let titleGap: CGFloat
+        let barTop: CGFloat
+        let barBottom: CGFloat
+
+        static let standard = Self(
+            transportPadding: NowPlayingMetrics.transportPadding,
+            titleGap: 14,
+            barTop: 18,
+            barBottom: 10
+        )
+
+        /// Expands the control gaps on tall regular-width or wide portrait
+        /// windows so the footer breathes like Apple Music on iPad instead of
+        /// crowding at the bottom beneath empty space.
+        static func compact(
+            contentSize: CGSize,
+            isRegularWidth: Bool,
+            coverWidth: CGFloat,
+            baseFooterHeight: CGFloat,
+            topInset: CGFloat
+        ) -> Self {
+            guard isRegularWidth || (contentSize.width >= 500 && contentSize.height >= 850),
+                  contentSize.height > contentSize.width else {
+                return .standard
+            }
+            let slack = max(contentSize.height - topInset - (coverWidth + 48) - baseFooterHeight, 0)
+            guard slack > 16 else { return .standard }
+            return Self(
+                transportPadding: NowPlayingMetrics.transportPadding + min(slack * 0.16, 26),
+                titleGap: 14 + min(slack * 0.08, 14),
+                barTop: 18 + min(slack * 0.10, 16),
+                barBottom: 10 + min(slack * 0.04, 6)
+            )
+        }
+    }
+
     /// The cover page's cover, before it shrinks while paused.
     let cover: CGRect
     /// The header's 64-point cover.

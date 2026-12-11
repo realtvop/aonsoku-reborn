@@ -528,8 +528,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   including paused scaling (`PlayerMotion.pausedCover`) and interactive
   collapse; never add separate current-track images to them.
   Full-screen layouts share one compact transport/slider layout
-  (`TransportControlsView`, scale 0.85, with 6pt vertical transport padding)
-  across all pages. `NowPlayingState` stores the landscape panel in app
+  (`TransportControlsView`, scale 0.85, with 6pt base vertical transport
+  padding that opens proportionally on tall regular-width portrait windows so
+  the controls breathe instead of packing at the bottom). `NowPlayingState`
+  stores the landscape panel in app
   preferences and restores it if the first opening after launch is in
   landscape.
   Regular-width landscape windows at least 900pt wide use the wide layout

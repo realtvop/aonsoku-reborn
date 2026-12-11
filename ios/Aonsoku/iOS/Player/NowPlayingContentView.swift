@@ -909,14 +909,14 @@ final class NowPlayingContentView: UIView {
         onArtworkChange?(nil)
     }
 
-    private func controlsHeight(width: CGFloat) -> CGFloat {
+    private func controlsHeight(width: CGFloat, transportPadding: CGFloat) -> CGFloat {
         scrubber.sizeThatFits(CGSize(width: width, height: 0)).height
             + transport.sizeThatFits(CGSize(width: width, height: 0)).height
-            + NowPlayingMetrics.transportPadding * 2
+            + transportPadding * 2
             + volume.sizeThatFits(CGSize(width: width, height: 0)).height
     }
 
-    private func layoutControls(in frame: CGRect, snapBounds: Bool) {
+    private func layoutControls(in frame: CGRect, transportPadding: CGFloat, snapBounds: Bool) {
         let layoutInternal = {
             self.controls.bounds = CGRect(origin: .zero, size: frame.size)
             let width = frame.width
@@ -925,10 +925,10 @@ final class NowPlayingContentView: UIView {
             let volumeHeight = self.volume.sizeThatFits(CGSize(width: width, height: 0)).height
             self.scrubber.frame = CGRect(x: 0, y: 0, width: width, height: scrubberHeight)
             self.transport.frame = CGRect(
-                x: 0, y: scrubberHeight + NowPlayingMetrics.transportPadding, width: width, height: transportHeight
+                x: 0, y: scrubberHeight + transportPadding, width: width, height: transportHeight
             )
             self.volume.frame = CGRect(
-                x: 0, y: self.transport.frame.maxY + NowPlayingMetrics.transportPadding,
+                x: 0, y: self.transport.frame.maxY + transportPadding,
                 width: width, height: volumeHeight
             )
         }
@@ -959,15 +959,29 @@ final class NowPlayingContentView: UIView {
     }
 
     private func layoutCompact(in content: CGRect, snapBounds: Bool) {
-        let width = min(content.width, NowPlayingMetrics.compactMaxWidth)
+        let width = NowPlayingMetrics.compactWidth(for: content.width)
         let area = CGRect(x: content.midX - width / 2, y: content.minY, width: width, height: content.height)
         let inset = NowPlayingMetrics.playbackInset
         layoutGrabber(CGRect(x: area.minX, y: area.minY, width: area.width, height: NowPlayingMetrics.grabberHeight))
         let top = layoutStatus(in: area, top: area.minY + NowPlayingMetrics.grabberHeight, snapBounds: snapBounds)
 
+        let controlsWidth = max(area.width - inset * 2, 0)
+        let titleHeight = coverTitle.preferredHeight
+        let standard = NowPlayingCompactLayout.ControlSpacing.standard
+        let baseFooterHeight = standard.barTop + 44 + standard.barBottom
+            + controlsHeight(width: controlsWidth, transportPadding: standard.transportPadding)
+            + standard.titleGap + titleHeight
+        let spacing = NowPlayingCompactLayout.ControlSpacing.compact(
+            contentSize: content.size,
+            isRegularWidth: traitCollection.horizontalSizeClass == .regular,
+            coverWidth: controlsWidth,
+            baseFooterHeight: baseFooterHeight,
+            topInset: top - content.minY
+        )
+
         // The footer: page buttons at the bottom, the controls above them and
         // the cover page's title above those.
-        let barHeight: CGFloat = 18 + 44 + 10
+        let barHeight = spacing.barTop + 44 + spacing.barBottom
         let barFrame = CGRect(x: area.minX, y: area.maxY - barHeight, width: area.width, height: barHeight)
         place(bottomBar, barFrame, snapBounds: snapBounds)
         // The outer glyphs line up with the controls' edges; the middle
@@ -977,17 +991,16 @@ final class NowPlayingContentView: UIView {
         let last = Self.footerButtonX(glyphTrailing: area.width - inset, glyph: queueButton.glyphWidth)
         let step = max(last - first, 0) / CGFloat(buttons.count - 1)
         for (index, button) in buttons.enumerated() {
-            place(button, CGRect(x: first + CGFloat(index) * step, y: 18, width: 44, height: 44), snapBounds: snapBounds)
+            place(button, CGRect(x: first + CGFloat(index) * step, y: spacing.barTop, width: 44, height: 44), snapBounds: snapBounds)
         }
-        let controlsWidth = max(area.width - inset * 2, 0)
-        let controlsHeight = controlsHeight(width: controlsWidth)
+        let controlsHeight = controlsHeight(width: controlsWidth, transportPadding: spacing.transportPadding)
         let controlsFrame = CGRect(
             x: area.minX + inset, y: barFrame.minY - controlsHeight, width: controlsWidth, height: controlsHeight
         )
-        layoutControls(in: controlsFrame, snapBounds: snapBounds)
-        let titleHeight = coverTitle.preferredHeight
+        layoutControls(in: controlsFrame, transportPadding: spacing.transportPadding, snapBounds: snapBounds)
         let titleFrame = CGRect(
-            x: area.minX + inset, y: controlsFrame.minY - 8 - 6 - titleHeight, width: controlsWidth, height: titleHeight
+            x: area.minX + inset, y: controlsFrame.minY - spacing.titleGap - titleHeight,
+            width: controlsWidth, height: titleHeight
         )
         place(coverTitle, titleFrame, snapBounds: snapBounds)
 
@@ -1029,11 +1042,11 @@ final class NowPlayingContentView: UIView {
         let inset = NowPlayingMetrics.playbackInset
         let top = layoutStatus(in: playback, top: playback.minY, snapBounds: snapBounds)
         let innerWidth = max(playback.width - inset * 2, 0)
-        let controlsHeight = controlsHeight(width: innerWidth)
+        let controlsHeight = controlsHeight(width: innerWidth, transportPadding: NowPlayingMetrics.transportPadding)
         let controlsFrame = CGRect(
             x: playback.minX + inset, y: playback.maxY - controlsHeight, width: innerWidth, height: controlsHeight
         )
-        layoutControls(in: controlsFrame, snapBounds: snapBounds)
+        layoutControls(in: controlsFrame, transportPadding: NowPlayingMetrics.transportPadding, snapBounds: snapBounds)
         let titleHeight = coverTitle.preferredHeight
         let titleFrame = CGRect(
             x: playback.minX + inset, y: controlsFrame.minY - 8 - 6 - titleHeight, width: innerWidth, height: titleHeight
