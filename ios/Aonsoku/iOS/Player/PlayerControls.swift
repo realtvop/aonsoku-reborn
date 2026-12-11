@@ -581,7 +581,8 @@ final class PlaybackScrubberView: UIView {
     private func follow() {
         let player = context.player
         let radio = player.isRadio
-        let rate = player.clock.rate
+        // Tracks the clock, which refresh() only peeks at.
+        _ = player.clock
         let song = player.currentSong
         if radio != isRadio {
             isRadio = radio
@@ -593,7 +594,8 @@ final class PlaybackScrubberView: UIView {
         liveLabel.text = context.t("radios.label").uppercased()
         let text = song.flatMap { Formatters.quality(of: $0) }
         quality.text = text
-        if rate == 0 { pendingSeek = nil }
+        // A pending seek outlives a stopped clock (the player reports a rate
+        // of 0 while it seeks); it ends when playback reaches it or expires.
         refresh()
         updateTimer()
     }
