@@ -9,7 +9,12 @@ import { aonsokuNativeCoordination } from "./native-coordination";
 import { aonsokuNativeData } from "./native-data";
 import { aonsokuNativeDebug } from "./native-debug";
 import { aonsokuNativePreferences } from "./native-preferences";
-import { IAonsokuAPI, IpcChannels, PlayerStateListenerActions } from "./types";
+import {
+  AppMenuActionPayload,
+  IAonsokuAPI,
+  IpcChannels,
+  PlayerStateListenerActions,
+} from "./types";
 
 // Custom APIs for renderer
 const api: IAonsokuAPI = {
@@ -77,6 +82,16 @@ const api: IAonsokuAPI = {
   isAlwaysOnTop: () => ipcRenderer.invoke(IpcChannels.IsAlwaysOnTop),
   // Native Player Debug (desktop only)
   openNativeDebug: () => ipcRenderer.send(IpcChannels.OpenNativeDebug),
+  // macOS menu bar
+  updateAppMenu: (state) => ipcRenderer.send(IpcChannels.UpdateAppMenu, state),
+  appMenuActionListener: (func) => {
+    const listener = (_: unknown, payload: AppMenuActionPayload) =>
+      func(payload);
+    ipcRenderer.on(IpcChannels.AppMenuAction, listener);
+    return () => {
+      ipcRenderer.removeListener(IpcChannels.AppMenuAction, listener);
+    };
+  },
   // App Update
   update: {
     checkForUpdates: () => ipcRenderer.invoke("app:check-for-updates"),

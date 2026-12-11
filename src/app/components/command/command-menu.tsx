@@ -26,6 +26,7 @@ import { CommandAlbumResult } from "./album-result";
 import { CommandArtistResult } from "./artist-result";
 import { CommandGotoPage } from "./goto-page";
 import { CommandHome, CommandPages } from "./home";
+import { onCommandMenuOpenRequest } from "./open-request";
 import { CommandPlaylists } from "./playlists";
 import { CommandServer } from "./server-management";
 import { CommandSongResult } from "./song-result";
@@ -216,6 +217,9 @@ export default function CommandMenu() {
       setOpen(true);
     });
   }, [setOpen]);
+
+  // The menu bar's Search.
+  useEffect(() => onCommandMenuOpenRequest(handleOpen), [handleOpen]);
 
   useEffect(() => {
     if (!open) return;
