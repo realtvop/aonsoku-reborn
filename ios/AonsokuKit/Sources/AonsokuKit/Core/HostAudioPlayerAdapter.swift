@@ -374,13 +374,19 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
                     return
                 }
                 let duration = item.duration.seconds
+                let position = self.player.currentTime().seconds
+                let bufferedEnd = Self.bufferedEnd(for: item)
+                // At the end of a stream AVPlayer can keep waiting with
+                // isPlaybackBufferEmpty still false, so nothing loaded ahead
+                // of the playhead counts as an empty buffer too.
+                let nothingAhead = position.isFinite && bufferedEnd - position < 0.5
                 if Self.shouldFinishStalledTail(
                     tracker: &self.endOfStreamTracker,
                     isWaiting: true,
-                    bufferIsEmpty: item.isPlaybackBufferEmpty,
-                    position: self.player.currentTime().seconds,
+                    bufferIsEmpty: item.isPlaybackBufferEmpty || nothingAhead,
+                    position: position,
                     duration: duration,
-                    bufferedEnd: Self.bufferedEnd(for: item)
+                    bufferedEnd: bufferedEnd
                 ) {
                     NativeLogger.shared.info("Finished stalled tail generation=\(generation)", source: "CoreAudio")
                     self.emitEndedOnce(generation: generation)
