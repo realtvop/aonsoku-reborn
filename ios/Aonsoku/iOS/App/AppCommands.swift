@@ -10,8 +10,8 @@ extension Notification.Name {
 
 /// The menu bar and hardware keyboard shortcuts on iPadOS (and the keyboard
 /// shortcuts on iPhone). It lays out the menus the Mac app (`MacMainMenu`)
-/// and the Electron app have: the app, File, View, Playback, Library, Window
-/// and Help. The app delegate, the end of every responder chain, carries the
+/// and the Electron app have: the app, File, View, Playback, Window and
+/// Help. The app delegate, the end of every responder chain, carries the
 /// actions; this builds the menus, says which commands are enabled and keeps
 /// their titles and checkmarks current. Now Playing, Lyrics and Queue belong
 /// to a window: its `MainShellController` carries them.
@@ -23,7 +23,6 @@ final class AppCommandsState {
     private var app: AppModel!
     private var router: Router!
     private let menuIdentifier = UIMenu.Identifier("github.realtvop.aonsoku.playback")
-    private let libraryIdentifier = UIMenu.Identifier("github.realtvop.aonsoku.library")
     private let navigationIdentifier = UIMenu.Identifier("github.realtvop.aonsoku.navigation")
     private let newItemIdentifier = UIMenu.Identifier("github.realtvop.aonsoku.newItem")
 
@@ -92,8 +91,12 @@ final class AppCommandsState {
         } else {
             builder.remove(menu: .newScene)
         }
+        let sync = inline([
+            UICommand(title: t("settings.storage.sync.syncNow"), action: #selector(AppDelegate.syncNow(_:))),
+            UICommand(title: t("settings.storage.sync.cancel"), action: #selector(AppDelegate.cancelSync(_:))),
+        ])
         builder.insertChild(
-            UIMenu(identifier: newItemIdentifier, options: .displayInline, children: [create]),
+            UIMenu(identifier: newItemIdentifier, options: .displayInline, children: [create, sync]),
             atStartOfMenu: .file
         )
 
@@ -192,12 +195,6 @@ final class AppCommandsState {
             ]),
         ])
         builder.insertSibling(playback, afterMenu: .view)
-
-        let library = UIMenu(title: t("sidebar.library"), identifier: libraryIdentifier, children: [
-            UICommand(title: t("settings.storage.sync.syncNow"), action: #selector(AppDelegate.syncNow(_:))),
-            UICommand(title: t("settings.storage.sync.cancel"), action: #selector(AppDelegate.cancelSync(_:))),
-        ])
-        builder.insertSibling(library, afterMenu: menuIdentifier)
 
         if UIDevice.current.userInterfaceIdiom == .pad {
             builder.insertChild(

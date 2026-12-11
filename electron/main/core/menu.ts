@@ -22,7 +22,7 @@ import { aboutDialog } from "./about";
  * The macOS menu bar. It has the layout of the native Mac app's
  * (`ios/Aonsoku/Mac/App/MacMainMenu.swift`) and the iPad's
  * (`ios/Aonsoku/iOS/App/AppCommands.swift`): the app, File, Edit, View,
- * Playback, Library, Window and Help menus, with the same shortcuts. The
+ * Playback, Window and Help menus, with the same shortcuts. The
  * renderer sends the titles in its language and the state the items follow
  * (`src/app/observers/app-menu-observer.tsx`), and carries out the commands.
  */
@@ -177,6 +177,9 @@ function buildMenu(state: AppMenuState) {
           enabled: isSignedIn,
         }),
         { type: "separator" },
+        command(l.syncNow, "syncNow", { enabled: state.canSync }),
+        ...(state.isSyncing ? [command(l.cancelSync, "cancelSync")] : []),
+        { type: "separator" },
         { role: "close" },
       ],
     },
@@ -321,13 +324,6 @@ function buildMenu(state: AppMenuState) {
                 ]),
           ],
         },
-      ],
-    },
-    {
-      label: l.library,
-      submenu: [
-        command(l.syncNow, "syncNow", { enabled: state.canSync }),
-        ...(state.isSyncing ? [command(l.cancelSync, "cancelSync")] : []),
       ],
     },
     {

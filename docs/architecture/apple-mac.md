@@ -369,15 +369,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   AppKit reports those as reentrant table operations.
   The menu bar is AppKit (`Mac/App/MacMainMenu`, installed by
   `MacAppDelegate`): the app menu (About, Settings… ⌘,, Services, Hide, Quit),
-  File (New Playlist ⌘N, Close), Edit (the text commands), View (Home ⌘1,
+  File (New Playlist ⌘N; Sync Now, and Cancel while a sync runs; Close), Edit (the text commands), View (Home ⌘1,
   Library ⌘2 for the first library row the sidebar shows, Search… ⌘F, which
   opens Search and focuses its field; Back ⌘[ and Forward ⌘]; Show/Hide Now
   Playing ⌃⌘I, Lyrics ⌥⌘L, Queue ⌥⌘U; Enter Full Screen ⌃⌘F), Playback
   (Play/Pause Space, Next ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←,
   volume ⌘↑/⌘↓ by a tenth, Shuffle ⌘S, Repeat off/all/one through
   `PlayerStore.setRepeatMode` with a hidden ⌘R item stepping through the
-  modes, Go to Current Song ⌘L for its album, Like, the sleep timer), Library
-  (Sync Now, and Cancel while a sync runs), Window (Minimize, Zoom, the main
+  modes, Go to Current Song ⌘L for its album, Like, the sleep timer), Window (Minimize, Zoom, the main
   window, the only window it lists, Native Player Debug…, and Bring All to
   Front) and Help (Aonsoku on GitHub). This layout and these shortcuts are the
   one menu bar of every client that has one: the iPad (`iOS/App/AppCommands`)

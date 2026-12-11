@@ -1,8 +1,8 @@
 import AonsokuKit
 import AppKit
 
-/// The menu bar: the app, File, Edit, View, Playback, Library, Window and
-/// Help menus with their shortcuts. iPadOS (`AppCommandsState`) and the
+/// The menu bar: the app, File, Edit, View, Playback, Window and Help
+/// menus with their shortcuts. iPadOS (`AppCommandsState`) and the
 /// Electron app (`electron/main/core/menu.ts`) lay out the same menus. The app's own items are titled through
 /// the Localizer and retitled when the language changes; the system's items
 /// keep the system's titles. AppKit asks `validateMenuItem(_:)` as a menu
@@ -19,7 +19,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     private weak var librarySyncCancel: NSMenuItem?
     private weak var sleepTimerCancel: NSMenuItem?
     private weak var sleepTimerCancelSeparator: NSMenuItem?
-    private weak var libraryMenu: NSMenu?
+    private weak var fileMenu: NSMenu?
     private weak var sleepTimerMenu: NSMenu?
 
     init(context: AppContext, presentation: NowPlayingState, delegate: MacAppDelegate) {
@@ -33,7 +33,6 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         menuBar.addItem(submenuItem(editMenu()))
         menuBar.addItem(submenuItem(viewMenu()))
         menuBar.addItem(submenuItem(playbackMenu()))
-        menuBar.addItem(submenuItem(libraryMenuBuilt()))
         let window = windowMenu()
         menuBar.addItem(submenuItem(window))
         let help = helpMenu()
@@ -76,7 +75,14 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     private func fileMenu() -> NSMenu {
         let menu = NSMenu(title: MacSystemMenuText.text("File"))
+        menu.delegate = self
         menu.addItem(item("native.mac.menu.newPlaylist", #selector(newPlaylist), key: "n"))
+        menu.addItem(.separator())
+        menu.addItem(item("settings.storage.sync.syncNow", #selector(syncNow)))
+        let cancel = item("settings.storage.sync.cancel", #selector(cancelSync))
+        menu.addItem(cancel)
+        librarySyncCancel = cancel
+        fileMenu = menu
         menu.addItem(.separator())
         menu.addItem(systemItem("Close", #selector(NSWindow.performClose(_:)), key: "w", target: nil))
         return menu
@@ -183,18 +189,6 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let sleepItem = item("native.mac.menu.sleepTimer", #selector(submenuEnablement(_:)))
         sleepItem.submenu = sleepMenu
         menu.addItem(sleepItem)
-        return menu
-    }
-
-    private func libraryMenuBuilt() -> NSMenu {
-        let menu = NSMenu(title: "")
-        menu.delegate = self
-        localizedMenus.append((menu, "sidebar.library"))
-        menu.addItem(item("settings.storage.sync.syncNow", #selector(syncNow)))
-        let cancel = item("settings.storage.sync.cancel", #selector(cancelSync))
-        menu.addItem(cancel)
-        librarySyncCancel = cancel
-        libraryMenu = menu
         return menu
     }
 
@@ -343,13 +337,13 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         }
     }
 
-    /// Shows Cancel in the Library menu while a sync runs, and Cancel Timer
+    /// Shows Cancel in the File menu while a sync runs, and Cancel Timer
     /// while the sleep timer runs.
     func menuNeedsUpdate(_ menu: NSMenu) {
         let player = context.player
         let sync = context.sync
         peek {
-            if menu === libraryMenu {
+            if menu === fileMenu {
                 librarySyncCancel?.isHidden = !sync.isSyncing
             } else if menu === sleepTimerMenu {
                 let isActive = player.sleepTimer.isActive
@@ -477,7 +471,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     @objc private func cancelSleepTimer() { context.player.cancelSleepTimer() }
 
-    // MARK: Library
+    // MARK: Sync
 
     @objc private func syncNow() { context.sync.syncNow() }
     @objc private func cancelSync() { context.sync.cancel() }
