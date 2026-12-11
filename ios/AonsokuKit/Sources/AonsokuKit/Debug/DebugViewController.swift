@@ -260,6 +260,7 @@ final class DebugViewModel {
     var expandedLogIDs: Set<String> = []
     var levelCounts: [NativeLogger.Entry.Level: Int] = [:]
 
+    @PerceptionIgnored private var hasInitializedLogSources = false
     @PerceptionIgnored let dataProvider: DebugDataProvider
     @PerceptionIgnored let localizer: Localizer
     @PerceptionIgnored private var copiedTask: Task<Void, Never>?
@@ -434,17 +435,18 @@ final class DebugViewModel {
         levelCounts = counts
         allLogEntries = indexed
         let sortedSources = sourcesSet.sorted()
-        if sortedSources != allLogSources {
+        if !hasInitializedLogSources {
+            hasInitializedLogSources = !sortedSources.isEmpty
+            allLogSources = sortedSources
+            activeLogSources = sourcesSet
+        } else if sortedSources != allLogSources {
             let previousAll = Set(allLogSources)
-            let wasSelectingAll = activeLogSources.isEmpty || activeLogSources == previousAll
+            let wasSelectingAll = activeLogSources == previousAll
             allLogSources = sortedSources
             if wasSelectingAll {
                 activeLogSources = sourcesSet
             } else {
                 activeLogSources = activeLogSources.intersection(sourcesSet)
-                for added in sourcesSet where !previousAll.contains(added) {
-                    activeLogSources.insert(added)
-                }
             }
         }
         applyLogFilter()
@@ -456,8 +458,13 @@ final class DebugViewModel {
         filteredLogEntries = allLogEntries.filter { item in
             let entry = item.entry
             guard activeLogLevels.contains(entry.level) else { return false }
-            if filterBySource && !entry.source.isEmpty && !activeLogSources.contains(entry.source) {
-                return false
+            if filterBySource {
+                if activeLogSources.isEmpty {
+                    return false
+                }
+                if !entry.source.isEmpty && !activeLogSources.contains(entry.source) {
+                    return false
+                }
             }
             if !needle.isEmpty {
                 let matchesMessage = entry.message.lowercased().contains(needle)
@@ -465,6 +472,9 @@ final class DebugViewModel {
                 if !matchesMessage && !matchesSource { return false }
             }
             return true
+        }
+        if isSelectingLogs {
+            selectedLogIDs.formIntersection(Set(filteredLogEntries.map(\.id)))
         }
     }
 
@@ -486,8 +496,16 @@ final class DebugViewModel {
         }
     }
 
-    func selectAllSources() {
-        activeLogSources = Set(allLogSources)
+    var areAllSourcesSelected: Bool {
+        !allLogSources.isEmpty && activeLogSources.count == allLogSources.count
+    }
+
+    func toggleAllSources() {
+        if areAllSourcesSelected {
+            activeLogSources.removeAll()
+        } else {
+            activeLogSources = Set(allLogSources)
+        }
     }
 
     func toggleLogExpansion(_ id: String) {
@@ -519,12 +537,23 @@ final class DebugViewModel {
         selectedLogIDs.removeAll()
     }
 
-    func selectAllFilteredLogs() {
-        selectedLogIDs = Set(filteredLogEntries.map(\.id))
+    var areAllFilteredLogsSelected: Bool {
+        !filteredLogEntries.isEmpty && selectedLogIDs.count == filteredLogEntries.count
+    }
+
+    func toggleSelectAllFilteredLogs() {
+        if areAllFilteredLogsSelected {
+            selectedLogIDs.removeAll()
+        } else {
+            selectedLogIDs = Set(filteredLogEntries.map(\.id))
+        }
     }
 
     func clearLogs() {
         NativeLogger.shared.clear()
+        hasInitializedLogSources = false
+        allLogSources = []
+        activeLogSources = []
         expandedLogIDs.removeAll()
         exitSelectionMode()
         refreshLogs()

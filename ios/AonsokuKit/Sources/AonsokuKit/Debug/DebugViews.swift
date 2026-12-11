@@ -1161,9 +1161,13 @@ private struct DebugLogsTab: View {
                         if !model.allLogSources.isEmpty {
                             Menu {
                                 Button {
-                                    model.selectAllSources()
+                                    model.toggleAllSources()
                                 } label: {
-                                    Label(t.t("native.debug.logs.selectAllSources"), systemImage: "checkmark.circle")
+                                    if model.areAllSourcesSelected {
+                                        Label(t.t("native.debug.logs.unselectAll"), systemImage: "xmark.circle")
+                                    } else {
+                                        Label(t.t("native.debug.logs.selectAll"), systemImage: "checkmark.circle")
+                                    }
                                 }
                                 Divider()
                                 ForEach(model.allLogSources, id: \.self) { source in
@@ -1331,8 +1335,8 @@ private struct DebugLogsTab: View {
 
     private var selectionToolbar: some View {
         HStack {
-            Button(t.t("native.debug.logs.selectAll")) {
-                model.selectAllFilteredLogs()
+            Button(t.t(model.areAllFilteredLogsSelected ? "native.debug.logs.unselectAll" : "native.debug.logs.selectAll")) {
+                model.toggleSelectAllFilteredLogs()
             }
             .font(.subheadline)
             Spacer()
