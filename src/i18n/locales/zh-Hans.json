@@ -1741,5 +1741,32 @@
       "stationEmpty": "这个电台暂时没有可播放的歌曲。",
       "stationFailed": "电台无法开始：{{message}}"
     }
+  },
+  "appMenu": {
+    "file": "文件",
+    "edit": "编辑",
+    "view": "显示",
+    "window": "窗口",
+    "help": "帮助",
+    "about": "关于 Aonsoku",
+    "newPlaylist": "新建播放列表",
+    "settings": "设置…",
+    "seekForward": "快进 10 秒",
+    "seekBackward": "快退 10 秒",
+    "increaseVolume": "提高音量",
+    "decreaseVolume": "降低音量",
+    "repeatOff": "关闭",
+    "repeatAll": "全部",
+    "repeatOne": "单曲",
+    "goToCurrentSong": "前往当前歌曲",
+    "sleepTimer": "睡眠定时",
+    "sleepTimerMinutes": "{{count}} 分钟",
+    "sleepTimerEndOfSong": "当前歌曲结束时",
+    "sleepTimerCancel": "取消定时",
+    "website": "GitHub 上的 Aonsoku",
+    "debug": "Native Player Debug…",
+    "forward": "前进",
+    "showNowPlaying": "显示正在播放",
+    "hideNowPlaying": "隐藏正在播放"
   }
 }

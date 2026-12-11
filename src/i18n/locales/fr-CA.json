@@ -1175,5 +1175,32 @@
       "lyricsId": "ID : {{id}}",
       "noPreview": "Aucun aperçu disponible."
     }
+  },
+  "appMenu": {
+    "file": "Fichier",
+    "edit": "Édition",
+    "view": "Présentation",
+    "window": "Fenêtre",
+    "help": "Aide",
+    "about": "À propos d’Aonsoku",
+    "newPlaylist": "Nouvelle liste de lecture",
+    "settings": "Réglages…",
+    "seekForward": "Avancer de 10 secondes",
+    "seekBackward": "Reculer de 10 secondes",
+    "increaseVolume": "Augmenter le volume",
+    "decreaseVolume": "Baisser le volume",
+    "repeatOff": "Désactivé",
+    "repeatAll": "Tout",
+    "repeatOne": "Une",
+    "goToCurrentSong": "Aller à la chanson en cours",
+    "sleepTimer": "Minuterie de veille",
+    "sleepTimerMinutes": "{{count}} minutes",
+    "sleepTimerEndOfSong": "Fin de la chanson en cours",
+    "sleepTimerCancel": "Annuler la minuterie",
+    "website": "Aonsoku sur GitHub",
+    "debug": "Native Player Debug…",
+    "forward": "Suivant",
+    "showNowPlaying": "Afficher « À l’écoute »",
+    "hideNowPlaying": "Masquer « À l’écoute »"
   }
 }

@@ -1166,5 +1166,32 @@
       "lyricsId": "ID: {{id}}",
       "noPreview": "Önizleme yok."
     }
+  },
+  "appMenu": {
+    "file": "Dosya",
+    "edit": "Düzen",
+    "view": "Görüntü",
+    "window": "Pencere",
+    "help": "Yardım",
+    "about": "Aonsoku Hakkında",
+    "newPlaylist": "Yeni Çalma Listesi",
+    "settings": "Ayarlar…",
+    "seekForward": "10 Saniye İleri",
+    "seekBackward": "10 Saniye Geri",
+    "increaseVolume": "Sesi Artır",
+    "decreaseVolume": "Sesi Azalt",
+    "repeatOff": "Kapalı",
+    "repeatAll": "Tümü",
+    "repeatOne": "Bir",
+    "goToCurrentSong": "Çalan Şarkıya Git",
+    "sleepTimer": "Uyku Zamanlayıcısı",
+    "sleepTimerMinutes": "{{count}} Dakika",
+    "sleepTimerEndOfSong": "Çalan Şarkı Bitince",
+    "sleepTimerCancel": "Zamanlayıcıyı İptal Et",
+    "website": "GitHub’da Aonsoku",
+    "debug": "Native Player Debug…",
+    "forward": "İleri",
+    "showNowPlaying": "Şimdi Çalıyor’u Göster",
+    "hideNowPlaying": "Şimdi Çalıyor’u Gizle"
   }
 }

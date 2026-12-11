@@ -1166,5 +1166,32 @@
       "lyricsId": "ID: {{id}}",
       "noPreview": "പ്രിവ്യൂ ലഭ്യമല്ല."
     }
+  },
+  "appMenu": {
+    "file": "ഫയൽ",
+    "edit": "എഡിറ്റ്",
+    "view": "കാഴ്ച",
+    "window": "വിൻഡോ",
+    "help": "സഹായം",
+    "about": "Aonsoku-നെക്കുറിച്ച്",
+    "newPlaylist": "പുതിയ പ്ലേലിസ്റ്റ്",
+    "settings": "ക്രമീകരണങ്ങൾ…",
+    "seekForward": "10 സെക്കൻഡ് മുന്നോട്ട്",
+    "seekBackward": "10 സെക്കൻഡ് പിന്നോട്ട്",
+    "increaseVolume": "ശബ്ദം കൂട്ടുക",
+    "decreaseVolume": "ശബ്ദം കുറയ്ക്കുക",
+    "repeatOff": "ഓഫ്",
+    "repeatAll": "എല്ലാം",
+    "repeatOne": "ഒന്ന്",
+    "goToCurrentSong": "ഇപ്പോഴത്തെ പാട്ടിലേക്ക് പോകുക",
+    "sleepTimer": "സ്ലീപ്പ് ടൈമർ",
+    "sleepTimerMinutes": "{{count}} മിനിറ്റ്",
+    "sleepTimerEndOfSong": "ഇപ്പോഴത്തെ പാട്ട് തീരുമ്പോൾ",
+    "sleepTimerCancel": "ടൈമർ റദ്ദാക്കുക",
+    "website": "GitHub-ലെ Aonsoku",
+    "debug": "Native Player Debug…",
+    "forward": "മുന്നോട്ട്",
+    "showNowPlaying": "ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത് കാണിക്കുക",
+    "hideNowPlaying": "ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത് മറയ്ക്കുക"
   }
 }

@@ -1184,5 +1184,32 @@
       "lyricsId": "ID: {{id}}",
       "noPreview": "Náhled není k dispozici."
     }
+  },
+  "appMenu": {
+    "file": "Soubor",
+    "edit": "Úpravy",
+    "view": "Zobrazení",
+    "window": "Okno",
+    "help": "Nápověda",
+    "about": "O aplikaci Aonsoku",
+    "newPlaylist": "Nový playlist",
+    "settings": "Nastavení…",
+    "seekForward": "Vpřed o 10 sekund",
+    "seekBackward": "Zpět o 10 sekund",
+    "increaseVolume": "Zvýšit hlasitost",
+    "decreaseVolume": "Snížit hlasitost",
+    "repeatOff": "Vypnuto",
+    "repeatAll": "Vše",
+    "repeatOne": "Jednu",
+    "goToCurrentSong": "Přejít na aktuální skladbu",
+    "sleepTimer": "Časovač vypnutí",
+    "sleepTimerMinutes": "{{count}} minut",
+    "sleepTimerEndOfSong": "Po aktuální skladbě",
+    "sleepTimerCancel": "Zrušit časovač",
+    "website": "Aonsoku na GitHubu",
+    "debug": "Native Player Debug…",
+    "forward": "Vpřed",
+    "showNowPlaying": "Zobrazit Právě hraje",
+    "hideNowPlaying": "Skrýt Právě hraje"
   }
 }

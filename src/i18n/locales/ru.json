@@ -1184,5 +1184,32 @@
       "lyricsId": "ID: {{id}}",
       "noPreview": "Предпросмотр недоступен."
     }
+  },
+  "appMenu": {
+    "file": "Файл",
+    "edit": "Правка",
+    "view": "Вид",
+    "window": "Окно",
+    "help": "Справка",
+    "about": "О программе Aonsoku",
+    "newPlaylist": "Новый плейлист",
+    "settings": "Настройки…",
+    "seekForward": "Вперед на 10 секунд",
+    "seekBackward": "Назад на 10 секунд",
+    "increaseVolume": "Увеличить громкость",
+    "decreaseVolume": "Уменьшить громкость",
+    "repeatOff": "Выкл.",
+    "repeatAll": "Все",
+    "repeatOne": "Одну",
+    "goToCurrentSong": "Перейти к текущей песне",
+    "sleepTimer": "Таймер сна",
+    "sleepTimerMinutes": "{{count}} минут",
+    "sleepTimerEndOfSong": "После текущей песни",
+    "sleepTimerCancel": "Отменить таймер",
+    "website": "Aonsoku на GitHub",
+    "debug": "Native Player Debug…",
+    "forward": "Вперед",
+    "showNowPlaying": "Показать «Исполняется»",
+    "hideNowPlaying": "Скрыть «Исполняется»"
   }
 }

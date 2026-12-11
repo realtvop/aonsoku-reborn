@@ -1189,5 +1189,32 @@
       "cloud": "ネットワークが必要",
       "orphan": "サーバーから削除済み（オフラインでは再生可能）"
     }
+  },
+  "appMenu": {
+    "file": "ファイル",
+    "edit": "編集",
+    "view": "表示",
+    "window": "ウインドウ",
+    "help": "ヘルプ",
+    "about": "Aonsokuについて",
+    "newPlaylist": "新規プレイリスト",
+    "settings": "設定…",
+    "seekForward": "10秒進む",
+    "seekBackward": "10秒戻る",
+    "increaseVolume": "音量を上げる",
+    "decreaseVolume": "音量を下げる",
+    "repeatOff": "オフ",
+    "repeatAll": "すべて",
+    "repeatOne": "1曲",
+    "goToCurrentSong": "再生中の曲へ移動",
+    "sleepTimer": "スリープタイマー",
+    "sleepTimerMinutes": "{{count}}分",
+    "sleepTimerEndOfSong": "現在の曲の終了時",
+    "sleepTimerCancel": "タイマーをキャンセル",
+    "website": "GitHubのAonsoku",
+    "debug": "Native Player Debug…",
+    "forward": "進む",
+    "showNowPlaying": "再生中を表示",
+    "hideNowPlaying": "再生中を隠す"
   }
 }

@@ -1166,5 +1166,32 @@
       "lyricsId": "ID: {{id}}",
       "noPreview": "Ingen förhandsvisning tillgänglig."
     }
+  },
+  "appMenu": {
+    "file": "Arkiv",
+    "edit": "Redigera",
+    "view": "Innehåll",
+    "window": "Fönster",
+    "help": "Hjälp",
+    "about": "Om Aonsoku",
+    "newPlaylist": "Ny spellista",
+    "settings": "Inställningar…",
+    "seekForward": "Framåt 10 sekunder",
+    "seekBackward": "Bakåt 10 sekunder",
+    "increaseVolume": "Höj volymen",
+    "decreaseVolume": "Sänk volymen",
+    "repeatOff": "Av",
+    "repeatAll": "Alla",
+    "repeatOne": "En",
+    "goToCurrentSong": "Gå till aktuell låt",
+    "sleepTimer": "Insomningstimer",
+    "sleepTimerMinutes": "{{count}} minuter",
+    "sleepTimerEndOfSong": "När aktuell låt slutar",
+    "sleepTimerCancel": "Avbryt timer",
+    "website": "Aonsoku på GitHub",
+    "debug": "Native Player Debug…",
+    "forward": "Framåt",
+    "showNowPlaying": "Visa Spelas nu",
+    "hideNowPlaying": "Göm Spelas nu"
   }
 }

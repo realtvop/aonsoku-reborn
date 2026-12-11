@@ -1184,5 +1184,32 @@
       "lyricsId": "ID: {{id}}",
       "noPreview": "Попередній перегляд недоступний."
     }
+  },
+  "appMenu": {
+    "file": "Файл",
+    "edit": "Редагувати",
+    "view": "Перегляд",
+    "window": "Вікно",
+    "help": "Довідка",
+    "about": "Про Aonsoku",
+    "newPlaylist": "Новий плейлист",
+    "settings": "Параметри…",
+    "seekForward": "Вперед на 10 секунд",
+    "seekBackward": "Назад на 10 секунд",
+    "increaseVolume": "Збільшити гучність",
+    "decreaseVolume": "Зменшити гучність",
+    "repeatOff": "Вимк.",
+    "repeatAll": "Усі",
+    "repeatOne": "Одну",
+    "goToCurrentSong": "Перейти до поточної пісні",
+    "sleepTimer": "Таймер сну",
+    "sleepTimerMinutes": "{{count}} хвилин",
+    "sleepTimerEndOfSong": "Після поточної пісні",
+    "sleepTimerCancel": "Скасувати таймер",
+    "website": "Aonsoku на GitHub",
+    "debug": "Native Player Debug…",
+    "forward": "Вперед",
+    "showNowPlaying": "Показати «Зараз грає»",
+    "hideNowPlaying": "Сховати «Зараз грає»"
   }
 }
