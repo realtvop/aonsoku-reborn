@@ -1,7 +1,7 @@
 import { clsx } from "clsx";
 import { motion } from "framer-motion";
 import { EllipsisVertical, Repeat, Shuffle } from "lucide-react";
-import { memo } from "react";
+import { memo, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
@@ -44,6 +44,7 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
   const { hoverBg10 } = useFullscreenContrast();
   const { open, setOpen, triggerProps } = useTouchMenuGuard();
   const pageTransition = useFullscreenPageTransition();
+  const artworkSlotId = useId();
 
   if (!displaySong) return null;
 
@@ -57,7 +58,7 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
           // page's slot, at the iOS header's size.
           <motion.div
             layoutId={pageTransition.artworkLayoutId}
-            layoutDependency={pageTransition.artworkLayoutId}
+            layoutDependency={artworkSlotId}
             transition={{
               layout: artworkLayoutTransition(pageTransition.reduceMotion),
             }}

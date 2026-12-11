@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { memo, useEffect, useRef } from "react";
+import { memo, useEffect, useId, useRef } from "react";
 import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
@@ -63,6 +63,7 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
   const pageTransition = useFullscreenPageTransition();
   const entersWithPage = useEntersWithPage(pageTransition);
   const reduceMotion = pageTransition?.reduceMotion ?? false;
+  const artworkSlotId = useId();
   const sharedLayoutId =
     pageTransition && !immersive ? pageTransition.artworkLayoutId : undefined;
   const fadesWithPage = !!pageTransition && immersive;
@@ -98,8 +99,9 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
       )}
       <motion.div
         layoutId={sharedLayoutId}
-        // Only a page switch moves the cover, not its own re-renders.
-        layoutDependency={sharedLayoutId}
+        // Only a page switch moves the cover, not its own re-renders; each slot
+        // keeps its own dependency so Framer Motion hands off between pages.
+        layoutDependency={sharedLayoutId ? artworkSlotId : undefined}
         // Where the cover flies to from the player bar, and back from.
         data-fullscreen-artwork={immersive ? undefined : ""}
         className={cn(
