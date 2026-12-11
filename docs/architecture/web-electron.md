@@ -19,6 +19,19 @@ The shared React SPA in src/ (Web and Electron renderer) and the Electron main p
   scroll within 44px of where it rested goes back, a longer one moves on, so
   the current song is at the top or just below the queue.
 
+- **Menu bar (Electron on macOS)**: `electron/main/core/menu.ts` builds the
+  menu bar the native Mac app and the iPad have (layout and shortcuts in
+  apple-mac.md, `MacMainMenu`). The renderer owns its titles and state:
+  `src/app/observers/app-menu-observer.tsx` sends `AppMenuState` (titles in
+  the renderer's language from the `appMenu.*` and shared keys, enablement,
+  check marks) over `IpcChannels.UpdateAppMenu`, and main rebuilds the menu;
+  a chosen item comes back as an `AppMenuAction` on
+  `IpcChannels.AppMenuAction` and the observer runs it through the stores,
+  the router and `requestCommandMenuOpen` (Search). About, Native Player
+  Debug… and the repository stay in main. Lyrics and Queue toggle the
+  desktop drawer. The page receives keys before the menu, so items whose
+  keys the renderer binds itself (Space, ⌘←/⌘→, ⌘↑/⌘↓, ⌘S, ⌘F, ⌘,) ignore
+  clicks `triggeredByAccelerator`; ⌘R (repeat) is only the renderer's.
 - Platform/runtime detection is centralized in `src/utils/capabilities.ts`,
   with lower-level helpers in `src/utils/desktop.ts` and
   `src/utils/platform.ts`.

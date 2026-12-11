@@ -247,8 +247,9 @@ player reaches the Mac too:
   player is open the toolbar shows only the chevron that closes it; Esc and
   ⌃⌘I close it too.
 - **Menus** (`Mac/App/MacMainMenu`, AppKit): the app menu, File, Edit, View,
-  Playback, Library, Window and Help with Mac shortcuts; Space plays and
-  pauses except while typing.
+  Playback, Library, Window and Help with Mac shortcuts, the layout the iPad
+  and the Electron app share (apple-mac.md); Space plays and pauses except
+  while typing.
 - **Windows**: Settings (⌘,, `MacSettingsWindowController`, AppKit toolbar
   tabs over the SwiftUI panes in `Mac/Settings/`) with every settings page,
   About, and Native Player Debug (`Mac/Debug/MacDebugView`).

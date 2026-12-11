@@ -334,7 +334,8 @@ feature-consistent**:
 
 A developer/debug window mirroring the mobile `DebugViewController` /
 `DebugActivity` (Playback / Info / Logs tabs, 2s auto-refresh). Entry point is
-macOS-only, under the View application menu ("Native Player Debug…"); other
+macOS-only, under the Window menu ("Native Player Debug…"), as on the native
+Mac app and the iPad; other
 platforms have no menu entry yet. The window is a standalone `BrowserWindow`
 that loads the dedicated Electron-only renderer entry
 `electron/renderer/native-debug/index.html` (not part of the shared `src/` SPA).
