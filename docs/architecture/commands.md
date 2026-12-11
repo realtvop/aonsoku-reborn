@@ -152,8 +152,10 @@ node scripts/check-ios-strings.mjs # Every translation key the app uses exists
 # scripts/build-ios-tailscale.sh once and generate the core bundle once before the first build.
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
   -destination 'platform=macOS' -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
-# Universal macOS DMG for CI (requires the same CTailscale preparation):
+# macOS DMG. Default output is universal arm64 + x86_64.
 bash scripts/build-macos-dmg.sh /tmp/Aonsoku-macos-universal.dmg
+# Optional arm64-only output for Apple Silicon.
+bash scripts/build-macos-dmg.sh --arm64 /tmp/Aonsoku-macos-arm64.dmg
 
 # Electron desktop native audio
 pnpm native-audio:build   # Build the Node-API libmpv addon

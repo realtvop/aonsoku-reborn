@@ -10,7 +10,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   runtime: `TailscaleSupport.isAvailable` is false there, so the Tailscale links
   in Login and Server settings are hidden. Build, Nightly and tag releases
   use `.github/workflows/build-macos.yml` to package an arm64 and x86_64
-  universal DMG. Push and PR builds sign ad hoc. Manual builds can enable
+  universal DMG. The local `scripts/build-macos-dmg.sh` command keeps that
+  universal output by default and accepts `--arm64` for an Apple Silicon-only
+  DMG. Push and PR builds sign ad hoc. Manual builds can enable
   Developer ID signing, and the main branch's Nightly and tag releases require
   it. The workflow reuses the iOS `ASC_KEY_ID`, `ASC_ISSUER_ID`, and
   `ASC_KEY_P8_B64` secrets for Xcode cloud signing and Apple notarization.
