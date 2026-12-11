@@ -312,7 +312,10 @@ final class RootViewController: UIViewController {
         guard debugPanel?.presentingViewController == nil else { return }
         let app = context.app
         let panel = UINavigationController(rootViewController: DebugViewController(
-            audioService: app.player.audio, player: app.player, session: app.session
+            audioService: app.player.audio,
+            player: app.player,
+            session: app.session,
+            localizer: app.localizer
         ))
         debugPanel = panel
         present(panel, from: topmostPresenter)

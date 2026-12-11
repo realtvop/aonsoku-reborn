@@ -83,6 +83,253 @@
       "downloadConcurrency": {
         "label": "Track Download Concurrency",
         "info": "Number of tracks downloaded at once. Increasing the limit starts waiting tracks immediately; decreasing it lets current downloads finish."
+      },
+      "debug": {
+        "group": "Debug",
+        "description": "Inspect live playback state, buffer health, audio routing, Lock Screen artwork pipeline, and native logs.",
+        "shakeToOpen": {
+          "label": "Shake to Open Debug Panel",
+          "info": "Shake your device anywhere in the app to open the native player debug panel."
+        },
+        "open": {
+          "label": "Open Debug Panel"
+        }
+      }
+    },
+    "debug": {
+      "title": "Debug Panel",
+      "tabs": {
+        "playback": "Playback",
+        "info": "Diagnostics",
+        "artwork": "Artwork",
+        "logs": "Logs"
+      },
+      "actions": {
+        "pauseRefresh": "Pause Auto-Refresh",
+        "resumeRefresh": "Resume Auto-Refresh",
+        "refresh": "Refresh",
+        "copyReport": "Copy Diagnostic Report",
+        "shareReport": "Share Diagnostic Report…"
+      },
+      "banner": {
+        "paused": "Auto-refresh is paused",
+        "resume": "Resume"
+      },
+      "toast": {
+        "copied": "Copied to clipboard"
+      },
+      "common": {
+        "yes": "Yes",
+        "no": "No",
+        "on": "On",
+        "off": "Off",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "copy": "Copy"
+      },
+      "playback": {
+        "nowPlaying": "Now Playing",
+        "nowPlayingFooter": "Live playback state, elapsed vs. buffered progress, and transport controls.",
+        "idleTitle": "Nothing Playing",
+        "idleSubtitle": "Start playing a song or radio station to inspect live playback diagnostics.",
+        "status": {
+          "playing": "Playing",
+          "buffering": "Buffering",
+          "paused": "Paused",
+          "idle": "Idle",
+          "failed": "Failed"
+        },
+        "source": {
+          "local": "Local Cache",
+          "stream": "Remote Stream",
+          "radio": "Live Radio",
+          "remote": "Remote ({{device}})"
+        },
+        "bufferedAhead": "Buffered +{{duration}}",
+        "repeat": "Repeat",
+        "repeat.off": "Off",
+        "repeat.all": "All",
+        "repeat.one": "One",
+        "shuffle": "Shuffle",
+        "queueSource": "Queue Source",
+        "userQueue": "Up Next Queue",
+        "userQueueFooter": "Songs manually queued with Play Next or Add to Queue. Played before returning to the main queue.",
+        "contextQueue": "Context Queue",
+        "contextQueueFooter": "Tracks from the active album, playlist, or collection.",
+        "queueEmpty": "The playback queue is empty."
+      },
+      "info": {
+        "buffer": {
+          "section": "Stream & Buffer Health",
+          "footer": "Shows whether AVPlayer has enough buffered audio ahead of playback to avoid stalling, and whether automatic stream recovery is active.",
+          "playerState": "Player State",
+          "health": "Buffer Health",
+          "health.healthy": "Healthy · Ready to keep up",
+          "health.low": "Low · Buffering ahead",
+          "health.empty": "Empty · Waiting for data",
+          "health.idle": "Idle · No active stream",
+          "bufferedTime": "Buffered Ahead",
+          "bufferedDetail": "{{ahead}} ahead (to {{end}})",
+          "sourceMode": "Playback Source",
+          "recovery": "Stream Recovery",
+          "recovery.idle": "Idle · No errors",
+          "recovery.retrying": "Retrying stream",
+          "recovery.level1": "Seek retry (attempt {{count}})",
+          "recovery.level2": "Reloading stream (attempt {{count}})",
+          "recovery.gaveUp": "Gave up · Playback failed"
+        },
+        "audio": {
+          "section": "Audio Session & Output",
+          "footer": "Active output route, hardware sample rate, and latency reported by iOS AVAudioSession.",
+          "outputRoute": "Output Route",
+          "noRoute": "No active output route",
+          "categoryMode": "Session Policy",
+          "volume": "System Volume",
+          "sampleRate": "Sample Rate",
+          "latency": "Output Latency",
+          "ioBuffer": "IO Buffer",
+          "otherAudio": "Other Audio Playing",
+          "port": {
+            "speaker": "Speaker",
+            "receiver": "Receiver",
+            "headphones": "Headphones",
+            "bluetooth": "Bluetooth",
+            "bluetoothHfp": "Bluetooth HFP",
+            "bluetoothLe": "Bluetooth LE"
+          }
+        },
+        "connection": {
+          "section": "Server & Network",
+          "footer": "Active server endpoint, protocol version, and Tailscale routing status. Passwords and tokens are never shown.",
+          "notSignedIn": "Not signed in. Server details appear after login.",
+          "server": "Primary Server",
+          "user": "Username",
+          "serverType": "Server Type",
+          "auth": "Auth & Protocol",
+          "fallback": "Fallback Server",
+          "tailscale": "Tailscale Routing",
+          "tailscale.unavailable": "Unavailable (requires iOS 18.1+)",
+          "tailscale.disabled": "Off · Direct network",
+          "tailscale.subnetsOn": "Subnets accepted",
+          "tailscale.subnetsOff": "Direct tailnet only"
+        },
+        "system": {
+          "section": "App & Device",
+          "footer": "Process memory footprint and system conditions (thermal state or Low Power Mode) that can throttle background work or AI effects.",
+          "appVersion": "App Version",
+          "osVersion": "System",
+          "memory": "Memory Footprint",
+          "memoryDetail": "{{used}} MB (Device RAM: {{total}} MB)",
+          "thermal": "Thermal State",
+          "thermal.nominal": "Nominal",
+          "thermal.fair": "Fair · Slightly warm",
+          "thermal.serious": "Serious · Throttling active",
+          "thermal.critical": "Critical · Heavy throttling",
+          "lowPower": "Low Power Mode"
+        }
+      },
+      "artwork": {
+        "overview": {
+          "section": "Lock Screen Artwork",
+          "footer": "Generates extended covers and optional 3D depth parallax loops for the iOS 26+ Lock Screen using on-device Core ML & Metal."
+        },
+        "immersive": "Immersive Mode",
+        "dynamic": "Dynamic Motion",
+        "quality": "Quality Target",
+        "qualityDetail": "Configured: {{requested}} · Effective: {{effective}}",
+        "effectivePaused": "Paused",
+        "policy": "Generation Policy",
+        "policy.ready": "Ready · Normal conditions",
+        "policy.background": "Paused · App is in background",
+        "policy.thermal": "Paused · Device temperature high",
+        "policy.lowPower": "Paused · Low Power Mode is on",
+        "policy.reduceMotion": "Static only · Reduce Motion is on",
+        "policy.memoryPressure": "Paused · Available memory is low",
+        "protection": "Resource Protection",
+        "protection.on": "On (Recommended)",
+        "protection.off": "Off (User Override)",
+        "motionParams": "Motion Tuning",
+        "motionDetail": "Amplitude {{amp}}× · Speed {{speed}}× · Loop {{duration}}s (24 fps)",
+        "renderer": "Metal Renderer",
+        "depth": {
+          "section": "Depth Map Preview",
+          "footer": "Depth maps estimate per-pixel distance to drive 3D parallax. Cached motion videos reuse rendered files without re-running depth estimation.",
+          "inspect": "Inspect Fullscreen Depth Map",
+          "available": "Generated in current session",
+          "empty": "No depth map generated in this session yet.",
+          "sheetTitle": "Normalized Depth Map",
+          "sheetHint": "Brighter regions are estimated as closer to the foreground; darker regions sit farther back."
+        },
+        "models": {
+          "section": "Depth Estimation Models",
+          "footer": "Higher precision models produce smoother depth edges at higher memory cost. Auto mode chooses the tier by device RAM.",
+          "ready": "Ready",
+          "notReady": "Not Downloaded",
+          "fp16Desc": "Highest precision · Recommended for 8+ GB RAM",
+          "p8Desc": "Balanced quality & speed · Recommended for 6 GB RAM",
+          "p6Desc": "Lightweight · Recommended for ≤ 4 GB RAM"
+        },
+        "pipeline": {
+          "section": "Pipeline · {{format}}",
+          "footer": "Resolution planning, cache hits, and system delivery metrics for the current cover.",
+          "empty": "No cover pipeline activity recorded yet."
+        },
+        "phases": {
+          "section": "Stage Timings & Memory",
+          "footer": "Measured elapsed time and process memory delta for each completed processing stage."
+        },
+        "field": {
+          "state": "Pipeline State",
+          "cache": "Video Cache",
+          "mode": "Motion Mode",
+          "reason": "Status Reason",
+          "sourceQuality": "Source Quality",
+          "sourcePixels": "Source Size",
+          "decodedPixels": "Decoded Size",
+          "targetOrigin": "Target Origin",
+          "targetPixels": "Target Size",
+          "outputPixels": "Output Size",
+          "resolutionReason": "Resolution Plan",
+          "algorithm": "Extension Algorithm",
+          "backend": "Render Backend",
+          "targetTier": "Target Model",
+          "selectedTier": "Selected Model",
+          "policy": "Policy Gate",
+          "publishedRevision": "Published Revision",
+          "publishedBackend": "Published Backend",
+          "publishedMode": "Published Mode",
+          "publishedReason": "Published Source",
+          "motionAmplitude": "Applied Amplitude",
+          "motionSpeed": "Applied Speed",
+          "loopDuration": "Loop Duration",
+          "textRegions": "Protected Text Regions",
+          "systemVideo": "System Delivery",
+          "systemBackend": "System Backend",
+          "bytes": "Asset Size (bytes)",
+          "requestMs": "Delivery Latency",
+          "previewRequestedPixels": "System Preview Size",
+          "videoRequestedPixels": "System Video Size",
+          "display": "Display Scope",
+          "asset": "Asset ID"
+        }
+      },
+      "logs": {
+        "searchPlaceholder": "Search message or source…",
+        "sourcesMenu": "Sources",
+        "allSources": "All Sources",
+        "selectAllSources": "Show All Sources",
+        "countSummary": "Showing {{shown}} of {{total}}",
+        "select": "Select",
+        "done": "Done",
+        "copyAll": "Copy All",
+        "copySelected": "Copy Selected ({{count}})",
+        "selectAll": "Select All",
+        "clear": "Clear",
+        "clearConfirmTitle": "Clear Native Logs?",
+        "clearConfirmMessage": "This clears the in-memory ring buffer. New events will continue to be recorded.",
+        "emptyTitle": "No Matching Logs",
+        "emptySubtitle": "No logs recorded yet, or none match the active search and filters.",
+        "tapHint": "Tap any entry to expand its full message, or long-press to copy."
       }
     },
     "accountSwitch": {

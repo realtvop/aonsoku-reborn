@@ -687,7 +687,9 @@ public final class PlayerStore {
             recoveryState: buffer?.recovering == true ? "retrying stream" : "idle",
             repeatMode: repeatMode.rawValue, shuffleEnabled: isShuffleActive,
             queueIndex: current?.tier == .context ? current?.index ?? 0 : queue.history.last?.index ?? 0,
-            queueItemCount: context.count, queue: context.map(item), userQueue: userQueue.map(item)
+            queueItemCount: context.count, queue: context.map(item), userQueue: userQueue.map(item),
+            sourceName: queue.sourceName, isRadio: radio != nil,
+            isRemote: remote != nil, remoteDeviceName: remote?.deviceName
         )
     }
 

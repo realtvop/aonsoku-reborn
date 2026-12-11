@@ -43,6 +43,29 @@ struct GeneralSettingsView: View {
                     } header: {
                         Text(t("settings.appearance.general.group"))
                     }
+
+                    if AppDevice.supportsShakeToDebug {
+                        Section {
+                            SettingsToggle(
+                                title: t("native.settings.debug.shakeToOpen.label"),
+                                info: t("native.settings.debug.shakeToOpen.info"),
+                                isOn: settings.binding(\.shakeToOpenDebug)
+                            )
+                            Button {
+                                AppDevice.openDebugPanel()
+                            } label: {
+                                Label {
+                                    Text(t("native.settings.debug.open.label"))
+                                } icon: {
+                                    SettingsIcon(systemImage: "ladybug")
+                                }
+                            }
+                        } header: {
+                            Text(t("native.settings.debug.group"))
+                        } footer: {
+                            Text(t("native.settings.debug.description"))
+                        }
+                    }
                 }
             }
             .navigationTitle(t("settings.desktop.general.group"))

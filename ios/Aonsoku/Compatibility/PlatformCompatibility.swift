@@ -74,6 +74,22 @@ enum AppDevice {
         "macos"
         #endif
     }
+
+    /// Whether shaking the device can open the native debug panel (iOS/iPadOS).
+    static var supportsShakeToDebug: Bool {
+        #if canImport(UIKit)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// Opens the native player debug panel on iOS/iPadOS.
+    @MainActor static func openDebugPanel() {
+        #if canImport(UIKit)
+        NotificationCenter.default.post(name: .openDebugPanel, object: nil)
+        #endif
+    }
 }
 
 // MARK: - Navigation and toolbars

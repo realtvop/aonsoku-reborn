@@ -73,7 +73,8 @@ final class AppWindow: UIWindow {
     }
 
     override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
-        if motion == .motionShake {
+        if motion == .motionShake,
+           AppDelegate.shared.app?.settings.settings.shakeToOpenDebug == true {
             NotificationCenter.default.post(name: .openDebugPanel, object: nil)
         }
         super.motionEnded(motion, with: event)

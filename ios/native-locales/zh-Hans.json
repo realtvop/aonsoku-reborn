@@ -83,6 +83,253 @@
       "downloadConcurrency": {
         "label": "曲目下载并发数",
         "info": "同时下载的曲目数量。调高上限会立即开始等待中的曲目；调低上限会等待当前下载完成。"
+      },
+      "debug": {
+        "group": "调试",
+        "description": "查看实时播放状态、缓冲健康度、音频输出路由、锁屏封面管线及原生日志。",
+        "shakeToOpen": {
+          "label": "摇晃打开调试窗口",
+          "info": "开启后，在 App 内任意页面摇晃设备即可打开原生播放器调试窗口。"
+        },
+        "open": {
+          "label": "打开调试窗口"
+        }
+      }
+    },
+    "debug": {
+      "title": "调试面板",
+      "tabs": {
+        "playback": "播放",
+        "info": "诊断",
+        "artwork": "锁屏封面",
+        "logs": "日志"
+      },
+      "actions": {
+        "pauseRefresh": "暂停自动刷新",
+        "resumeRefresh": "恢复自动刷新",
+        "refresh": "刷新",
+        "copyReport": "复制诊断报告",
+        "shareReport": "分享诊断报告…"
+      },
+      "banner": {
+        "paused": "自动刷新已暂停",
+        "resume": "恢复"
+      },
+      "toast": {
+        "copied": "已复制到剪贴板"
+      },
+      "common": {
+        "yes": "是",
+        "no": "否",
+        "on": "开启",
+        "off": "关闭",
+        "enabled": "已启用",
+        "disabled": "未启用",
+        "copy": "复制"
+      },
+      "playback": {
+        "nowPlaying": "当前播放",
+        "nowPlayingFooter": "实时播放状态、当前进度与缓冲覆盖范围以及播控操作。",
+        "idleTitle": "当前无播放内容",
+        "idleSubtitle": "开始播放歌曲或电台后，此处会显示实时播放诊断信息。",
+        "status": {
+          "playing": "正在播放",
+          "buffering": "缓冲中",
+          "paused": "已暂停",
+          "idle": "空闲",
+          "failed": "播放失败"
+        },
+        "source": {
+          "local": "本地缓存",
+          "stream": "网络流媒体",
+          "radio": "在线电台",
+          "remote": "远程设备（{{device}}）"
+        },
+        "bufferedAhead": "已缓冲 +{{duration}}",
+        "repeat": "循环模式",
+        "repeat.off": "关闭",
+        "repeat.all": "列表循环",
+        "repeat.one": "单曲循环",
+        "shuffle": "随机播放",
+        "queueSource": "队列来源",
+        "userQueue": "插播队列",
+        "userQueueFooter": "通过“下一首播放”或“添加到队列”手动插入的曲目，会优先于主队列播放。",
+        "contextQueue": "主播放队列",
+        "contextQueueFooter": "来自当前专辑、播放列表或资料库的连续播放队列。",
+        "queueEmpty": "当前播放队列为空。"
+      },
+      "info": {
+        "buffer": {
+          "section": "流媒体与缓冲状态",
+          "footer": "反映 AVPlayer 当前超前缓冲是否充足以避免卡顿，以及断流自动恢复机制是否正在工作。",
+          "playerState": "播放器状态",
+          "health": "缓冲健康度",
+          "health.healthy": "充足 · 可流畅播放",
+          "health.low": "偏低 · 正在预加载",
+          "health.empty": "空 · 等待音频数据",
+          "health.idle": "空闲 · 无活动流",
+          "bufferedTime": "超前缓冲",
+          "bufferedDetail": "领先 {{ahead}}（已缓冲至 {{end}}）",
+          "sourceMode": "音源方式",
+          "recovery": "断流恢复",
+          "recovery.idle": "正常 · 未触发恢复",
+          "recovery.retrying": "正在重试音频流",
+          "recovery.level1": "定位重试（第 {{count}} 次）",
+          "recovery.level2": "重载音频流（第 {{count}} 次）",
+          "recovery.gaveUp": "已放弃 · 播放失败"
+        },
+        "audio": {
+          "section": "音频会话与输出设备",
+          "footer": "由 iOS AVAudioSession 提供的当前输出路由、硬件采样率及输出延迟参数。",
+          "outputRoute": "输出设备",
+          "noRoute": "无活动输出设备",
+          "categoryMode": "会话策略",
+          "volume": "系统输出音量",
+          "sampleRate": "硬件采样率",
+          "latency": "输出延迟",
+          "ioBuffer": "IO 缓冲区",
+          "otherAudio": "其他应用正在播放",
+          "port": {
+            "speaker": "扬声器",
+            "receiver": "听筒",
+            "headphones": "有线耳机",
+            "bluetooth": "蓝牙音频",
+            "bluetoothHfp": "蓝牙通话",
+            "bluetoothLe": "低功耗蓝牙"
+          }
+        },
+        "connection": {
+          "section": "服务器与网络",
+          "footer": "当前连接的服务器地址、协议版本及 Tailscale 路由状态（不会显示密码或认证令牌）。",
+          "notSignedIn": "尚未登录，登录后将在此显示服务器连接详情。",
+          "server": "主服务器",
+          "user": "用户名",
+          "serverType": "服务器类型",
+          "auth": "认证与协议",
+          "fallback": "备用地址",
+          "tailscale": "Tailscale 路由",
+          "tailscale.unavailable": "不可用（需要 iOS 18.1+）",
+          "tailscale.disabled": "未启用 · 直连网络",
+          "tailscale.subnetsOn": "已允许子网路由",
+          "tailscale.subnetsOff": "仅限 Tailnet 节点"
+        },
+        "system": {
+          "section": "应用与设备状态",
+          "footer": "应用当前内存占用及系统温控/低电量状态；设备过热或处于低电量模式时可能会限制后台任务或动态封面。",
+          "appVersion": "应用版本",
+          "osVersion": "系统版本",
+          "memory": "内存占用",
+          "memoryDetail": "{{used}} MB（设备总内存：{{total}} MB）",
+          "thermal": "设备温控",
+          "thermal.nominal": "正常",
+          "thermal.fair": "轻微发热",
+          "thermal.serious": "较高 · 已触发降频",
+          "thermal.critical": "严重过热 · 强制限频",
+          "lowPower": "低电量模式"
+        }
+      },
+      "artwork": {
+        "overview": {
+          "section": "锁屏沉浸封面",
+          "footer": "在设备端通过 Core ML 与 Metal 为 iOS 26+ 锁屏生成边缘延展封面及可选的 3D 视差动态循环。"
+        },
+        "immersive": "沉浸封面模式",
+        "dynamic": "动态视差效果",
+        "quality": "画质档位",
+        "qualityDetail": "已选：{{requested}} · 当前生效：{{effective}}",
+        "effectivePaused": "已暂停",
+        "policy": "生成策略",
+        "policy.ready": "就绪 · 设备状态正常",
+        "policy.background": "已暂停 · App 处于后台",
+        "policy.thermal": "已暂停 · 设备温度过高",
+        "policy.lowPower": "已暂停 · 低电量模式已开启",
+        "policy.reduceMotion": "仅静态 · 已开启减弱动态效果",
+        "policy.memoryPressure": "已暂停 · 可用内存不足",
+        "protection": "资源保护",
+        "protection.on": "开启（推荐）",
+        "protection.off": "关闭（强制运行）",
+        "motionParams": "动态参数",
+        "motionDetail": "幅度 {{amp}}× · 速度 {{speed}}× · 循环 {{duration}}s (24 fps)",
+        "renderer": "Metal 渲染器",
+        "depth": {
+          "section": "深度图预览",
+          "footer": "深度图用于估算画面景深以驱动 3D 视差效果。若命中已缓存的动态视频，则不会重新计算深度图。",
+          "inspect": "查看全屏深度图",
+          "available": "本次会话已生成深度图",
+          "empty": "当前会话尚未生成深度图。",
+          "sheetTitle": "归一化深度图",
+          "sheetHint": "画面越亮的区域表示估算距离越近（前景），越暗的区域距离越远（背景）。"
+        },
+        "models": {
+          "section": "深度估算模型",
+          "footer": "精度越高的模型边缘越细腻，但内存占用也越高；“自动”模式会根据设备内存自动匹配档位。",
+          "ready": "已就绪",
+          "notReady": "未下载",
+          "fp16Desc": "最高精度 · 推荐 8GB 及以上内存设备",
+          "p8Desc": "均衡精度与速度 · 推荐 6GB 内存设备",
+          "p6Desc": "轻量快速 · 推荐 4GB 及以下内存设备"
+        },
+        "pipeline": {
+          "section": "处理管线 · {{format}}",
+          "footer": "展示当前曲目封面的分辨率规划、缓存命中情况及向系统锁屏提交的详细信息。",
+          "empty": "尚无封面处理管线记录。"
+        },
+        "phases": {
+          "section": "阶段耗时与内存开销",
+          "footer": "记录各主要处理阶段的执行耗时及进程内存峰值增量。"
+        },
+        "field": {
+          "state": "管线状态",
+          "cache": "视频缓存",
+          "mode": "动态模式",
+          "reason": "状态原因",
+          "sourceQuality": "源图质量",
+          "sourcePixels": "源图尺寸",
+          "decodedPixels": "解码尺寸",
+          "targetOrigin": "目标尺寸来源",
+          "targetPixels": "目标尺寸",
+          "outputPixels": "输出尺寸",
+          "resolutionReason": "分辨率策略",
+          "algorithm": "延展算法",
+          "backend": "渲染后端",
+          "targetTier": "目标模型",
+          "selectedTier": "实际模型",
+          "policy": "策略门控",
+          "publishedRevision": "发布版本号",
+          "publishedBackend": "已发布后端",
+          "publishedMode": "已发布模式",
+          "publishedReason": "已发布来源",
+          "motionAmplitude": "应用幅度",
+          "motionSpeed": "应用速度",
+          "loopDuration": "循环时长",
+          "textRegions": "文字保护区域数",
+          "systemVideo": "系统视频交付",
+          "systemBackend": "系统后端",
+          "bytes": "资源大小 (字节)",
+          "requestMs": "交付耗时",
+          "previewRequestedPixels": "系统请求预览尺寸",
+          "videoRequestedPixels": "系统请求视频尺寸",
+          "display": "屏幕规格",
+          "asset": "资源 ID"
+        }
+      },
+      "logs": {
+        "searchPlaceholder": "搜索日志内容或模块来源…",
+        "sourcesMenu": "模块筛选",
+        "allSources": "全部模块",
+        "selectAllSources": "显示全部模块",
+        "countSummary": "显示 {{shown}} / {{total}} 条",
+        "select": "多选",
+        "done": "完成",
+        "copyAll": "复制全部",
+        "copySelected": "复制已选 ({{count}})",
+        "selectAll": "全选",
+        "clear": "清空",
+        "clearConfirmTitle": "清空原生日志？",
+        "clearConfirmMessage": "将清空当前内存中的调试日志缓冲区，之后产生的新事件仍会继续记录。",
+        "emptyTitle": "没有匹配的日志",
+        "emptySubtitle": "暂无日志记录，或当前搜索与筛选条件未匹配到任何条目。",
+        "tapHint": "点击任意日志可展开或收起完整内容，长按可复制。"
       }
     },
     "accountSwitch": {

@@ -541,7 +541,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
                 queueIndex: 0,
                 queueItemCount: 0,
                 queue: [],
-                userQueue: []
+                userQueue: [],
+                isRadio: true
             )
         }
     }

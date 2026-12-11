@@ -451,6 +451,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var content = ContentSettings()
     public var privacy = PrivacySettings()
     public var history = HistorySettings()
+    /// Opens the native player debug panel when the iOS device is shaken.
+    public var shakeToOpenDebug = false
 
     public init(
         appearance: AppearanceSettings = AppearanceSettings(),
@@ -461,7 +463,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
         cache: CacheSettings = CacheSettings(),
         content: ContentSettings = ContentSettings(),
         privacy: PrivacySettings = PrivacySettings(),
-        history: HistorySettings = HistorySettings()
+        history: HistorySettings = HistorySettings(),
+        shakeToOpenDebug: Bool = false
     ) {
         self.appearance = appearance
         self.languageCode = languageCode
@@ -472,6 +475,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.content = content
         self.privacy = privacy
         self.history = history
+        self.shakeToOpenDebug = shakeToOpenDebug
     }
 
     public init(from decoder: Decoder) throws {
@@ -486,6 +490,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         content = c.value(.content, default: d.content)
         privacy = c.value(.privacy, default: d.privacy)
         history = c.value(.history, default: d.history)
+        shakeToOpenDebug = c.value(.shakeToOpenDebug, default: d.shakeToOpenDebug)
     }
 }
 
