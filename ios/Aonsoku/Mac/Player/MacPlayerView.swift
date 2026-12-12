@@ -29,6 +29,8 @@ final class MacPlayerView: NSView {
     /// Reports whether the open player fully covers the window (`true` once
     /// its opening transition settles, and `false` as soon as closing starts).
     var onWindowCoveredChange: ((Bool) -> Void)?
+    /// Part of the toolbar left above the surface, or its opacity during a crossfade.
+    var onToolbarExposureChange: ((CGFloat, CGFloat) -> Void)?
 
     private let context: AppContext
     private let state: NowPlayingState
@@ -38,6 +40,8 @@ final class MacPlayerView: NSView {
     /// The part of the window the surface has risen over.
     private let surfaceMask = CALayer()
     private let fill = CALayer()
+    private let closeGlass = MacGlassView()
+    private let closeButton = MacPlayerButton(symbol: "chevron.down", size: 13)
     private let nowPlaying: MacNowPlayingView
     private let artwork: MacPlayerArtworkView
     private let presentations: MacPresentationsHost
@@ -88,6 +92,17 @@ final class MacPlayerView: NSView {
         surface.isHidden = true
         surface.layer?.addSublayer(fill)
         surface.addSubview(nowPlaying)
+        closeGlass.appearance = NSAppearance(named: .darkAqua)
+        let side: CGFloat = 36
+        // Leave room for the three window controls.
+        closeGlass.frame = CGRect(x: 92, y: (MacToolbarLayout.height - side) / 2, width: side, height: side)
+        closeGlass.cornerRadius = side / 2
+        closeButton.frame = closeGlass.bounds
+        closeGlass.contentView.addSubview(closeButton)
+        surface.addSubview(closeGlass)
+        closeButton.onPress = { [router = context.router] in router.isNowPlayingPresented = false }
+        let t = context.t
+        observe { [weak self] in self?.closeButton.setLabel(t("native.mac.player.hideNowPlaying")) }
         addSubview(artwork)
         // The progress line and the scrubber's blur, above the cover.
         addSubview(bar.overlay)
@@ -390,8 +405,16 @@ final class MacPlayerView: NSView {
         nowPlaying.setWideOffset(offset)
         CALayer.performWithoutAnimation {
             surfaceMask.frame = CGRect(x: 0, y: rise, width: width, height: max(height - rise, 0))
+            let reveal = reduceMotion ? 1 : 1 - min(max(rise / MacToolbarLayout.height, 0), 1)
+            if let layer = closeGlass.layer {
+                layer.transform = layer.transform(
+                    offset: CGPoint(x: 0, y: 5 * (1 - reveal)), scale: 0.84 + 0.16 * reveal
+                )
+                layer.opacity = Float(reveal)
+            }
             fill.frame = CGRect(x: 0, y: 0, width: width, height: height)
             surface.layer?.opacity = reduceMotion ? Float(p) : 1
+            onToolbarExposureChange?(reduceMotion ? MacToolbarLayout.height : rise, reduceMotion ? 1 - p : 1)
             let content = PlayerMotion.ExpandedContent(progress: p, reduceMotion: reduceMotion)
             if let layer = nowPlaying.layer {
                 layer.transform = layer.transform(offset: CGPoint(x: 0, y: content.offsetY), scale: content.scale)
@@ -486,7 +509,10 @@ final class MacPlayerView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard bounds.contains(local) else { return nil }
-        if isPresented { return surface.hitTest(local) ?? self }
+        if isPresented {
+            if closeGlass.frame.contains(local) { return closeButton }
+            return surface.hitTest(local) ?? self
+        }
         // While it closes, the sliding player takes no clicks.
         guard let dock, !dock.isCovered, !barGlass.isHidden, barGlass.frame.contains(local) else { return nil }
         return bar.overlay.hitTest(local) ?? barGlass.hitTest(local)
@@ -545,7 +571,7 @@ final class MacPlayerView: NSView {
     override func isAccessibilityElement() -> Bool { false }
 
     override func accessibilityChildren() -> [Any]? {
-        if isPresented { return [nowPlaying] }
+        if isPresented { return [closeButton, nowPlaying] }
         return dock == nil ? [] : [bar, bar.overlay]
     }
 }

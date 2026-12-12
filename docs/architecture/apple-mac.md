@@ -110,8 +110,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   with no title or actions would take the toolbar away, and the traffic
   lights and the page's top with it, so `MacMainView` keeps a flexible
   `ToolbarSpacer` in it (an invisible item before macOS 26).
-  The toolbar is clear and shows the window's own blur, with no fade, only
-  once a titled page has scrolled under it, or over any page but Home while
+  The toolbar shows the window's own blur once a titled page has scrolled
+  under it, or over any page but Home while
   the pointer is over it (`MacShellController.applyToolbarBlur`). The blur
   is the titlebar's: `titlebarAppearsTransparent` off; a transparent
   titlebar draws no scroll edge effect, and on macOS 27
@@ -145,13 +145,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   toolbar, or swapping the genres for the results would rebuild the field and drop
   the cursor. Selected again, the page is built anew but searches the field's
   text at once, showing the last results (`Router.lastSearch`) meanwhile.
-  While Now Playing covers the window, the toolbar stays but shows nothing
-  over the player: `MacPageToolbar` leaves the page's items out,
-  `MacStackPage` empties the title and hides Back, and `MacFilterField`
-  puts its `searchable` on a view behind the page that it leaves out, so the
-  page is not rebuilt. `MacCloseNowPlayingBar` (SwiftUI, hosted over the
-  player by `MacCloseBarHost`) shows the round glass chevron that closes it
-  `92pt` in, in the toolbar's strip, whose empty part still drags the window.
+  The page keeps its toolbar, title, Back, actions and search field in place
+  beneath Now Playing. AppKit draws the toolbar above the content view, so
+  `MacToolbarClip` masks the toolbar up to the top edge of `MacPlayerView`'s
+  rising surface on each animation frame. Reduce Motion crossfades them.
+  The titlebar turns transparent while they overlap. Once covered, the toolbar
+  view is hidden so its controls cannot intercept the player's clicks. The
+  window buttons stay visible. `MacPlayerView` draws its own close chevron
+  on the surface, 92pt from the left edge, and exposes it to VoiceOver.
   Pushes and pops replace the page at once; the toolbar changes its items
   as the system does. `padTransparentNavigationChrome` hides the top edge
   effect only outside the stacks. Widths set with
@@ -323,12 +324,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   press as the SwiftUI ones did (`MacPlayerButton.Feedback`): the transport
   and mode buttons light a circle and shrink, Favorite, More, Lyrics, Queue
   and Devices drop to 60% at once, the sleep capsule to 75%, and the floating
-  bar's buttons dim and shrink on a spring. The window's
-  toolbar stays above it with only a light chevron that closes it (the
-  page's toolbar items, title, Back and search field step aside), the covered
-  page gives up the keyboard until it shows again, hides once the player
-  finishes opening (reappearing as closing starts), and VoiceOver sees only the
-  player; while open, the player absorbs mouse, scroll and drop events below
+  bar's buttons dim and shrink on a spring. The covered page gives up the
+  keyboard until it shows again (restoring the text field's selection along
+  with focus). It hides once the player finishes opening and reappears as
+  closing starts. VoiceOver sees the player and its close button.
+  While open, the player absorbs mouse, scroll and drop events below
   the toolbar strip so drags and clicks do not pass through behind it. Esc and
   ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
   the capsules and the side panel start 24 points under the 52-point
@@ -470,8 +470,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `Shared/Player/`. `Mac/Shell/MacSharedChrome.swift` is the Mac's side of
   the iPad chrome the shared pages call (`PadNavigationChromeState`, page
   headings that report the toolbar's title) and holds the stack pages'
-  window-toolbar pieces (`MacStackPage`, `MacPageToolbar`, `MacFilterField`)
-  and the Now Playing chevron. Shared artwork zoom and iPad pointer
+  window-toolbar pieces (`MacStackPage`, `MacFilterField`). Shared artwork zoom and iPad pointer
   highlights are iOS-only; their modifiers do nothing on a Mac.
   Mac-only files live in `ios/Aonsoku/Mac/`: `App/` (`MacAppDelegate`, the entry
   point; the main, Settings, About and Debug window controllers; the main menu;
@@ -479,7 +478,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   and asks about account switches; toasts), `Bridge/` (`MacHostedPage`),
   `Shell/` (the SwiftUI split view, sidebar, stacks and account menu, their
   window-toolbar and sheet chrome, the back swipe, the controller hosting
-  them under the player with the Now Playing chevron, desktop migration),
+  them under the player, desktop migration),
   `Settings/` (the Settings panes, Cache Manager sheet and `MacAboutView`),
   `Library/` (song table and playlist columns), `Player/` (the AppKit player),
   `Debug/` (the Native Player Debug window, and the DEBUG-only snapshot mode),

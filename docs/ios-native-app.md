@@ -220,7 +220,7 @@ player reaches the Mac too:
   section has a previous page), the title and full screen. A page's title
   shows there (on an artist, playlist or Companion item page once its header
   scrolls away; never Home's or an album's), and its actions and filter field
-  sit at the trailing end (`MacStackPage`, `MacPageToolbar`,
+  sit at the trailing end (`MacStackPage`, `appPageToolbar`,
   `MacFilterField`). The toolbar is clear and shows the window's blur once a
   titled page scrolls under it, or while the pointer is over it, but never
   on Home's root. Search has the iPad's full-width field over its page (⌘F).
@@ -243,9 +243,9 @@ player reaches the Mac too:
   `Mac/Player/MacPlayerBarPlacement` places the bar in
   the detail column in the iPad's widths, 16 points above the window's bottom
   edge. Pages scroll in `AppPageScroll` or `AppList`, whose content ends with the
-  bar's room: content under a bottom inset gets no clicks on a Mac. While the
-  player is open the toolbar shows only the chevron that closes it; Esc and
-  ⌃⌘I close it too.
+  bar's room: content under a bottom inset gets no clicks on a Mac. The
+  player covers the page toolbar as it rises and reveals it as it closes.
+  Its own close chevron, Esc and ⌃⌘I return to the page.
 - **Menus** (`Mac/App/MacMainMenu`, AppKit): the app menu, File, Edit, View,
   Playback, Window and Help with Mac shortcuts, the layout the iPad
   and the Electron app share (apple-mac.md); Space plays and pauses except

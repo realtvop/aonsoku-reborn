@@ -37,7 +37,7 @@ to the window's own toolbar: the shell's hosting controller bridges SwiftUI's
 toolbar and title (`sceneBridgingOptions = [.toolbars, .title]`), and pages
 declare a `navigationTitle`, the stack's Back, `ToolbarItem`s and a
 `searchable(placement: .toolbar)` field through `MacStackPage`,
-`MacPageToolbar` and `MacFilterField`. The system draws and handles the
+`appPageToolbar` and `MacFilterField`. The system draws and handles the
 items, their hit areas, the title, window dragging, the scroll edge effect
 and full screen.
 
@@ -52,7 +52,7 @@ and full screen.
   on iOS no SwiftUI navigation stack surrounds them (on the Mac the section
   stacks are SwiftUI's, over the router's paths). On the Mac a page's title,
   actions and filter field go into the window's native toolbar through
-  `MacStackPage`, `MacPageToolbar` and `MacFilterField`, beside the stack's
+  `MacStackPage`, `appPageToolbar` and `MacFilterField`, beside the stack's
   system Back.
 - **Atomic commits.** One step (a shell, a player part, a page) per commit,
   `<type>(ios|mac): …`, pushed right away.
@@ -237,7 +237,7 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   away (never on an album), page actions and the search field in the
   toolbar, clickable over their whole glass, ⌘F, dragging and zooming the
   window from the empty toolbar, the system's scroll edge under it, and
-  nothing of the page's toolbar over Now Playing.
+  the player covering and uncovering the page toolbar as it slides.
 - Player overlay: bar placement as the sidebar resizes, clicks reaching the
   bar and the pages under the rest, drops on the sidebar, Now Playing open
   and close (chevron, Esc, ⌃⌘I), the keyboard returning to the covered page,

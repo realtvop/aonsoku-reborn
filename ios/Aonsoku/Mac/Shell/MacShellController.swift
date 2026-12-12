@@ -5,8 +5,7 @@ import SwiftUI
 /// The signed-in Mac window: the SwiftUI shell (`MacMainView`), its sidebar
 /// and section stacks, with the AppKit player over it, whose floating bar
 /// opens into the full-window player. The shell's toolbar and page titles
-/// are the window's, bridged by SwiftUI. Over Now Playing the toolbar's
-/// strip holds the chevron that closes it.
+/// are the window's, bridged by SwiftUI. The player covers them as it rises.
 ///
 /// The toolbar is clear. It shows the window's own blur
 /// (`titlebarAppearsTransparent` off) once a titled page scrolls under it,
@@ -18,8 +17,8 @@ final class MacShellController: NSViewController, MacWindowChrome {
 
     private let shell: MacShellEnvironment
     private let player: MacPlayerView
-    /// Over Now Playing, the chevron that closes it.
-    private let closeBar: MacCloseBarHost
+    private let toolbarClip = MacToolbarClip()
+    private var playerOverlapsToolbar = false
     /// Follows the pointer over the toolbar's strip.
     private let toolbarHover = MacToolbarHoverTracker()
     private var isToolbarHovered = false
@@ -32,6 +31,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
     private var splitObserver: NSObjectProtocol?
     private weak var pageView: NSView?
     private weak var coveredResponder: NSView?
+    private var coveredSelection: NSRange?
     private var playbackStarts: Int?
     private var wasCovered = false
     private var windowObservers: [NSObjectProtocol] = []
@@ -48,8 +48,6 @@ final class MacShellController: NSViewController, MacWindowChrome {
             context.router.section = section
         }
         player = MacPlayerView(shell: shell)
-        closeBar = MacCloseBarHost(rootView: AnyView(shell.hosted(MacCloseNowPlayingBar())))
-        closeBar.sceneBridgingOptions = []
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -76,11 +74,11 @@ final class MacShellController: NSViewController, MacWindowChrome {
         player.onWindowCoveredChange = { [weak self] covered in
             self?.setPageHidden(covered)
         }
+        player.onToolbarExposureChange = { [weak self] height, opacity in
+            self?.updateToolbarClip(exposedHeight: height, opacity: opacity)
+        }
         view.addSubview(player)
         view.player = player
-        closeBar.frame = view.bounds
-        closeBar.autoresizingMask = [.width, .height]
-        view.addSubview(closeBar)
         toolbarHover.onHoverChange = { [weak self] isHovered in
             self?.isToolbarHovered = isHovered
             self?.applyToolbarBlur()
@@ -156,7 +154,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
                 DispatchQueue.main.async { [weak self] in self?.applyToolbarBlur() }
             }
         }
-        applyToolbarBlur()
+        refreshToolbar(in: window)
         guard windowObservers.isEmpty else { return }
         let center = NotificationCenter.default
         for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification] {
@@ -168,6 +166,8 @@ final class MacShellController: NSViewController, MacWindowChrome {
 
     override func viewWillDisappear() {
         super.viewWillDisappear()
+        toolbarClip.restore()
+        playerOverlapsToolbar = false
         windowObservers.forEach(NotificationCenter.default.removeObserver)
         windowObservers.removeAll()
         titleObservation?.invalidate()
@@ -193,16 +193,35 @@ final class MacShellController: NSViewController, MacWindowChrome {
     var windowToolbar: NSToolbar? { nil }
 
     func windowDidChangeFullScreen(_ window: NSWindow) {
+        refreshToolbar(in: window)
+    }
+
+    // AppKit can reattach the toolbar when reopening or switching Spaces.
+    private func refreshToolbar(in window: NSWindow) {
+        if peek({ context.router.isNowPlayingPresented }) {
+            updateToolbarClip(exposedHeight: 0, opacity: 1)
+        }
         applyToolbarBlur(in: window)
     }
 
-    /// The toolbar's blur: once a titled page has scrolled under the
-    /// toolbar, and over any page but Home while the pointer is over the
-    /// toolbar. Never over Now Playing.
+    private func updateToolbarClip(exposedHeight: CGFloat, opacity: CGFloat) {
+        let overlaps = exposedHeight < MacToolbarLayout.height || opacity < 1
+        guard overlaps || playerOverlapsToolbar, let window = viewIfLoaded?.window else { return }
+        if overlaps != playerOverlapsToolbar {
+            playerOverlapsToolbar = overlaps
+            applyToolbarBlur(in: window)
+        }
+        if overlaps {
+            toolbarClip.update(in: window, exposedHeight: exposedHeight, opacity: opacity)
+        } else {
+            toolbarClip.restore()
+        }
+    }
+
     private func applyToolbarBlur(in window: NSWindow? = nil) {
         guard let window = window ?? view.window else { return }
         let isTitled = !window.title.isEmpty
-        let blurs = !wasCovered && !isHomeRoot && ((isTitled && isPageScrolled) || isToolbarHovered)
+        let blurs = !playerOverlapsToolbar && !isHomeRoot && ((isTitled && isPageScrolled) || isToolbarHovered)
         if window.titlebarAppearsTransparent == blurs { window.titlebarAppearsTransparent = !blurs }
     }
 
@@ -265,17 +284,22 @@ final class MacShellController: NSViewController, MacWindowChrome {
         guard isCovered != wasCovered, let window = view.window else { return }
         wasCovered = isCovered
         (view as? MacShellRootView)?.isCovered = isCovered
-        closeBar.isCovered = isCovered
-        toolbarHover.isEnabled = !isCovered
-        applyToolbarBlur(in: window)
         if isCovered {
             coveredResponder = Self.view(holding: window)
+            coveredSelection = (coveredResponder as? NSTextField)?.currentEditor()?.selectedRange
             window.makeFirstResponder(nil)
         } else {
             setPageHidden(false)
-            if let responder = coveredResponder, responder.window === window,
-               !responder.isHiddenOrHasHiddenAncestor {
-                window.makeFirstResponder(responder)
+            defer {
+                coveredResponder = nil
+                coveredSelection = nil
+            }
+            guard let responder = coveredResponder, responder.window === window,
+                  !responder.isHiddenOrHasHiddenAncestor, window.makeFirstResponder(responder) else { return }
+            // Making a search field first responder selects its entire query.
+            if let selection = coveredSelection, let editor = (responder as? NSTextField)?.currentEditor(),
+               NSMaxRange(selection) <= editor.string.utf16.count {
+                editor.selectedRange = selection
             }
         }
     }
@@ -337,7 +361,7 @@ struct MacShellEnvironment {
 // MARK: - Root view
 
 /// The window's content: the SwiftUI shell and the player over it. While Now
-/// Playing covers the window, VoiceOver sees only the player.
+/// Playing covers the window, VoiceOver sees the player and its close button.
 private final class MacShellRootView: NSView {
     weak var player: NSView?
     var isCovered = false {
@@ -360,10 +384,6 @@ private final class MacShellRootView: NSView {
 /// change the answer. Leaving the window clears it.
 private final class MacToolbarHoverTracker: NSObject {
     var onHoverChange: ((Bool) -> Void)?
-    /// Off while Now Playing covers the window.
-    var isEnabled = true {
-        didSet { update() }
-    }
     private weak var view: NSView?
     private var isHovered = false
 
@@ -382,7 +402,7 @@ private final class MacToolbarHoverTracker: NSObject {
     @objc(mouseExited:) func mouseExited(with event: NSEvent) { update() }
 
     private func update() {
-        let hovered = isEnabled && isPointerOverToolbar()
+        let hovered = isPointerOverToolbar()
         guard hovered != isHovered else { return }
         isHovered = hovered
         onHoverChange?(hovered)
@@ -401,25 +421,40 @@ private final class MacToolbarHoverTracker: NSObject {
     }
 }
 
-/// Hosts the chevron that closes Now Playing, in the toolbar's strip, and
-/// takes no clicks while the window shows its pages.
-private final class MacCloseBarHost: NSHostingView<AnyView> {
-    var isCovered = false
+/// AppKit draws the unified toolbar above the content view. Clip its visible
+/// portion to the same edge as the player's surface, leaving window controls alone.
+@MainActor
+private final class MacToolbarClip {
+    private let mask = CALayer()
+    private weak var toolbarView: NSView?
 
-    required init(rootView: AnyView) {
-        super.init(rootView: rootView)
+    func update(in window: NSWindow, exposedHeight: CGFloat, opacity: CGFloat) {
+        if toolbarView?.window == nil {
+            restore()
+            guard let titlebar = window.standardWindowButton(.closeButton)?.superview,
+                  let item = window.toolbar?.visibleItems?.compactMap(\.view).first else { return }
+            var ancestor: NSView? = item
+            while let view = ancestor, view.superview !== titlebar { ancestor = view.superview }
+            guard let ancestor, let layer = ancestor.layer, layer.mask == nil else { return }
+            toolbarView = ancestor
+            mask.backgroundColor = NSColor.black.cgColor
+            layer.mask = mask
+        }
+        guard let toolbarView else { return }
+        let bounds = toolbarView.bounds
+        let height = min(max(exposedHeight, 0), bounds.height)
+        let y = toolbarView.isFlipped ? bounds.minY : bounds.maxY - height
+        mask.frame = CGRect(x: bounds.minX, y: y, width: bounds.width, height: height)
+        mask.opacity = Float(opacity)
+        // A masked title still intercepts clicks on the chevron below it.
+        let hidden = height <= 0.5 || opacity <= 0.01
+        if toolbarView.isHidden != hidden { toolbarView.isHidden = hidden }
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard isCovered, let superview else { return nil }
-        let local = convert(point, from: superview)
-        let fromTop = isFlipped ? local.y : bounds.height - local.y
-        guard fromTop <= MacToolbarLayout.height else { return nil }
-        return super.hitTest(point)
+    func restore() {
+        guard let toolbarView else { return }
+        if toolbarView.layer?.mask === mask { toolbarView.layer?.mask = nil }
+        toolbarView.isHidden = false
+        self.toolbarView = nil
     }
 }
