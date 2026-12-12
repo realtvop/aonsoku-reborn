@@ -156,6 +156,9 @@ xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
 bash scripts/build-macos-dmg.sh /tmp/Aonsoku-macos-universal.dmg
 # Optional arm64-only output for Apple Silicon.
 bash scripts/build-macos-dmg.sh --arm64 /tmp/Aonsoku-macos-arm64.dmg
+# Recreate the shared SwiftPM checkouts and the selected architecture's
+# DerivedData before packaging. Choose a fresh output path for each run.
+bash scripts/build-macos-dmg.sh --arm64 --clean /tmp/Aonsoku-macos-arm64-clean.dmg
 
 # Electron desktop native audio
 pnpm native-audio:build   # Build the Node-API libmpv addon
