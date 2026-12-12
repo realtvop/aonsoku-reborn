@@ -360,6 +360,12 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
 
     private func startWaitingChecks(item: AVPlayerItem, generation: Int64) {
         stopWaitingChecks()
+        NativeLogger.shared.debug(
+            "Waiting generation=\(generation) position=\(player.currentTime().seconds) " +
+                "duration=\(item.duration.seconds) bufferedEnd=\(Self.bufferedEnd(for: item)) " +
+                "empty=\(item.isPlaybackBufferEmpty) keepUp=\(item.isPlaybackLikelyToKeepUp)",
+            source: "CoreAudio"
+        )
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self, weak item] in
@@ -419,11 +425,11 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         duration: Double,
         bufferedEnd: Double
     ) -> Bool {
-        guard isWaiting, bufferIsEmpty else {
+        guard isWaiting else {
             tracker.reset()
             return false
         }
-        if QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+        if bufferIsEmpty, QueueEndOfStreamPolicy.hasExhaustedReportedTail(
             position: position,
             metadataDuration: duration,
             bufferedEnd: bufferedEnd
@@ -431,6 +437,10 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             tracker.reset()
             return true
         }
+        // A playhead held within a second of the duration for seconds has
+        // nothing left worth waiting for, whatever AVPlayer reports about
+        // its buffer: the loaded ranges can run past the last decodable
+        // sample, so neither the empty flag nor the ranges settle it.
         return tracker.shouldAdvanceQueue(
             now: now,
             isQueueActive: true,
