@@ -41,9 +41,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   menus are AppKit. The window toolbar shows the stack's system Back while
   the section has a previous page. Forward is available in
   the View menu and via ⌘] while the section has pages Back left.
-  The sidebar stays open and users can resize it from 200 to 320 points. The
-  toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
-  by divider or window resize.
+  The sidebar starts open and users can resize it from 200 to 320 points.
+  The toolbar and View ▸ Show/Hide Sidebar (⌥⌘S) control the same split-view
+  visibility. The window saves it under `mac.sidebar.isHidden` in user
+  defaults. The divider and window resize keep the sidebar visible when
+  expanded.
   Featured album cards, album and artist rows and the shared tiles push through
   `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
   (`AppNavigationLink`).
@@ -56,8 +58,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   (`Router.sidebarPushObserver`), follows the fingers, and once they lift the
   swipe goes back or stays at once, with no settling animation. Reduce Motion
   skips the following preview. The size class is
-  forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
-  an iPad with its sidebar open, so shared pages take their iPad layouts. The
+  forced to `.regular` and the Mac's own `PadNavigationChromeState` keeps
+  the shared pages' regular-width iPad layouts in both sidebar states. The
   selected section is saved under `mac.sidebar.section` in the user defaults
   (`MacShellController.sectionStorageKey`), the window
   frame under the autosave name `AonsokuMainWindow`. `Router.openSettings` calls
@@ -70,7 +72,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   forward (`MacAppDelegate.showMainWindow`). The server is set up on
   Discovery's root, which is the connect form without one, and managed on
   its Settings page in the main window.
-  `Router.showsDiscoverySection`, kept by `MacSidebar`, tells
+  `Router.showsDiscoverySection`, kept by `MacMainView`, tells
   `openCompanion` whether to select the Discovery section and push the
   page asked for, or to push `AppRoute.companion` on the current one.
   Discovery's toolbar holds the providers filter menu, Runs, Files and
@@ -125,9 +127,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   re-lays it out and a view's tracking area over the strip would flicker.
   The blur is written only when it changes. Posted pointer moves do not
   move the pointer, so snapshots check only the scrolling.
-  `MacSplitViewChrome` keeps SwiftUI's split view from collapsing the
-  sidebar, locking its item again whenever SwiftUI sets it up anew; both
-  columns reach under the toolbar.
+  `MacSplitViewChrome` keeps both columns under the toolbar and reapplies the
+  collapse policy whenever SwiftUI sets up the sidebar item anew.
   Login keeps its native toolbar, including the language menu.
   `MacStackPage` sets the page's `navigationTitle` from the title it reports
   (`MacTopBarTitle`): `padSidebarPageHeading`, `macInlinePageTitle` for a
@@ -153,6 +154,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   view is hidden so its controls cannot intercept the player's clicks. The
   window buttons stay visible. `MacPlayerView` draws its own close chevron
   on the surface, 92pt from the left edge, and exposes it to VoiceOver.
+  The sidebar command is disabled until the player closes.
   Pushes and pops replace the page at once; the toolbar changes its items
   as the system does. `padTransparentNavigationChrome` hides the top edge
   effect only outside the stacks. Widths set with
@@ -257,7 +259,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `NowPlayingState.dock` as the window, the sidebar or the column changes.
   `MacShellController` takes the column's edge from the sidebar item of
   SwiftUI's `NSSplitView`, since the detail column's own frame can reach
-  under the sidebar, and follows that split view's resizes. Pages scroll in `AppPageScroll` or
+  under the sidebar, and follows that split view's resizes. When the
+  sidebar is hidden, the bar centers across the window. Pages scroll in `AppPageScroll` or
   `AppList`, which on a Mac end with `MacPlayerBarPlacement.pageRoom` of their
   own: AppKit takes a bottom inset for a bar and passes no clicks on to the
   content there. The Mac `padPlayerBarInset()` only keeps what a page centers
@@ -371,7 +374,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `MacAppDelegate`): the app menu (About, Settings… ⌘,, Services, Hide, Quit),
   File (New Playlist ⌘N; Sync Now, and Cancel while a sync runs; Close), Edit (the text commands), View (Home ⌘1,
   Library ⌘2 for the first library row the sidebar shows, Search… ⌘F, which
-  opens Search and focuses its field; Back ⌘[ and Forward ⌘]; Show/Hide Now
+  opens Search and focuses its field; Back ⌘[ and Forward ⌘]; Show/Hide
+  Sidebar ⌥⌘S; Show/Hide Now
   Playing ⌃⌘I, Lyrics ⌥⌘L, Queue ⌥⌘U; Enter Full Screen ⌃⌘F), Playback
   (Play/Pause Space, Next ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←,
   volume ⌘↑/⌘↓ by a tenth, Shuffle ⌘S, Repeat off/all/one through
@@ -428,7 +432,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   sleep/wake and network changes, the playback position through reloads and
   quitting) lives in `AonsokuKit` and is described with its seams in apple-services.md and under "Mac and Electron on one Mac" below.
   Differences from the iPad: the window buttons and Back in the toolbar,
-  a permanently docked sidebar, library links that push instead of selecting a
+  a collapsible sidebar, library links that push instead of selecting a
   row, no artwork zoom into album and playlist pages, an account menu and a
   Settings window instead of the account sheet, shelves that do not snap, and the Mac's denser rows, hover
   buttons, song tables, drag and drop and menus. Gaps of a finished Mac app:

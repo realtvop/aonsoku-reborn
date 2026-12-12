@@ -391,7 +391,9 @@
       "sidebar": {
         "edit": "编辑",
         "done": "完成",
-        "allPlaylists": "所有播放列表"
+        "allPlaylists": "所有播放列表",
+        "show": "显示侧边栏",
+        "hide": "隐藏侧边栏"
       },
       "player": {
         "showNowPlaying": "显示正在播放",

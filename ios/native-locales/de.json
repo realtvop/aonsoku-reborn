@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Bearbeiten",
         "done": "Fertig",
-        "allPlaylists": "Alle Wiedergabelisten"
+        "allPlaylists": "Alle Wiedergabelisten",
+        "show": "Seitenleiste einblenden",
+        "hide": "Seitenleiste ausblenden"
       },
       "player": {
         "showNowPlaying": "„Jetzt läuft“ einblenden",

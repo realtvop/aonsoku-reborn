@@ -212,8 +212,9 @@ player reaches the Mac too:
   Library categories (drag to reorder, Edit also hides them), the playlists with
   their covers, which accept dropped songs, and Create Playlist. Sync progress and
   the account (`MacAccountBar`: server status, Sync Now, Settings, Sign Out) are
-  at its bottom. The sidebar stays open and the divider resizes it between 200
-  and 320 points.
+  at its bottom. The divider resizes it between 200 and 320 points. The
+  toolbar and View ▸ Show/Hide Sidebar (⌥⌘S) toggle it, and the window
+  remembers the choice.
 - **Toolbar**: the window's native unified toolbar stands in for the iPad's
   navigation bar. SwiftUI bridges the shell's toolbar and title into it, and
   the system draws and handles its items, the stack's Back (shown when the
@@ -259,7 +260,7 @@ player reaches the Mac too:
   transition).
 
 What differs from the iPad: the window buttons and Back in the toolbar; a
-permanently docked sidebar; library links that push instead of selecting a row;
+collapsible sidebar; library links that push instead of selecting a row;
 no artwork zoom into album and playlist pages; an account menu and a Settings
 window instead of the account sheet; shelves that do not snap to their tiles; song
 tables and no letter index.

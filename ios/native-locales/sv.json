@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Redigera",
         "done": "Klar",
-        "allPlaylists": "Alla spellistor"
+        "allPlaylists": "Alla spellistor",
+        "show": "Visa sidofält",
+        "hide": "Göm sidofält"
       },
       "player": {
         "showNowPlaying": "Visa Spelas nu",

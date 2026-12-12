@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Edytuj",
         "done": "Gotowe",
-        "allPlaylists": "Wszystkie playlisty"
+        "allPlaylists": "Wszystkie playlisty",
+        "show": "Pokaż pasek boczny",
+        "hide": "Ukryj pasek boczny"
       },
       "player": {
         "showNowPlaying": "Pokaż Teraz odtwarzane",

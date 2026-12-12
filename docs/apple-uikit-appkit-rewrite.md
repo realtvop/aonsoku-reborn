@@ -229,7 +229,7 @@ Phases 2–4 are compiled, not run. Try on a Mac:
   playlist covers and context menu, Create Playlist, songs dropped onto
   playlists (Favorites, owned, others refused), sync progress, the account
   menu (ping, Sync Now, Cancel, Settings, Sign Out); its width (200–320,
-  saved) and that it never collapses.
+  saved), and toggling the sidebar with the toolbar or ⌥⌘S.
 - Stacks: pushes, pops and section switches changing at once (no slide or
   fade), the system Back in the toolbar, ⌘[ and ⌘], two-finger swipe
   back with the previous page following the fingers and ending as they lift

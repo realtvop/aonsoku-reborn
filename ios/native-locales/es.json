@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Editar",
         "done": "Listo",
-        "allPlaylists": "Todas las listas de reproducción"
+        "allPlaylists": "Todas las listas de reproducción",
+        "show": "Mostrar barra lateral",
+        "hide": "Ocultar barra lateral"
       },
       "player": {
         "showNowPlaying": "Mostrar reproducción actual",

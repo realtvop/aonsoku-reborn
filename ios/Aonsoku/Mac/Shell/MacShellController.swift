@@ -16,6 +16,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
     static let sectionStorageKey = "mac.sidebar.section"
 
     private let shell: MacShellEnvironment
+    private let sidebar = MacSidebarVisibility()
     private let player: MacPlayerView
     private let toolbarClip = MacToolbarClip()
     private var playerOverlapsToolbar = false
@@ -58,7 +59,7 @@ final class MacShellController: NSViewController, MacWindowChrome {
 
     override func loadView() {
         let view = MacShellRootView(frame: NSRect(origin: .zero, size: MacMainWindowController.defaultSize))
-        let page = NSHostingController(rootView: AnyView(shell.hosted(MacMainView { [weak self] in
+        let page = NSHostingController(rootView: AnyView(shell.hosted(MacMainView(sidebar: sidebar) { [weak self] in
             // Reported while the split view lays out its columns.
             DispatchQueue.main.async { [weak self] in self?.publishPlacement() }
         })))
@@ -192,6 +193,12 @@ final class MacShellController: NSViewController, MacWindowChrome {
     /// SwiftUI bridges the shell's toolbar and title into the window.
     var windowToolbar: NSToolbar? { nil }
 
+    var isSidebarHidden: Bool { sidebar.isHidden }
+
+    func toggleSidebar() {
+        sidebar.toggle()
+    }
+
     func windowDidChangeFullScreen(_ window: NSWindow) {
         refreshToolbar(in: window)
     }
@@ -253,8 +260,9 @@ final class MacShellController: NSViewController, MacWindowChrome {
             }
         }
         guard let controller = splitView?.delegate as? NSSplitViewController,
-              let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }),
-              !sidebar.isCollapsed, sidebar.viewController.isViewLoaded else { return nil }
+              let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) else { return nil }
+        if sidebar.isCollapsed { return player.bounds.minX }
+        guard sidebar.viewController.isViewLoaded else { return nil }
         let column = sidebar.viewController.view
         return column.convert(column.bounds, to: player).maxX
     }

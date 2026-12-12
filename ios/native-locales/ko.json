@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "편집",
         "done": "완료",
-        "allPlaylists": "모든 재생목록"
+        "allPlaylists": "모든 재생목록",
+        "show": "사이드바 보기",
+        "hide": "사이드바 가리기"
       },
       "player": {
         "showNowPlaying": "지금 재생 중 보기",
