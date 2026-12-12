@@ -29,7 +29,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         super.init()
         let menuBar = MacMenuBar(title: AppInfo.name)
         menuBar.addItem(submenuItem(appMenu()))
-        menuBar.addItem(submenuItem(fileMenu()))
+        menuBar.addItem(submenuItem(makeFileMenu()))
         menuBar.addItem(submenuItem(editMenu()))
         menuBar.addItem(submenuItem(viewMenu()))
         menuBar.addItem(submenuItem(playbackMenu()))
@@ -73,7 +73,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         return menu
     }
 
-    private func fileMenu() -> NSMenu {
+    private func makeFileMenu() -> NSMenu {
         let menu = NSMenu(title: MacSystemMenuText.text("File"))
         menu.delegate = self
         menu.addItem(item("native.mac.menu.newPlaylist", #selector(newPlaylist), key: "n"))
