@@ -167,7 +167,22 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   asks `AudioService` to reject a cached file that fails to play. Cache
   resolution skips empty files and files rejected by playback. Downloads reject
   empty payloads and text/JSON/XML error responses before publishing cache
-  files. Arbitrary local files are not deleted by recovery. SwiftUI reads
+  files. Arbitrary local files are not deleted by recovery.
+  Navidrome answers a transcode it has not finished caching with
+  `Accept-Ranges: none` and an estimated length, so such a stream can only be
+  sent from its beginning; AVPlayer then lists no `seekableTimeRanges`, stalls
+  for good once the connection is gone, and its clock there proves nothing. The
+  executor therefore refuses to play on (`cannotResume`) any stream an
+  interruption has hit, and an unseekable one after 30 seconds of pause, and
+  the core loads the song again at its position: from the local cache when the
+  stream's cache fill has finished, else from the server, which can seek a
+  finished transcode. When the new response is unseekable too, the executor asks
+  for a transcode starting there (`timeOffset`, only if the server lists the
+  `transcodeOffset` extension, because others would play from the start) and
+  adds `itemOffset` to the clock, duration and buffer it reports. That request
+  drops `estimateContentLength`: the estimate covers the whole song, and
+  AVPlayer stalls when a response closes short of it. A waiting stream that
+  receives nothing for 20 seconds reports an error. SwiftUI reads
   `@Perceptible` stores created by `AppModel` through Perception, which
   backports property-level observation to iOS 16. View bodies and escaping
   reader, row and presentation builders use `WithPerceptionTracking`; views
