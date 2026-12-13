@@ -8,6 +8,7 @@ import {
 } from "./filesystem.ts";
 import {
   HostDownloadEvent,
+  HostDownloadRejected,
   HostDownloadRequest,
   HostError,
   HostErrorKind,
@@ -23,6 +24,7 @@ export * from "./audio-player.ts";
 export * from "./filesystem.ts";
 export {
   HostDownloadEvent,
+  HostDownloadRejected,
   HostDownloadRequest,
   HostError,
   HostErrorKind,
@@ -150,7 +152,7 @@ export const HostPhase2Rpcs = RpcGroup.make(
   Rpc.make("Host.downloadToFile", {
     payload: HostDownloadRequest,
     success: HostDownloadEvent,
-    error: HostError,
+    error: Schema.Union([HostError, HostDownloadRejected]),
     stream: true,
   }),
   Rpc.make("Host.cancelDownload", {
@@ -247,7 +249,8 @@ export const layerCoreHostBridge = Layer.effectContext(
       httpRequest: (request) =>
         Effect.mapError(host["Host.httpRequest"](request), hostError),
       downloadToFile: (request) =>
-        Stream.mapError(host["Host.downloadToFile"](request), hostError),
+        Stream.mapError(host["Host.downloadToFile"](request), (error) =>
+          error instanceof HostDownloadRejected ? error : hostError(error)),
       cancelDownload: (destPath) =>
         Effect.mapError(host["Host.cancelDownload"]({ destPath }), hostError),
     }).pipe(

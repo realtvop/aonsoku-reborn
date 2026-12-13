@@ -184,6 +184,11 @@ internal class HostHttpAdapter(client: OkHttpClient) {
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (rejected: DownloadRejected) {
+            NativeLogger.warn("Download rejected status=${rejected.status}", "core-http")
+            throw HostDownloadToFileErrorException(
+                HostDownloadToFileError.HostDownloadRejected(rejected.retryAfterSeconds, rejected.status.toLong()),
+            )
         } catch (error: Exception) {
             val kind = if (error is DownloadCancelled) HostErrorKind.Cancelled
                 else hostNetworkError(error, dispatch.started.get())
@@ -207,6 +212,15 @@ internal class HostHttpAdapter(client: OkHttpClient) {
     }
 
     private class DownloadCancelled : IOException()
+
+    /** The server answered a download with an HTTP error or with no audio. */
+    private class DownloadRejected(response: Response) : IOException("Download was rejected") {
+        val status = response.code
+
+        // The header's other form, a date, is ignored.
+        val retryAfterSeconds = response.header("Retry-After")?.trim()?.toLongOrNull()
+            ?.takeIf { it >= 0 }?.coerceAtMost(86_400)
+    }
 
     private class Download(
         private val call: Call,
@@ -239,7 +253,7 @@ internal class HostHttpAdapter(client: OkHttpClient) {
             val failure = runCatching {
                 response.use {
                     if (cancelled) throw DownloadCancelled()
-                    if (!it.isSuccessful) throw IOException("Download returned an HTTP error")
+                    if (!it.isSuccessful) throw DownloadRejected(it)
                     val body = checkNotNull(it.body)
                     val total = body.contentLength().takeIf { size -> size >= 0 }
                     val source = body.source()
@@ -251,7 +265,7 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                         source.request(audioPrefixBytes)
                         source.peek().readByteArray(minOf(source.buffer.size, audioPrefixBytes))
                     } else header
-                    val mime = mediaType(contentType, prefix)
+                    val mime = mediaType(contentType, prefix) ?: throw DownloadRejected(it)
                     destination.stageAndPublish(replacing = true, write = { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         var received = 0L
@@ -315,16 +329,17 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         private val audioMime = Regex("audio/[a-z0-9.+-]+|application/ogg")
         private val mp4Mime = setOf("audio/mp4", "audio/m4a", "audio/x-m4a", "video/mp4", "application/mp4")
 
-        private fun mediaType(mime: String?, prefix: ByteArray): String {
+        /** The file's type, or null when it is not audio. */
+        private fun mediaType(mime: String?, prefix: ByteArray): String? {
             val declared = mime?.takeIf(audioMime::matches)
             val declaredMp4 = mime in mp4Mime
             if (prefix.isEmpty() || (declared == null && !declaredMp4 && mime != null && mime != "application/octet-stream")) {
-                throw IOException("Download did not contain audio")
+                return null
             }
             val isMp4 = matches(prefix, "ftyp", 4)
             if (declaredMp4 || isMp4) {
                 if (isMp4 && hasMp4AudioTrack(prefix)) return "audio/mp4"
-                throw IOException("Download did not contain an MP4 audio track")
+                return null
             }
             val magic = sniffMedia(prefix)
             if (magic != null) return declared ?: magic
@@ -339,7 +354,7 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                 ((prefix[0] == 0xff.toByte() && prefix[1] == 0xfe.toByte()) ||
                     (prefix[0] == 0xfe.toByte() && prefix[1] == 0xff.toByte()))
             if (isText || utf16Bom || leading.firstOrNull() in listOf('<', '{', '[') || declared == null) {
-                throw IOException("Download did not contain audio")
+                return null
             }
             return declared
         }

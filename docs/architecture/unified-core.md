@@ -263,7 +263,15 @@ as Android does). Raising it fills slots at once; lowering it lets running
 transfers finish. The scheduler waits for the
 host's first network observation. Playing, explicit, smart, and LRU downloads
 run in that priority order. The host acknowledges cancellation before a
-preempted slot is reused. Both native hosts validate the MIME and media prefix
+preempted slot is reused. A failed download concerns either its song or the
+server. `downloadToFile` fails with `HostDownloadRejected` (the status, and
+Retry-After in seconds) when the server answered without audio. Statuses 408,
+425, 429 and 5xx, and the `connection`, `timeout` and `network` host errors,
+mean the server is in trouble: the whole queue pauses (2 seconds, doubling to
+a minute, or Retry-After up to an hour if longer), then one transfer at a time
+probes the server until it answers. The song goes back in the queue behind
+the others and fails after five such tries. Anything else fails the song at
+once. A new connection ends the pause, unless the server set it. Both native hosts validate the MIME and media prefix
 before publishing downloads. MP4 validation requires a bounded audio-track
 check and reports the verified MIME as `audio/mp4`. SQLite tracks staging and quarantine
 paths for recovery on startup and erasure. The stream-cache quota counts

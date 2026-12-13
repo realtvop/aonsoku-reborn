@@ -13,7 +13,7 @@ import {
   Stream,
   SubscriptionRef,
 } from "effect";
-import { HostFileSystem, HostHttp, HostLifecycle } from "../host/index.ts";
+import { HostDownloadRejected, type HostError, HostFileSystem, HostHttp, HostLifecycle } from "../host/index.ts";
 import { CoreSqlClient, type statement } from "../library/sql-client.ts";
 import type { AccountScope } from "../session/account.ts";
 import { SessionError } from "../session/models.ts";
@@ -39,11 +39,34 @@ const defaultPolicy: OfflinePolicy = {
   allowMeteredExplicitDownloads: true,
 };
 
+/** Tries a song gets while the server is in trouble, before it fails. */
+const MAX_ATTEMPTS = 5;
+const FIRST_PAUSE_MS = 2_000;
+const LONGEST_PAUSE_MS = 60_000;
+const LONGEST_RETRY_AFTER_MS = 3_600_000;
+
 type StopReason = "reschedule" | "cancelled";
 interface Transfer {
   readonly stop: Deferred.Deferred<void>;
   readonly done: Deferred.Deferred<void>;
   stopReason?: StopReason;
+  trouble?: ServerTrouble;
+}
+
+/** A failure every other song would meet too, not one of this song. */
+interface ServerTrouble {
+  readonly retryAfterMs: number;
+}
+
+function serverTrouble(error: HostError | HostDownloadRejected): ServerTrouble | undefined {
+  if (error instanceof HostDownloadRejected) {
+    const { status, retryAfterSeconds = 0 } = error;
+    return status === 408 || status === 425 || status === 429 || status >= 500
+      ? { retryAfterMs: Math.min(Math.max(retryAfterSeconds, 0) * 1_000, LONGEST_RETRY_AFTER_MS) }
+      : undefined;
+  }
+  return error.kind === "connection" || error.kind === "timeout" || error.kind === "network"
+    ? { retryAfterMs: 0 } : undefined;
 }
 
 const rank = (entry: OfflineDownloadEntry) => downloadPrecedence[entry.priority];
@@ -108,6 +131,12 @@ function makeAccountOffline(
     const transfers = new Map<string, Transfer>();
     const leases = new Map<string, number>();
     const progress = new Map<string, number>();
+    const attempts = new Map<string, number>();
+    // Failed rounds since the server last answered. Until it does again, one
+    // transfer at a time probes it.
+    let failedRounds = 0;
+    // While set, nothing starts.
+    let pause: { readonly until: number; readonly byServer: boolean } | null = null;
     const gate = yield* Semaphore.make(1);
     const locked = <A, E>(effect: Effect.Effect<A, E>) =>
       gate.withPermit(Effect.uninterruptible(effect));
@@ -284,7 +313,7 @@ function makeAccountOffline(
       });
     }
 
-    function download(entry: OfflineDownloadEntry, staging: string) {
+    function download(entry: OfflineDownloadEntry, staging: string, work: Transfer) {
       return Effect.gen(function* () {
         const available = yield* freeBytes(paths.tempDir);
         if (available === "0") return yield* insufficientSpace;
@@ -309,8 +338,11 @@ function makeAccountOffline(
           }),
           Stream.runFold((): string | null => null, (mime, event) =>
             event._tag === "completed" && event.path === staging ? event.mimeType : mime),
-          Effect.mapError(({ kind }) =>
-            kind === "cancelled" ? cancelled : new OfflineError({ kind: "network" })),
+          Effect.mapError((error) => {
+            work.trouble = serverTrouble(error);
+            return error._tag === "HostError" && error.kind === "cancelled"
+              ? cancelled : new OfflineError({ kind: "network" });
+          }),
         );
         const mimeType = normalizeAudioMimeType(reportedMime);
         if (!mimeType)
@@ -319,6 +351,30 @@ function makeAccountOffline(
         if (!exists || isDirectory || !isByteCount(sizeBytes) || sizeBytes === "0")
           return yield* new OfflineError({ kind: "storage" });
         return { sizeBytes, mimeType };
+      });
+    }
+
+    /** Holds the whole queue back, longer each round the server keeps failing. */
+    function pauseQueue({ retryAfterMs }: ServerTrouble) {
+      return Effect.gen(function* () {
+        // Transfers that ran together fail together: that is one round.
+        if (!pause) failedRounds += 1;
+        const delay = Math.max(
+          retryAfterMs,
+          Math.min(FIRST_PAUSE_MS * 2 ** (failedRounds - 1), LONGEST_PAUSE_MS),
+        );
+        const until = (yield* Clock.currentTimeMillis) + delay;
+        if (pause && pause.until >= until) return;
+        const current = { until, byServer: retryAfterMs > 0 };
+        pause = current;
+        yield* Effect.forkIn(Effect.sleep(delay).pipe(
+          Effect.andThen(locked(Effect.suspend(() => {
+            if (pause !== current) return Effect.void;
+            pause = null;
+            return reconcile();
+          }))),
+          Effect.catch(() => publish),
+        ), scope);
       });
     }
 
@@ -337,7 +393,7 @@ function makeAccountOffline(
             yield* storage(sql.execute(store.trackFile(tracked)));
             return yield* restore(Effect.gen(function* () {
               const { sizeBytes, mimeType } = yield* Effect.raceFirst(
-                download(entry, staging),
+                download(entry, staging, work),
                 Effect.andThen(Deferred.await(work.stop), Effect.fail(cancelled)),
               );
               completed = true;
@@ -367,11 +423,19 @@ function makeAccountOffline(
           progress.delete(songId);
           const current = downloads.get(songId);
           if (scope.state._tag === "Closed") return;
+          const trouble = work.stopReason ? undefined : work.trouble;
+          if (trouble) yield* pauseQueue(trouble);
+          else if (!work.stopReason) failedRounds = 0;
+          const tries = (attempts.get(songId) ?? 0) + (trouble ? 1 : 0);
+          const retry = trouble !== undefined && tries < MAX_ATTEMPTS;
+          if (retry) attempts.set(songId, tries);
+          else if (work.stopReason !== "reschedule") attempts.delete(songId);
           if (current && current.status !== "completed" && result._tag === "Failure") {
+            const requeue = retry || work.stopReason === "reschedule";
             const status = work.stopReason === "cancelled" ? "cancelled"
-              : work.stopReason ? queueStatus(current) : "failed";
+              : requeue ? queueStatus(current) : "failed";
             const updated = { ...current, status,
-              errorKind: work.stopReason ? null : result.failure.kind } as const;
+              errorKind: requeue || work.stopReason ? null : result.failure.kind } as const;
             yield* saveEntries([updated]).pipe(Effect.catch(() =>
               Effect.sync(() => downloads.set(songId, { ...updated, status: "failed", errorKind: "storage" })),
             ));
@@ -402,11 +466,14 @@ function makeAccountOffline(
         }
         yield* saveEntries(waiting);
 
-        if (online) {
-          const limit = policy.maxConcurrentDownloads ?? DEFAULT_CONCURRENT_DOWNLOADS;
+        if (online && !pause) {
+          const limit = failedRounds > 0 ? 1
+            : policy.maxConcurrentDownloads ?? DEFAULT_CONCURRENT_DOWNLOADS;
           const queued = [...downloads.values()]
             .filter((entry) => entry.status === "queued" && !transfers.has(entry.songId))
-            .sort((left, right) => rank(left) - rank(right));
+            // A song that failed waits behind the others, so it cannot hold them up.
+            .sort((left, right) => rank(left) - rank(right) ||
+              (attempts.get(left.songId) ?? 0) - (attempts.get(right.songId) ?? 0));
           while (transfers.size < limit && queued.length > 0) {
             const entry = queued.shift();
             if (!entry) break;
@@ -438,6 +505,11 @@ function makeAccountOffline(
 
     function updateNetwork(nextOnline: boolean, nextMetered: boolean) {
       return locked(Effect.gen(function* () {
+        // A new connection may reach the server, unless it named a time.
+        if (nextOnline && !online) {
+          failedRounds = 0;
+          if (!pause?.byServer) pause = null;
+        }
         online = nextOnline;
         metered = nextMetered;
         yield* reconcile();
@@ -455,6 +527,7 @@ function makeAccountOffline(
             yield* stopTransfer(work, "cancelled");
             done.push(work.done);
           } else {
+            attempts.delete(entry.songId);
             entries.push({ ...entry, status: "cancelled", errorKind: null });
           }
         }
