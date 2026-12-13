@@ -688,7 +688,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         // Subsonic authenticates through the signed URL.
         guard source.headers.isEmpty else { throw CoreHostFailure(.other) }
         if source.urlOrPath.hasPrefix("/") {
-            return AVPlayerItem(url: URL(fileURLWithPath: source.urlOrPath))
+            return .forPlayback(URL(fileURLWithPath: source.urlOrPath))
         }
         let request = try CoreHostFailure.request(url: source.urlOrPath, schemes: ["http", "https"], headers: [:])
         guard let url = request.url else { throw CoreHostFailure(.other) }

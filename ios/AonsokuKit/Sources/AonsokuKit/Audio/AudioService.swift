@@ -2,6 +2,18 @@ import AonsokuCoreGenerated
 import AVFoundation
 import Foundation
 
+extension AVPlayerItem {
+    /// A transcode's file often carries no length, so AVPlayer guesses one from
+    /// the bit rate at its start: the clock then stops short of the audio and
+    /// seeks land in the wrong place. Reading a local file through is cheap.
+    static func forPlayback(_ url: URL) -> AVPlayerItem {
+        AVPlayerItem(asset: AVURLAsset(
+            url: url,
+            options: url.isFileURL ? [AVURLAssetPreferPreciseDurationAndTimingKey: true] : nil
+        ))
+    }
+}
+
 public final class AudioService: NSObject, @unchecked Sendable {
     public typealias EventHandler = @Sendable (AudioServiceEvent) -> Void
     typealias PlayerFactory = (AVPlayerItem) -> AVPlayer
@@ -105,7 +117,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         sourceResolver: NativeSourceResolver? = nil,
         downloadManager: NativeDownloadManager? = nil,
         recoveryController: PlaybackRecoveryController = PlaybackRecoveryController(),
-        playerItemFactory: @escaping PlayerItemFactory = { AVPlayerItem(url: $0) },
+        playerItemFactory: @escaping PlayerItemFactory = { .forPlayback($0) },
         playerFactory: @escaping PlayerFactory = { AVQueuePlayer(items: [$0]) },
         artworkClient: HTTPClient = NetworkService.shared.client(),
         audioSession: PlaybackAudioSession = PlatformAudio.makeSession(),

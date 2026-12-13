@@ -168,6 +168,10 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   resolution skips empty files and files rejected by playback. Downloads reject
   empty payloads and text/JSON/XML error responses before publishing cache
   files. Arbitrary local files are not deleted by recovery.
+  Local files open with precise timing (`AVPlayerItem.forPlayback`): a
+  transcode written through a pipe carries no length, and AVPlayer's guess from
+  the bit rate at its start freezes the progress short of the real end and
+  sends seeks to the wrong place.
   Navidrome answers a transcode it has not finished caching with
   `Accept-Ranges: none` and an estimated length, so such a stream can only be
   sent from its beginning; AVPlayer then lists no `seekableTimeRanges`, stalls
