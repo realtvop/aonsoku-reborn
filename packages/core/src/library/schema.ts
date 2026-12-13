@@ -1,5 +1,6 @@
 import { Effect, Schema } from "effect";
 import { HostError } from "../host/index.ts";
+import { createSearchKeys } from "./search-index.ts";
 import { CoreSqlClient, statement } from "./sql-client.ts";
 
 const libraryDdl = [
@@ -322,6 +323,7 @@ export const migrateLibrarySchema = Effect.gen(function* () {
     Schema.Struct({ name: Schema.String }),
   );
   const names = new Set(tables.map(({ name }) => name));
+  yield* sql.execute(createSearchKeys);
   if (names.has("kv_snapshots")) {
     const migrated = yield* sql.query(
       statement(
