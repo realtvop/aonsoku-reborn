@@ -360,7 +360,7 @@ they do not expose observable state.
 | --- | --- |
 | `SessionStore` | Restore/sign-in state, active server (primary/fallback), user, login, logout, server URL updates. |
 | `SettingsStore` | Every user setting (table below) with persistence and one-time migration from the former web-app preference keys. |
-| `LibraryRepository` | Async queries for albums, artists, songs, playlists, genres, radios, search, artist/album info; local database first when offline or synced, Subsonic otherwise. |
+| `LibraryRepository` | Async queries for albums, artists, songs, playlists, genres, radios, search, artist/album info; local database first when offline or synced, Subsonic otherwise. Search asks the server only before the first sync or when the library finds nothing, and matches Chinese and Japanese names by pinyin and romaji in the library. |
 | `FavoritesStore` | Optimistic starred state for songs, albums, and artists, shared by every screen. |
 | `PlaylistsStore` | Playlist list, reloaded after each edit and library sync, plus create, edit, delete, add songs, remove songs (only while each position still holds the song the user saw there on the server), reorder songs. Edits keep a downloaded playlist's download in step. |
 | `PinnedHomeStore` | Albums and playlists pinned to Home. |

@@ -96,10 +96,11 @@ struct SearchView: View {
         }
     }
 
-    /// Searches start at three bytes, as on the web, so a single CJK
-    /// character searches but a single Latin letter does not.
+    /// Searches start at two bytes, as on the web, so a single CJK character
+    /// or the pinyin initials of a short name search but one Latin letter
+    /// does not.
     static func isSearchable(_ query: String) -> Bool {
-        query.utf8.count >= 3
+        query.utf8.count >= 2
     }
 
     private var resultsList: some View {

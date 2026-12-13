@@ -7,6 +7,8 @@ struct GenresView: View {
     @State private var genres: [Genre] = []
     @State private var phase = LoadPhase.idle
     @State private var searchText = ""
+    /// What the library finds for the search, also by pinyin or romaji.
+    @State private var matchingNames: Set<String> = []
 
     @Environment(AppModel.self) private var app
     @Environment(ToastCenter.self) private var toasts
@@ -49,6 +51,10 @@ struct GenresView: View {
                 guard phase == .idle else { return }
                 await load()
             }
+            .task(id: trimmedSearch) {
+                let found = await app.repository.genreNames(matching: trimmedSearch)
+                if !Task.isCancelled { matchingNames = found }
+            }
         }
     }
 
@@ -62,7 +68,9 @@ struct GenresView: View {
 
     private var filtered: [Genre] {
         guard isSearching else { return genres }
-        return genres.filter { $0.name.localizedStandardContains(trimmedSearch) }
+        return genres.filter {
+            $0.name.localizedStandardContains(trimmedSearch) || matchingNames.contains($0.name)
+        }
     }
 
     /// Loads the genres A to Z. A failed refresh keeps the ones shown.
