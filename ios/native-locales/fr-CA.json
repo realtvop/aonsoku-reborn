@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Modifier",
         "done": "Terminé",
-        "allPlaylists": "Toutes les listes de lecture"
+        "allPlaylists": "Toutes les listes de lecture",
+        "show": "Afficher la barre latérale",
+        "hide": "Masquer la barre latérale"
       },
       "player": {
         "showNowPlaying": "Afficher « À l’écoute »",

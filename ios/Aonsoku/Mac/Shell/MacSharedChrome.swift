@@ -31,8 +31,6 @@ extension EnvironmentValues {
 enum MacToolbarLayout {
     /// The window's unified toolbar, in which the traffic lights center.
     static let height: CGFloat = 52
-    /// Leading offset past the three traffic lights.
-    static let windowControlsClearance: CGFloat = 92
 }
 
 /// What a stack's page shows in the window toolbar besides what it says itself.
@@ -58,57 +56,9 @@ nonisolated private struct MacTopBarTitleKey: PreferenceKey {
     }
 }
 
-/// Returns from Now Playing, which covers the window. It is drawn as the
-/// controls of that player, which is dark in every theme, in the toolbar's
-/// strip past the traffic lights; the empty strip around it drags the window.
-struct MacCloseNowPlayingBar: View {
-    @Environment(Router.self) private var router
-    @Environment(Localizer.self) private var t
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        WithPerceptionTracking {
-            let isCovered = router.isNowPlayingPresented
-            Group {
-                if isCovered {
-                    VStack(spacing: 0) {
-                        let label = t("native.mac.player.hideNowPlaying")
-                        Button {
-                            router.isNowPlayingPresented = false
-                        } label: {
-                            Label(label, systemImage: "chevron.down")
-                                .labelStyle(.iconOnly)
-                                .frame(width: 17, height: 17)
-                        }
-                        .appGlassButtonStyle()
-                        .appCircularButtonBorder()
-                        .controlSize(Self.controlSize)
-                        .tint(nil)
-                        .help(label)
-                        .environment(\.colorScheme, .dark)
-                        .padding(.leading, MacToolbarLayout.windowControlsClearance)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: MacToolbarLayout.height)
-                        Spacer(minLength: 0)
-                    }
-                    .ignoresSafeArea(.container, edges: .top)
-                    .transition(.opacity)
-                }
-            }
-            .animation(.easeInOut(duration: reduceMotion ? 0.2 : PlayerMotion.presentation.duration), value: isCovered)
-        }
-    }
-
-    /// As tall as a toolbar button.
-    private static var controlSize: ControlSize {
-        if #available(macOS 26, *) { .extraLarge } else { .large }
-    }
-}
-
 /// A page of the main window's stacks, in the window toolbar that SwiftUI
 /// bridges from the shell: the stack's own Back and the title the page
-/// reports (`MacTopBarTitle`). While Now Playing covers the page, neither
-/// shows over the player. The page on top reports whether it has scrolled
+/// reports (`MacTopBarTitle`). The page on top reports whether it has scrolled
 /// under the toolbar, for the toolbar's blur (`MacShellController`), which
 /// it scrolls under as one even edge, not the fading soft one.
 struct MacStackPage: ViewModifier {
@@ -122,8 +72,7 @@ struct MacStackPage: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let isCovered = router.isNowPlayingPresented
-            let showsTitle = !isCovered && topBar?.hidesTitle != true && pageTitle.isVisible
+            let showsTitle = topBar?.hidesTitle != true && pageTitle.isVisible
             let path = router.sectionPaths[router.section, default: []]
             let isOnTop = destination.map { path.last == $0.route } ?? path.isEmpty
             content
@@ -131,7 +80,6 @@ struct MacStackPage: ViewModifier {
                     MainActor.assumeIsolated { pageTitle = title }
                 }
                 .navigationTitle(showsTitle ? pageTitle.text : "")
-                .navigationBarBackButtonHidden(isCovered)
                 .macHardTopScrollEdge()
                 .onScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top > 0.5
@@ -157,26 +105,8 @@ private extension View {
     }
 }
 
-/// A page's actions in the window toolbar, left out while Now Playing covers the page.
-struct MacPageToolbar<Items: ToolbarContent>: ViewModifier {
-    @ToolbarContentBuilder let items: () -> Items
-
-    @Environment(Router.self) private var router
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            let isCovered = router.isNowPlayingPresented
-            content
-                .toolbar {
-                    if !isCovered { items() }
-                }
-        }
-    }
-}
-
 /// The field that narrows what a page lists: the window toolbar's search
-/// field. Find on the page puts the cursor in it. It leaves the toolbar
-/// while Now Playing covers the page.
+/// field. Find on the page puts the cursor in it.
 struct MacFilterField: ViewModifier {
     @Binding var text: String
     let prompt: String
@@ -186,20 +116,16 @@ struct MacFilterField: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let isCovered = router.isNowPlayingPresented
             let focusRequests = router.filterFocusRequests
             content
                 .background {
-                    if !isCovered {
-                        MacToolbarSearch(text: $text, prompt: prompt, onSubmit: onSubmit, focusRequests: focusRequests)
-                    }
+                    MacToolbarSearch(text: $text, prompt: prompt, onSubmit: onSubmit, focusRequests: focusRequests)
                 }
         }
     }
 }
 
-/// Puts the search field in the toolbar from behind the page, so it can
-/// leave without rebuilding the page.
+/// Hosts the toolbar search field separately from the page it filters.
 private struct MacToolbarSearch: View {
     @Binding var text: String
     let prompt: String

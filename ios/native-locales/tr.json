@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Düzenle",
         "done": "Bitti",
-        "allPlaylists": "Tüm Çalma Listeleri"
+        "allPlaylists": "Tüm Çalma Listeleri",
+        "show": "Kenar çubuğunu göster",
+        "hide": "Kenar çubuğunu gizle"
       },
       "player": {
         "showNowPlaying": "Şimdi Çalıyor’u Göster",

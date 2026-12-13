@@ -16,7 +16,7 @@ struct MacSidebar: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
-    @State private var isEditing = false
+    @Binding var isEditing: Bool
 
     var body: some View {
         WithPerceptionTracking {
@@ -69,18 +69,6 @@ struct MacSidebar: View {
                 }
             }
             .onDisappear { isEditing = false }
-            // Not initially: the server is unknown until the first check.
-            .appOnChange(of: companion.isConfigured) { _, isConfigured in
-                if !isConfigured, router.section == .discovery { router.select(section: .home) }
-            }
-            // Links to Discovery select its row while there is one.
-            .appOnChange(of: companion.isConfigured, initial: true) { _, isConfigured in
-                router.showsDiscoverySection = isConfigured
-            }
-            .appOnChange(of: showsHiddenCategory, initial: true) { _, isHidden in
-                guard isHidden else { return }
-                router.select(section: content.visibleLibraryCategories.first?.section ?? .home)
-            }
         }
     }
 
@@ -180,14 +168,6 @@ struct MacSidebar: View {
     }
 
     private var content: ContentSettings { settings.settings.content }
-
-    /// The selected page is a category the user hid. It changes once
-    /// editing ends, not while the user is still choosing.
-    private var showsHiddenCategory: Bool {
-        guard !isEditing, let category = LibraryCategory.allCases.first(where: { $0.section == router.section })
-        else { return false }
-        return content.isHidden(category)
-    }
 
     /// Clicking a row selects its section; clicking the selected one again
     /// returns it to its root (`MacSidebarReclick`).

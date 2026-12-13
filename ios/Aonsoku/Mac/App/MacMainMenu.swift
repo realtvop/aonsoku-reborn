@@ -29,7 +29,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         super.init()
         let menuBar = MacMenuBar(title: AppInfo.name)
         menuBar.addItem(submenuItem(appMenu()))
-        menuBar.addItem(submenuItem(fileMenu()))
+        menuBar.addItem(submenuItem(makeFileMenu()))
         menuBar.addItem(submenuItem(editMenu()))
         menuBar.addItem(submenuItem(viewMenu()))
         menuBar.addItem(submenuItem(playbackMenu()))
@@ -73,7 +73,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         return menu
     }
 
-    private func fileMenu() -> NSMenu {
+    private func makeFileMenu() -> NSMenu {
         let menu = NSMenu(title: MacSystemMenuText.text("File"))
         menu.delegate = self
         menu.addItem(item("native.mac.menu.newPlaylist", #selector(newPlaylist), key: "n"))
@@ -114,6 +114,9 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         menu.addItem(item("navigation.back", #selector(goBack), key: "["))
         menu.addItem(item("native.mac.navigation.forward", #selector(goForward), key: "]"))
         menu.addItem(.separator())
+        menu.addItem(item(
+            "native.mac.sidebar.show", #selector(toggleSidebar), key: "s", modifiers: [.command, .option]
+        ))
         menu.addItem(item(
             "native.mac.player.showNowPlaying", #selector(toggleNowPlaying),
             key: "i", modifiers: [.command, .control]
@@ -275,6 +278,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         return NSApp.keyWindow === window && window.attachedSheet == nil
     }
 
+    private var mainShell: MacShellController? {
+        let root = delegate?.mainWindow?.contentViewController as? MacRootViewController
+        return root?.chrome as? MacShellController
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard let action = menuItem.action else { return true }
         let t = context.t
@@ -301,6 +309,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 return mainWindowIsFront && !router.isNowPlayingPresented && router.canGoBack
             case #selector(goForward):
                 return mainWindowIsFront && !router.isNowPlayingPresented && router.canGoForward
+            case #selector(toggleSidebar):
+                let shell = mainShell
+                let isVisible = shell?.isSidebarHidden == false
+                menuItem.title = t(isVisible ? "native.mac.sidebar.hide" : "native.mac.sidebar.show")
+                return mainWindowIsFront && shell != nil && !router.isNowPlayingPresented
             case #selector(togglePlayPause):
                 menuItem.title = t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play")
                 return hasMedia
@@ -415,6 +428,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     @objc private func goBack() { context.router.goBack() }
     @objc private func goForward() { context.router.goForward() }
+
+    @objc private func toggleSidebar() {
+        guard mainWindowIsFront, !peek({ context.router.isNowPlayingPresented }) else { return }
+        mainShell?.toggleSidebar()
+    }
 
     // MARK: Playback
 

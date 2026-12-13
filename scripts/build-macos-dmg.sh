@@ -1,12 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 || "$1" != *.dmg ]]; then
-  echo "Usage: bash scripts/build-macos-dmg.sh <output.dmg>" >&2
+arm64_only=false
+clean=false
+usage="Usage: bash scripts/build-macos-dmg.sh [--arm64] [--clean] <output.dmg>"
+output=""
+for argument in "$@"; do
+  case "$argument" in
+    --arm64)
+      if [[ "$arm64_only" == true ]]; then
+        echo "Duplicate option: --arm64" >&2
+        exit 1
+      fi
+      arm64_only=true
+      ;;
+    --clean)
+      if [[ "$clean" == true ]]; then
+        echo "Duplicate option: --clean" >&2
+        exit 1
+      fi
+      clean=true
+      ;;
+    *.dmg)
+      if [[ -n "$output" ]]; then
+        echo "Only one output path may be provided." >&2
+        exit 1
+      fi
+      output="$argument"
+      ;;
+    *)
+      echo "$usage" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ -z "$output" ]]; then
+  echo "$usage" >&2
   exit 1
 fi
 
-output="$1"
 if [[ "$output" != /* ]]; then
   output="$PWD/$output"
 fi
@@ -23,6 +56,17 @@ if [[ "$developer_id" == true ]] &&
 fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cache="$root/.build/macos-dmg"
+mkdir -p "$cache"
+# Both architectures use the same checkouts. Serialize builds so --clean
+# cannot remove a package while another archive is reading it.
+exec 9>>"$cache/build.lock"
+lockf 9
+if [[ -e "$output" ]]; then
+  echo "Output already exists: $output" >&2
+  exit 1
+fi
+
 work="$(mktemp -d "${TMPDIR:-/tmp}/aonsoku-macos.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
@@ -43,10 +87,24 @@ bash "$root/scripts/build-core-bundle.sh"
 bash "$root/scripts/fetch-quickjs-ng.sh"
 
 archive="$work/Aonsoku.xcarchive"
+if [[ "$arm64_only" == true ]]; then
+  architectures=arm64
+  derived_data="$cache/DerivedData-arm64"
+else
+  architectures="arm64 x86_64"
+  derived_data="$cache/DerivedData-universal"
+fi
+packages="$cache/SourcePackages"
+if [[ "$clean" == true ]]; then
+  echo "Cleaning DMG package checkouts and build data for $architectures"
+  rm -rf -- "$packages" "$derived_data"
+fi
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
   -configuration Release -destination 'generic/platform=macOS' \
-  -derivedDataPath "$work/DerivedData" -archivePath "$archive" -skipMacroValidation \
-  ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+  -derivedDataPath "$derived_data" -clonedSourcePackagesDirPath "$packages" \
+  -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates \
+  -archivePath "$archive" -skipMacroValidation \
+  ARCHS="$architectures" ONLY_ACTIVE_ARCH=NO \
   AONSOKU_BUILD_HASH="$(git rev-parse --short HEAD)" "${signing_settings[@]}" archive
 
 app="$archive/Products/Applications/Aonsoku.app"
@@ -81,7 +139,9 @@ PLIST
 fi
 
 xcrun lipo "$app/Contents/MacOS/Aonsoku" -verify_arch arm64
-xcrun lipo "$app/Contents/MacOS/Aonsoku" -verify_arch x86_64
+if [[ "$arm64_only" != true ]]; then
+  xcrun lipo "$app/Contents/MacOS/Aonsoku" -verify_arch x86_64
+fi
 codesign --verify --deep --strict --all-architectures "$app"
 codesign -d --entitlements - --xml "$app" > "$work/entitlements.plist"
 test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$work/entitlements.plist")" = true

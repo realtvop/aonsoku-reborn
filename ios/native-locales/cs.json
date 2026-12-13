@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "Upravit",
         "done": "Hotovo",
-        "allPlaylists": "Všechny playlisty"
+        "allPlaylists": "Všechny playlisty",
+        "show": "Zobrazit boční panel",
+        "hide": "Skrýt boční panel"
       },
       "player": {
         "showNowPlaying": "Zobrazit Právě hraje",
