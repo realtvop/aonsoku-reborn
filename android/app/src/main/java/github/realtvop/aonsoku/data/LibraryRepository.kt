@@ -304,10 +304,7 @@ class LibraryRepository(
             return localAlbums(request.copy(filter = AlbumFilters.RECENTLY_ADDED, favoritesOnly = true), offset, limit)
         }
         if (request.favoritesOnly) return localAlbums(request, offset, limit)
-        val hasLocal = library().countAlbums(AlbumQuery()) > 0
-        val serverOrdered = request.filter == AlbumFilters.RECENTLY_PLAYED ||
-            request.filter == AlbumFilters.MOST_PLAYED
-        if (online && (!hasLocal || (serverOrdered && request.artistId == null))) {
+        if (online && library().countAlbums(AlbumQuery()) == 0L) {
             remote { remoteAlbums(request, offset, limit) }?.let { return it }
         }
         return localAlbums(request, offset, limit)
@@ -496,8 +493,20 @@ class LibraryRepository(
         empty = emptyList(),
     )
 
-    suspend fun playlistsNow(): List<Playlist> =
-        if (online) remote { fetchPlaylists() } ?: localPlaylists() else localPlaylists()
+    /** The playlists whose names match, also by pinyin or romaji. */
+    suspend fun playlistIds(query: String): Set<String> {
+        val client = library()
+        // Favorite Songs has a translated name, which the core does not know.
+        return pages { client.queryPlaylists(PlaylistQuery(search = query, limit = PAGE_SIZE, offset = it)) }
+            .mapTo(mutableSetOf()) { it.id } - FAVORITES_PLAYLIST_ID
+    }
+
+    /** The artists whose names match, also by pinyin or romaji. */
+    suspend fun artistIds(query: String): Set<String> {
+        val client = library()
+        return pages { client.queryArtists(ArtistQuery(search = query, limit = PAGE_SIZE, offset = it)) }
+            .mapTo(mutableSetOf()) { it.id }
+    }
 
     suspend fun radios(): List<Radio> {
         if (!online) return emptyList()
@@ -687,11 +696,13 @@ class LibraryRepository(
         return SongMembership(localPlaylistSongs(id), complete = false)
     }
 
+    /** The library's songs of a playlist when it has them all, else the server's. */
     suspend fun playlistSongs(id: String): List<Song> {
-        if (id != FAVORITES_PLAYLIST_ID && online) {
-            remote { fetchPlaylist(id).entry }?.let { return it }
-        }
-        return localPlaylistSongs(id)
+        if (id == FAVORITES_PLAYLIST_ID) return localPlaylistSongs(id)
+        val local = localPlaylist(id)
+        val songs = local?.entry.orEmpty()
+        if (!online || (local != null && songs.size == local.songCount)) return songs
+        return remote { fetchPlaylist(id).entry } ?: songs
     }
 
     /** The playlist as the server has it now; it also becomes the local copy. */
