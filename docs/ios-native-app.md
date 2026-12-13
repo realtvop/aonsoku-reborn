@@ -212,15 +212,16 @@ player reaches the Mac too:
   Library categories (drag to reorder, Edit also hides them), the playlists with
   their covers, which accept dropped songs, and Create Playlist. Sync progress and
   the account (`MacAccountBar`: server status, Sync Now, Settings, Sign Out) are
-  at its bottom. The sidebar stays open and the divider resizes it between 200
-  and 320 points.
+  at its bottom. The divider resizes it between 200 and 320 points. The
+  toolbar and View ▸ Show/Hide Sidebar (⌥⌘S) toggle it, and the window
+  remembers the choice.
 - **Toolbar**: the window's native unified toolbar stands in for the iPad's
   navigation bar. SwiftUI bridges the shell's toolbar and title into it, and
   the system draws and handles its items, the stack's Back (shown when the
   section has a previous page), the title and full screen. A page's title
   shows there (on an artist, playlist or Companion item page once its header
   scrolls away; never Home's or an album's), and its actions and filter field
-  sit at the trailing end (`MacStackPage`, `MacPageToolbar`,
+  sit at the trailing end (`MacStackPage`, `appPageToolbar`,
   `MacFilterField`). The toolbar is clear and shows the window's blur once a
   titled page scrolls under it, or while the pointer is over it, but never
   on Home's root. Search has the iPad's full-width field over its page (⌘F).
@@ -243,9 +244,9 @@ player reaches the Mac too:
   `Mac/Player/MacPlayerBarPlacement` places the bar in
   the detail column in the iPad's widths, 16 points above the window's bottom
   edge. Pages scroll in `AppPageScroll` or `AppList`, whose content ends with the
-  bar's room: content under a bottom inset gets no clicks on a Mac. While the
-  player is open the toolbar shows only the chevron that closes it; Esc and
-  ⌃⌘I close it too.
+  bar's room: content under a bottom inset gets no clicks on a Mac. The
+  player covers the page toolbar as it rises and reveals it as it closes.
+  Its own close chevron, Esc and ⌃⌘I return to the page.
 - **Menus** (`Mac/App/MacMainMenu`, AppKit): the app menu, File, Edit, View,
   Playback, Window and Help with Mac shortcuts, the layout the iPad
   and the Electron app share (apple-mac.md); Space plays and pauses except
@@ -259,7 +260,7 @@ player reaches the Mac too:
   transition).
 
 What differs from the iPad: the window buttons and Back in the toolbar; a
-permanently docked sidebar; library links that push instead of selecting a row;
+collapsible sidebar; library links that push instead of selecting a row;
 no artwork zoom into album and playlist pages; an account menu and a Settings
 window instead of the account sheet; shelves that do not snap to their tiles; song
 tables and no letter index.

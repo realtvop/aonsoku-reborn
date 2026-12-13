@@ -10,7 +10,16 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   runtime: `TailscaleSupport.isAvailable` is false there, so the Tailscale links
   in Login and Server settings are hidden. Build, Nightly and tag releases
   use `.github/workflows/build-macos.yml` to package an arm64 and x86_64
-  universal DMG. Push and PR builds sign ad hoc. Manual builds can enable
+  universal DMG. The local `scripts/build-macos-dmg.sh` command keeps that
+  universal output by default and accepts `--arm64` for an Apple Silicon-only
+  DMG. In `.build/macos-dmg/`, both variants share `SourcePackages` and use
+  separate `DerivedData-arm64` and `DerivedData-universal` directories.
+  Xcode uses the project's `Package.resolved` and skips routine remote
+  updates. Builds in the same checkout wait on `build.lock` so `--clean`
+  can safely clear the shared checkouts and the selected variant's build
+  data. Signing keys, archives, exports and image staging live in a temporary
+  directory for each invocation.
+  Push and PR builds sign ad hoc. Manual builds can enable
   Developer ID signing, and the main branch's Nightly and tag releases require
   it. The workflow reuses the iOS `ASC_KEY_ID`, `ASC_ISSUER_ID`, and
   `ASC_KEY_P8_B64` secrets for Xcode cloud signing and Apple notarization.
@@ -41,9 +50,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   menus are AppKit. The window toolbar shows the stack's system Back while
   the section has a previous page. Forward is available in
   the View menu and via ⌘] while the section has pages Back left.
-  The sidebar stays open and users can resize it from 200 to 320 points. The
-  toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
-  by divider or window resize.
+  The sidebar starts open and users can resize it from 200 to 320 points.
+  The toolbar and View ▸ Show/Hide Sidebar (⌥⌘S) control the same split-view
+  visibility. The window saves it under `mac.sidebar.isHidden` in user
+  defaults. The divider and window resize keep the sidebar visible when
+  expanded.
   Featured album cards, album and artist rows and the shared tiles push through
   `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
   (`AppNavigationLink`).
@@ -56,8 +67,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   (`Router.sidebarPushObserver`), follows the fingers, and once they lift the
   swipe goes back or stays at once, with no settling animation. Reduce Motion
   skips the following preview. The size class is
-  forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
-  an iPad with its sidebar open, so shared pages take their iPad layouts. The
+  forced to `.regular` and the Mac's own `PadNavigationChromeState` keeps
+  the shared pages' regular-width iPad layouts in both sidebar states. The
   selected section is saved under `mac.sidebar.section` in the user defaults
   (`MacShellController.sectionStorageKey`), the window
   frame under the autosave name `AonsokuMainWindow`. `Router.openSettings` calls
@@ -70,7 +81,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   forward (`MacAppDelegate.showMainWindow`). The server is set up on
   Discovery's root, which is the connect form without one, and managed on
   its Settings page in the main window.
-  `Router.showsDiscoverySection`, kept by `MacSidebar`, tells
+  `Router.showsDiscoverySection`, kept by `MacMainView`, tells
   `openCompanion` whether to select the Discovery section and push the
   page asked for, or to push `AppRoute.companion` on the current one.
   Discovery's toolbar holds the providers filter menu, Runs, Files and
@@ -110,8 +121,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   with no title or actions would take the toolbar away, and the traffic
   lights and the page's top with it, so `MacMainView` keeps a flexible
   `ToolbarSpacer` in it (an invisible item before macOS 26).
-  The toolbar is clear and shows the window's own blur, with no fade, only
-  once a titled page has scrolled under it, or over any page but Home while
+  The toolbar shows the window's own blur once a titled page has scrolled
+  under it, or over any page but Home while
   the pointer is over it (`MacShellController.applyToolbarBlur`). The blur
   is the titlebar's: `titlebarAppearsTransparent` off; a transparent
   titlebar draws no scroll edge effect, and on macOS 27
@@ -125,9 +136,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   re-lays it out and a view's tracking area over the strip would flicker.
   The blur is written only when it changes. Posted pointer moves do not
   move the pointer, so snapshots check only the scrolling.
-  `MacSplitViewChrome` keeps SwiftUI's split view from collapsing the
-  sidebar, locking its item again whenever SwiftUI sets it up anew; both
-  columns reach under the toolbar.
+  `MacSplitViewChrome` keeps both columns under the toolbar and reapplies the
+  collapse policy whenever SwiftUI sets up the sidebar item anew.
   Login keeps its native toolbar, including the language menu.
   `MacStackPage` sets the page's `navigationTitle` from the title it reports
   (`MacTopBarTitle`): `padSidebarPageHeading`, `macInlinePageTitle` for a
@@ -145,13 +155,15 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   toolbar, or swapping the genres for the results would rebuild the field and drop
   the cursor. Selected again, the page is built anew but searches the field's
   text at once, showing the last results (`Router.lastSearch`) meanwhile.
-  While Now Playing covers the window, the toolbar stays but shows nothing
-  over the player: `MacPageToolbar` leaves the page's items out,
-  `MacStackPage` empties the title and hides Back, and `MacFilterField`
-  puts its `searchable` on a view behind the page that it leaves out, so the
-  page is not rebuilt. `MacCloseNowPlayingBar` (SwiftUI, hosted over the
-  player by `MacCloseBarHost`) shows the round glass chevron that closes it
-  `92pt` in, in the toolbar's strip, whose empty part still drags the window.
+  The page keeps its toolbar, title, Back, actions and search field in place
+  beneath Now Playing. AppKit draws the toolbar above the content view, so
+  `MacToolbarClip` masks the toolbar up to the top edge of `MacPlayerView`'s
+  rising surface on each animation frame. Reduce Motion crossfades them.
+  The titlebar turns transparent while they overlap. Once covered, the toolbar
+  view is hidden so its controls cannot intercept the player's clicks. The
+  window buttons stay visible. `MacPlayerView` draws its own close chevron
+  on the surface, 92pt from the left edge, and exposes it to VoiceOver.
+  The sidebar command is disabled until the player closes.
   Pushes and pops replace the page at once; the toolbar changes its items
   as the system does. `padTransparentNavigationChrome` hides the top edge
   effect only outside the stacks. Widths set with
@@ -256,7 +268,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `NowPlayingState.dock` as the window, the sidebar or the column changes.
   `MacShellController` takes the column's edge from the sidebar item of
   SwiftUI's `NSSplitView`, since the detail column's own frame can reach
-  under the sidebar, and follows that split view's resizes. Pages scroll in `AppPageScroll` or
+  under the sidebar, and follows that split view's resizes. When the
+  sidebar is hidden, the bar centers across the window. Pages scroll in `AppPageScroll` or
   `AppList`, which on a Mac end with `MacPlayerBarPlacement.pageRoom` of their
   own: AppKit takes a bottom inset for a bar and passes no clicks on to the
   content there. The Mac `padPlayerBarInset()` only keeps what a page centers
@@ -323,12 +336,11 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   press as the SwiftUI ones did (`MacPlayerButton.Feedback`): the transport
   and mode buttons light a circle and shrink, Favorite, More, Lyrics, Queue
   and Devices drop to 60% at once, the sleep capsule to 75%, and the floating
-  bar's buttons dim and shrink on a spring. The window's
-  toolbar stays above it with only a light chevron that closes it (the
-  page's toolbar items, title, Back and search field step aside), the covered
-  page gives up the keyboard until it shows again, hides once the player
-  finishes opening (reappearing as closing starts), and VoiceOver sees only the
-  player; while open, the player absorbs mouse, scroll and drop events below
+  bar's buttons dim and shrink on a spring. The covered page gives up the
+  keyboard until it shows again (restoring the text field's selection along
+  with focus). It hides once the player finishes opening and reappears as
+  closing starts. VoiceOver sees the player and its close button.
+  While open, the player absorbs mouse, scroll and drop events below
   the toolbar strip so drags and clicks do not pass through behind it. Esc and
   ⌃⌘I close it too. A Mac has no pull gesture and no grabber:
   the capsules and the side panel start 24 points under the 52-point
@@ -371,7 +383,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `MacAppDelegate`): the app menu (About, Settings… ⌘,, Services, Hide, Quit),
   File (New Playlist ⌘N; Sync Now, and Cancel while a sync runs; Close), Edit (the text commands), View (Home ⌘1,
   Library ⌘2 for the first library row the sidebar shows, Search… ⌘F, which
-  opens Search and focuses its field; Back ⌘[ and Forward ⌘]; Show/Hide Now
+  opens Search and focuses its field; Back ⌘[ and Forward ⌘]; Show/Hide
+  Sidebar ⌥⌘S; Show/Hide Now
   Playing ⌃⌘I, Lyrics ⌥⌘L, Queue ⌥⌘U; Enter Full Screen ⌃⌘F), Playback
   (Play/Pause Space, Next ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←,
   volume ⌘↑/⌘↓ by a tenth, Shuffle ⌘S, Repeat off/all/one through
@@ -428,7 +441,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   sleep/wake and network changes, the playback position through reloads and
   quitting) lives in `AonsokuKit` and is described with its seams in apple-services.md and under "Mac and Electron on one Mac" below.
   Differences from the iPad: the window buttons and Back in the toolbar,
-  a permanently docked sidebar, library links that push instead of selecting a
+  a collapsible sidebar, library links that push instead of selecting a
   row, no artwork zoom into album and playlist pages, an account menu and a
   Settings window instead of the account sheet, shelves that do not snap, and the Mac's denser rows, hover
   buttons, song tables, drag and drop and menus. Gaps of a finished Mac app:
@@ -470,8 +483,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `Shared/Player/`. `Mac/Shell/MacSharedChrome.swift` is the Mac's side of
   the iPad chrome the shared pages call (`PadNavigationChromeState`, page
   headings that report the toolbar's title) and holds the stack pages'
-  window-toolbar pieces (`MacStackPage`, `MacPageToolbar`, `MacFilterField`)
-  and the Now Playing chevron. Shared artwork zoom and iPad pointer
+  window-toolbar pieces (`MacStackPage`, `MacFilterField`). Shared artwork zoom and iPad pointer
   highlights are iOS-only; their modifiers do nothing on a Mac.
   Mac-only files live in `ios/Aonsoku/Mac/`: `App/` (`MacAppDelegate`, the entry
   point; the main, Settings, About and Debug window controllers; the main menu;
@@ -479,7 +491,7 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   and asks about account switches; toasts), `Bridge/` (`MacHostedPage`),
   `Shell/` (the SwiftUI split view, sidebar, stacks and account menu, their
   window-toolbar and sheet chrome, the back swipe, the controller hosting
-  them under the player with the Now Playing chevron, desktop migration),
+  them under the player, desktop migration),
   `Settings/` (the Settings panes, Cache Manager sheet and `MacAboutView`),
   `Library/` (song table and playlist columns), `Player/` (the AppKit player),
   `Debug/` (the Native Player Debug window, and the DEBUG-only snapshot mode),

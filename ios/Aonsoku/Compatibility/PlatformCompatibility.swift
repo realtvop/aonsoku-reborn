@@ -487,15 +487,10 @@ extension View {
     }
 
     /// A page's actions, in the navigation bar or a Mac window's toolbar.
-    /// They step aside while Now Playing covers the page.
     func appPageToolbar<Items: ToolbarContent>(
         @ToolbarContentBuilder _ items: @escaping () -> Items
     ) -> some View {
-        #if os(macOS)
-        modifier(MacPageToolbar(items: items))
-        #else
         toolbar(content: items)
-        #endif
     }
 
     func appPageAction<Item: View>(@ViewBuilder _ item: @escaping () -> Item) -> some View {

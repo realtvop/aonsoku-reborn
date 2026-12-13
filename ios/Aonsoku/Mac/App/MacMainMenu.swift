@@ -115,6 +115,9 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         menu.addItem(item("native.mac.navigation.forward", #selector(goForward), key: "]"))
         menu.addItem(.separator())
         menu.addItem(item(
+            "native.mac.sidebar.show", #selector(toggleSidebar), key: "s", modifiers: [.command, .option]
+        ))
+        menu.addItem(item(
             "native.mac.player.showNowPlaying", #selector(toggleNowPlaying),
             key: "i", modifiers: [.command, .control]
         ))
@@ -275,6 +278,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         return NSApp.keyWindow === window && window.attachedSheet == nil
     }
 
+    private var mainShell: MacShellController? {
+        let root = delegate?.mainWindow?.contentViewController as? MacRootViewController
+        return root?.chrome as? MacShellController
+    }
+
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard let action = menuItem.action else { return true }
         let t = context.t
@@ -301,6 +309,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 return mainWindowIsFront && !router.isNowPlayingPresented && router.canGoBack
             case #selector(goForward):
                 return mainWindowIsFront && !router.isNowPlayingPresented && router.canGoForward
+            case #selector(toggleSidebar):
+                let shell = mainShell
+                let isVisible = shell?.isSidebarHidden == false
+                menuItem.title = t(isVisible ? "native.mac.sidebar.hide" : "native.mac.sidebar.show")
+                return mainWindowIsFront && shell != nil && !router.isNowPlayingPresented
             case #selector(togglePlayPause):
                 menuItem.title = t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play")
                 return hasMedia
@@ -415,6 +428,11 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     @objc private func goBack() { context.router.goBack() }
     @objc private func goForward() { context.router.goForward() }
+
+    @objc private func toggleSidebar() {
+        guard mainWindowIsFront, !peek({ context.router.isNowPlayingPresented }) else { return }
+        mainShell?.toggleSidebar()
+    }
 
     // MARK: Playback
 

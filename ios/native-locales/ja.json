@@ -103,7 +103,9 @@
       "sidebar": {
         "edit": "編集",
         "done": "完了",
-        "allPlaylists": "すべてのプレイリスト"
+        "allPlaylists": "すべてのプレイリスト",
+        "show": "サイドバーを表示",
+        "hide": "サイドバーを非表示"
       },
       "player": {
         "showNowPlaying": "再生中を表示",

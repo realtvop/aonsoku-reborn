@@ -12,7 +12,7 @@ import QuartzCore
 ///
 /// It lays out the cover's slot and reports it (`slot(_:)`); `MacPlayerView`
 /// places the cover and slides the playback column aside for the panel.
-/// There is no handle: the toolbar's chevron, Esc and ⌃⌘I close it.
+/// The player's chevron, Esc and ⌃⌘I close it.
 final class MacNowPlayingView: NSView {
     /// The space between the toolbar and the status capsules and the side
     /// panel: what is left of the iPad handle's 44 points under the SwiftUI

@@ -391,7 +391,9 @@
       "sidebar": {
         "edit": "Edit",
         "done": "Done",
-        "allPlaylists": "All Playlists"
+        "allPlaylists": "All Playlists",
+        "show": "Show Sidebar",
+        "hide": "Hide Sidebar"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",
