@@ -261,7 +261,7 @@ private struct DebugPlaybackTab: View {
 
     @ViewBuilder
     private func modeRows(_ snap: AudioDebugSnapshot?) -> some View {
-        LabeledContent(t.t("native.debug.playback.repeat")) {
+        LabeledContent(t.t("shortcuts.playback.repeat")) {
             Text(repeatLabel(snap?.repeatMode))
                 .foregroundStyle(.secondary)
         }
@@ -414,9 +414,9 @@ private struct DebugPlaybackTab: View {
 
     private func repeatLabel(_ mode: String?) -> String {
         switch mode {
-        case "all": return t.t("native.debug.playback.repeat.all")
-        case "one": return t.t("native.debug.playback.repeat.one")
-        default: return t.t("native.debug.playback.repeat.off")
+        case "all": return t.t("native.mac.menu.repeatAll")
+        case "one": return t.t("native.mac.menu.repeatOne")
+        default: return t.t("native.mac.menu.repeatOff")
         }
     }
 }

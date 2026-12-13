@@ -146,10 +146,6 @@
           "remote": "Remote ({{device}})"
         },
         "bufferedAhead": "Buffered +{{duration}}",
-        "repeat": "Repeat",
-        "repeat.off": "Off",
-        "repeat.all": "All",
-        "repeat.one": "One",
         "shuffle": "Shuffle",
         "queueSource": "Queue Source",
         "userQueue": "Up Next Queue",

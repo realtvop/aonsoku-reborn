@@ -146,10 +146,6 @@
           "remote": "远程设备（{{device}}）"
         },
         "bufferedAhead": "已缓冲 +{{duration}}",
-        "repeat": "循环模式",
-        "repeat.off": "关闭",
-        "repeat.all": "列表循环",
-        "repeat.one": "单曲循环",
         "shuffle": "随机播放",
         "queueSource": "队列来源",
         "userQueue": "插播队列",
