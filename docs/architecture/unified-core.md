@@ -323,6 +323,10 @@ with the owner's data. The outbox backs off individual transient failures and
 retains uncertain submissions. Cold restore and legacy queue import publish
 paused playback and system media metadata from local data. The first Play
 resolves and loads audio at that position, including any intervening seek.
+A host that cannot play a remote stream on, or seek it, fails the call, and
+Playback loads the song again at that position within the same episode. A remote
+stream that fails while playing is reloaded the same way, at most twice until it
+plays on for 10 seconds, before playback is marked failed.
 Handoff preparation still waits for host audio readiness. Android projects
 the restored queue and playback before releasing the splash screen. Apple
 hydrates an account-scoped playback display snapshot alongside Home before
