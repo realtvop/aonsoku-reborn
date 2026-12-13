@@ -103,8 +103,11 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
     } = {},
   ) {
     this.#maxRetries = options.maxRetries ?? MAX_PLAYBACK_RETRIES;
-    this.#setTimeoutFn = options.setTimeoutFn ?? setTimeout;
-    this.#clearTimeoutFn = options.clearTimeoutFn ?? clearTimeout;
+    // Bound: browsers refuse to run their timers as methods of this session.
+    this.#setTimeoutFn =
+      options.setTimeoutFn ?? globalThis.setTimeout.bind(globalThis);
+    this.#clearTimeoutFn =
+      options.clearTimeoutFn ?? globalThis.clearTimeout.bind(globalThis);
   }
 
   get retryCount() {
