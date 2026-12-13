@@ -85,6 +85,18 @@ emits `interrupted`, on which `NativeAudioService` resolves the source again
 (the cache may hold the song by then) and reloads it within the same playback
 generation, so the queue and the scrobble go on.
 
+On Web, Chromium and WebKit seek in a stream without a length by waiting for
+the audio there, so stream URLs never ask for an estimated length. WebKit
+never fires `ended` for such a stream, neither at the end of the song nor when
+the connection drops: `StreamStallMonitor` finds both from the clock and the
+arriving audio (its `readyState` stays high in any wait), and `AudioPlayer`
+ends the song or loads it again. A reload of the same URL gets a `_r` query
+mark in `WebAudioPlaybackBackend`, because WebKit answers a repeated address
+with the part it kept. `PlaybackSession` retries a failed load up to five
+times, at the position it stopped, and starts the count over only after 10s of
+playback. Once it gives up, the shown progress stays, and Play loads the song
+there again, as `NativeAudioService` does on Electron.
+
 Key files:
 
 - `src/player/playback/types.ts` — unified `PlaybackBackend` interface.

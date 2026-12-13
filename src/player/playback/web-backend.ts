@@ -22,6 +22,10 @@ type DomListenerCleanup = () => void;
 /** `HTMLMediaElement.HAVE_FUTURE_DATA`: data for the playback position on. */
 const HAVE_FUTURE_DATA = 3;
 
+function withoutReloadMark(url: string) {
+  return url.replace(/[?&]_r=\d+$/, "");
+}
+
 export interface WebAudioPlaybackBackendOptions {
   createPreloadElement?: () => HTMLAudioElement;
 }
@@ -33,6 +37,7 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
   readonly #domListenerCleanups: DomListenerCleanup[] = [];
   #preloadAudio: HTMLAudioElement | null = null;
   #disposed = false;
+  #reloads = 0;
   /** Whether the last buffering event said that playback waits for audio. */
   #isBuffering = false;
 
@@ -62,7 +67,10 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
     _options?: { autoplay?: boolean },
   ) {
     this.#assertActive();
-    this.#audio.src = getPlaybackSourceUrl(source);
+    this.#audio.src =
+      source.kind === "stream"
+        ? this.#reloadableUrl(source.url)
+        : getPlaybackSourceUrl(source);
     this.#audio.load();
   }
 
@@ -156,6 +164,20 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
     return () => {
       this.#listeners[event].delete(listener);
     };
+  }
+
+  /**
+   * WebKit answers a second load of the same address with what it kept of the
+   * first, even when that was cut short. A new address asks the server again.
+   */
+  #reloadableUrl(url: string) {
+    const address = withoutReloadMark(url);
+    const loaded = this.#audio.currentSrc || this.#audio.src;
+    if (!loaded || withoutReloadMark(loaded) !== address) return url;
+
+    this.#reloads += 1;
+    const separator = address.includes("?") ? "&" : "?";
+    return `${address}${separator}_r=${this.#reloads}`;
   }
 
   #wireAudioEvents() {
