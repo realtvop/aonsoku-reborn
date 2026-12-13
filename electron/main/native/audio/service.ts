@@ -15,8 +15,8 @@ import type {
   NativeAudioRepeatModeOptions,
   NativeAudioResolveFileResult,
   NativeAudioSeekOptions,
-  NativeAudioSkipToPreviousOptions,
   NativeAudioShuffleOptions,
+  NativeAudioSkipToPreviousOptions,
   NativeAudioSource,
   NativeAudioStoreFileOptions,
   NativeCancelDownloadOptions,
@@ -40,7 +40,11 @@ import type {
   NativeUpdateContextQueueOptions,
 } from "@aonsoku/audio-contract";
 import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
-import { clampLinearGain, sanitizePlaybackSeconds } from "@aonsoku/core/playback-shared";
+import {
+  clampLinearGain,
+  StreamInterruptions,
+  sanitizePlaybackSeconds,
+} from "@aonsoku/core/playback-shared";
 import { nativeLogger } from "../debug/native-logger";
 import { DesktopAudioFileStore } from "./cache";
 import {
@@ -132,6 +136,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   > | null = null;
   readonly #streamUrlsBySongId = new Map<string, string>();
   readonly #queueEngine = new DesktopQueueEngine();
+  readonly #interruptions = new StreamInterruptions();
   readonly #scrobbleBuffer: DesktopScrobbleBuffer;
   readonly #scrobbleSubmitter: DesktopScrobbleSubmitter;
   readonly #playbackStateStore: DesktopPlaybackStateStorage;
@@ -240,6 +245,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   async #load(options: NativeAudioLoadOptions): Promise<void> {
     this.#playbackGeneration += 1;
     this.#failedPlaybackGeneration = null;
+    this.#interruptions.reset();
     this.#wantsPlayback = options.autoplay === true;
     this.#rememberDownloadableSource(options.source);
     this.#stopScrobbleTracking();
@@ -272,6 +278,49 @@ export class NativeAudioService implements AonsokuAudioApi {
       this.#emitFailure(error);
       throw error;
     }
+  }
+
+  /**
+   * Load the song again where its stream stopped, from the cache when it has
+   * arrived there meanwhile. The play goes on: nothing about the queue or the
+   * scrobble starts over.
+   */
+  async #recoverInterruptedStream(
+    event: Extract<DesktopAudioEngineEvent, { type: "interrupted" }>,
+    generation: number,
+  ): Promise<void> {
+    const item = this.#currentSource;
+    if (generation !== this.#playbackGeneration || !item) return;
+
+    if (!this.#interruptions.shouldReload(event.position)) {
+      if (event.error === undefined) {
+        await this.#runQueueTransaction(() =>
+          this.#handlePlaybackEnded({ type: "ended", reason: "finished" }),
+        );
+        return;
+      }
+      await this.#engine.settlePlaybackEnded();
+      this.#settlePlaybackFailure(
+        { code: "mpv-playback-error", message: event.error },
+        generation,
+        this.#requestId,
+      );
+      return;
+    }
+
+    nativeLogger.warn(
+      `stream interrupted at ${event.position.toFixed(1)}s, loading it again`,
+      "audio-service",
+    );
+    await this.#engine.load({
+      source: await resolveNativeAudioSourceWithCache(item.source, {
+        streamUrlResolver: this.#streamUrlResolver,
+        audioFileResolver: this.#audioFiles,
+      }),
+      metadata: this.#normalizeMetadata(item.metadata),
+      autoplay: this.#wantsPlayback,
+      startTime: event.position,
+    });
   }
 
   play(): Promise<void> {
@@ -1066,6 +1115,13 @@ export class NativeAudioService implements AonsokuAudioApi {
           this.#runQueueTransaction(() => this.#handlePlaybackEnded(event)),
         ).catch((error) => this.#emitFailure(error));
         break;
+      case "interrupted": {
+        const generation = this.#playbackGeneration;
+        this.#enqueuePlaybackCommand(() =>
+          this.#recoverInterruptedStream(event, generation),
+        ).catch((error) => this.#emitFailure(error));
+        break;
+      }
       case "error":
         nativeLogger.error(
           `engine error: ${event.code ?? ""} ${event.message}`,

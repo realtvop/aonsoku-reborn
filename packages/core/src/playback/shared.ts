@@ -1,3 +1,4 @@
+export { endedEarly, StreamInterruptions } from "./interruption.ts";
 export {
   calculateReplayGainMultiplier,
   clampLinearGain,
