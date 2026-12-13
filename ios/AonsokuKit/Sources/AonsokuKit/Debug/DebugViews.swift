@@ -635,18 +635,18 @@ private struct DebugInfoTab: View {
 
     private func bufferHealth(_ snap: AudioDebugSnapshot?, hasMedia: Bool) -> (label: String, color: Color) {
         guard hasMedia, let snap else {
-            return (t.t("native.debug.info.buffer.health.idle"), .secondary)
+            return (t.t("native.debug.info.buffer.healthIdle"), .secondary)
         }
         if snap.sourceKind == "native-file" {
-            return (t.t("native.debug.info.buffer.health.healthy"), .green)
+            return (t.t("native.debug.info.buffer.healthHealthy"), .green)
         }
         if snap.bufferEmpty {
-            return (t.t("native.debug.info.buffer.health.empty"), .red)
+            return (t.t("native.debug.info.buffer.healthEmpty"), .red)
         }
         if snap.likelyToKeepUp {
-            return (t.t("native.debug.info.buffer.health.healthy"), .green)
+            return (t.t("native.debug.info.buffer.healthHealthy"), .green)
         }
-        return (t.t("native.debug.info.buffer.health.low"), .orange)
+        return (t.t("native.debug.info.buffer.healthLow"), .orange)
     }
 
     private func sourceModeLabel(_ snap: AudioDebugSnapshot?) -> String {
@@ -662,19 +662,19 @@ private struct DebugInfoTab: View {
     private func recoverySummary(_ raw: String?) -> (label: String, color: Color) {
         let state = raw ?? "idle"
         if state == "idle" {
-            return (t.t("native.debug.info.buffer.recovery.idle"), .green)
+            return (t.t("native.debug.info.buffer.recoveryIdle"), .green)
         }
         if state == "gaveUp" {
-            return (t.t("native.debug.info.buffer.recovery.gaveUp"), .red)
+            return (t.t("native.debug.info.buffer.recoveryGaveUp"), .red)
         }
         if state == "retrying stream" {
-            return (t.t("native.debug.info.buffer.recovery.retrying"), .orange)
+            return (t.t("native.debug.info.buffer.recoveryRetrying"), .orange)
         }
         if state.hasPrefix("level1"), let count = extractAttempt(state) {
-            return (t.t("native.debug.info.buffer.recovery.level1", ["count": count]), .orange)
+            return (t.t("native.debug.info.buffer.recoveryLevel1", ["count": count]), .orange)
         }
         if state.hasPrefix("level2"), let count = extractAttempt(state) {
-            return (t.t("native.debug.info.buffer.recovery.level2", ["count": count]), .orange)
+            return (t.t("native.debug.info.buffer.recoveryLevel2", ["count": count]), .orange)
         }
         return (state, .orange)
     }
@@ -710,15 +710,15 @@ private struct DebugInfoTab: View {
 
     private func tailscaleSummary(_ ts: TailscaleDebugSnapshot) -> (label: String, color: Color) {
         if !ts.isSupported {
-            return (t.t("native.debug.info.connection.tailscale.unavailable"), .secondary)
+            return (t.t("native.debug.info.connection.tailscaleUnavailable"), .secondary)
         }
         if !ts.isEnabled {
-            return (t.t("native.debug.info.connection.tailscale.disabled"), .secondary)
+            return (t.t("native.debug.info.connection.tailscaleDisabled"), .secondary)
         }
         let subnetNote = t.t(
             ts.acceptSubnetRoutes
-                ? "native.debug.info.connection.tailscale.subnetsOn"
-                : "native.debug.info.connection.tailscale.subnetsOff"
+                ? "native.debug.info.connection.tailscaleSubnetsOn"
+                : "native.debug.info.connection.tailscaleSubnetsOff"
         )
         let state = ts.status?.state ?? .disconnected
         let stateText: String
@@ -750,10 +750,10 @@ private struct DebugInfoTab: View {
 
     private func thermalSummary(_ state: ProcessInfo.ThermalState) -> (label: String, color: Color) {
         switch state {
-        case .nominal: return (t.t("native.debug.info.system.thermal.nominal"), .green)
-        case .fair: return (t.t("native.debug.info.system.thermal.fair"), .yellow)
-        case .serious: return (t.t("native.debug.info.system.thermal.serious"), .orange)
-        case .critical: return (t.t("native.debug.info.system.thermal.critical"), .red)
+        case .nominal: return (t.t("native.debug.info.system.thermalNominal"), .green)
+        case .fair: return (t.t("native.debug.info.system.thermalFair"), .yellow)
+        case .serious: return (t.t("native.debug.info.system.thermalSerious"), .orange)
+        case .critical: return (t.t("native.debug.info.system.thermalCritical"), .red)
         @unknown default: return ("—", .secondary)
         }
     }
@@ -809,8 +809,8 @@ private struct DebugArtworkTab: View {
             DebugMetricRow(
                 title: t.t("native.debug.artwork.protection"),
                 value: t.t(options.resourceProtectionEnabled
-                    ? "native.debug.artwork.protection.on"
-                    : "native.debug.artwork.protection.off"),
+                    ? "native.debug.artwork.protectionOn"
+                    : "native.debug.artwork.protectionOff"),
                 dotColor: options.resourceProtectionEnabled ? .green : .orange
             )
             DebugMetricRow(
@@ -969,12 +969,12 @@ private struct DebugArtworkTab: View {
 
     private func artworkPolicySummary(_ reason: String) -> (label: String, color: Color) {
         switch reason {
-        case "ready": return (t.t("native.debug.artwork.policy.ready"), .green)
-        case "background": return (t.t("native.debug.artwork.policy.background"), .secondary)
-        case "thermal": return (t.t("native.debug.artwork.policy.thermal"), .red)
-        case "lowPower": return (t.t("native.debug.artwork.policy.lowPower"), .orange)
-        case "reduceMotion": return (t.t("native.debug.artwork.policy.reduceMotion"), .orange)
-        case "memoryPressure": return (t.t("native.debug.artwork.policy.memoryPressure"), .red)
+        case "ready": return (t.t("native.debug.artwork.policyReady"), .green)
+        case "background": return (t.t("native.debug.artwork.policyBackground"), .secondary)
+        case "thermal": return (t.t("native.debug.artwork.policyThermal"), .red)
+        case "lowPower": return (t.t("native.debug.artwork.policyLowPower"), .orange)
+        case "reduceMotion": return (t.t("native.debug.artwork.policyReduceMotion"), .orange)
+        case "memoryPressure": return (t.t("native.debug.artwork.policyMemoryPressure"), .red)
         default: return (reason, .secondary)
         }
     }
