@@ -329,6 +329,19 @@ export class NativeAudioService implements AonsokuAudioApi {
 
   async #play(): Promise<void> {
     nativeLogger.debug("play", "audio-service");
+    if (
+      this.#currentSource &&
+      this.#failedPlaybackGeneration === this.#playbackGeneration
+    ) {
+      // libmpv holds no file after a failure: load the song where it stopped.
+      await this.#load({
+        ...this.#currentSource,
+        requestId: this.#requestId,
+        autoplay: true,
+        startTime: this.#currentTime,
+      });
+      return;
+    }
     try {
       await this.#engine.play();
       this.#wantsPlayback = true;
