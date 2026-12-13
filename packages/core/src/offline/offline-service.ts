@@ -31,7 +31,8 @@ import {
 } from "./models.ts";
 import { isByteCount, offlineStore, recoverStagedFile, type StagedFile, storage } from "./store.ts";
 
-export const MAX_CONCURRENT_DOWNLOADS = 4;
+const DEFAULT_CONCURRENT_DOWNLOADS = 4;
+const MAX_CONCURRENT_DOWNLOADS = 8;
 const defaultPolicy: OfflinePolicy = {
   maxCacheBytes: "1073741824",
   allowMeteredSmartDownloads: false,
@@ -402,10 +403,11 @@ function makeAccountOffline(
         yield* saveEntries(waiting);
 
         if (online) {
+          const limit = policy.maxConcurrentDownloads ?? DEFAULT_CONCURRENT_DOWNLOADS;
           const queued = [...downloads.values()]
             .filter((entry) => entry.status === "queued" && !transfers.has(entry.songId))
             .sort((left, right) => rank(left) - rank(right));
-          while (transfers.size < MAX_CONCURRENT_DOWNLOADS && queued.length > 0) {
+          while (transfers.size < limit && queued.length > 0) {
             const entry = queued.shift();
             if (!entry) break;
             const running = { ...entry, status: "downloading" } as const;
@@ -415,7 +417,8 @@ function makeAccountOffline(
             yield* Effect.forkIn(runTransfer(running, work), scope);
           }
 
-          const running = [...transfers.entries()]
+          // After the limit was lowered, a stopped transfer frees no slot.
+          const running = transfers.size > limit ? [] : [...transfers.entries()]
             .flatMap(([songId, work]) => {
               const entry = downloads.get(songId);
               return entry && !work.stopReason ? [{ entry, work }] : [];
@@ -575,7 +578,10 @@ function makeAccountOffline(
       }).pipe(Effect.ensuring(publish))),
       clear,
       setPolicy: (next: OfflinePolicy) => locked(Effect.gen(function* () {
-        if (!isByteCount(next.maxCacheBytes)) return yield* new OfflineError({ kind: "invalidInput" });
+        const limit = next.maxConcurrentDownloads ?? DEFAULT_CONCURRENT_DOWNLOADS;
+        if (!isByteCount(next.maxCacheBytes) || !Number.isInteger(limit) ||
+          limit < 1 || limit > MAX_CONCURRENT_DOWNLOADS)
+          return yield* new OfflineError({ kind: "invalidInput" });
         const victims = yield* quotaVictims(next.maxCacheBytes);
         yield* commitFiles(victims, store.savePolicy(next));
         policy = next;

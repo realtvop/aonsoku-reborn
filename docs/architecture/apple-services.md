@@ -220,8 +220,11 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   relaunch callbacks to the audio download manager. WebSockets use a normal
   URLSession because iOS background sessions are reserved for transfer tasks;
   downloads use `github.realtvop.aonsoku.audio.downloads` and survive relaunch.
-  `NativeDownloadManager` limits track transfers to 2 by default, configurable
-  as 1/2/4/8 in Storage settings. Waiting request descriptors are persisted
+  Track downloads run in the core's Offline queue: `DownloadsStore` hands it
+  the Storage setting (1/2/4/8 at once, 2 by default) in the offline policy, at
+  start and whenever the setting changes. The older `NativeDownloadManager`
+  follows the same setting, but nothing queues new tracks in it any more; it
+  only finishes transfers an earlier version left. Its waiting request descriptors are persisted
   under `audio.downloadQueue.v1` without credentials; launch/session reconnect
   restores them after enumerating existing transfers, before filling free slots.
   Increasing the limit fills slots immediately; decreasing it lets running

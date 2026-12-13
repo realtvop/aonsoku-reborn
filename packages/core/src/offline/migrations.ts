@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { CoreSqlClient, statement } from "../library/sql-client.ts";
 
 export const migrateOfflineSchema = Effect.gen(function* () {
@@ -26,4 +26,11 @@ export const migrateOfflineSchema = Effect.gen(function* () {
       PRIMARY KEY (primaryServerUrl, username, path)
     )`),
   ]);
+  const columns = yield* sql.query(
+    statement("PRAGMA table_info(offline_policy)"),
+    Schema.Struct({ name: Schema.String }),
+  );
+  if (!columns.some(({ name }) => name === "maxConcurrentDownloads")) {
+    yield* sql.execute(statement("ALTER TABLE offline_policy ADD COLUMN maxConcurrentDownloads INTEGER"));
+  }
 });

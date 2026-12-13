@@ -6267,17 +6267,20 @@ public struct OfflinePolicy: Codable, Sendable, Equatable {
     public let allowMeteredExplicitDownloads: Bool
     public let allowMeteredSmartDownloads: Bool
     public let maxCacheBytes: String
+    public let maxConcurrentDownloads: Int64?
 
-    public init(allowMeteredExplicitDownloads: Bool, allowMeteredSmartDownloads: Bool, maxCacheBytes: String) {
+    public init(allowMeteredExplicitDownloads: Bool, allowMeteredSmartDownloads: Bool, maxCacheBytes: String, maxConcurrentDownloads: Int64? = nil) {
         self.allowMeteredExplicitDownloads = allowMeteredExplicitDownloads
         self.allowMeteredSmartDownloads = allowMeteredSmartDownloads
         self.maxCacheBytes = maxCacheBytes
+        self.maxConcurrentDownloads = maxConcurrentDownloads
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "allowMeteredExplicitDownloads"
         case field1 = "allowMeteredSmartDownloads"
         case field2 = "maxCacheBytes"
+        case field3 = "maxConcurrentDownloads"
     }
 
     public init(from decoder: Decoder) throws {
@@ -6285,6 +6288,7 @@ public struct OfflinePolicy: Codable, Sendable, Equatable {
         self.allowMeteredExplicitDownloads = try container.decode(Bool.self, forKey: .field0)
         self.allowMeteredSmartDownloads = try container.decode(Bool.self, forKey: .field1)
         self.maxCacheBytes = try container.decode(String.self, forKey: .field2)
+        self.maxConcurrentDownloads = try container.decodeIfPresent(Int64.self, forKey: .field3)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -6292,6 +6296,7 @@ public struct OfflinePolicy: Codable, Sendable, Equatable {
         try container.encode(self.allowMeteredExplicitDownloads, forKey: .field0)
         try container.encode(self.allowMeteredSmartDownloads, forKey: .field1)
         try container.encode(self.maxCacheBytes, forKey: .field2)
+        try container.encodeIfPresent(self.maxConcurrentDownloads, forKey: .field3)
     }
 }
 

@@ -486,11 +486,16 @@ public final class DownloadsStore {
         await refreshUsage()
     }
 
+    /// Hands the core the settings its download queue follows.
+    public func applyPolicy() async {
+        let policy = corePolicy
+        await withOffline { try await $0.setPolicy(policy) }
+    }
+
     /// Deletes least recently used entries over the quotas.
     public func enforceQuotas() async {
         let cache = settings.settings.cache
-        let policy = corePolicy
-        await withOffline { try await $0.setPolicy(policy) }
+        await applyPolicy()
         await evict(
             rows.values.filter {
                 $0.type == CachedItemType.audio.rawValue
@@ -858,7 +863,8 @@ extension DownloadsStore {
     private var corePolicy: OfflinePolicy {
         let streamCacheQuota = settings.settings.cache.lruQuota
         return .init(allowMeteredExplicitDownloads: true, allowMeteredSmartDownloads: false,
-                     maxCacheBytes: String(streamCacheQuota == 0 ? Int64.max : streamCacheQuota))
+                     maxCacheBytes: String(streamCacheQuota == 0 ? Int64.max : streamCacheQuota),
+                     maxConcurrentDownloads: Int64(settings.settings.cache.downloadConcurrency))
     }
 
     private func withOffline(_ action: (OfflineClient) async throws -> Void) async {

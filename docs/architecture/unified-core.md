@@ -257,7 +257,10 @@ Core bridge, audio, HTTP and WebSocket events feed the native log ring buffers.
 
 The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
 the download queue, and policy by primary server and username. The first Offline
-call opens a four-slot scheduler in the signed-in session. It waits for the
+call opens a scheduler in the signed-in session, with as many slots as
+`OfflinePolicy.maxConcurrentDownloads` says (1 to 8; 4 when the host omits it,
+as Android does). Raising it fills slots at once; lowering it lets running
+transfers finish. The scheduler waits for the
 host's first network observation. Playing, explicit, smart, and LRU downloads
 run in that priority order. The host acknowledges cancellation before a
 preempted slot is reused. Both native hosts validate the MIME and media prefix

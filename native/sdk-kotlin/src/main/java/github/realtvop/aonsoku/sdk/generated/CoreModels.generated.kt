@@ -2668,6 +2668,8 @@ data class OfflinePolicy(
     val allowMeteredSmartDownloads: kotlin.Boolean,
     @SerialName("maxCacheBytes")
     val maxCacheBytes: kotlin.String,
+    @SerialName("maxConcurrentDownloads")
+    val maxConcurrentDownloads: kotlin.Long? = null,
 )
 
 @Serializable
