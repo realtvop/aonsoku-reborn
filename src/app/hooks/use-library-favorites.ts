@@ -2,22 +2,30 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { libraryAccountKey } from "@/lib/library-owner";
+import { localThenServer } from "@/lib/offlineQueryClient";
 import {
   favoriteSongsPlaylist,
   getCachedFavorites,
   getFavorites,
 } from "@/service/favorites";
 import { useAppStore } from "@/store/app.store";
-import { useIsOnline } from "@/store/cache.store";
+import { useIsOnline, useLibraryCaching } from "@/store/cache.store";
 import { queryKeys } from "@/utils/queryKeys";
 
 export function useLibraryFavorites(enabled = true) {
   const online = useIsOnline();
+  const libraryCaching = useLibraryCaching();
   const account = useAppStore((state) => libraryAccountKey(state.data));
   return useQuery({
     queryKey: [...queryKeys.favorites.list, "library", account, online],
-    queryFn: ({ signal }) =>
-      online ? getFavorites(signal) : getCachedFavorites(),
+    queryFn: localThenServer({
+      local: getCachedFavorites,
+      server: () => getFavorites(),
+      isOnline: online,
+      preferLocal: libraryCaching,
+      isEmpty: ({ song, album, artist }) =>
+        !song.length && !album?.length && !artist?.length,
+    }),
     networkMode: "always",
     enabled,
   });

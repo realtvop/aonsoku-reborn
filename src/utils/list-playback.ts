@@ -1,7 +1,10 @@
-import { getOfflineAlbumDetail } from "@/lib/offlineQueryClient";
+import {
+  getOfflineAlbumDetail,
+  readLocalFirst,
+} from "@/lib/offlineQueryClient";
 import { subsonic } from "@/service/subsonic";
 import { useCacheStore } from "@/store/cache.store";
-import { Albums } from "@/types/responses/album";
+import { Albums, SingleAlbum } from "@/types/responses/album";
 import { ISong } from "@/types/responses/song";
 
 /**
@@ -26,10 +29,18 @@ export function listShuffleSample<T>(songs: T[]) {
     .map((index) => songs[index]);
 }
 
-async function getAlbumSongs(albumId: string) {
-  const album = useCacheStore.getState().status.isOnline
-    ? await subsonic.albums.getOne(albumId)
-    : await getOfflineAlbumDetail(albumId);
+/** An album's songs to play: the library's when it has them all. */
+export async function getAlbumSongs(albumId: string) {
+  const { settings, status } = useCacheStore.getState();
+  const album = await readLocalFirst<SingleAlbum | undefined>(
+    () => subsonic.albums.getOne(albumId),
+    () => getOfflineAlbumDetail(albumId),
+    {
+      isOnline: status.isOnline,
+      preferLocal: settings.libraryCaching,
+      isEmpty: (album) => !album || album.song.length < album.songCount,
+    },
+  );
 
   return album?.song ?? [];
 }

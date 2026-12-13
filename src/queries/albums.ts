@@ -1,8 +1,12 @@
+import type { AlbumFilter } from "@aonsoku/capacitor-native/data";
+import { AonsokuNativeData, isNativeDataAvailable } from "@/native/data/facade";
 import { AlbumListParams } from "@/service/albums";
 import { subsonic } from "@/service/subsonic";
-import { isNativeDataAvailable, AonsokuNativeData } from "@/native/data/facade";
 
 const emptyResponse = { albums: [], nextOffset: null, albumsCount: 0 };
+
+// The main process's library answers first; with nothing in it (before the
+// first sync, or not there) the server does.
 
 export async function getArtistDiscography(artistId: string) {
   if (isNativeDataAvailable()) {
@@ -13,11 +17,12 @@ export async function getArtistDiscography(artistId: string) {
       sortBy: "year",
       sortOrder: "desc",
     });
-    return {
-      albums: result.items,
-      nextOffset: null,
-      albumsCount: result.total,
-    };
+    if (result.total > 0)
+      return {
+        albums: result.items,
+        nextOffset: null,
+        albumsCount: result.total,
+      };
   }
 
   const response = await subsonic.artists.getOne(artistId);
@@ -44,11 +49,12 @@ export async function albumSearch({ query, count, offset }: AlbumSearch) {
       offset,
       search: query,
     });
-    return {
-      albums: result.items,
-      nextOffset: result.hasMore ? offset + count : null,
-      albumsCount: result.total,
-    };
+    if (result.total > 0)
+      return {
+        albums: result.items,
+        nextOffset: result.hasMore ? offset + count : null,
+        albumsCount: result.total,
+      };
   }
 
   const response = await subsonic.search.get({
@@ -75,11 +81,11 @@ export async function albumSearch({ query, count, offset }: AlbumSearch) {
 
 export async function getAlbumList(params: Required<AlbumListParams>) {
   if (isNativeDataAvailable()) {
-    const sortMap: Record<string, string> = {
+    const sortMap: Record<string, NonNullable<AlbumFilter["sortBy"]>> = {
       alphabeticalByName: "name",
       alphabeticalByArtist: "artist",
       newest: "created",
-      recent: "created",
+      recent: "played",
       frequent: "playCount",
       starred: "starredAt",
       byYear: "year",
@@ -90,7 +96,7 @@ export async function getAlbumList(params: Required<AlbumListParams>) {
     let toYear: number | undefined;
     let sortOrder: "asc" | "desc" = "asc";
 
-    if (params.type === "newest" || params.type === "recent") {
+    if (["newest", "recent", "frequent"].includes(params.type)) {
       sortOrder = "desc";
     }
 
@@ -110,20 +116,23 @@ export async function getAlbumList(params: Required<AlbumListParams>) {
       }
     }
 
+    // Every read shuffles anew, so a shuffled list has to be one page.
+    const isRandom = params.type === "random";
     const result = await AonsokuNativeData.getAlbums({
-      limit: params.size,
-      offset: params.offset,
+      limit: isRandom ? 100_000 : params.size,
+      offset: isRandom ? 0 : params.offset,
       sortBy: sortMap[params.type] || "name",
       sortOrder,
       genre: params.genre || undefined,
       fromYear,
       toYear,
     });
-    return {
-      albums: result.items,
-      nextOffset: result.hasMore ? params.offset + params.size : null,
-      albumsCount: result.total,
-    };
+    if (result.total > 0)
+      return {
+        albums: result.items,
+        nextOffset: result.hasMore ? params.offset + params.size : null,
+        albumsCount: result.total,
+      };
   }
 
   const response = await subsonic.albums.getAlbumList(params);

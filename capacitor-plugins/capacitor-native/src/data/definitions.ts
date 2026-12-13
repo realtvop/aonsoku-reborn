@@ -82,6 +82,7 @@ export interface AlbumFilter {
     | "created"
     | "starredAt"
     | "playCount"
+    | "played"
     | "random";
   sortOrder?: "asc" | "desc";
 }

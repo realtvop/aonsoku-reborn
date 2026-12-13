@@ -1,5 +1,6 @@
 import { getArtistAllSongs as getArtistAllSongsQuery } from "@/queries/songs";
 import { subsonic } from "@/service/subsonic";
+import { getAlbumSongs } from "@/utils/list-playback";
 
 export function useSongList() {
   async function getArtistSongCount(id: string) {
@@ -21,14 +22,6 @@ export function useSongList() {
     if (!response || !response.songs) return undefined;
 
     return response.songs;
-  }
-
-  async function getAlbumSongs(albumId: string) {
-    const songs = await subsonic.albums.getOne(albumId);
-
-    if (!songs || !songs.song) return undefined;
-
-    return songs.song;
   }
 
   return {

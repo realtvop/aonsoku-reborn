@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { useOfflineQuery } from "@/lib/offlineQueryClient";
+import { AonsokuNativeData, isNativeDataAvailable } from "@/native/data/facade";
 import { subsonic } from "@/service/subsonic";
 import { useAppStore } from "@/store/app.store";
-import { useIsOnline } from "@/store/cache.store";
 import { libraryDb } from "@/store/library-db";
 import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
 import { queryKeys } from "@/utils/queryKeys";
@@ -62,20 +62,23 @@ async function fetchTotalSongs(): Promise<number> {
   return totalSongs;
 }
 
-export function useTotalSongs() {
-  const isOnline = useIsOnline();
+async function countLocalSongs(): Promise<number> {
+  if (!isNativeDataAvailable()) return libraryDb.songs.count();
+  const { total } = await AonsokuNativeData.getSongs({ limit: 1, offset: 0 });
+  return total;
+}
 
-  const { data: totalSongs } = useQuery({
-    queryKey: [...queryKeys.song.count],
-    queryFn: async () => {
-      if (!isOnline) {
-        return libraryDb.songs.count();
-      }
-      return fetchTotalSongs();
+export function useTotalSongs() {
+  const { data: totalSongs } = useOfflineQuery(
+    [...queryKeys.song.count],
+    fetchTotalSongs,
+    {
+      offlineFn: countLocalSongs,
+      isEmpty: (count) => count === 0,
+      table: "songs",
+      staleTime: convertMinutesToMs(5),
     },
-    staleTime: convertMinutesToMs(5),
-    enabled: true,
-  });
+  );
 
   useEffect(() => {
     if (totalSongs !== undefined && totalSongs > 0) {
