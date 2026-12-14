@@ -503,7 +503,17 @@ final class PlaybackScrubberView: UIView {
         control.slider.addTarget(self, action: #selector(editingEnded), for: .editingDidEnd)
         addSubview(control)
         stripes.isUserInteractionEnabled = false
+        stripes.translatesAutoresizingMaskIntoConstraints = false
         control.slider.addSubview(stripes)
+        // The slider lays out its track after this view, so a frame set here
+        // would keep the track's previous width.
+        let track = control.slider.trackLayoutGuide
+        NSLayoutConstraint.activate([
+            stripes.topAnchor.constraint(equalTo: track.topAnchor),
+            stripes.bottomAnchor.constraint(equalTo: track.bottomAnchor),
+            stripes.leadingAnchor.constraint(equalTo: track.leadingAnchor),
+            stripes.trailingAnchor.constraint(equalTo: track.trailingAnchor),
+        ])
 
         live.isHidden = true
         liveBar.backgroundColor = UIColor.white.withAlphaComponent(0.8)
@@ -559,19 +569,11 @@ final class PlaybackScrubberView: UIView {
         liveLabel.frame = CGRect(
             x: liveDot.frame.maxX + 6, y: CGFloat(rowY), width: labelSize.width, height: labelSize.height
         )
-        layoutStripes()
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         updateTimer()
-    }
-
-    private func layoutStripes() {
-        let slider = control.slider
-        let track = CGRect(x: 0, y: slider.bounds.midY - 3.5, width: slider.bounds.width, height: 7)
-        stripes.frame = track
-        stripes.progress = currentProgress
     }
 
     private var currentProgress: Double {
