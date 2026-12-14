@@ -100,6 +100,14 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private var endedGeneration: Int64?
     private var loggedErrorGeneration: Int64?
     private var sourceKind: String?
+    private var source: HostAudioSource?
+    /// Where the item's own zero falls in the song. Not zero only for a
+    /// transcode the server was asked to start partway through.
+    private var itemOffset = 0.0
+    private var interruptionObserver: ObservationToken?
+    private var interruptedStream = false
+    private var pausedAt: ContinuousClock.Instant?
+    private var starvation: (since: ContinuousClock.Instant, bufferedEnd: Double)?
     private var streams: [UUID: AsyncThrowingStream<HostAudioPlayerEvent, Error>.Continuation] = [:]
 
     nonisolated init(requiresTailscale: @escaping @Sendable (URL) -> Bool = { TailscaleRouting.shared.requiresTailscale($0) }) {
@@ -125,6 +133,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         clearPreload()
         legacyFile = nil
         recoveringLegacyFile = false
+        source = request.source
         wantsPlayback = request.autoplay
         let generation = request.loadGeneration
         if allowLegacy, let cached = audio?.legacyCorePlayerItem(request.source) {
@@ -148,17 +157,62 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         install(item, generation: generation, isLocal: request.source.urlOrPath.hasPrefix("/"))
         observe(item, generation: generation)
         // A paused load must be ready before handoff can commit.
+        var current = item
         if !request.autoplay || request.startTimeSec > 0 {
-            try await finishLoading(item, request: request)
+            do { try await finishLoading(item, request: request) }
+            catch is UnseekableStream {
+                current = try await loadTranscode(from: request, replacing: item)
+            }
         }
         try Task.checkCancellation()
-        guard isCurrent(item, generation: generation) else { throw CancellationError() }
+        guard isCurrent(current, generation: generation) else { throw CancellationError() }
         if wantsPlayback { try play() }
         publish()
     }
 
-    private func install(_ item: AVPlayerItem, generation: Int64, isLocal: Bool) {
+    /// The server cannot seek in this transcode, so ask it for one that starts
+    /// at the position instead.
+    private func loadTranscode(
+        from request: HostAudioLoadRequest, replacing item: AVPlayerItem
+    ) async throws -> AVPlayerItem {
+        guard let url = await transcodeOffsetURL(for: request.source, startingAt: request.startTimeSec) else {
+            throw CoreHostFailure(.other)
+        }
+        try Task.checkCancellation()
+        guard isCurrent(item, generation: request.loadGeneration) else { throw CancellationError() }
+        let offset = request.startTimeSec.rounded(.down)
+        NativeLogger.shared.info(
+            "Unseekable stream, transcoding from seconds=\(offset) generation=\(request.loadGeneration)",
+            source: "CoreAudio"
+        )
+        let replacement = try makeItem(HostAudioSource(
+            headers: request.source.headers, mimeType: request.source.mimeType,
+            songId: request.source.songId, urlOrPath: url
+        ))
+        install(replacement, generation: request.loadGeneration, isLocal: false, offset: offset)
+        observe(replacement, generation: request.loadGeneration)
+        try await finishLoading(replacement, request: HostAudioLoadRequest(
+            autoplay: request.autoplay, loadGeneration: request.loadGeneration,
+            source: request.source, startTimeSec: 0
+        ))
+        return replacement
+    }
+
+    /// Null when the source is not a Subsonic stream, or its server cannot
+    /// start a transcode partway through (it would play from the beginning).
+    private func transcodeOffsetURL(for source: HostAudioSource, startingAt seconds: Double) async -> String? {
+        guard let stream = TranscodeOffset.streamURL(source.urlOrPath, startingAt: seconds),
+              let extensions = TranscodeOffset.extensionsURL(source.urlOrPath),
+              let (data, _) = try? await NetworkService.shared.client(for: .subsonic).data(from: extensions),
+              TranscodeOffset.isSupported(by: data) else { return nil }
+        return stream
+    }
+
+    private func install(_ item: AVPlayerItem, generation: Int64, isLocal: Bool, offset: Double = 0) {
         sourceKind = isLocal ? "native-file" : "stream"
+        itemOffset = offset
+        interruptedStream = false
+        pausedAt = nil
         loggedErrorGeneration = nil
         clearObservers()
         endedGeneration = nil
@@ -182,23 +236,68 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             try checkItem()
         }
         guard request.startTimeSec > 0 else { return }
-        let time = CMTime(seconds: request.startTimeSec, preferredTimescale: 1_000)
+        let finished = try await seek(
+            item, to: request.startTimeSec, tolerance: .zero, generation: request.loadGeneration, deadline: deadline
+        )
+        // AVPlayer lists no seekable range for a response the server will not
+        // continue from the middle, and its clock there proves nothing.
+        if isUnseekableStream(item) { throw UnseekableStream() }
+        guard finished else { throw CoreHostFailure(.other) }
+    }
+
+    /// Seeks `item`, giving up at `deadline`: a stream whose connection is gone
+    /// may never complete a seek.
+    private func seek(
+        _ item: AVPlayerItem, to seconds: Double, tolerance: CMTime, generation: Int64,
+        deadline: ContinuousClock.Instant
+    ) async throws -> Bool {
+        let time = CMTime(seconds: seconds, preferredTimescale: 1_000)
         var finished: Bool?
-        let seek = Task { finished = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) }
+        let seek = Task { finished = await player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) }
         defer {
             if finished == nil {
                 seek.cancel()
                 // The seek belongs to this item even if another load replaced it.
-                if player.currentItem !== item || isCurrent(item, generation: request.loadGeneration) {
+                if player.currentItem !== item || isCurrent(item, generation: generation) {
                     item.cancelPendingSeeks()
                 }
             }
         }
         while finished == nil {
             try await Task.sleep(for: .milliseconds(25))
-            try checkItem()
+            try Task.checkCancellation()
+            guard isCurrent(item, generation: generation) else { throw CancellationError() }
+            if item.status == .failed { throw item.error ?? CoreHostFailure(.other) }
+            if finished == nil, ContinuousClock.now >= deadline { throw CoreHostFailure(.timeout) }
         }
-        guard finished == true else { throw CoreHostFailure(.other) }
+        return finished == true
+    }
+
+    private func isUnseekableStream(_ item: AVPlayerItem) -> Bool {
+        sourceKind == "stream" && item.status == .readyToPlay && item.seekableTimeRanges.isEmpty
+    }
+
+    /// Whether playing the item on may stall or continue from the wrong place.
+    /// The media server can drop a stream's buffer and connection during an
+    /// interruption or a long pause, and an unseekable one only starts over.
+    private func cannotResume(_ item: AVPlayerItem) -> Bool {
+        guard sourceKind == "stream" else { return false }
+        if interruptedStream || item.status == .failed { return true }
+        guard let pausedAt else { return false }
+        return isUnseekableStream(item) && pausedAt.duration(to: .now) > .seconds(30)
+    }
+
+    private func observeInterruptions() {
+        guard interruptionObserver == nil else { return }
+        interruptionObserver = session.observeInterruptions { [weak self] event in
+            guard case .began = event else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                // The system deactivated the session, so the next play takes it again.
+                self.sessionActive = false
+                self.interruptedStream = self.sourceKind == "stream" && self.player.currentItem != nil
+            }
+        }
     }
 
     func preloadNext(_ request: HostAudioPreloadRequest) throws {
@@ -211,13 +310,20 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     func play() throws {
-        guard player.currentItem != nil else { throw CoreHostFailure(.other) }
+        guard let item = player.currentItem else { throw CoreHostFailure(.other) }
+        if cannotResume(item) {
+            // The core loads the song again at its position.
+            NativeLogger.shared.info("Stream cannot resume, needs a reload", source: "CoreAudio")
+            throw CoreHostFailure(.other)
+        }
+        observeInterruptions()
         if !sessionActive {
             try session.configure()
             try session.activate()
             sessionActive = true
         }
         wantsPlayback = true
+        pausedAt = nil
         NativeLogger.shared.debug("Play", source: "CoreAudio")
         player.play()
         publish()
@@ -226,6 +332,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     func pause() {
         NativeLogger.shared.debug("Pause", source: "CoreAudio")
         wantsPlayback = false
+        if pausedAt == nil { pausedAt = .now }
         stopWaitingChecks()
         endOfStreamTracker.reset()
         player.pause()
@@ -233,17 +340,33 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     func seek(_ request: HostAudioSeekRequest) async throws {
-        guard let item = player.currentItem, request.positionSec.isFinite else { throw CoreHostFailure(.other) }
-        let generation = loadGeneration
+        guard let item = player.currentItem, let generation = loadGeneration, request.positionSec.isFinite else {
+            throw CoreHostFailure(.other)
+        }
+        let target = max(0, request.positionSec) - itemOffset
+        if target < 0 || cannotResume(item) { throw CoreHostFailure(.other) }
+        if isUnseekableStream(item), !Self.isLoaded(target, in: item) {
+            // Out of this response's reach. The core loads the song again there,
+            // unless its server could only start it from the beginning.
+            if let source, await transcodeOffsetURL(for: source, startingAt: request.positionSec) != nil {
+                throw CoreHostFailure(.other)
+            }
+            guard isCurrent(item, generation: generation) else { throw CancellationError() }
+            publish()
+            return
+        }
         NativeLogger.shared.debug("Seek seconds=\(request.positionSec)", source: "CoreAudio")
         stopWaitingChecks()
         endOfStreamTracker.reset()
-        await player.seek(to: CMTime(seconds: max(0, request.positionSec), preferredTimescale: 1_000))
-        guard player.currentItem === item, loadGeneration == generation else { throw CancellationError() }
+        _ = try await seek(
+            item, to: target, tolerance: .positiveInfinity, generation: generation,
+            deadline: ContinuousClock.now + .seconds(10)
+        )
+        guard isCurrent(item, generation: generation) else { throw CancellationError() }
         // Repeat-one replays the same load by seeking to the start, so the
         // item may reach its end again and must be able to report it.
         endedGeneration = nil
-        if let generation, player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+        if player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
             startWaitingChecks(item: item, generation: generation)
         }
         publish()
@@ -253,6 +376,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         wantsPlayback = false
         legacyFile = nil
         recoveringLegacyFile = false
+        source = nil
         endedGeneration = nil
         player.pause()
         clearObservers()
@@ -396,6 +520,10 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
                 ) {
                     NativeLogger.shared.info("Finished stalled tail generation=\(generation)", source: "CoreAudio")
                     self.emitEndedOnce(generation: generation)
+                } else if self.isStarved(bufferedEnd: bufferedEnd) {
+                    NativeLogger.shared.warn("Stream stopped arriving generation=\(generation)", source: "CoreAudio")
+                    self.stopWaitingChecks()
+                    self.emit(.error(kind: .network, loadGeneration: generation))
                 }
             }
         }
@@ -406,6 +534,18 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private func stopWaitingChecks() {
         waitingCheckTimer?.cancel()
         waitingCheckTimer = nil
+        starvation = nil
+    }
+
+    /// Whether a waiting stream has received nothing for 20 seconds. AVPlayer
+    /// waits forever on a connection it cannot pick up again.
+    private func isStarved(bufferedEnd: Double) -> Bool {
+        guard sourceKind == "stream" else { return false }
+        guard let starvation, starvation.bufferedEnd == bufferedEnd else {
+            self.starvation = (.now, bufferedEnd)
+            return false
+        }
+        return starvation.since.duration(to: .now) > .seconds(20)
     }
 
     private func emitEndedOnce(generation: Int64) {
@@ -453,8 +593,15 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
 
     func debugBuffer() -> (end: Double, sourceKind: String?, isEmpty: Bool, likelyToKeepUp: Bool, recovering: Bool)? {
         guard let item = player.currentItem else { return nil }
-        return (Self.bufferedEnd(for: item), sourceKind, item.isPlaybackBufferEmpty,
+        return (Self.bufferedEnd(for: item) + itemOffset, sourceKind, item.isPlaybackBufferEmpty,
                 item.isPlaybackLikelyToKeepUp, recoveringLegacyFile)
+    }
+
+    private static func isLoaded(_ seconds: Double, in item: AVPlayerItem) -> Bool {
+        item.loadedTimeRanges.contains { value in
+            let range = value.timeRangeValue
+            return seconds >= range.start.seconds && seconds < range.end.seconds
+        }
     }
 
     private static func bufferedEnd(for item: AVPlayerItem) -> Double {
@@ -486,7 +633,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         @unknown default: .loading
         }
         let duration = item.duration.seconds
-        emit(.stateChanged(durationSec: duration.isFinite ? duration : nil, loadGeneration: generation, status: status))
+        emit(.stateChanged(durationSec: duration.isFinite ? duration + itemOffset : nil, loadGeneration: generation, status: status))
         if let event = clockEvent(position: player.currentTime().seconds, playing: status == .playing, generation: generation) {
             emit(event)
         }
@@ -517,7 +664,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         guard position.isFinite else { return nil }
         return .clockAnchor(anchor: .init(
             anchorMonotonicMs: String(DispatchTime.now().uptimeNanoseconds / 1_000_000),
-            baseTimeSec: max(0, position), isPlaying: playing,
+            baseTimeSec: max(0, position + itemOffset), isPlaying: playing,
             outputLatencyMs: session.airPlayOutputLatency * 1_000, rate: Double(player.rate)
         ), loadGeneration: generation)
     }
@@ -541,12 +688,62 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         // Subsonic authenticates through the signed URL.
         guard source.headers.isEmpty else { throw CoreHostFailure(.other) }
         if source.urlOrPath.hasPrefix("/") {
-            return AVPlayerItem(url: URL(fileURLWithPath: source.urlOrPath))
+            return .forPlayback(URL(fileURLWithPath: source.urlOrPath))
         }
         let request = try CoreHostFailure.request(url: source.urlOrPath, schemes: ["http", "https"], headers: [:])
         guard let url = request.url else { throw CoreHostFailure(.other) }
         if requiresTailscale(url), let item = StreamingResourceLoader.makePlayerItem(for: url) { return item }
         return AVPlayerItem(url: url)
+    }
+}
+
+/// The stream cannot be positioned; see `PlatformCoreAudioPlayer.loadTranscode`.
+private struct UnseekableStream: Error {}
+
+/// The OpenSubsonic `transcodeOffset` extension: a transcode that starts partway
+/// through the song.
+enum TranscodeOffset {
+    static func streamURL(_ url: String, startingAt seconds: Double) -> String? {
+        guard seconds.isFinite, seconds >= 0, var components = components(of: url) else { return nil }
+        // The estimate covers the whole song. AVPlayer stalls when a shorter
+        // response closes before the length it was promised.
+        // The encoded items keep a "+" in the credentials escaped.
+        components.percentEncodedQueryItems = (components.percentEncodedQueryItems ?? [])
+            .filter { $0.name != "timeOffset" && $0.name != "estimateContentLength" }
+            + [URLQueryItem(name: "timeOffset", value: String(Int(seconds)))]
+        return components.string
+    }
+
+    static func extensionsURL(_ url: String) -> URL? {
+        guard var components = components(of: url) else { return nil }
+        let name = components.path.hasSuffix(".view") ? "getOpenSubsonicExtensions.view" : "getOpenSubsonicExtensions"
+        components.path = components.path.split(separator: "/", omittingEmptySubsequences: false)
+            .dropLast().joined(separator: "/") + "/" + name
+        components.percentEncodedQueryItems = (components.percentEncodedQueryItems ?? []).filter {
+            ["u", "p", "t", "s", "apiKey", "v", "c", "f"].contains($0.name)
+        }
+        return components.url
+    }
+
+    static func isSupported(by response: Data) -> Bool {
+        struct Reply: Decodable {
+            struct Body: Decodable {
+                struct Extension: Decodable { let name: String }
+                let openSubsonicExtensions: [Extension]?
+            }
+            let body: Body
+            enum CodingKeys: String, CodingKey { case body = "subsonic-response" }
+        }
+        let reply = try? JSONDecoder().decode(Reply.self, from: response)
+        return reply?.body.openSubsonicExtensions?.contains { $0.name == "transcodeOffset" } == true
+    }
+
+    private static func components(of url: String) -> URLComponents? {
+        guard let components = URLComponents(string: url),
+              components.path.hasSuffix("/rest/stream") || components.path.hasSuffix("/rest/stream.view") else {
+            return nil
+        }
+        return components
     }
 }
 

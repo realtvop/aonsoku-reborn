@@ -526,6 +526,14 @@ sealed interface HostDownloadToFileError {
         @SerialName("kind")
         val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
     ) : HostDownloadToFileError
+    @Serializable
+    @SerialName("HostDownloadRejected")
+    data class HostDownloadRejected(
+        @SerialName("retryAfterSeconds")
+        val retryAfterSeconds: kotlin.Long? = null,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : HostDownloadToFileError
 }
 
 @Serializable

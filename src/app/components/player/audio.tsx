@@ -1,3 +1,4 @@
+import { endedEarly } from "@aonsoku/core/playback-shared";
 import {
   ComponentPropsWithoutRef,
   RefObject,
@@ -22,6 +23,7 @@ import {
   type PlaybackSource,
   playbackRepeatModeFromLoopState,
   registerPlaybackBackend,
+  StreamStallMonitor,
   shouldRetryPlaybackError,
   shouldUseNativePlaybackBackend,
 } from "@/player/playback";
@@ -102,6 +104,7 @@ export function AudioPlayer({
     unregisterBackend: () => void;
   } | null>(null);
   const sessionRef = useRef(new PlaybackSession<HTMLAudioElement>());
+  const stallMonitorRef = useRef(new StreamStallMonitor());
 
   const cancelRetry = useCallback(() => {
     sessionRef.current.cancelRetry();
@@ -394,9 +397,10 @@ export function AudioPlayer({
   );
 
   const scheduleRetry = useCallback(
-    (audio: HTMLAudioElement) => {
+    (audio: HTMLAudioElement, resumePosition?: number) => {
       const result = sessionRef.current.scheduleRetry(
         {
+          resumePosition,
           audio,
           getCurrentAudio: () => audioRef.current,
           getStoreProgress: () =>
@@ -420,13 +424,6 @@ export function AudioPlayer({
 
       if (result.type === "offline") {
         logger.info("[scheduleRetry] Offline, skipping retry");
-      } else if (result.type === "rangeFallback") {
-        logger.info(
-          "[scheduleRetry] All retries failed — retrying from position 0",
-          {
-            fallbackPosition: result.fallbackPosition,
-          },
-        );
       } else if (result.type === "scheduled") {
         logger.info(
           `[scheduleRetry] attempt=${result.attempt}/5 | delay=${result.delay}ms | fromPosition=${result.resumePosition.toFixed(2)}`,
@@ -440,6 +437,34 @@ export function AudioPlayer({
       safePlay,
       seekAudio,
       setStoreProgress,
+    ],
+  );
+
+  // A dropped stream can look like the end of the song, or like nothing at
+  // all. Load it again where it stopped.
+  const recoverInterruptedStream = useCallback(
+    (audio: HTMLAudioElement, reason: string) => {
+      if (!isSong || audioSource?.kind !== "stream") return false;
+      if (!getNetworkStatus().isOnline) return false;
+      const resumePosition = sessionRef.current.interruptedResumePosition(
+        audio.currentTime,
+      );
+      if (resumePosition === null) return false;
+
+      logger.info(
+        `[StreamInterrupted] reason=${reason} | songId=${songId} | currentTime=${audio.currentTime.toFixed(2)} | expected=${metadata?.duration}`,
+      );
+      setStoreIsBuffering(true);
+      scheduleRetry(audio, resumePosition);
+      return true;
+    },
+    [
+      audioSource,
+      isSong,
+      metadata?.duration,
+      scheduleRetry,
+      setStoreIsBuffering,
+      songId,
     ],
   );
 
@@ -474,6 +499,9 @@ export function AudioPlayer({
       case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
         if (shouldUseWebAudioReplayGain) {
           handleReplayGainSetupError();
+        } else if (sessionRef.current.pendingResumePosition !== null) {
+          // A server that is down when an interrupted song loads again.
+          scheduleRetry(audio);
         }
         return;
 
@@ -587,6 +615,7 @@ export function AudioPlayer({
     const unsubscribeProgress = backendEntry.backend.subscribe(
       "progress",
       (event) => {
+        sessionRef.current.noteProgress(event.currentTime);
         if (!sessionRef.current.shouldSuppressProgressUpdate()) {
           usePlayerStore.setState((state) => {
             state.playerProgress.progress = event.currentTime;
@@ -769,6 +798,14 @@ export function AudioPlayer({
             return;
           }
 
+          // An element that failed stays silent until it loads again.
+          if (audio.error && !sessionRef.current.hasRetryTimer) {
+            sessionRef.current.resumeNextLoadAt(
+              usePlayerStore.getState().playerProgress.progress,
+            );
+            loadAudio(audio);
+          }
+
           logger.info('[PlayEffect:play] → calling safePlay("Song")');
           safePlay(audio, "Song");
         } else {
@@ -795,6 +832,7 @@ export function AudioPlayer({
     audioSrc,
     isPlaying,
     isSong,
+    loadAudio,
     pauseAudio,
     resumeContext,
     safePlay,
@@ -841,6 +879,7 @@ export function AudioPlayer({
 
   const handleTimeUpdate = useCallback(
     (e: React.SyntheticEvent<HTMLAudioElement>) => {
+      sessionRef.current.noteProgress(e.currentTarget.currentTime);
       if (sessionRef.current.shouldSuppressProgressUpdate()) {
         return;
       }
@@ -856,6 +895,104 @@ export function AudioPlayer({
     return "anonymous";
   }, [shouldUseWebAudioReplayGain, audioSrc]);
 
+  const handleEnded = useCallback(
+    (
+      audio: HTMLAudioElement,
+      event?: React.SyntheticEvent<HTMLAudioElement>,
+    ) => {
+      if (
+        endedEarly(audio.currentTime, metadata?.duration ?? 0) &&
+        recoverInterruptedStream(audio, "endedEarly")
+      ) {
+        return;
+      }
+
+      const state = usePlayerStore.getState();
+      const loopState = state.playerState.loopState;
+      const songlist = state.songlist;
+
+      const decision = getPlaybackEndedDecision({
+        loopState,
+        songlist,
+      });
+      const hasNext =
+        decision.type === "forward-ended" && decision.action !== "stop";
+
+      logger.info(
+        `[onEnded] loopState=${loopState} | hasNext=${hasNext} | songId=${songId} | currentTime=${audio.currentTime.toFixed(2)} | duration=${audio.duration?.toFixed(2)}`,
+      );
+
+      if (state.songlist.currentSong) {
+        manageMediaSession.setMediaSession(state.songlist.currentSong);
+      }
+
+      if (decision.type === "restart-current") {
+        logger.info(
+          `[onEnded → LoopRestartSync] songId=${songId} | loopRestartingRef=true | syncPlayHandledRef=true | currentTime→0 | calling safePlay`,
+        );
+        sessionRef.current.markLoopRestarting();
+        // Only a paused element reports the restart as a play.
+        if (!audio.paused) audio.pause();
+        sessionRef.current.markLoopRestartSyncHandled();
+        seekAudio(audio, 0);
+        setStoreProgress(0, true);
+        safePlay(audio, "LoopRestartSync");
+      } else {
+        logger.info(
+          `[onEnded → forward] reason=${hasNext ? "hasNext" : "notLoopOne"} | calling handleSongEnded`,
+        );
+      }
+
+      (onEnded as ((e?: typeof event) => void) | undefined)?.(event);
+    },
+    [
+      metadata?.duration,
+      onEnded,
+      recoverInterruptedStream,
+      safePlay,
+      seekAudio,
+      setStoreProgress,
+      songId,
+    ],
+  );
+
+  useEffect(() => {
+    if (!isSong || !isPlaying || isRemoteControlActive) return;
+    if (audioSource?.kind !== "stream" || shouldUseNativePlaybackBackend()) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      const audio = audioRef.current;
+      if (!audio || audio.error || sessionRef.current.hasRetryTimer) return;
+
+      const stall = stallMonitorRef.current.check(
+        audio,
+        metadata?.duration ?? 0,
+      );
+      if (stall === "starved") {
+        recoverInterruptedStream(audio, stall);
+      } else if (
+        stall === "ranOut" &&
+        // Offline, wait at the break rather than move on.
+        (getNetworkStatus().isOnline ||
+          !endedEarly(audio.currentTime, metadata?.duration ?? 0))
+      ) {
+        handleEnded(audio);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [
+    audioRef,
+    audioSource,
+    handleEnded,
+    isPlaying,
+    isRemoteControlActive,
+    isSong,
+    metadata?.duration,
+    recoverInterruptedStream,
+  ]);
+
   const shouldAttachDomAudioSource = !shouldUseNativePlaybackBackend();
 
   return (
@@ -866,7 +1003,10 @@ export function AudioPlayer({
       crossOrigin={crossOrigin}
       onError={handleError}
       onTimeUpdate={handleTimeUpdate}
-      onProgress={onProgress}
+      onProgress={(e) => {
+        stallMonitorRef.current.noteData();
+        onProgress?.(e);
+      }}
       onLoadedMetadata={handleLoadedMetadata}
       onDurationChange={(e) => props.onDurationChange?.(e)}
       onCanPlay={handleCanPlay}
@@ -924,43 +1064,7 @@ export function AudioPlayer({
         );
         onPause?.(e);
       }}
-      onEnded={(e) => {
-        const state = usePlayerStore.getState();
-        const loopState = state.playerState.loopState;
-        const songlist = state.songlist;
-
-        const decision = getPlaybackEndedDecision({
-          loopState,
-          songlist,
-        });
-        const hasNext =
-          decision.type === "forward-ended" && decision.action !== "stop";
-
-        logger.info(
-          `[onEnded] loopState=${loopState} | hasNext=${hasNext} | songId=${songId} | currentTime=${e.currentTarget.currentTime.toFixed(2)} | duration=${e.currentTarget.duration?.toFixed(2)}`,
-        );
-
-        if (state.songlist.currentSong) {
-          manageMediaSession.setMediaSession(state.songlist.currentSong);
-        }
-
-        if (decision.type === "restart-current") {
-          logger.info(
-            `[onEnded → LoopRestartSync] songId=${songId} | loopRestartingRef=true | syncPlayHandledRef=true | currentTime→0 | calling safePlay`,
-          );
-          sessionRef.current.markLoopRestarting();
-          sessionRef.current.markLoopRestartSyncHandled();
-          seekAudio(e.currentTarget, 0);
-          setStoreProgress(0, true);
-          safePlay(e.currentTarget, "LoopRestartSync");
-        } else {
-          logger.info(
-            `[onEnded → forward] reason=${hasNext ? "hasNext" : "notLoopOne"} | calling handleSongEnded`,
-          );
-        }
-
-        onEnded?.(e);
-      }}
+      onEnded={(e) => handleEnded(e.currentTarget, e)}
       playsInline
       preload="auto"
     />

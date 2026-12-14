@@ -257,10 +257,21 @@ Core bridge, audio, HTTP and WebSocket events feed the native log ring buffers.
 
 The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
 the download queue, and policy by primary server and username. The first Offline
-call opens a four-slot scheduler in the signed-in session. It waits for the
+call opens a scheduler in the signed-in session, with as many slots as
+`OfflinePolicy.maxConcurrentDownloads` says (1 to 8; 4 when the host omits it,
+as Android does). Raising it fills slots at once; lowering it lets running
+transfers finish. The scheduler waits for the
 host's first network observation. Playing, explicit, smart, and LRU downloads
 run in that priority order. The host acknowledges cancellation before a
-preempted slot is reused. Both native hosts validate the MIME and media prefix
+preempted slot is reused. A failed download concerns either its song or the
+server. `downloadToFile` fails with `HostDownloadRejected` (the status, and
+Retry-After in seconds) when the server answered without audio. Statuses 408,
+425, 429 and 5xx, and the `connection`, `timeout` and `network` host errors,
+mean the server is in trouble: the whole queue pauses (2 seconds, doubling to
+a minute, or Retry-After up to an hour if longer), then one transfer at a time
+probes the server until it answers. The song goes back in the queue behind
+the others and fails after five such tries. Anything else fails the song at
+once. A new connection ends the pause, unless the server set it. Both native hosts validate the MIME and media prefix
 before publishing downloads. MP4 validation requires a bounded audio-track
 check and reports the verified MIME as `audio/mp4`. SQLite tracks staging and quarantine
 paths for recovery on startup and erasure. The stream-cache quota counts
@@ -312,6 +323,10 @@ with the owner's data. The outbox backs off individual transient failures and
 retains uncertain submissions. Cold restore and legacy queue import publish
 paused playback and system media metadata from local data. The first Play
 resolves and loads audio at that position, including any intervening seek.
+A host that cannot play a remote stream on, or seek it, fails the call, and
+Playback loads the song again at that position within the same episode. A remote
+stream that fails while playing is reloaded the same way, at most twice until it
+plays on for 10 seconds, before playback is marked failed.
 Handoff preparation still waits for host audio readiness. Android projects
 the restored queue and playback before releasing the splash screen. Apple
 hydrates an account-scoped playback display snapshot alongside Home before

@@ -25,6 +25,18 @@ function flatten(object, prefix = "", keys = new Set()) {
   return keys;
 }
 
+// The app finds a string by splitting its key at the dots, so a name that
+// holds a dot itself can never be found.
+function dottedNames(object, prefix = "") {
+  return Object.entries(object).flatMap(([name, value]) => {
+    const key = prefix ? `${prefix}.${name}` : name;
+    return [
+      ...(name.includes(".") ? [key] : []),
+      ...(value && typeof value === "object" ? dottedNames(value, key) : []),
+    ];
+  });
+}
+
 function readKeys(path) {
   return flatten(JSON.parse(readFileSync(path, "utf8")));
 }
@@ -107,6 +119,16 @@ for (const name of readdirSync(nativeLocales)) {
   for (const key of keys) {
     if (!nativeKeys.has(key) && !nativeKeys.has(englishPlural(key))) {
       problems.push(`ios/native-locales/${name}: ${key} is not in en.json`);
+    }
+  }
+}
+
+for (const directory of [join(root, "src/i18n/locales"), nativeLocales]) {
+  for (const name of readdirSync(directory)) {
+    if (!name.endsWith(".json")) continue;
+    const path = join(directory, name);
+    for (const key of dottedNames(JSON.parse(readFileSync(path, "utf8")))) {
+      problems.push(`${relative(root, path)}: the name of ${key} has a dot`);
     }
   }
 }

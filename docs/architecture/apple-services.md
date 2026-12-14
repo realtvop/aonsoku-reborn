@@ -167,7 +167,26 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   asks `AudioService` to reject a cached file that fails to play. Cache
   resolution skips empty files and files rejected by playback. Downloads reject
   empty payloads and text/JSON/XML error responses before publishing cache
-  files. Arbitrary local files are not deleted by recovery. SwiftUI reads
+  files. Arbitrary local files are not deleted by recovery.
+  Local files open with precise timing (`AVPlayerItem.forPlayback`): a
+  transcode written through a pipe carries no length, and AVPlayer's guess from
+  the bit rate at its start freezes the progress short of the real end and
+  sends seeks to the wrong place.
+  Navidrome answers a transcode it has not finished caching with
+  `Accept-Ranges: none` and an estimated length, so such a stream can only be
+  sent from its beginning; AVPlayer then lists no `seekableTimeRanges`, stalls
+  for good once the connection is gone, and its clock there proves nothing. The
+  executor therefore refuses to play on (`cannotResume`) any stream an
+  interruption has hit, and an unseekable one after 30 seconds of pause, and
+  the core loads the song again at its position: from the local cache when the
+  stream's cache fill has finished, else from the server, which can seek a
+  finished transcode. When the new response is unseekable too, the executor asks
+  for a transcode starting there (`timeOffset`, only if the server lists the
+  `transcodeOffset` extension, because others would play from the start) and
+  adds `itemOffset` to the clock, duration and buffer it reports. That request
+  drops `estimateContentLength`: the estimate covers the whole song, and
+  AVPlayer stalls when a response closes short of it. A waiting stream that
+  receives nothing for 20 seconds reports an error. SwiftUI reads
   `@Perceptible` stores created by `AppModel` through Perception, which
   backports property-level observation to iOS 16. View bodies and escaping
   reader, row and presentation builders use `WithPerceptionTracking`; views
@@ -220,8 +239,11 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   relaunch callbacks to the audio download manager. WebSockets use a normal
   URLSession because iOS background sessions are reserved for transfer tasks;
   downloads use `github.realtvop.aonsoku.audio.downloads` and survive relaunch.
-  `NativeDownloadManager` limits track transfers to 2 by default, configurable
-  as 1/2/4/8 in Storage settings. Waiting request descriptors are persisted
+  Track downloads run in the core's Offline queue: `DownloadsStore` hands it
+  the Storage setting (1/2/4/8 at once, 2 by default) in the offline policy, at
+  start and whenever the setting changes. The older `NativeDownloadManager`
+  follows the same setting, but nothing queues new tracks in it any more; it
+  only finishes transfers an earlier version left. Its waiting request descriptors are persisted
   under `audio.downloadQueue.v1` without credentials; launch/session reconnect
   restores them after enumerating existing transfers, before filling free slots.
   Increasing the limit fills slots immediately; decreasing it lets running

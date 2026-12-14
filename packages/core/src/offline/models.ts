@@ -74,6 +74,8 @@ export const OfflinePolicy = Schema.Struct({
   maxCacheBytes: Schema.String,
   allowMeteredSmartDownloads: Schema.Boolean,
   allowMeteredExplicitDownloads: Schema.Boolean,
+  /** Songs transferred at once, 1 to 8. A host without the setting omits it. */
+  maxConcurrentDownloads: Schema.optional(Schema.Int),
 });
 export type OfflinePolicy = typeof OfflinePolicy.Type;
 

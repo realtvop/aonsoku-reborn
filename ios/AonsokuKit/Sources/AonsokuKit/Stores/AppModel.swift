@@ -801,6 +801,8 @@ public final class AppModel {
         }
         if old.cache.assetsQuota != new.cache.assetsQuota || old.cache.lruQuota != new.cache.lruQuota {
             Task { await downloads.enforceQuotas() }
+        } else if old.cache.downloadConcurrency != new.cache.downloadConcurrency {
+            Task { await downloads.applyPolicy() }
         }
         if old.cache.smartRules != new.cache.smartRules {
             applySmartDownloadsIfReady()
