@@ -401,8 +401,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   whole collapsed capsule as its source, including the glass, shared artwork
   and playback controls. Its preview (`PlayerMenuPreviewController`) is a
   compact artwork and metadata card. In every now-playing menu, Lyrics
-  settings has the source of the loaded lyrics as its subtitle
-  (`PlayerTitles.lyricsSource`); lyrics load only while the player is open,
+  settings has the source of the loaded lyrics as its subtitle, with the
+  service a custom server names, as in "Custom · 网易云音乐"
+  (`PlayerTitles.lyricsSource`, also the line below the lyrics); lyrics load only while the player is open,
   so it has none before that.
   The iPad bar's More button (`PadPlayerMoreMenuButton`, a `UIButton`)
   opens the system menu. Its highlight and dismissal previews are a clear

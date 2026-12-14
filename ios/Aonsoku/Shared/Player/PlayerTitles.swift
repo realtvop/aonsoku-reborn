@@ -47,8 +47,14 @@ enum PlayerTitles {
     /// Where the lyrics shown for `song` come from, or nil while none are
     /// loaded: the store keeps another song's lyrics until the player opens.
     static func lyricsSource(of song: Song, _ lyrics: LyricsStore, _ t: Localizer) -> String? {
-        guard lyrics.songId == song.id, let source = lyrics.state.lyrics?.source else { return nil }
-        return t("settings.audio.lyrics.source.\(source.rawValue)")
+        guard lyrics.songId == song.id, let shown = lyrics.state.lyrics else { return nil }
+        return lyricsSource(shown, t)
+    }
+
+    /// The source, then the service a custom server took the lyrics from.
+    static func lyricsSource(_ lyrics: SongLyrics, _ t: Localizer) -> String {
+        let source = t("settings.audio.lyrics.source.\(lyrics.source.rawValue)")
+        return [source, lyrics.provider].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The label of a song's More button.

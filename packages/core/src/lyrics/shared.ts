@@ -7,6 +7,7 @@ export {
   buildTranslationMap,
   parseLrcLines,
   parseStructuredLyrics,
+  splitLyricsProvider,
 } from "./parser.ts";
 
 export function formatLyrics(text: string): string {

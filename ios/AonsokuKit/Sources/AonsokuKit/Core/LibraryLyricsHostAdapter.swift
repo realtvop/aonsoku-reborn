@@ -94,7 +94,7 @@ public struct LibraryLyricsHostAdapter: HostLyricsService {
         guard let stored = preferences.lyricsSelections[payload.songKey] else { return nil }
         let selection = stored.selection
         return .init(
-            customBody: selection.lyrics.map { .init(romaji: selection.romaji, value: $0) },
+            customBody: selection.lyrics.map { .init(romaji: selection.romaji, title: selection.title, value: $0) },
             customKey: selection.key,
             disabled: selection.disabled,
             offsetMs: lyricsMilliseconds(selection.offset),
@@ -111,7 +111,7 @@ public struct LibraryLyricsHostAdapter: HostLyricsService {
                     let metadata = previous?.key == choice.customKey ? previous : nil
                     let selection = CustomLyricsSelection(
                         key: choice.customKey, serverId: metadata?.serverId,
-                        title: metadata?.title, artist: metadata?.artist,
+                        title: metadata?.title ?? choice.customBody?.title, artist: metadata?.artist,
                         lyrics: choice.customBody?.value, romaji: choice.customBody?.romaji,
                         disabled: choice.disabled, offset: Double(choice.offsetMs) / 1_000
                     )

@@ -5913,28 +5913,33 @@ public struct LyricsDataStructuredItem: Codable, Sendable, Equatable {
 
 public struct LyricsDataText: Codable, Sendable, Equatable {
     public let romaji: String?
+    public let title: String?
     public let value: String
 
-    public init(romaji: String?, value: String) {
+    public init(romaji: String?, title: String? = nil, value: String) {
         self.romaji = romaji
+        self.title = title
         self.value = value
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "romaji"
-        case field1 = "value"
+        case field1 = "title"
+        case field2 = "value"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.romaji = try container.decode(String?.self, forKey: .field0)
-        self.value = try container.decode(String.self, forKey: .field1)
+        self.title = try container.decodeIfPresent(String.self, forKey: .field1)
+        self.value = try container.decode(String.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.romaji, forKey: .field0)
-        try container.encode(self.value, forKey: .field1)
+        try container.encodeIfPresent(self.title, forKey: .field1)
+        try container.encode(self.value, forKey: .field2)
     }
 }
 
@@ -6008,15 +6013,16 @@ public struct LyricsResultSyncedLinesItem: Codable, Sendable, Equatable {
 }
 
 public enum LyricsResult: Codable, Sendable, Equatable {
-    case synced(hasRoman: Bool, lines: [LyricsResultSyncedLinesItem])
-    case plain(lines: [String], translations: [String])
+    case synced(hasRoman: Bool, lines: [LyricsResultSyncedLinesItem], provider: String? = nil)
+    case plain(lines: [String], provider: String? = nil, translations: [String])
     case none
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
         case field0 = "hasRoman"
         case field1 = "lines"
-        case field2 = "translations"
+        case field2 = "provider"
+        case field3 = "translations"
     }
 
     public init(from decoder: Decoder) throws {
@@ -6026,12 +6032,14 @@ public enum LyricsResult: Codable, Sendable, Equatable {
         case "synced":
             self = .synced(
                 hasRoman: try container.decode(Bool.self, forKey: .field0),
-                lines: try container.decode([LyricsResultSyncedLinesItem].self, forKey: .field1)
+                lines: try container.decode([LyricsResultSyncedLinesItem].self, forKey: .field1),
+                provider: try container.decodeIfPresent(String.self, forKey: .field2)
             )
         case "plain":
             self = .plain(
                 lines: try container.decode([String].self, forKey: .field1),
-                translations: try container.decode([String].self, forKey: .field2)
+                provider: try container.decodeIfPresent(String.self, forKey: .field2),
+                translations: try container.decode([String].self, forKey: .field3)
             )
         case "none":
             self = .none
@@ -6045,14 +6053,16 @@ public enum LyricsResult: Codable, Sendable, Equatable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
-        case let .synced(value0, value1):
+        case let .synced(value0, value1, value2):
             try container.encode("synced", forKey: .tag)
             try container.encode(value0, forKey: .field0)
             try container.encode(value1, forKey: .field1)
-        case let .plain(value0, value1):
+            try container.encodeIfPresent(value2, forKey: .field2)
+        case let .plain(value0, value1, value2):
             try container.encode("plain", forKey: .tag)
             try container.encode(value0, forKey: .field1)
-            try container.encode(value1, forKey: .field2)
+            try container.encodeIfPresent(value1, forKey: .field2)
+            try container.encode(value2, forKey: .field3)
         case .none:
             try container.encode("none", forKey: .tag)
         }

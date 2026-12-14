@@ -2356,28 +2356,33 @@ public struct HostLyricsGetCachedTextPayload: Codable, Sendable, Equatable {
 
 public struct HostLyricsGetCachedTextSuccess: Codable, Sendable, Equatable {
     public let romaji: String?
+    public let title: String?
     public let value: String
 
-    public init(romaji: String?, value: String) {
+    public init(romaji: String?, title: String? = nil, value: String) {
         self.romaji = romaji
+        self.title = title
         self.value = value
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "romaji"
-        case field1 = "value"
+        case field1 = "title"
+        case field2 = "value"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.romaji = try container.decode(String?.self, forKey: .field0)
-        self.value = try container.decode(String.self, forKey: .field1)
+        self.title = try container.decodeIfPresent(String.self, forKey: .field1)
+        self.value = try container.decode(String.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.romaji, forKey: .field0)
-        try container.encode(self.value, forKey: .field1)
+        try container.encodeIfPresent(self.title, forKey: .field1)
+        try container.encode(self.value, forKey: .field2)
     }
 }
 

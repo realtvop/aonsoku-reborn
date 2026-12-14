@@ -325,7 +325,7 @@ public final class LyricsStore {
                 try Task.checkCancellation()
                 let client = try await provider()
                 try Task.checkCancellation()
-                let body = selection.lyrics.map { LyricsDataText(romaji: selection.romaji, value: $0) }
+                let body = selection.lyrics.map { LyricsDataText(romaji: selection.romaji, title: selection.title, value: $0) }
                 try await client.setChoice(.init(
                     choice: selection.isDefault ? nil : .init(
                         customBody: body, customKey: selection.key, disabled: selection.disabled,
@@ -367,7 +367,7 @@ public final class LyricsStore {
         if selection.disabled { return (nil, lyricsMilliseconds(selection.offset)) }
         if selection.key != nil, let raw = selection.lyrics?.trimmedNonempty {
             let result = try await client.parse(.init(
-                rpcData: .init(structured: [], text: .init(romaji: selection.romaji, value: raw)),
+                rpcData: .init(structured: [], text: .init(romaji: selection.romaji, title: selection.title, value: raw)),
                 durationMs: lyricsMilliseconds(query.durationSeconds), showTranslation: lyricsSettings.showTranslation
             ))
             return (Self.renderCore(result, source: .custom), lyricsMilliseconds(selection.offset))
@@ -438,22 +438,22 @@ public final class LyricsStore {
 
     private static func renderCore(_ result: LyricsResult, source: LyricsSource) -> SongLyrics? {
         switch result {
-        case .synced(_, let lines):
+        case .synced(_, let lines, let provider):
             guard !lines.isEmpty else { return nil }
             return SongLyrics(lines: lines.enumerated().map { index, line in
                 LyricLine(
                     id: index, start: Double(line.startMs) / 1_000, end: Double(line.endMs) / 1_000,
                     text: line.text, translation: line.translation.trimmedNonempty, romanization: line.roman.trimmedNonempty
                 )
-            }, isSynced: true, source: source)
-        case .plain(let lines, let translations):
+            }, isSynced: true, source: source, provider: provider)
+        case .plain(let lines, let provider, let translations):
             guard !lines.isEmpty else { return nil }
             return SongLyrics(lines: lines.enumerated().map { index, text in
                 LyricLine(
                     id: index, text: text,
                     translation: translations.indices.contains(index) ? translations[index].trimmedNonempty : nil
                 )
-            }, isSynced: false, source: source)
+            }, isSynced: false, source: source, provider: provider)
         case .none:
             return nil
         }

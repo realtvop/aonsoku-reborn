@@ -14,10 +14,12 @@ export const LyricsResult = Schema.Union([
   Schema.TaggedStruct("synced", {
     lines: Schema.Array(LyricLine),
     hasRoman: Schema.Boolean,
+    provider: Schema.optional(Schema.String),
   }),
   Schema.TaggedStruct("plain", {
     lines: Schema.Array(Schema.String),
     translations: Schema.Array(Schema.String),
+    provider: Schema.optional(Schema.String),
   }),
   Schema.TaggedStruct("none", {}),
 ]);
@@ -39,6 +41,8 @@ export type StructuredLyricsTrack = typeof StructuredLyricsTrack.Type;
 export const LyricsText = Schema.Struct({
   value: Schema.String,
   romaji: Schema.NullOr(Schema.String),
+  /** The title a custom server gave the lyrics; it may name their provider. */
+  title: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type LyricsText = typeof LyricsText.Type;
 

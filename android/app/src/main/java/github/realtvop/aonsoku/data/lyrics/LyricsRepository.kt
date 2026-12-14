@@ -154,7 +154,7 @@ class LyricsRepository(
             choice?.key?.takeIf { it.isNotEmpty() } ?: "auto",
         ).joinToString(":")
         val legacy = host.legacyCachedText(song, variant) ?: return loaded
-        val data = CoreLyricsData(emptyList(), LyricsDataText(legacy.romaji, legacy.value))
+        val data = CoreLyricsData(emptyList(), LyricsDataText(romaji = legacy.romaji, value = legacy.value))
         val result = client.parse(LyricsParsePayload(data, song.durationMs, request.settings.showTranslation))
         return LyricsLoadSuccess(data, loaded?.offsetMs ?: 0, result)
     }
@@ -189,7 +189,7 @@ class LyricsRepository(
         val lyrics = candidate.lyrics?.trim().orEmpty()
         if (lyrics.isEmpty()) return@withAccount
         val offset = settings.current.lyrics.selected[song.key]?.offset ?: 0.0
-        val body = LyricsDataText(candidate.romaji?.trim()?.takeIf { it.isNotEmpty() }, lyrics)
+        val body = LyricsDataText(candidate.romaji?.trim()?.takeIf { it.isNotEmpty() }, candidate.title, lyrics)
         val key = candidate.key(index)
         client().setChoice(LyricsSetChoicePayload(
             LyricsSetChoicePayloadChoice(body, key, false, (offset * 1_000).roundToLong()),
@@ -222,7 +222,7 @@ class LyricsRepository(
         val existing = host.getChoice(HostLyricsGetChoicePayload(song.key))
         val choice = if (offsetMs == 0L && existing?.customKey == null && existing?.disabled != true) null
         else LyricsSetChoicePayloadChoice(
-            existing?.customBody?.let { LyricsDataText(it.romaji, it.value) },
+            existing?.customBody?.let { LyricsDataText(it.romaji, it.title, it.value) },
             existing?.customKey,
             existing?.disabled == true,
             offsetMs,
@@ -273,7 +273,7 @@ class LyricsRepository(
         structured = this?.structured.orEmpty().map { track ->
             StructuredLyrics(track.lang, track.synced, track.line.map { StructuredLine(it.start, it.value) })
         },
-        text = this?.text?.let { LyricsText(it.value, it.romaji) },
+        text = this?.text?.let { LyricsText(it.value, it.romaji, it.title) },
     )
 
     companion object {

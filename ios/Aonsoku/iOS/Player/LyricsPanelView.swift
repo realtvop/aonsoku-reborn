@@ -266,7 +266,7 @@ private final class PlainLyricsView: UIView {
                 ]))
             }
         }
-        let credit = LyricsCreditText.text(lyrics, t: t)
+        let credit = PlayerTitles.lyricsSource(lyrics, t)
         if !credit.isEmpty {
             let style = NSMutableParagraphStyle()
             style.paragraphSpacingBefore = 12
@@ -282,15 +282,6 @@ private final class PlainLyricsView: UIView {
         super.layoutSubviews()
         textView.frame = bounds
         fade.update(bounds: bounds)
-    }
-}
-
-/// Who wrote the lyrics, when known, and where they came from.
-enum LyricsCreditText {
-    @MainActor
-    static func text(_ lyrics: SongLyrics, t: Localizer) -> String {
-        let source = t("settings.audio.lyrics.source.\(lyrics.source.rawValue)")
-        return [lyrics.credit, source].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -362,7 +353,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
             lines.append(view)
         }
         canvas.addSubview(dots)
-        credit.text = LyricsCreditText.text(lyrics, t: context.t)
+        credit.text = PlayerTitles.lyricsSource(lyrics, context.t)
         credit.font = PlatformFont.text(.footnote, weight: .medium)
         credit.textColor = UIColor.white.withAlphaComponent(0.45)
         credit.numberOfLines = 0

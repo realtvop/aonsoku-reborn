@@ -2518,6 +2518,8 @@ data class LyricsDataStructuredItem(
 data class LyricsDataText(
     @SerialName("romaji")
     val romaji: kotlin.String?,
+    @SerialName("title")
+    val title: kotlin.String? = null,
     @SerialName("value")
     val value: kotlin.String,
 )
@@ -2554,12 +2556,16 @@ sealed interface LyricsResult {
         val hasRoman: kotlin.Boolean,
         @SerialName("lines")
         val lines: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LyricsResultSyncedLinesItem>,
+        @SerialName("provider")
+        val provider: kotlin.String? = null,
     ) : LyricsResult
     @Serializable
     @SerialName("plain")
     data class Plain(
         @SerialName("lines")
         val lines: kotlin.collections.List<kotlin.String>,
+        @SerialName("provider")
+        val provider: kotlin.String? = null,
         @SerialName("translations")
         val translations: kotlin.collections.List<kotlin.String>,
     ) : LyricsResult

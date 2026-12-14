@@ -310,7 +310,8 @@ function makeLyricsService() {
               const candidate = selectLyricsCandidate(
                 candidates, selectedKey, ({ id }) => id, false,
               );
-              return lyricsText(candidate?.lyrics, candidate?.romaji);
+              const text = lyricsText(candidate?.lyrics, candidate?.romaji);
+              return text && { ...text, title: candidate?.title ?? "" };
             }),
           );
       }
@@ -326,21 +327,26 @@ function makeLyricsService() {
       found: (value: A) => boolean,
       empty: A,
       cacheOnly: boolean,
+      // A usable cached value worth asking for again; it stays the answer
+      // when the request brings nothing better.
+      outdated: (value: A) => boolean = () => false,
     ) {
       return Effect.gen(function* () {
         const currentMisses = misses;
         const local = yield* cached.pipe(Effect.orElseSucceed(() => empty));
-        if (found(local)) return local;
+        const known = found(local);
+        if (known && (cacheOnly || !outdated(local))) return local;
         if (cacheOnly) return empty;
+        const fallback = known ? local : empty;
 
         const now = yield* Clock.currentTimeMillis;
         const expiresAt = currentMisses.get(key);
-        if (expiresAt !== undefined && now < expiresAt) return empty;
+        if (expiresAt !== undefined && now < expiresAt) return fallback;
         currentMisses.delete(key);
 
         const answer = yield* Effect.result(request);
-        if (answer._tag === "Failure") return empty;
-        if (found(answer.success)) {
+        if (answer._tag === "Failure" && !known) return empty;
+        if (answer._tag === "Success" && found(answer.success)) {
           yield* save(answer.success).pipe(Effect.ignore);
           return answer.success;
         }
@@ -350,7 +356,7 @@ function makeLyricsService() {
           if (!oldest.done) currentMisses.delete(oldest.value);
         }
         currentMisses.set(key, answeredAt + negativeTtlMs);
-        return empty;
+        return fallback;
       });
     }
 
@@ -464,6 +470,8 @@ function makeLyricsService() {
             (text) => resolve({ structured: [], text })._tag !== "none",
             null,
             cacheOnly,
+            // Older cache entries do not keep the title naming the provider.
+            (text) => source === "custom" && text?.title == null,
           );
           const loaded = response({ structured: [], text });
           if (loaded.result._tag !== "none") return loaded;

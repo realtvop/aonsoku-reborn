@@ -897,6 +897,8 @@ data class HostLyricsGetCachedTextPayload(
 data class HostLyricsGetCachedTextSuccess(
     @SerialName("romaji")
     val romaji: kotlin.String?,
+    @SerialName("title")
+    val title: kotlin.String? = null,
     @SerialName("value")
     val value: kotlin.String,
 )

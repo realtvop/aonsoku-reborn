@@ -178,6 +178,12 @@ store uses the packaged RPC client and passes its native signed-in Subsonic
 parameters. `LibraryLyricsHostAdapter` reuses the existing GRDB lyrics rows
 and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
 The core checks structured Subsonic lyrics before automatic text sources.
+Text from a custom server keeps the title the server gave it
+(`LyricsText.title`), in the cache and in song choices: aggregating servers
+end it with the service the lyrics came from ("Title (网易云音乐)"), which
+`splitLyricsProvider` reads into the result's `provider`. A cached custom
+answer without a title is asked for again once and stays the answer when
+that brings nothing.
 Android uses the same RPCs with its native session parameters.
 `CoreLyricsHostAdapter` reuses Room lyrics and the existing choice preferences
 and files. Android admits lyrics operations and host storage against the

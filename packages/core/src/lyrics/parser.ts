@@ -238,14 +238,48 @@ function plainLines(text: string): string[] {
     .filter(Boolean);
 }
 
+// Aggregating servers end a title with the service it came from, as in
+// "Title (网易云音乐)". Other trailing parentheses belong to the title.
+const titleSuffix = /\s*[(（]([^()（）]+)[)）]\s*$/;
+const providerName =
+  /^(?:\S*音[乐樂]|网易云?|酷狗|酷我|咪咕|(?:qq|apple|youtube|amazon|netease|kugou|kuwo|migu|soda)(?: ?(?:cloud ?)?music)?|lrclib|musixmatch|genius|spotify|deezer|tidal|petitlyrics|amll(?: ttml)?(?: db)?)$/i;
+
+/** The service a candidate's title names, and the title without it. */
+export function splitLyricsProvider(title: string): {
+  title: string;
+  provider: string | null;
+} {
+  const suffix = titleSuffix.exec(title);
+  const provider = suffix?.[1].trim() ?? "";
+  return suffix && providerName.test(provider)
+    ? { title: title.slice(0, suffix.index), provider }
+    : { title, provider: null };
+}
+
 function resolve(
   data: LyricsData,
   showTranslation = true,
   durationMs: number | null = null,
 ): LyricsResult {
-  const tracks = data.structured.filter((track) =>
-    track.line.some(({ value }) => value.trim()),
-  );
+  const result = resolveLines(data, showTranslation, durationMs);
+  const usesText = !data.structured.some(hasWords);
+  const provider =
+    usesText && data.text?.title
+      ? splitLyricsProvider(data.text.title).provider
+      : null;
+  return provider && result._tag !== "none" ? { ...result, provider } : result;
+}
+
+function hasWords(track: LyricsData["structured"][number]): boolean {
+  return track.line.some(({ value }) => value.trim());
+}
+
+function resolveLines(
+  data: LyricsData,
+  showTranslation: boolean,
+  durationMs: number | null,
+): LyricsResult {
+  const tracks = data.structured.filter(hasWords);
   const primaryIndex = Math.max(
     0,
     tracks.findIndex((track) => track.synced),
