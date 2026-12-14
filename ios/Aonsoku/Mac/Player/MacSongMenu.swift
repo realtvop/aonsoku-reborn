@@ -177,9 +177,11 @@ struct MacSongMenu {
         var items = [sleep]
         let router = context.router
         if let song = peek({ context.player.currentSong }), !song.isCompanionPreview {
-            items.append(MacMenuItem(t("fullscreen.selectLyrics"), symbol: "quote.bubble") {
+            let lyrics = MacMenuItem(t("fullscreen.selectLyrics"), symbol: "quote.bubble") {
                 router.present(.lyricsSettings)
-            })
+            }
+            lyrics.subtitle = peek { PlayerTitles.lyricsSource(of: song, context.lyrics, t) }
+            items.append(lyrics)
         }
         return items
     }

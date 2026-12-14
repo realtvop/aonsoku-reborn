@@ -44,6 +44,13 @@ enum PlayerTitles {
         return subtitle(player, t).map(PlayerBarSubtitle.text)
     }
 
+    /// Where the lyrics shown for `song` come from, or nil while none are
+    /// loaded: the store keeps another song's lyrics until the player opens.
+    static func lyricsSource(of song: Song, _ lyrics: LyricsStore, _ t: Localizer) -> String? {
+        guard lyrics.songId == song.id, let source = lyrics.state.lyrics?.source else { return nil }
+        return t("settings.audio.lyrics.source.\(source.rawValue)")
+    }
+
     /// The label of a song's More button.
     static func optionsLabel(_ player: PlayerStore, _ t: Localizer) -> String {
         t("playlist.buttons.options", ["name": title(player, t)])

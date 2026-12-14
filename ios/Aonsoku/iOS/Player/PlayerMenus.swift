@@ -125,7 +125,9 @@ enum PlayerMenus {
         if let song = peek({ context.player.currentSong }), !song.isCompanionPreview {
             let router = context.router
             items.append(UIAction(
-                title: context.t("fullscreen.selectLyrics"), image: UIImage(systemName: "quote.bubble")
+                title: context.t("fullscreen.selectLyrics"),
+                subtitle: peek { PlayerTitles.lyricsSource(of: song, context.lyrics, context.t) },
+                image: UIImage(systemName: "quote.bubble")
             ) { _ in router.present(.lyricsSettings) })
         }
         return items
