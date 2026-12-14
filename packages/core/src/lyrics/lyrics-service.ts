@@ -12,6 +12,7 @@ import {
 } from "./models.ts";
 import {
   getCustomLyricsCandidateKey,
+  isCreditsOnlyLyrics,
   LyricsParser,
   lyricsText,
   nonemptyLyricsText,
@@ -250,7 +251,7 @@ function makeLyricsService() {
           if (Array.isArray(json) || record(json)) return normalizeLyricsCandidates(json);
         }
         const text = nonemptyLyricsText(response.body);
-        return text
+        return text && !isCreditsOnlyLyrics(text, { title, artist })
           ? [
               {
                 id: getCustomLyricsCandidateKey({ artist, title }, 0),
@@ -467,7 +468,13 @@ function makeLyricsService() {
               persist && text
                 ? storage.saveCachedText({ ...cacheEntry, text })
                 : Effect.void,
-            (text) => resolve({ structured: [], text })._tag !== "none",
+            // Answers cached before may hold only the song's title and artist.
+            (text) =>
+              !(
+                source === "custom" &&
+                text &&
+                isCreditsOnlyLyrics(text.value, song)
+              ) && resolve({ structured: [], text })._tag !== "none",
             null,
             cacheOnly,
             // Older cache entries do not keep the title naming the provider.

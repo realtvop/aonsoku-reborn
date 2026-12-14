@@ -184,6 +184,9 @@ end it with the service the lyrics came from ("Title (网易云音乐)"), which
 `splitLyricsProvider` reads into the result's `provider`. A cached custom
 answer without a title is asked for again once and stays the answer when
 that brings nothing.
+Custom answers that only repeat the song's title and artist are no lyrics
+(`isCreditsOnlyLyrics`): they are dropped from searches, automatic matches
+and cached answers, on the web too.
 Android uses the same RPCs with its native session parameters.
 `CoreLyricsHostAdapter` reuses Room lyrics and the existing choice preferences
 and files. Android admits lyrics operations and host storage against the

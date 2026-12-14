@@ -256,6 +256,34 @@ export function splitLyricsProvider(title: string): {
     : { title, provider: null };
 }
 
+function comparable(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Whether the text only repeats the song's title and artist, as servers
+ * answer from the request when they found no lyrics. Repeated lines are sung.
+ */
+export function isCreditsOnlyLyrics(
+  text: string,
+  song: { readonly title: string; readonly artist: string },
+): boolean {
+  const lines = plainLines(text).map(comparable);
+  const title = comparable(splitLyricsProvider(song.title).title);
+  const artist = comparable(song.artist);
+  const credits = new Set([
+    title,
+    artist,
+    `${title} - ${artist}`,
+    `${artist} - ${title}`,
+  ]);
+  return (
+    lines.length > 0 &&
+    new Set(lines).size === lines.length &&
+    lines.every((line) => credits.has(line))
+  );
+}
+
 function resolve(
   data: LyricsData,
   showTranslation = true,
