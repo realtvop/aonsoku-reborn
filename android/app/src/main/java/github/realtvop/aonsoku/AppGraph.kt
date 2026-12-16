@@ -35,6 +35,7 @@ import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
 import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import github.realtvop.aonsoku.plugins.core.StreamCache
 import org.json.JSONObject
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
@@ -166,6 +167,7 @@ class AppGraph(
         strings = ::strings,
         scope = scope,
         offline = { accountClient().offline },
+        clearStreams = { StreamCache.clear(application) },
     )
     val sync = LibrarySyncCoordinator(
         core = { accountClient().sync },
@@ -393,6 +395,7 @@ class AppGraph(
         homeCache.clear()
         services.library.clearLibraryData()
         lyrics.clearAccount()
+        runSuspendCatching { StreamCache.clear(application) }
         settings.updateAndPersist {
             it.copy(pinnedHome = emptyList(), cache = it.cache.copy(lastSyncedAt = null))
         }

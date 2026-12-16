@@ -66,6 +66,8 @@ class OfflineManager(
     private val strings: () -> Translations,
     private val scope: CoroutineScope,
     private val offline: suspend () -> OfflineClient,
+    /** Empties the player's cache of streamed bytes. */
+    private val clearStreams: suspend () -> Unit,
 ) {
     private var session: Job? = null
     private var coverSyncJob: Job? = null
@@ -516,6 +518,7 @@ class OfflineManager(
                 project(client.getState())
             }
         }
+        if (source == AudioCacheSource.Lru) runSuspendCatching { clearStreams() }
     }
 
     suspend fun clearCovers() {
@@ -538,6 +541,7 @@ class OfflineManager(
         runSuspendCatching { library.clearCoverImages() }
         runSuspendCatching { library.clearLyrics() }
         runSuspendCatching { lyrics.clearCache() }
+        runSuspendCatching { clearStreams() }
         refreshCoverStats()
     }
 

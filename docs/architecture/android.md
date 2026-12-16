@@ -60,6 +60,14 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   `STATE_BUFFERING`, which is kept as the platform's own look. The playback
   snapshot carries that intent as `playWhenReady` beside ExoPlayer's
   `isPlaying`.
+- The core's ExoPlayer reads streamed songs through `plugins/core/StreamCache`,
+  a Media3 `SimpleCache` of 256 MB in `cacheDir/StreamCache` keyed by a hash
+  of the stream URL without `t`, `s` and `p`. A loop, a replay or a seek back
+  reads the bytes already fetched instead of asking the server again, also on
+  a metered connection where the core's whole-file fill of the played song
+  waits. Companion previews and local files skip it. Clearing the LRU pool or
+  all storage, and erasing the account, empty it; the storage page does not
+  list it.
 - The old native song engine is gone (`NativeQueueEngine`, shuffle engine,
   native scrobble buffer and submitter, persisted engine state, native source
   resolver). The one thing left of it is the reader of the saved `queue_state`

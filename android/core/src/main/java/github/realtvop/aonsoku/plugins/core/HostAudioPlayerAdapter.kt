@@ -425,7 +425,14 @@ internal class ExoCoreAudioPlayer(
 
     private fun mediaSource(source: HostAudioSource, item: MediaItem): MediaSource {
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(source.headers)
-        return DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)).createMediaSource(item)
+        val upstream = DefaultDataSource.Factory(context, http)
+        // A stream is read through the stream cache, so a loop or a replay does not
+        // ask the server again; a Companion preview is never kept.
+        val remote = item.localConfiguration?.uri?.scheme.let { it == "http" || it == "https" }
+        val factory = if (remote && !CompanionPreviewIds.isPreviewId(source.songId)) {
+            StreamCache.dataSourceFactory(context, upstream)
+        } else upstream
+        return DefaultMediaSourceFactory(factory).createMediaSource(item)
     }
 }
 
