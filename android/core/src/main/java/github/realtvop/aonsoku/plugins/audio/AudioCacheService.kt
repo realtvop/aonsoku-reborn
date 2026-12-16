@@ -88,7 +88,6 @@ class AudioCacheService internal constructor(
 ) {
     private val mutex = Mutex()
     private var loaded = false
-    private var lruQuota = 0L
     @Volatile private var admittedOwner: String? = null
 
     fun closeLegacyAdmission() {
@@ -128,8 +127,9 @@ class AudioCacheService internal constructor(
      * Loads the index and brings it in line with the files: a row without a
      * file goes, and a file without a row (left by an earlier version of the
      * app, which kept its index elsewhere) is adopted as a download of the
-     * user, the one kind that is never removed behind their back. Returns the
-     * downloads of the user that were still owed.
+     * user, the one kind that is never removed behind their back. The audio
+     * kept while listening goes: the core keeps its own, and these files only
+     * took its room. Returns the downloads of the user that were still owed.
      */
     suspend fun initializeLegacy(): List<String> = withContext(io) {
         mutex.withLock {
@@ -138,6 +138,7 @@ class AudioCacheService internal constructor(
                 load()
                 loaded = true
             }
+            evict(_cached.value.values.filter { it.source == AudioCacheSource.Lru }.map { it.songId })
             loadPending().filterNot { it in _cached.value }
         }
     }
@@ -196,15 +197,6 @@ class AudioCacheService internal constructor(
             directory.listFiles()?.forEach { it.delete() }
         }
         return directory.delete()
-    }
-
-    /**
-     * Sets how many bytes the audio kept while listening may take (0 for no
-     * limit) and removes the least recently played until it fits.
-     */
-    suspend fun setLruQuota(bytes: Long) = locked {
-        lruQuota = bytes.coerceAtLeast(0)
-        enforceQuota()
     }
 
     /**
@@ -280,10 +272,6 @@ class AudioCacheService internal constructor(
         _cached.update { it - removed }
     }
 
-
-    private suspend fun enforceQuota() {
-        evict(lruEvictionPlan(_cached.value.values, lruQuota))
-    }
 
     private suspend fun load() {
         val folders = directories()
@@ -387,24 +375,6 @@ class AudioCacheService internal constructor(
         private const val PENDING_FILE_NAME = "pending-downloads.json"
 
         fun key(songId: String): String = "audio:$songId"
-
-        /**
-         * The songs to remove so that the audio kept while listening fits in
-         * [quota] bytes: the least recently played first. A quota of 0 means
-         * no limit, and downloads of the user or of a rule never count.
-         */
-        fun lruEvictionPlan(entries: Collection<CachedAudio>, quota: Long): List<String> {
-            if (quota <= 0) return emptyList()
-            val pool = entries.filter { it.source == AudioCacheSource.Lru }.sortedBy { it.lastAccessedAt }
-            var size = pool.sumOf { it.sizeBytes }
-            val plan = ArrayList<String>()
-            for (entry in pool) {
-                if (size <= quota) break
-                plan += entry.songId
-                size -= entry.sizeBytes
-            }
-            return plan
-        }
 
         @Volatile
         private var instance: AudioCacheService? = null

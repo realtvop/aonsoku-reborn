@@ -81,11 +81,13 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   index rows of type `audio` (source `explicit`, `smart` or `lru`), notes of
   downloaded albums and playlists, and `pending-downloads.json`. Those files
   stay playable through `HostAudioPlayerAdapter.legacyPlaybackFile`, are listed
-  by `OfflineManager`, can be removed one by one or by pool, are trimmed to the
-  LRU quota, and go with the account (`clearAll`, guarded by the legacy owner
+  by `OfflineManager`, can be removed one by one or by pool, and go with the
+  account (`clearAll`, guarded by the legacy owner
   admission). On start `initializeLegacy` returns the downloads the user still
   owed so `OfflineManager` can queue them in the core, then
-  `finishLegacyPending` forgets them. The core cannot import these files, so
+  `finishLegacyPending` forgets them. `initializeLegacy` also deletes the `lru`
+  files: the core keeps its own audio cache, and the whole LRU quota is its
+  budget. The core cannot import these files, so
   the service stays as long as such files can exist.
 - Android keeps only the encrypted signing credentials in
   `bridge/AuthenticationService`: the Session domain of the core signs in and

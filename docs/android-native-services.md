@@ -38,8 +38,8 @@ removable and erased with the account.
   metadata file with the content type.
 - **Index**: one `cacheMeta` row of type `audio` per file, with the source it
   was kept for: `explicit` (the user asked; only the user removes it),
-  `smart` or `lru` (the least recently played go when the pool exceeds
-  `setLruQuota`). Rows of type `album` and `playlist` note which collections
+  `smart` or `lru`. `initializeLegacy()` deletes the `lru` files, since the
+  core keeps its own cache of what was played. Rows of type `album` and `playlist` note which collections
   were downloaded as a whole. `initializeLegacy()` reconciles rows and files: a
   row without a file is dropped, and a file without a row is adopted as
   `explicit`. It also returns the song ids of `pending-downloads.json`, which
