@@ -55,10 +55,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 /**
@@ -131,6 +133,7 @@ class PlayerController(
     private var serviceJob: Job? = null
     private var bindRequested = false
     private var coreJob: Job? = null
+    private val coreStarted = MutableStateFlow(false)
     private var restored = false
     private val core = CorePlayback(client, library, { usesAlbumCover(it) },
         { knownSongs.get(it) }, { leaveRadio() })
@@ -205,6 +208,60 @@ class PlayerController(
         }.exceptionOrNull()?.let { Log.w(TAG, "Playback startup projection failed", it) }
     }
 
+    /**
+     * Shows the account's last song in the mini player before the core
+     * starts, paused at its saved position; [primePlayback] replaces it with
+     * what the core restored. Like iOS, only display fields are kept: no
+     * stream URL, no radio, no Companion preview.
+     */
+    internal suspend fun restoreDisplay(accountKey: String) {
+        val raw = preferences.getAllPreferences()[DISPLAY_KEY] ?: return
+        val display = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        if (display.optString("accountKey") != accountKey) return
+        val song = display.optJSONObject("song")?.let { runCatching { QueueSong.from(it) }.getOrNull() } ?: return
+        if (_local.value.hasMedia) return
+        updateLocal {
+            it.copy(
+                current = song,
+                contextSongs = listOf(song),
+                contextIndex = 0,
+                shuffle = display.optBoolean("shuffle"),
+                repeat = RepeatMode.fromValue(display.optString("repeat")),
+                source = QueueSourceId.from(display.optJSONObject("source")),
+                sourceName = display.optString("sourceName").ifEmpty { null },
+            )
+        }
+        setLocalProgress(
+            PlaybackProgress(
+                position = display.optDouble("position", 0.0).coerceAtLeast(0.0),
+                duration = song.duration,
+            ),
+        )
+    }
+
+    /** Keeps what [restoreDisplay] shows at the next launch. */
+    internal fun saveDisplay(accountKey: String) {
+        val state = _local.value
+        val song = state.current
+        scope.launch {
+            runSuspendCatching {
+                if (song == null || state.isRadio || state.holdsCompanionPreview) {
+                    preferences.deletePreference(DISPLAY_KEY)
+                    return@runSuspendCatching
+                }
+                val display = JSONObject()
+                    .put("accountKey", accountKey)
+                    .put("song", song.copy(streamUrl = "", cachedFileUri = null).toDict())
+                    .put("position", _localProgress.value.position)
+                    .put("shuffle", state.shuffle)
+                    .put("repeat", state.repeat.value)
+                state.source?.let { display.put("source", it.toDict()) }
+                state.sourceName?.let { display.put("sourceName", it) }
+                preferences.setPreference(DISPLAY_KEY, display.toString())
+            }.exceptionOrNull()?.let { Log.w(TAG, "Could not save the player display", it) }
+        }
+    }
+
     /** Starts and binds the playback service; safe to call repeatedly. */
     fun connect() {
         if (bindRequested) return
@@ -254,6 +311,7 @@ class PlayerController(
                 }
             }
         }
+        coreStarted.value = true
         coreQueue.currentSong?.let(::onCurrentSongChanged)
         bindRequested = true
         val intent = Intent(context, PlaybackService::class.java)
@@ -265,6 +323,7 @@ class PlayerController(
     suspend fun shutdown() {
         coreJob?.cancelAndJoin()
         coreJob = null
+        coreStarted.value = false
         restored = false
         serviceJob?.cancelAndJoin()
         tracked = null
@@ -274,6 +333,7 @@ class PlayerController(
         coreQueue = AudioQueueSnapshot()
         coreState = null
         preferences.setQueueState("")
+        preferences.deletePreference(DISPLAY_KEY)
         github.realtvop.aonsoku.plugins.audio.LegacyPlaybackFiles.deletePendingScrobbles(context)
         knownSongs.evictAll()
         historyWrite?.join()
@@ -1381,8 +1441,16 @@ class PlayerController(
     }
 
     private fun run(command: AudioCommand) {
-        if (coreJob == null) return
-        scope.launch(coreJob ?: return) { execute(command) }
+        coreJob?.let { job ->
+            scope.launch(job) { execute(command) }
+            return
+        }
+        // The cached display shows before the core starts: run once it has.
+        if (!_local.value.hasMedia) return
+        scope.launch {
+            withTimeoutOrNull(CORE_START_WAIT_MS) { coreStarted.first { it } } ?: return@launch
+            coreJob?.let { job -> scope.launch(job) { execute(command) } }
+        }
     }
 
     private suspend fun execute(command: AudioCommand): Boolean {
@@ -1428,5 +1496,7 @@ class PlayerController(
         const val MIN_HISTORY_PLAY_MS = 10_000L
         const val KNOWN_SONGS_CAPACITY = 2_000
         const val REMOTE_PROGRESS_INTERVAL_MS = 250L
+        const val DISPLAY_KEY = "player.display.v1"
+        const val CORE_START_WAIT_MS = 15_000L
     }
 }
