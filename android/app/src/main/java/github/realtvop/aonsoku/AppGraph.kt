@@ -89,7 +89,11 @@ class AppGraph(
         }
     }
 
-    private fun accountBridge() = session.admittedBridge ?: throw ApiException.NotSignedIn()
+    /** The admitted account's runtime; at launch, once the core has admitted it. */
+    private suspend fun accountBridge(): CoreRuntimeBridge {
+        session.awaitAdmission()
+        return session.admittedBridge ?: throw ApiException.NotSignedIn()
+    }
 
     internal suspend fun accountClient(): CoreRpcClient = accountBridge().client
 
@@ -234,13 +238,30 @@ class AppGraph(
     private val _initialized = MutableStateFlow(false)
     val initialized = _initialized.asStateFlow()
 
-    /** Holds the splash for settings, the account and its local Home and playback state. */
+    /**
+     * Holds the splash only for what the device has at hand: settings, the
+     * account the native mirror remembers, and its cached Home and player.
+     * The core starts behind the first frame, as on iOS; account calls wait
+     * for it to admit the account.
+     */
     fun initialize() {
         scope.launch {
             try {
                 settings.load()
+                session.restoreLocal()
+                homeAccountKey()?.let {
+                    homeCache.prime(it)
+                    player.restoreDisplay(it)
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w("AppGraph", "Local session restore failed", error)
+            } finally {
+                _initialized.value = true
+            }
+            try {
                 session.restore()
-                homeAccountKey()?.let { homeCache.prime(it) }
                 if (session.state.value is SessionState.SignedIn) {
                     player.primePlayback()
                     startSession()
@@ -249,14 +270,13 @@ class AppGraph(
                 throw error
             } catch (error: Exception) {
                 android.util.Log.w("AppGraph", "Core session restore failed", error)
-            } finally {
-                _initialized.value = true
             }
         }
     }
 
+    /** The shown account's Home cache key, also before the core admits it. */
     internal fun homeAccountKey(): String? {
-        val credentials = session.credentials ?: return null
+        val credentials = (session.state.value as? SessionState.SignedIn)?.credentials ?: return null
         val server = settings.current.server.primaryUrl.ifEmpty { credentials.serverUrl }
         return "${server.length}:$server${credentials.username}"
     }
@@ -284,7 +304,8 @@ class AppGraph(
 
     /** The app came back to the foreground. */
     fun onForeground() {
-        if (session.state.value !is SessionState.SignedIn) return
+        // Before the admission at launch, startSession starts these itself.
+        if (session.credentials == null) return
         network.onForeground()
         sync.onForeground()
         coordination.onForeground()
@@ -292,6 +313,7 @@ class AppGraph(
 
     fun onBackground() {
         settings.flush()
+        homeAccountKey()?.let(player::saveDisplay)
     }
 
     /** Ends the session and drops everything tied to the signed-in account. */

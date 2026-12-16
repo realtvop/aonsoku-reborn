@@ -30,6 +30,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -82,6 +83,13 @@ class SessionManager(
     @Volatile internal var admittedBridge: CoreRuntimeBridge? = null
         private set
 
+    /**
+     * Set while [state] shows the account the native mirror remembers and
+     * the core has not admitted it yet, so the first frame need not wait for
+     * the core to start.
+     */
+    private val provisional = MutableStateFlow(false)
+
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
     val credentials: ServerCredentials?
@@ -89,10 +97,53 @@ class SessionManager(
 
     internal fun accountRevision(): Long? = admission.takeIf { credentials != null }
 
-    suspend fun restore() = transitions.withLock {
-        val runtime = preparedBridge()
-        val restored = finishPendingSignOut(runtime) ?: runtime.client.session.getState()
-        applyTransition(runtime, restored)
+    /**
+     * Shows the account of the native credential mirror before the core
+     * starts. [restore] then admits it, or signs out when the core has no
+     * such account. Nothing is shown while a sign-out or an unreadable core
+     * session is still to be finished.
+     */
+    suspend fun restoreLocal() {
+        val stored = preferences.getAllPreferences()
+        if (stored[signOutKey] != null || stored[unreadableSessionKey] != null) return
+        val credentials = withContext(Dispatchers.IO) { authentication.getCredentials() } ?: return
+        if (_state.value != SessionState.SignedOut || admittedBridge != null) return
+        provisional.value = true
+        _state.value = SessionState.SignedIn(credentials)
+    }
+
+    /** Waits while the account shown by [restoreLocal] is not admitted or refused yet. */
+    internal suspend fun awaitAdmission() {
+        provisional.first { !it }
+    }
+
+    suspend fun restore() = try {
+        transitions.withLock {
+            val runtime = preparedBridge()
+            val restored = finishPendingSignOut(runtime) ?: runtime.client.session.getState()
+            applyTransition(runtime, restored)
+        }
+    } finally {
+        // A core that failed to restore shows sign-in, as before the mirror.
+        if (provisional.value && admittedBridge == null) _state.value = SessionState.SignedOut
+        endProvisional()
+    }
+
+    /** Lets the calls waiting in [awaitAdmission] go on: admitted, or refused. */
+    private fun endProvisional() {
+        provisional.value = false
+    }
+
+    // Account services may call into the account while they stop; they must
+    // not wait for an admission that this transition is ending.
+    private suspend fun stopServices() {
+        endProvisional()
+        stopAccountServices()
+    }
+
+    private suspend fun clearData() {
+        endProvisional()
+        clearAccountData()
     }
 
     suspend fun login(
@@ -118,7 +169,7 @@ class SessionManager(
                 closeAdmission()
                 _state.value = SessionState.SignedOut
                 withContext(NonCancellable) {
-                    if (before != null) stopAccountServices()
+                    if (before != null) stopServices()
                     // signIn can immediately admit an account. Its transport
                     // must never be one handed out to a previous account.
                     shutdownBridge()
@@ -253,9 +304,9 @@ class SessionManager(
     private suspend fun recoverUnreadableSession() = withContext(NonCancellable) {
         closeAdmission()
         _state.value = SessionState.SignedOut
-        stopAccountServices()
+        stopServices()
         shutdownBridge()
-        clearAccountData()
+        clearData()
         clearNativeSession()
         resetUnreadableCoreData()
         preferences.deletePreference(unreadableSessionKey)
@@ -267,13 +318,13 @@ class SessionManager(
         closeAdmission()
         _state.value = SessionState.SignedOut
         try {
-            stopAccountServices()
+            stopServices()
             if (runtime.client.session.getState() is CoreSessionState.SignedIn) {
                 runtime.client.playback.clear()
             }
             runtime.client.session.eraseAccount()
             shutdownBridge()
-            clearAccountData()
+            clearData()
             clearNativeSession()
             preferences.deletePreference(signOutKey)
         } finally {
@@ -296,14 +347,14 @@ class SessionManager(
         if (state is CoreSessionState.PendingSwitch) {
             try {
                 withContext(NonCancellable) {
-                    stopAccountServices()
+                    stopServices()
                     // Drain the old transport while the persisted state still
                     // has no admitted account. Resolve only on its replacement.
                     shutdownBridge()
                     val decision = if (keepLocalData) {
                         SessionResolveAccountSwitchPayloadDecision.Keep
                     } else {
-                        clearAccountData()
+                        clearData()
                         SessionResolveAccountSwitchPayloadDecision.Erase
                     }
                     activeRuntime = bridge()
@@ -364,6 +415,7 @@ class SessionManager(
         if (server != settings.current.server) settings.update { it.copy(server = server) }
         admittedBridge = runtime
         _state.value = SessionState.SignedIn(next)
+        endProvisional()
     }
 
     private fun ownerKey(account: AccountScope) =
@@ -373,6 +425,7 @@ class SessionManager(
         withContext(Dispatchers.IO) { authentication.clearCredentials() }
         settings.updateAndPersist { it.copy(server = ServerUrlSettings()) }
         _state.value = SessionState.SignedOut
+        endProvisional()
     }
 
     private suspend fun <T> attempt(fallback: T, block: suspend () -> T): T = try {

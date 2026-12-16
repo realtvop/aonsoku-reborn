@@ -170,8 +170,16 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 
 - `AppGraph` is the application-scoped object graph (manual DI) created by
   `AonsokuApplication`; it wraps `AppServices` from `:core` and is exposed to
-  composables through `LocalAppGraph`. It loads settings and restores the
-  session before the first frame.
+  composables through `LocalAppGraph`. The splash screen waits only for
+  what the device has at hand, as on iOS: settings, the account of the
+  native credential mirror (`SessionManager.restoreLocal`, skipped while a
+  sign-out or an unreadable core session is pending), the Home mirror
+  (`HomeCache.prime` never calls the core) and the player's display
+  snapshot. The core starts behind the first frame: `SessionManager.restore`
+  admits that account or signs out, which fades to sign-in. Until then
+  `accountClient()` and Home's loads wait in `awaitAdmission`, while
+  `credentials`, `accountRevision()` and `onForeground` still mean the
+  admitted account only.
 - `settings/`: `AppSettings` is the single serializable preferences document,
   stored by `SettingsRepository` under the `native_app_settings` key of
   `PreferencesService`. On the first native launch
@@ -260,7 +268,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `PlayerState` and `PlaybackProgress`. The core owns queue tiers, shuffle,
   repeat, ReplayGain, sleep timers, scrobbling, and playback checkpoints.
   The controller keeps replacement confirmation, the localized radio state,
-  likes, and the Android listening-history display. It also projects the
+  likes, and the Android listening-history display. Going to the background
+  saves `player.display.v1` (the account key, the current song without its
+  stream URL, position, shuffle, repeat and source; never radio or a
+  Companion preview), which `restoreDisplay` shows paused before the core
+  starts; commands sent to it run once the core playback has started, and
+  account shutdown deletes it. It also projects the
   remote device into those same flows while preserving this device's state
   in `local`.
 - `ui/`: `AonsokuApp` is the root composable (theme, strings, session gate,
