@@ -165,7 +165,8 @@ internal class NativeCoreHost(
             val focus = CoreAudioFocus(app)
             val media = AndroidCoreSystemMedia()
             return NativeCoreHost(
-                HostHttpAdapter(network), HostWebSocketAdapter(network),
+                HostHttpAdapter(network) { url, headers -> StreamCache.openKept(app, url, headers) },
+                HostWebSocketAdapter(network),
                 HostSecureStorageAdapter(CoreKeystoreStorage(app)), HostSqlAdapter.production(app),
                 File(app.noBackupFilesDir, "unified-core.runtime-lock"),
                 fileSystem = HostFileSystemAdapter.forContext(app, platform.files),

@@ -13,6 +13,7 @@ import github.realtvop.aonsoku.sdk.generated.HostHttpRequest
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequestError
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequestErrorException
 import github.realtvop.aonsoku.sdk.generated.HostHttpResponse
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
@@ -24,9 +25,11 @@ import java.nio.charset.CharacterCodingException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
@@ -60,9 +63,13 @@ internal fun coreRequest(url: String, headers: Map<String, String>): Request.Bui
         headers.forEach { (name, value) -> header(name, value) }
     }
 
-internal class HostHttpAdapter(client: OkHttpClient) {
+internal class HostHttpAdapter(
+    client: OkHttpClient,
+    /** Opens what the player kept of a stream URL, or null when it kept none. */
+    private val keptStreams: ((url: String, headers: Map<String, String>) -> StreamCache.KeptStream?)? = null,
+) {
     private val downloadsLock = Any()
-    private val downloads = mutableMapOf<String, Download>()
+    private val downloads = mutableMapOf<String, Transfer>()
 
     private class Dispatch(val idempotent: Boolean) {
         val started = AtomicBoolean()
@@ -164,13 +171,27 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         val dispatch = dispatch(payload.request)
         try {
             val key = fileSystem.downloadKey(payload.destPath)
-            val call = call(payload.request, dispatch)
+            // A song the player streamed is copied from what it kept, so keeping
+            // it takes no second transfer; only ranges it never read are fetched.
+            val kept = keptStreams?.let { open ->
+                withContext(Dispatchers.IO) {
+                    runCatching { open(payload.request.url, payload.request.headers) }.getOrNull()
+                }
+            }
             val context = currentCoroutineContext()
-            val download = synchronized(downloadsLock) {
-                context.ensureActive()
-                check(key !in downloads)
-                val destination = fileSystem.downloadDestination(key, createParents = true)
-                Download(call, destination, fileSystem, key, payload.destPath).also { downloads[key] = it }
+            val download = try {
+                val call = if (kept == null) call(payload.request, dispatch) else null
+                synchronized(downloadsLock) {
+                    context.ensureActive()
+                    check(key !in downloads)
+                    val destination = fileSystem.downloadDestination(key, createParents = true)
+                    val transfer = if (kept != null) KeptCopy(kept, destination, fileSystem, key, payload.destPath)
+                        else Download(checkNotNull(call), destination, fileSystem, key, payload.destPath)
+                    transfer.also { downloads[key] = it }
+                }
+            } catch (error: Throwable) {
+                kept?.close()
+                throw error
             }
             try {
                 NativeLogger.debug("Download started", "core-http")
@@ -222,19 +243,99 @@ internal class HostHttpAdapter(client: OkHttpClient) {
             ?.takeIf { it >= 0 }?.coerceAtMost(86_400)
     }
 
+    private interface Transfer {
+        val events: Channel<HostDownloadEvent>
+        val finished: CompletableDeferred<Unit>
+        fun start()
+        fun cancel()
+    }
+
+    /** Copies what the player kept of a stream into the download's file. */
+    private class KeptCopy(
+        private val stream: StreamCache.KeptStream,
+        private val destination: CoreFileEntry,
+        private val fileSystem: HostFileSystemAdapter,
+        private val key: String,
+        private val path: String,
+    ) : Transfer {
+        override val events = Channel<HostDownloadEvent>(Channel.CONFLATED)
+        override val finished = CompletableDeferred<Unit>()
+        private val publicationLock = Any()
+        @Volatile private var cancelled = false
+
+        override fun start() {
+            try {
+                thread(name = "aonsoku-kept-copy") { finish(runCatching { copy() }.exceptionOrNull()) }
+            } catch (error: Exception) {
+                finish(error)
+            }
+        }
+
+        override fun cancel() {
+            synchronized(publicationLock) { cancelled = true }
+        }
+
+        private fun copy() {
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            val prefix = ByteArrayOutputStream()
+            while (prefix.size() < audioPrefixBytes) {
+                if (cancelled) throw DownloadCancelled()
+                val size = stream.read(buffer, minOf(buffer.size.toLong(), audioPrefixBytes - prefix.size()).toInt())
+                if (size < 0) break
+                prefix.write(buffer, 0, size)
+            }
+            val head = prefix.toByteArray()
+            val mime = mediaType(null, head) ?: throw IOException("Kept stream is not audio")
+            destination.stageAndPublish(replacing = true, write = { output ->
+                output.write(head)
+                var received = head.size.toLong()
+                events.trySend(HostDownloadEvent.Progress(received, stream.length))
+                while (true) {
+                    if (cancelled) throw DownloadCancelled()
+                    val size = stream.read(buffer, buffer.size)
+                    if (size < 0) break
+                    output.write(buffer, 0, size)
+                    received += size
+                    events.trySend(HostDownloadEvent.Progress(received, stream.length))
+                }
+            }, publish = { publish ->
+                synchronized(publicationLock) {
+                    if (cancelled) throw DownloadCancelled()
+                    fileSystem.downloadDestination(key).use { current ->
+                        check(destination.directoryIdentity == current.directoryIdentity)
+                        publish()
+                    }
+                }
+            })
+            events.trySend(HostDownloadEvent.Completed(mime, path))
+        }
+
+        private fun finish(error: Throwable?) {
+            try {
+                runCatching { stream.close() }
+                destination.close()
+                events.close(if (cancelled) DownloadCancelled() else error)
+            } catch (failure: Exception) {
+                events.close(failure)
+            } finally {
+                finished.complete(Unit)
+            }
+        }
+    }
+
     private class Download(
         private val call: Call,
         private val destination: CoreFileEntry,
         private val fileSystem: HostFileSystemAdapter,
         private val key: String,
         private val path: String,
-    ) : Callback {
-        val events = Channel<HostDownloadEvent>(Channel.CONFLATED)
-        val finished = CompletableDeferred<Unit>()
+    ) : Callback, Transfer {
+        override val events = Channel<HostDownloadEvent>(Channel.CONFLATED)
+        override val finished = CompletableDeferred<Unit>()
         private val publicationLock = Any()
         @Volatile private var cancelled = false
 
-        fun start() {
+        override fun start() {
             try {
                 call.enqueue(this)
             } catch (error: Exception) {
@@ -242,7 +343,7 @@ internal class HostHttpAdapter(client: OkHttpClient) {
             }
         }
 
-        fun cancel() {
+        override fun cancel() {
             synchronized(publicationLock) { cancelled = true }
             call.cancel()
         }
