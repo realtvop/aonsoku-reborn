@@ -22,8 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.Loadable
 import github.realtvop.aonsoku.data.model.Playlist
-import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
@@ -31,6 +31,7 @@ import github.realtvop.aonsoku.ui.components.ActionSheet
 import github.realtvop.aonsoku.ui.components.ListLoadingFooter
 import github.realtvop.aonsoku.ui.components.ListMessage
 import github.realtvop.aonsoku.ui.components.SheetTitle
+import github.realtvop.aonsoku.ui.components.rememberLibraryMatches
 
 /** Picks the playlist that songs are added to, or creates a new one for them. */
 @Composable
@@ -40,12 +41,18 @@ fun AddToPlaylistSheet(overlay: Overlay.AddToPlaylist, controller: OverlayContro
     val query = queryField.text.toString()
     val playlists by produceState<List<Playlist>?>(initialValue = null) {
         val username = graph.session.credentials?.username
-        value = runSuspendCatching { graph.library.playlistsNow() }.getOrDefault(emptyList())
-            .filter { it.isEditableBy(username) }
+        graph.library.playlists().collect { loaded ->
+            when (loaded) {
+                is Loadable.Ready -> value = loaded.value.filter { it.isEditableBy(username) }
+                is Loadable.Failed -> value = value.orEmpty()
+                Loadable.Loading -> Unit
+            }
+        }
     }
-    val filtered = remember(playlists, query) {
+    val matchingIds by rememberLibraryMatches(query) { playlistIds(it) }
+    val filtered = remember(playlists, query, matchingIds) {
         val needle = query.trim()
-        playlists?.filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
+        playlists?.filter { it.name.contains(needle, ignoreCase = true) || it.id in matchingIds }
     }
 
     fun add(playlist: Playlist?) {

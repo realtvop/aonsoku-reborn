@@ -189,9 +189,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   no longer holds that song (the page reloads the fresh copy and says
   `playlist.form.changed`). Signed Subsonic RPCs handle server browsing,
   search, ratings and radio. Details show a local copy first where available,
-  then refresh online. Server-ordered album lists prefer the server online.
-  Search uses the server until the first sync completes or when local search
-  is empty. `FAVORITES_PLAYLIST_ID` is `__aonsoku_favorites__` across clients.
+  then refresh online. Lists, including Recently Played and Most Played
+  albums (as of the last sync), read the library and ask the server only while
+  it is empty. Search uses the server until the first sync completes or when
+  local search is empty. The Artists, Playlists and Add to playlist filters
+  match names on screen and add what `rememberLibraryMatches` finds in the
+  core, so pinyin and romaji work there too. `FAVORITES_PLAYLIST_ID` is `__aonsoku_favorites__` across clients.
   Playback keeps the localized source name and leaves the source ID null, so
   remote playback uses `play_at_index` and Handoff carries the context queue.
   Album info, artist info, top songs and the server version (about dialog)

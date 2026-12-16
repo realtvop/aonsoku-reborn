@@ -53,6 +53,7 @@ import github.realtvop.aonsoku.ui.components.PageLoading
 import github.realtvop.aonsoku.ui.components.PageTitle
 import github.realtvop.aonsoku.ui.components.SubPageTopBar
 import github.realtvop.aonsoku.ui.components.graphViewModel
+import github.realtvop.aonsoku.ui.components.rememberLibraryMatches
 import github.realtvop.aonsoku.ui.components.rememberTitleCollapsed
 import github.realtvop.aonsoku.ui.components.subPageContentPadding
 import github.realtvop.aonsoku.ui.navigation.ArtistRoute
@@ -123,8 +124,9 @@ fun ArtistsScreen() {
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var ascending by rememberSaveable { mutableStateOf(true) }
+    val matchingIds by rememberLibraryMatches(query) { artistIds(it) }
     val matchingArtists = artists.orEmpty()
-        .filter { it.name.contains(query.trim(), ignoreCase = true) }
+        .filter { it.name.contains(query.trim(), ignoreCase = true) || it.id in matchingIds }
         .sortedBy { it.name.lowercase() }
     val visible = if (ascending) matchingArtists else matchingArtists.asReversed()
 

@@ -108,7 +108,6 @@ export default function MobileSongsList() {
   async function fetchSongs({ pageParam = 0 }) {
     if (favoritesOnly) {
       const songs = await getOfflineSongsList({
-        filter,
         query,
         artistId,
         orderBy,
@@ -146,9 +145,10 @@ export default function MobileSongsList() {
         initialPageParam: 0,
         enabled: !favoritesOnly || !favorites.isLoading,
         getNextPageParam: (lastPage) => lastPage.nextOffset,
+        isEmpty: ({ songs }) => songs.length === 0,
+        table: "songs",
         offlineFn: async () => ({
           songs: await getOfflineSongsList({
-            filter,
             query,
             artistId,
             orderBy,

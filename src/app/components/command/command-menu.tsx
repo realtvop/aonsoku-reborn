@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { SearchIcon } from "lucide-react";
 import { KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -15,13 +14,12 @@ import {
   CommandInput,
   CommandList,
 } from "@/app/components/ui/command";
+import { useGetAlbum } from "@/app/hooks/use-album";
+import { useGetArtist } from "@/app/hooks/use-artist";
+import { useLibrarySearch } from "@/app/hooks/use-library-search";
+import { useGetPlaylist } from "@/app/hooks/use-playlist";
 import { cn } from "@/lib/utils";
-import { subsonic } from "@/service/subsonic";
 import { useAppStore } from "@/store/app.store";
-import { useIsOnline } from "@/store/cache.store";
-import { byteLength } from "@/utils/byteLength";
-import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
-import { queryKeys } from "@/utils/queryKeys";
 import { CommandAlbumResult } from "./album-result";
 import { CommandArtistResult } from "./artist-result";
 import { CommandGotoPage } from "./goto-page";
@@ -31,6 +29,8 @@ import { CommandPlaylists } from "./playlists";
 import { CommandServer } from "./server-management";
 import { CommandSongResult } from "./song-result";
 import { CommandThemes } from "./themes";
+
+const RESULTS_PER_GROUP = 4;
 
 export type CommandItemProps = {
   runCommand: (command: () => unknown) => void;
@@ -42,7 +42,6 @@ export default function CommandMenu() {
   const setOpen = useAppStore((state) => state.command.setOpen);
   const location = useLocation();
   const params = useParams();
-  const isOnline = useIsOnline();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [dialogStyle, setDialogStyle] = useState<React.CSSProperties>({});
 
@@ -53,30 +52,14 @@ export default function CommandMenu() {
   const activePage = pages[pages.length - 1];
   const isHome = activePage === "HOME";
 
-  const enableQuery = Boolean(
-    byteLength(query) >= 3 && activePage !== "PLAYLISTS",
+  const { isSearching: enableQuery, results: searchResult } = useLibrarySearch(
+    query,
+    activePage !== "PLAYLISTS",
   );
 
-  const { data: albumData } = useQuery({
-    queryKey: [...queryKeys.album.single, "preview", params.albumId],
-    queryFn: () => subsonic.albums.getOne(params.albumId!),
-    enabled: Boolean(params.albumId) && isOnline,
-    staleTime: convertMinutesToMs(5),
-  });
-
-  const { data: artistData } = useQuery({
-    queryKey: [...queryKeys.artist.single, params.artistId],
-    queryFn: () => subsonic.artists.getOne(params.artistId!),
-    enabled: Boolean(params.artistId) && isOnline,
-    staleTime: convertMinutesToMs(5),
-  });
-
-  const { data: playlistData } = useQuery({
-    queryKey: [...queryKeys.playlist.single, params.playlistId],
-    queryFn: () => subsonic.playlists.getOne(params.playlistId!),
-    enabled: Boolean(params.playlistId) && isOnline,
-    staleTime: convertMinutesToMs(5),
-  });
+  const { data: albumData } = useGetAlbum(params.albumId ?? "");
+  const { data: artistData } = useGetArtist(params.artistId ?? "");
+  const { data: playlistData } = useGetPlaylist(params.playlistId ?? "");
 
   useEffect(() => {
     const pathname = location.pathname;
@@ -129,22 +112,9 @@ export default function CommandMenu() {
     setPageTitle("Aonsoku");
   }, [location.pathname, albumData, artistData, playlistData, t]);
 
-  const { data: searchResult } = useQuery({
-    queryKey: [...queryKeys.search, query],
-    queryFn: () =>
-      subsonic.search.get({
-        query,
-        albumCount: 4,
-        artistCount: 4,
-        songCount: 4,
-      }),
-    enabled: enableQuery && isOnline,
-    staleTime: convertMinutesToMs(5),
-  });
-
-  const albums = searchResult?.album ?? [];
-  const artists = searchResult?.artist ?? [];
-  const songs = searchResult?.song ?? [];
+  const albums = searchResult?.album?.slice(0, RESULTS_PER_GROUP) ?? [];
+  const artists = searchResult?.artist?.slice(0, RESULTS_PER_GROUP) ?? [];
+  const songs = searchResult?.song?.slice(0, RESULTS_PER_GROUP) ?? [];
 
   const showAlbumGroup = Boolean(query && albums.length > 0);
   const showArtistGroup = Boolean(query && artists.length > 0);

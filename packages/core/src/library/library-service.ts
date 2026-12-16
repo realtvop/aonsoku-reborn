@@ -31,6 +31,13 @@ import {
   SongRow,
 } from "./models.ts";
 import { writePlaylistOrder } from "./playlist-reorder.ts";
+import {
+  eraseSearchKeys,
+  isLatinSearch,
+  makeSearchIndex,
+  type SqlFilter,
+  searchFilters,
+} from "./search-index.ts";
 import { CoreSqlClient, statement } from "./sql-client.ts";
 import {
   insertSongIfAbsent,
@@ -44,29 +51,7 @@ import {
 } from "./writes.ts";
 
 type Options = typeof ArtistQuery.Type;
-type Filter = readonly [
-  condition: string,
-  ...params: readonly (string | number)[],
-];
-
-function searchFilters(
-  query: string | undefined,
-  columns: readonly string[],
-): Filter[] {
-  return (query ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((token) => {
-      const pattern = "%" + token.replace(/[\\%_]/g, "\\$&") + "%";
-      return [
-        "(" +
-          columns.map((column) => column + " LIKE ? ESCAPE '\\'").join(" OR ") +
-          ")",
-        ...columns.map(() => pattern),
-      ];
-    });
-}
+type Filter = SqlFilter;
 
 function idFilter(options: Options): Filter[] {
   if (options.ids === undefined) return [];
@@ -87,16 +72,40 @@ function select(
   filters: readonly Filter[],
   order: string,
   options: Options,
+  first?: Filter,
 ) {
   const where = filters.length
     ? " WHERE " + filters.map(([clause]) => clause).join(" AND ")
     : "";
   return statement(
-    source + where + " ORDER BY " + order + " LIMIT ? OFFSET ?",
+    source +
+      where +
+      " ORDER BY " +
+      (first ? "CASE WHEN " + first[0] + " THEN 0 ELSE 1 END, " : "") +
+      order +
+      " LIMIT ? OFFSET ?",
     ...filters.flatMap(([, ...params]) => params),
+    ...(first?.slice(1) ?? []),
     ...page(options),
   );
 }
+
+/** In a ranked search, names as typed come before their pinyin or romaji. */
+function typedFirst(
+  query: string | undefined,
+  columns: readonly string[],
+): Filter | undefined {
+  if (!isLatinSearch(query)) return undefined;
+  const filters = searchFilters(query, columns, false);
+  return [
+    filters.map(([condition]) => condition).join(" AND "),
+    ...filters.flatMap(([, ...params]) => params),
+  ];
+}
+
+const albumColumns = ["name", "artist", "genre"];
+const artistColumns = ["name", "sortName"];
+const songColumns = ["title", "artist", "album", "sortName"];
 
 function orderBy(column: string, ascending: boolean, secondary: string) {
   return column + (ascending ? " ASC, " : " DESC, ") + secondary;
@@ -186,10 +195,11 @@ function sqlError<A, E, R>(effect: Effect.Effect<A, E, R>) {
 const makeLibrary = Effect.gen(function* () {
   const sql = yield* CoreSqlClient;
   const writeLock = yield* Semaphore.make(1);
+  const searchIndex = yield* makeSearchIndex(sql);
 
   function albumFilters(options: typeof AlbumQuery.Type) {
     const sort = options.sort;
-    const filters = searchFilters(options.search, ["name", "artist", "genre"]);
+    const filters = searchFilters(options.search, albumColumns);
     if (options.artistId !== undefined)
       filters.push(["artistId = ?", options.artistId]);
     if (options.genre !== undefined) filters.push(["genre = ?", options.genre]);
@@ -202,7 +212,10 @@ const makeLibrary = Effect.gen(function* () {
     return [...filters, ...idFilter(options)];
   }
 
-  function queryAlbums(options: typeof AlbumQuery.Type = {}) {
+  function queryAlbums(
+    options: typeof AlbumQuery.Type = {},
+    ranked = false,
+  ) {
     const sort = options.sort ?? "name";
     const [column, defaultAscending] = albumOrders[sort];
     const ascending = options.ascending ?? defaultAscending;
@@ -214,6 +227,7 @@ const makeLibrary = Effect.gen(function* () {
           filters,
           orderBy(column, ascending, "name COLLATE NOCASE ASC, id ASC"),
           options,
+          ranked ? typedFirst(options.search, albumColumns) : undefined,
         ),
         AlbumRow,
       ),
@@ -231,10 +245,13 @@ const makeLibrary = Effect.gen(function* () {
     );
   }
 
-  function queryArtists(options: typeof ArtistQuery.Type = {}) {
+  function queryArtists(
+    options: typeof ArtistQuery.Type = {},
+    ranked = false,
+  ) {
     const ascending = options.ascending ?? true;
     const filters = [
-      ...searchFilters(options.search, ["name"]),
+      ...searchFilters(options.search, artistColumns),
       ...idFilter(options),
     ];
     if (options.favoritesOnly) filters.push(["starredAt IS NOT NULL"]);
@@ -245,6 +262,7 @@ const makeLibrary = Effect.gen(function* () {
           filters,
           orderBy("name COLLATE NOCASE", ascending, "id ASC"),
           options,
+          ranked ? typedFirst(options.search, artistColumns) : undefined,
         ),
         ArtistRow,
       ),
@@ -262,7 +280,7 @@ const makeLibrary = Effect.gen(function* () {
 
   function songFilters(options: typeof SongQuery.Type) {
     const sort = options.sort;
-    const filters = searchFilters(options.search, ["title", "artist", "album"]);
+    const filters = searchFilters(options.search, songColumns);
     if (options.artistId !== undefined)
       filters.push(["artistId = ?", options.artistId]);
     if (options.albumId !== undefined)
@@ -273,7 +291,7 @@ const makeLibrary = Effect.gen(function* () {
     return [...filters, ...idFilter(options)];
   }
 
-  function querySongs(options: typeof SongQuery.Type = {}) {
+  function querySongs(options: typeof SongQuery.Type = {}, ranked = false) {
     const sort = options.sort ?? "title";
     const [column, defaultAscending, secondary] = songOrders[sort];
     const ascending = options.ascending ?? defaultAscending;
@@ -285,6 +303,7 @@ const makeLibrary = Effect.gen(function* () {
           filters,
           orderBy(column, ascending, secondary),
           options,
+          ranked ? typedFirst(options.search, songColumns) : undefined,
         ),
         SongRow,
       ),
@@ -430,10 +449,17 @@ const makeLibrary = Effect.gen(function* () {
   function search({ query, ...options }: typeof LibrarySearch.Type) {
     const filters = { ...options, search: query };
     return Effect.all({
-      albums: queryAlbums(filters),
-      artists: queryArtists(filters),
-      songs: querySongs(filters),
+      albums: queryAlbums(filters, true),
+      artists: queryArtists(filters, true),
+      songs: querySongs(filters, true),
     });
+  }
+
+  function indexed<A, E, R>(
+    query: string | undefined,
+    effect: Effect.Effect<A, E, R>,
+  ) {
+    return Effect.andThen(searchIndex.prepare(query), effect);
   }
 
   function count(table: "songs" | "albums", filters: Filter[]) {
@@ -456,7 +482,9 @@ const makeLibrary = Effect.gen(function* () {
   }
 
   function write(statements: Parameters<typeof sql.transaction>[0]) {
-    return sqlError(Effect.asVoid(sql.transaction(statements)));
+    return sqlError(Effect.asVoid(sql.transaction(statements))).pipe(
+      Effect.tap(() => Effect.sync(searchIndex.changed)),
+    );
   }
 
   function refreshFavorites(client: SubsonicService["Service"]) {
@@ -531,7 +559,7 @@ const makeLibrary = Effect.gen(function* () {
   }
 
   function putPlaylist(detail: SubsonicPlaylistDetail) {
-    return sqlError(Effect.asVoid(sql.transaction(savePlaylistDetail(detail))));
+    return write(savePlaylistDetail(detail));
   }
 
   function createPlaylist(
@@ -636,9 +664,9 @@ const makeLibrary = Effect.gen(function* () {
 
   return {
     countAlbums: (options: typeof AlbumQuery.Type) =>
-      count("albums", albumFilters(options)),
+      indexed(options.search, count("albums", albumFilters(options))),
     countSongs: (options: typeof SongQuery.Type) =>
-      count("songs", songFilters(options)),
+      indexed(options.search, count("songs", songFilters(options))),
     rememberSongs,
     refreshFavorites,
     refreshPlaylists,
@@ -646,13 +674,20 @@ const makeLibrary = Effect.gen(function* () {
     refreshArtist,
     refreshPlaylist,
     annotateFavorites,
-    queryAlbums,
-    queryArtists,
-    querySongs,
-    queryPlaylists,
+    queryAlbums: (options: typeof AlbumQuery.Type = {}) =>
+      indexed(options.search, queryAlbums(options)),
+    queryArtists: (options: typeof ArtistQuery.Type = {}) =>
+      indexed(options.search, queryArtists(options)),
+    querySongs: (options: typeof SongQuery.Type = {}) =>
+      indexed(options.search, querySongs(options)),
+    queryPlaylists: (options: typeof PlaylistQuery.Type = {}) =>
+      indexed(options.search, queryPlaylists(options)),
     queryPlaylistSongs,
-    queryGenres,
-    search,
+    queryGenres: (options: typeof GenreQuery.Type = {}) =>
+      indexed(options.search, queryGenres(options)),
+    search: (options: typeof LibrarySearch.Type) =>
+      indexed(options.query, search(options)),
+    searchIndex,
     createPlaylist,
     updatePlaylist,
     reorderPlaylist,
@@ -684,6 +719,7 @@ export function eraseLibraryAccount(account: AccountScope) {
         statement("DELETE FROM albums"),
         statement("DELETE FROM artists"),
         statement("DELETE FROM genres"),
+        eraseSearchKeys,
         statement("DELETE FROM lyrics"),
         statement("DELETE FROM cache_meta"),
         statement("DELETE FROM sync_state"),

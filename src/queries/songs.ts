@@ -1,6 +1,8 @@
+import { getOfflineSongsList, isLibrarySynced } from "@/lib/offlineQueryClient";
+import { AonsokuNativeData, isNativeDataAvailable } from "@/native/data/facade";
 import { SearchQueryOptions } from "@/service/search";
 import { subsonic } from "@/service/subsonic";
-import { isNativeDataAvailable, AonsokuNativeData } from "@/native/data/facade";
+import { useCacheStore } from "@/store/cache.store";
 import { ISong } from "@/types/responses/song";
 import { SongsOrderByOptions, SortOptions } from "@/utils/albumsFilter";
 
@@ -68,10 +70,13 @@ export async function songsSearch(params: SongSearchParams) {
       sortBy: sortByMap[orderBy] || "created",
       sortOrder: sort === SortOptions.Asc ? "asc" : "desc",
     });
-    return {
-      songs: result.items as unknown as ISong[],
-      nextOffset: result.hasMore ? params.songOffset + params.songCount : null,
-    };
+    if (result.total > 0)
+      return {
+        songs: result.items as unknown as ISong[],
+        nextOffset: result.hasMore
+          ? params.songOffset + params.songCount
+          : null,
+      };
   }
 
   const response = await subsonic.search.get({
@@ -118,10 +123,22 @@ export async function getArtistAllSongs(
       sortBy: sortByMap[orderBy] || "created",
       sortOrder: sort === SortOptions.Asc ? "asc" : "desc",
     });
-    return {
-      songs: result.items as unknown as ISong[],
-      nextOffset: null,
-    };
+    if (result.total > 0)
+      return {
+        songs: result.items as unknown as ISong[],
+        nextOffset: null,
+      };
+  } else if (
+    useCacheStore.getState().settings.libraryCaching &&
+    (await isLibrarySynced("songs"))
+  ) {
+    const songs = await getOfflineSongsList({
+      artistId,
+      query: "",
+      orderBy,
+      sort,
+    });
+    if (songs.length > 0) return { songs, nextOffset: null };
   }
 
   const artist = await subsonic.artists.getOne(artistId);

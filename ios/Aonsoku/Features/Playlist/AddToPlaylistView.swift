@@ -7,9 +7,12 @@ struct AddToPlaylistView: View {
     let songs: [Song]
 
     @State private var searchText = ""
+    /// What the library finds for the search, also by pinyin or romaji.
+    @State private var matchingIDs: Set<String> = []
     /// The playlist being added to, while the server works.
     @State private var addingTo: String?
 
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SessionStore.self) private var session
@@ -81,6 +84,10 @@ struct AddToPlaylistView: View {
             .task {
                 await playlists.loadIfNeeded()
             }
+            .task(id: trimmedSearch) {
+                let found = await app.repository.playlistIDs(matching: trimmedSearch)
+                if !Task.isCancelled { matchingIDs = found }
+            }
         }
     }
 
@@ -99,7 +106,9 @@ struct AddToPlaylistView: View {
 
     private var filtered: [Playlist] {
         guard isSearching else { return owned }
-        return owned.filter { $0.name.localizedStandardContains(trimmedSearch) }
+        return owned.filter {
+            $0.name.localizedStandardContains(trimmedSearch) || matchingIDs.contains($0.id)
+        }
     }
 
     private func add(to playlist: Playlist) {

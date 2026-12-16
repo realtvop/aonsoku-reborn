@@ -80,9 +80,25 @@ offline results, and only carousel timestamps govern the 24-hour retention.
 
 
 Persistent browser-side library/cache data uses Dexie in `src/store/library-db.ts`
-and IndexedDB helpers in `src/store/idb.ts`. Offline-capable UI paths generally
-go through `src/lib/offlineQueryClient.ts`, which tries IDB/native data before
-network when an offline function is available.
+and IndexedDB helpers in `src/store/idb.ts`.
+
+Library reads follow one rule, `readLocalFirst` in
+`src/lib/offlineQueryClient.ts`: with library caching on (always on Electron,
+a setting on Web) the local library answers, and the server only when the
+library has nothing; with it off the server answers. Offline, or when the
+server cannot be reached, the local copy is used. Opening albums and playlists
+also saves rows to Dexie, so album and song lists and search count Dexie as
+the library only after its tier has synced (`isLibrarySynced`). On Electron
+`src/queries` reads the main process's store page by page and asks the server
+when it returns nothing. Album, artist and playlist details and favorites use
+`localThenServer`: the local copy shows at once and the server's replaces it,
+since details have more than the library keeps. Album and artist information,
+top songs and radios are not in the library and always come from the server.
+
+The search page and the command menu share `useLibrarySearch`. Local searches
+(`searchItems`, `matchesAllTokens` in `src/utils/search.ts`, also used by
+Electron's main process) match every word and find Chinese and Japanese names
+by pinyin and romaji (see unified-core.md); server searches do not.
 
 Playback state restore is owned by the runtime that owns playback. In the
 shared TypeScript app, when the native playback backend is active
@@ -128,7 +144,8 @@ Metadata/library sync is runtime-specific:
   `src/native/data/native-sync-adapter.ts` and the runtime's
   `AonsokuNativeData` implementation. Electron implements the bridge in
   `electron/main/native/data/`; it does not fall back to the browser
-  Worker/IndexedDB sync path.
+  Worker/IndexedDB sync path. It also saves the songs of new and changed
+  playlists, so that they open offline.
 - **Android (native)**: `LibrarySyncCoordinator` schedules `Sync.run` on the
   packaged QuickJS bridge. It projects stream progress onto the Compose
   sync state and drains the run before account cleanup.
@@ -173,8 +190,8 @@ Subsonic/Navidrome server
   -> React components
 ```
 
-For native runtimes, album/song search and list queries may read through
-`AonsokuNativeData` instead of directly calling Subsonic services. When changing
+On Electron, album/song search and list queries read through
+`AonsokuNativeData` before calling Subsonic services. When changing
 library data behavior, check the online service path, IDB/offline path, and
 native data facade.
 
