@@ -563,6 +563,15 @@ const makePlayback = Effect.gen(function* () {
 
       const ended = Effect.gen(function* () {
         const positionSec = current.durationSec || current.positionSec;
+        // A streamed song played to its end is kept for later. The player has
+        // read all of it by then, so a host that keeps what it streamed fills
+        // the cache without a second transfer. Previews are never kept.
+        const song = current.currentSong;
+        if (song && current.sourceMode === "remoteStream" && !isCompanionPreviewId(song.id) &&
+            loadGeneration !== null && cacheFillGeneration !== loadGeneration) {
+          cacheFillGeneration = loadGeneration;
+          yield* Queue.offer(cacheFills, song.id);
+        }
         if (current.sleepTimer._tag === "endOfTrack") {
           wantsPlay = false;
           yield* finishEpisode();
@@ -632,12 +641,6 @@ const makePlayback = Effect.gen(function* () {
                 ...(status !== "playing" && { clockAnchor: null }),
                 ...(status === "playing" && { errorMessage: null }),
               });
-              // Previews are never cached for offline use.
-              if (status === "playing" && current.sourceMode === "remoteStream" &&
-                  !isCompanionPreviewId(song.id) && cacheFillGeneration !== event.loadGeneration) {
-                cacheFillGeneration = event.loadGeneration;
-                yield* Queue.offer(cacheFills, song.id);
-              }
               break;
             }
             case "buffering": {

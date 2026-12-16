@@ -63,9 +63,12 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
 - The core's ExoPlayer reads streamed songs through `plugins/core/StreamCache`,
   a Media3 `SimpleCache` of 256 MB in `cacheDir/StreamCache` keyed by a hash
   of the stream URL without `t`, `s` and `p`. A loop, a replay or a seek back
-  reads the bytes already fetched instead of asking the server again, also on
-  a metered connection where the core's whole-file fill of the played song
-  waits. Companion previews and local files skip it. Clearing the LRU pool or
+  reads the bytes already fetched instead of asking the server again. When a
+  song has played to its end the core keeps it (an LRU fill), and
+  `HostHttpAdapter` copies that fill from `StreamCache.openKept`, fetching only
+  the ranges the player never read; with nothing kept it downloads as usual.
+  So `OfflineManager` lets the fill run on metered connections
+  (`allowMeteredStreamFill`). Companion previews and local files skip it. Clearing the LRU pool or
   all storage, and erasing the account, empty it; the storage page does not
   list it.
 - The old native song engine is gone (`NativeQueueEngine`, shuffle engine,

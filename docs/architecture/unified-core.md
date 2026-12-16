@@ -304,7 +304,11 @@ downloads and quarantines or deletes the old playback roots before admitting
 another owner.
 The ExoPlayer adapter reports whether its current media item is local before
 Core schedules a stream-cache fill. It retries the signed stream after a
-damaged legacy file. Legacy index changes update the Core LRU allowance.
+damaged legacy file. The whole LRU quota is the core's: legacy `lru` files
+are deleted at start. Android sets `allowMeteredStreamFill`, and its host HTTP
+adapter fills a played song from the player's `StreamCache` (only ranges the
+player never read come from the network), so the fill needs no second transfer
+and runs on metered connections too.
 Android smart rules can keep starred songs and members of starred playlists,
 albums, and artists. Smart downloads are pruned only when every enabled
 rule resolves complete membership. Primary-address changes erase the previous
@@ -316,8 +320,11 @@ to the new owner.
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
 with the Queue RPCs. Playback resolves cached audio through OfflineService and
 otherwise supplies a signed stream URL to the host player. It also supplies the
-deterministic next source for preload. A remote source that starts playing
-queues a metered-policy-aware LRU fill in the same account. The Apple executor
+deterministic next source for preload. A remote source played to its end
+queues an LRU fill in the same account, once per load (a looped song too):
+a skipped song is not kept. The fill waits on a metered connection unless the
+policy's optional `allowMeteredStreamFill` is set, which a host sets when its
+player keeps the streamed bytes and copies the fill from them. The Apple executor
 can use an existing native file and retries the signed stream if that file
 fails. The account scope owns the audio event,
 system media, and lifecycle subscriptions, plus sleep timers and scrobble

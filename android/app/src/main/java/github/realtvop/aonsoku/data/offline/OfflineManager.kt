@@ -120,7 +120,15 @@ class OfflineManager(
                 settings.state.map { it.cache.lruQuota }.distinctUntilChanged().collect { quota ->
                     runSuspendCatching {
                         val budget = if (quota == 0L) Long.MAX_VALUE else quota
-                        client.setPolicy(OfflinePolicy(true, false, budget.toString()))
+                        client.setPolicy(
+                            OfflinePolicy(
+                                allowMeteredExplicitDownloads = true,
+                                allowMeteredSmartDownloads = false,
+                                // The player's stream cache holds a played song, so keeping it costs no data.
+                                allowMeteredStreamFill = true,
+                                maxCacheBytes = budget.toString(),
+                            ),
+                        )
                     }
                 }
             }

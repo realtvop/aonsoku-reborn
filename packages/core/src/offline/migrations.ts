@@ -33,4 +33,7 @@ export const migrateOfflineSchema = Effect.gen(function* () {
   if (!columns.some(({ name }) => name === "maxConcurrentDownloads")) {
     yield* sql.execute(statement("ALTER TABLE offline_policy ADD COLUMN maxConcurrentDownloads INTEGER"));
   }
+  if (!columns.some(({ name }) => name === "allowMeteredStreamFill")) {
+    yield* sql.execute(statement("ALTER TABLE offline_policy ADD COLUMN allowMeteredStreamFill INTEGER"));
+  }
 });

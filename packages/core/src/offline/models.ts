@@ -76,6 +76,11 @@ export const OfflinePolicy = Schema.Struct({
   allowMeteredExplicitDownloads: Schema.Boolean,
   /** Songs transferred at once, 1 to 8. A host without the setting omits it. */
   maxConcurrentDownloads: Schema.optional(Schema.Int),
+  /**
+   * Keeps played songs on a metered connection too. A host whose player keeps
+   * the bytes it streamed sets it: the copy then needs no second transfer.
+   */
+  allowMeteredStreamFill: Schema.optional(Schema.Boolean),
 });
 export type OfflinePolicy = typeof OfflinePolicy.Type;
 

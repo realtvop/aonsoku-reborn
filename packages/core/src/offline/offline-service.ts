@@ -176,6 +176,7 @@ function makeAccountOffline(
 
     function queueStatus(entry: OfflineDownloadEntry): "queued" | "pausedMetered" {
       const allowed = entry.priority === "playing" ||
+        (entry.priority === "lru" && policy.allowMeteredStreamFill === true) ||
         (entry.priority === "explicit" ? policy.allowMeteredExplicitDownloads : policy.allowMeteredSmartDownloads);
       return online && metered && !allowed ? "pausedMetered" : "queued";
     }
