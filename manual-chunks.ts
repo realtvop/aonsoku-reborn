@@ -1,7 +1,12 @@
 const CORE_VENDOR_EXTRAS = ["comlink"];
 
 // Patterns that identify "heavy" vendor packages — optional features
-// loaded on demand (lyrics visualizer, PixiJS, audio context, etc.)
+// loaded on demand (lyrics visualizer, PixiJS, audio context, etc.).
+// core-vendor must never import heavy-vendor: heavy-vendor imports React from
+// core-vendor, so a cycle leaves React undefined in production builds. Keep
+// packages that startup code depends on (void-elements for react-i18next,
+// detect-node-es for Radix) out of this list, and keep each heavy package's
+// own dependants (mdast-util-gfm-*) in it.
 const HEAVY_VENDOR_PATTERNS = [
   // PixiJS visualizer
   "@pixi",
@@ -25,17 +30,18 @@ const HEAVY_VENDOR_PATTERNS = [
   "parseley",
   "leac",
   "peberminta",
-  "void-elements",
-  "detect-node-es",
   // Lightbox
   "yet-another-react-lightbox",
   // Markdown rendering
   "markdown",
   "remark",
+  "mdast",
   // JSS (CSS-in-JS for lyrics)
   "jss",
-  // Animation library (loaded with fullscreen player)
-  "framer-motion",
+  // framer-motion stays in core-vendor: the mini player and pull-to-refresh
+  // use it at startup, and its motion-dom/motion-utils dependencies already
+  // land there, so splitting it out makes core-vendor and heavy-vendor import
+  // each other and React is undefined when framer-motion first runs.
 ];
 
 export function createManualChunks(id: string) {
