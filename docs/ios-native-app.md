@@ -576,7 +576,8 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
   moves and resizes between the native accessory destination and
   layout-only slots in the main page, lyrics and queue headers. It keeps the
   same large-resolution image through every transition, including
-  paused scaling and dismissal. In low, wide windows the cover
+  paused scaling and dismissal. An iPhone turns to landscape only while the
+  full-screen player is open. There, and in low, wide iPad windows, the cover
   stays large on the left while the title, controls, lyrics and queue change
   beside it. In other regular-width landscape windows at least
   900pt wide, the cover, song title and playback controls keep their sizes and

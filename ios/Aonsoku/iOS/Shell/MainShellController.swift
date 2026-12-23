@@ -57,6 +57,8 @@ final class MainShellController: UIViewController {
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private var sizeClass: UIUserInterfaceSizeClass {
+        // A large iPhone on its side is regular width, but keeps its shell.
+        if !isPad, traitCollection.verticalSizeClass == .compact { return .compact }
         let sizeClass = traitCollection.horizontalSizeClass
         return sizeClass == .unspecified ? (view.bounds.width >= 700 ? .regular : .compact) : sizeClass
     }
@@ -108,6 +110,39 @@ final class MainShellController: UIViewController {
         default: .inactive
         }
         sceneDidChange(to: phase)
+    }
+
+    /// The shell under the open player stays the iPhone's while the phone is
+    /// on its side, where large ones report a regular width.
+    override func willTransition(
+        to newCollection: UITraitCollection, with coordinator: UIViewControllerTransitionCoordinator
+    ) {
+        if !isPad {
+            if newCollection.verticalSizeClass == .compact {
+                setShellIsCompact(true)
+            } else {
+                coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                    guard let self, self.traitCollection.verticalSizeClass != .compact else { return }
+                    self.setShellIsCompact(false)
+                }
+            }
+        }
+        super.willTransition(to: newCollection, with: coordinator)
+    }
+
+    private func setShellIsCompact(_ isCompact: Bool) {
+        guard let shell else { return }
+        if #available(iOS 17, *) {
+            if isCompact {
+                shell.traitOverrides.horizontalSizeClass = .compact
+            } else {
+                shell.traitOverrides.remove(UITraitHorizontalSizeClass.self)
+            }
+        } else {
+            setOverrideTraitCollection(
+                isCompact ? UITraitCollection(horizontalSizeClass: .compact) : nil, forChild: shell
+            )
+        }
     }
 
     override func viewSafeAreaInsetsDidChange() {

@@ -374,7 +374,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         setGrowth(0, spring: PlayerMotion.presentation)
         transitionClock.begin(
             spring: PlayerMotion.presentation, reduceMotion: UIAccessibility.isReduceMotionEnabled
-        ) {}
+        ) { [weak self] in self?.updateLandscapeAccess() }
         frameLink.isEnabled = true
         applyGeometry()
     }
@@ -386,9 +386,19 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         dragOffset = 0
         transitionClock.begin(
             spring: PlayerMotion.presentation, reduceMotion: UIAccessibility.isReduceMotionEnabled
-        ) {}
+        ) { [weak self] in self?.updateLandscapeAccess() }
         frameLink.isEnabled = true
         applyGeometry()
+    }
+
+    /// An iPhone may turn once the open player has settled over the shell,
+    /// and turns back once the player has docked again. The clock calls this
+    /// in the middle of a frame, so the window hears about it after it.
+    private func updateLandscapeAccess() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.transitionClock.isRunning else { return }
+            (self.view.window?.windowScene?.delegate as? SceneDelegate)?.allowsLandscape = self.isExpanded
+        }
     }
 
     private func artworkMoved(_ spring: PlayerSpring?) {

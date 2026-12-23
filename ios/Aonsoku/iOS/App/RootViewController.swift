@@ -97,6 +97,8 @@ final class RootViewController: UIViewController {
         guard next != screen else { return }
         let isFirst = screen == nil
         screen = next
+        // The player leaves with the shell it was open over.
+        if next != .main { (view.window?.windowScene?.delegate as? SceneDelegate)?.allowsLandscape = false }
         let controller = makeController(for: next)
         let previous = content
         content = controller

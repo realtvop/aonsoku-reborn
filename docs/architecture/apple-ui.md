@@ -538,6 +538,14 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   stores the landscape panel in app
   preferences and restores it if the first opening after launch is in
   landscape.
+  An iPhone turns only while the full player is open. The target's iPhone
+  orientations stay portrait (so launch is upright) and
+  `AppDelegate.application(_:supportedInterfaceOrientationsFor:)` answers
+  from `SceneDelegate.allowsLandscape`, which the container sets once the
+  open player has settled and takes back once it has docked: a player closed
+  on its side docks first, and then the window turns upright. Meanwhile
+  `MainShellController` keeps the covered shell compact, as large iPhones
+  report a regular width on their side.
   Low, wide windows (`NowPlayingMetrics.usesLowLayout`: under 600pt high, at
   least 560pt wide and 1.3 times wider than high) use the low layout
   (`NowPlayingLowLayout`) on an iPhone on its side and in a flat iPad window
