@@ -1194,6 +1194,7 @@ function toSearchItem(raw: unknown, fallbackType: ItemType): SearchItem | null {
     trackCount: count("trackCount"),
     trackNumber: count("trackNumber"),
     description: text("description"),
+    isrc: text("isrc"),
   };
 }
 

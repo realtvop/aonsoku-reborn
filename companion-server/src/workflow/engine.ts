@@ -1,7 +1,7 @@
 import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { Config } from "../config";
-import { ApiError, conflict, errorMessage } from "../http/errors";
+import { ApiError, conflict, errorMessage, notFound } from "../http/errors";
 import { logger } from "../log";
 import type { TagService } from "../media/tags";
 import type { ProviderRegistry } from "../providers/registry";
@@ -10,7 +10,11 @@ import type { ServicePool } from "../services/pool";
 import { exists } from "../util/fs";
 import { nowIso, sortableId } from "../util/ids";
 import { baseChildEnv, runProcess } from "../util/process";
-import type { ArtifactManager } from "./artifacts";
+import type {
+  ArtifactManager,
+  CommitResult,
+  DuplicatePolicy,
+} from "./artifacts";
 import { artifactsDir, runDir } from "./artifacts";
 import { recordNamingTemplate, runBuiltin } from "./builtins";
 import { evaluateCondition, interpolateDeep } from "./expr";
@@ -38,6 +42,8 @@ interface ActiveRun {
   /** Settles when the run has finished, including its final status. */
   done: Promise<void>;
 }
+
+const isSelectedProvider = (step: StepSpec) => step.uses === SELECTED_PROVIDER;
 
 /** Schedules and executes workflow runs. */
 export class RunManager {
@@ -282,6 +288,47 @@ export class RunManager {
     };
   }
 
+  /**
+   * The workflow that downloads an item without asking anything, with its
+   * inputs: the first whose required inputs the item answers. Null when
+   * every one needs a person.
+   */
+  downloadRequest(
+    provider: string,
+    recommended: string | null,
+    item: SearchItem,
+  ): { workflowId: string; inputs: Record<string, unknown> } | null {
+    const always: Record<string, string | null> = {
+      url: item.sourceUrl,
+      external_id: item.externalId,
+      media_type: item.type,
+    };
+    // Optional ones change the files (an album name goes on every track).
+    const required: Record<string, string | null> = {
+      title: item.title,
+      artist: item.artist,
+      album: item.album,
+    };
+    for (const id of this.discoveryWorkflows(provider, recommended)(item)) {
+      const workflow = this.#withProviderOptions(this.workflow(id));
+      const inputs: Record<string, unknown> = {};
+      for (const [name, spec] of Object.entries(workflow.inputs)) {
+        const value =
+          name === "provider" && workflow.steps.some(isSelectedProvider)
+            ? provider
+            : (always[name] ?? (spec.required ? required[name] : null));
+        if (value) inputs[name] = value;
+      }
+      try {
+        resolveInputs(workflow, inputs);
+        return { workflowId: id, inputs };
+      } catch {
+        // It needs an input the item does not have.
+      }
+    }
+    return null;
+  }
+
   #bindProvider(
     workflow: WorkflowDefinition,
     inputs: Record<string, unknown>,
@@ -402,6 +449,33 @@ export class RunManager {
       nextCursor:
         rows.length === options.limit ? (rows.at(-1)?.id ?? null) : null,
     };
+  }
+
+  /** Imports a reviewed run's staged files (all of them without `ids`). */
+  async commit(
+    runId: string,
+    ids: string[] | null,
+    onDuplicate: DuplicatePolicy,
+  ): Promise<CommitResult> {
+    const status = this.statusOf(runId);
+    if (status === null) throw notFound(`Unknown run ${runId}`);
+    if (status !== "awaiting_review") {
+      throw conflict(
+        `Only runs awaiting review can be committed (run is ${status})`,
+      );
+    }
+    this.store.setRunStatus(runId, "importing");
+    try {
+      const result = await this.artifacts.commit(runId, ids, onDuplicate);
+      const staged = this.store
+        .artifactRows(runId)
+        .some((row) => !row.committed_path);
+      this.store.setRunStatus(runId, staged ? "awaiting_review" : "completed");
+      return result;
+    } catch (error) {
+      this.store.setRunStatus(runId, "awaiting_review");
+      throw error;
+    }
   }
 
   cancel(runId: string): Promise<WorkflowRun> {

@@ -74,6 +74,65 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE runs ADD COLUMN naming_template TEXT;
   `,
+  // Navidrome's songs as `LibraryIndex` keeps them, and the library song an
+  // import became.
+  `
+  CREATE TABLE library_songs (
+    id TEXT PRIMARY KEY,
+    song_key TEXT,
+    album_key TEXT NOT NULL,
+    duration REAL,
+    size INTEGER,
+    suffix TEXT,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX library_songs_key ON library_songs(song_key);
+  CREATE INDEX library_songs_size ON library_songs(size);
+
+  CREATE TABLE library_isrcs (
+    isrc TEXT NOT NULL,
+    song_id TEXT NOT NULL REFERENCES library_songs(id) ON DELETE CASCADE,
+    PRIMARY KEY (isrc, song_id)
+  );
+  CREATE INDEX library_isrcs_song ON library_isrcs(song_id);
+
+  CREATE TABLE library_index_state (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  ALTER TABLE imports ADD COLUMN library_song_id TEXT;
+  `,
+  // Items the API listed (`ItemStore`) and "Add to library" requests.
+  `
+  CREATE TABLE discovery_items (
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    item TEXT NOT NULL,
+    seen_at INTEGER NOT NULL,
+    PRIMARY KEY (provider, external_id, type)
+  );
+  CREATE INDEX discovery_items_seen ON discovery_items(seen_at);
+
+  CREATE TABLE acquisitions (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    item TEXT NOT NULL,
+    state TEXT NOT NULL,
+    run_id TEXT,
+    files TEXT NOT NULL DEFAULT '[]',
+    error TEXT,
+    resumed INTEGER NOT NULL DEFAULT 0,
+    indexing_since INTEGER,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (provider, external_id, type)
+  );
+  CREATE INDEX acquisitions_state ON acquisitions(state);
+  `,
 ];
 
 /** Opens `companion.db` (WAL) and applies pending migrations. */

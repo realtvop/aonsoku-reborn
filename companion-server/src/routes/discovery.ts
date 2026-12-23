@@ -124,39 +124,52 @@ export function discoveryRoutes(ctx: AppContext) {
     if (items.length === 0 || !ctx.providers.has(provider)) return [];
     const source = ctx.providers.get(provider);
     const info = source.info();
-    const imported = ctx.store.importedIds(
+    const imported = ctx.store.imported(
       provider,
       items.map((item) => item.externalId),
     );
+    const librarySong = (item: SearchItem) => {
+      if (item.type !== "track") return null;
+      const known = imported.get(item.externalId);
+      if (known && ctx.library.has(known)) return known;
+      return ctx.library.match(item);
+    };
+    ctx.items.remember(provider, items);
     const recommended = source.recommendedWorkflowId;
     const workflows = ctx.config.modules.workflow
       ? ctx.runs.discoveryWorkflows(provider, recommended)
       : () => [];
-    return items.map((item) => ({
-      provider,
-      externalId: item.externalId,
-      type: item.type,
-      title: item.title,
-      artist: item.artist,
-      album: item.album,
-      durationSec: item.durationSec,
-      artworkUrl: item.artworkUrl
-        ? `/v1/discovery/artwork?provider=${encodeURIComponent(provider)}&id=${encodeURIComponent(item.externalId)}`
-        : null,
-      sourceUrl: item.sourceUrl,
-      qualityHint: item.qualityHint,
-      supportsInstantPreview:
-        item.supportsInstantPreview && info.supportsInstantPreview,
-      recommendedWorkflowId: recommended,
-      downloadWorkflowIds: workflows(item),
-      inLibrary: imported.has(item.externalId),
-      artistId:
-        item.artistId && info.lookup.includes("artist") ? item.artistId : null,
-      releaseDate: item.releaseDate,
-      trackCount: item.trackCount,
-      trackNumber: item.trackNumber,
-      description: item.description,
-    }));
+    return items.map((item) => {
+      const librarySongId = librarySong(item);
+      return {
+        provider,
+        externalId: item.externalId,
+        type: item.type,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        durationSec: item.durationSec,
+        artworkUrl: item.artworkUrl
+          ? `/v1/discovery/artwork?provider=${encodeURIComponent(provider)}&id=${encodeURIComponent(item.externalId)}`
+          : null,
+        sourceUrl: item.sourceUrl,
+        qualityHint: item.qualityHint,
+        supportsInstantPreview:
+          item.supportsInstantPreview && info.supportsInstantPreview,
+        recommendedWorkflowId: recommended,
+        downloadWorkflowIds: workflows(item),
+        inLibrary: librarySongId !== null || imported.has(item.externalId),
+        librarySongId,
+        artistId:
+          item.artistId && info.lookup.includes("artist")
+            ? item.artistId
+            : null,
+        releaseDate: item.releaseDate,
+        trackCount: item.trackCount,
+        trackNumber: item.trackNumber,
+        description: item.description,
+      };
+    });
   };
 
   const shapeSections = (

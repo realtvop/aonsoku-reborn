@@ -459,20 +459,46 @@ export class RunStore {
       .query(
         `INSERT INTO imports (provider, external_id, relative_path, imported_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (provider, external_id) DO UPDATE SET relative_path = excluded.relative_path,
-           imported_at = excluded.imported_at`,
+           imported_at = excluded.imported_at, library_song_id = NULL`,
       )
       .run(provider, externalId, relativePath, nowIso());
   }
 
-  importedIds(provider: string, externalIds: string[]): Set<string> {
-    if (externalIds.length === 0) return new Set();
+  /**
+   * The provider's items that were imported, with the library song each
+   * became (null while unknown).
+   */
+  imported(
+    provider: string,
+    externalIds: string[],
+  ): Map<string, string | null> {
+    if (externalIds.length === 0) return new Map();
     const rows = this.db
       .query(
-        `SELECT external_id FROM imports WHERE provider = ? AND external_id IN (${externalIds
+        `SELECT external_id, library_song_id FROM imports WHERE provider = ? AND external_id IN (${externalIds
           .map(() => "?")
           .join(", ")})`,
       )
-      .all(provider, ...externalIds) as { external_id: string }[];
-    return new Set(rows.map((row) => row.external_id));
+      .all(provider, ...externalIds) as {
+      external_id: string;
+      library_song_id: string | null;
+    }[];
+    return new Map(rows.map((row) => [row.external_id, row.library_song_id]));
+  }
+
+  /** Remembers which library song an imported item is. */
+  recordLibrarySong(
+    provider: string,
+    externalId: string,
+    relativePath: string,
+    librarySongId: string,
+  ) {
+    this.db
+      .query(
+        `INSERT INTO imports (provider, external_id, relative_path, imported_at, library_song_id)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (provider, external_id) DO UPDATE SET library_song_id = excluded.library_song_id`,
+      )
+      .run(provider, externalId, relativePath, nowIso(), librarySongId);
   }
 }

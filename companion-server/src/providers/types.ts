@@ -65,6 +65,8 @@ export interface SearchItem {
   trackNumber: number | null;
   /** A short editorial note. */
   description: string | null;
+  /** A track's recording code, when the provider knows it. */
+  isrc?: string | null;
 }
 
 export interface FeedSection {

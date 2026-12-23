@@ -208,7 +208,8 @@ async function handle(
       send({ method: "progress", params: { callId: id, progress: 50 } });
       if (p.mode === "escape")
         return send({ id, result: { files: [{ path: "/etc/hosts" }] } });
-      if (p.mode === "slow") await Bun.sleep(30_000);
+      if (p.mode === "slow" || String(p.title).endsWith("slow"))
+        await Bun.sleep(30_000);
       mkdirSync(workDir, { recursive: true });
       const file = path.join(workDir, "track.mp3");
       writeFileSync(file, Buffer.alloc(4096, 7));
