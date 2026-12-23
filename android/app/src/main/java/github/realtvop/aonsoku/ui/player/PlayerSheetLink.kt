@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * What the activity and the player tell each other, on the main thread: the
- * player says whether it shows this device's volume, and the activity asks
- * it to open when the playback notification or the system's media controls
+ * player says whether it is open and shows this device's volume, and the
+ * activity asks it to open when the playback notification or the system's media controls
  * were tapped.
  */
 class PlayerSheetLink {
@@ -27,6 +27,18 @@ class PlayerSheetLink {
 
     fun volumeBarHidden() {
         volumeBars = maxOf(0, volumeBars - 1)
+    }
+
+    private val _covers = MutableStateFlow(false)
+
+    /**
+     * Whether the full-screen player covers the pages, from when it has opened
+     * until it is the mini player again. Only then may a phone be turned.
+     */
+    val coversPages: StateFlow<Boolean> = _covers.asStateFlow()
+
+    fun setCoversPages(covers: Boolean) {
+        _covers.value = covers
     }
 
     private val _openRequested = MutableStateFlow(false)

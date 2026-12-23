@@ -64,6 +64,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,6 +100,7 @@ import github.realtvop.aonsoku.ui.navigation.CropShape
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /** What the full-screen player shows above its controls. */
@@ -228,6 +230,14 @@ fun FullscreenPlayer(
         // A finger that let go has already sent it there, at its own speed.
         if (motion.isOpening != shown) motion.settle(shown, hasMiniPlayer = playerState.hasMedia)
     }
+    val link = LocalPlayerSheetLink.current
+    LaunchedEffect(motion, link) {
+        // Not on the way: turning the screen would get in the way of the motion.
+        snapshotFlow { if (motion.isDocked) false else true.takeIf { motion.closed == 0f } }
+            .filterNotNull()
+            .collect(link::setCoversPages)
+    }
+    DisposableEffect(link) { onDispose { link.setCoversPages(false) } }
     if (!shown && motion.isDocked) return
 
     val scope = rememberCoroutineScope()

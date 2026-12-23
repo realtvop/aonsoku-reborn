@@ -20,10 +20,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.plugins.debug.DebugActivity
 import github.realtvop.aonsoku.ui.AonsokuApp
 import github.realtvop.aonsoku.ui.player.PlayerSheetLink
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), SensorEventListener {
     private var sensorManager: SensorManager? = null
@@ -34,9 +36,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
-        if (!resources.getBoolean(R.bool.is_tablet)) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        }
+        turnWith(playerOpen = false)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -61,12 +61,23 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             }
         }
 
+        lifecycleScope.launch { playerLink.coversPages.collect(::turnWith) }
+
         sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager
         shakeSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         audioManager = getSystemService(AUDIO_SERVICE) as? AudioManager
         // A recreated activity has handled its intent already.
         if (savedInstanceState == null) openPlayerIfAsked(intent)
+    }
+
+    /** Phones stay upright, except in the full-screen player, which has a layout for landscape. */
+    private fun turnWith(playerOpen: Boolean) {
+        requestedOrientation = if (playerOpen || resources.getBoolean(R.bool.is_tablet)) {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -359,6 +359,9 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   began) and the current song's row resting at the top of the queue pull the
   player down. Windows lower than 480dp drop the volume bar, and all controls
   on the queue, which then has its own shuffle and repeat buttons.
+  Phones are locked upright by `MainActivity` except while the full-screen
+  player covers the pages (`PlayerSheetLink.coversPages`: from when it has
+  opened until it is the mini player again); tablets always turn.
   Landscape windows at least 600dp wide, phones on their side and tablets, get
   two columns instead (`ColumnsPlayer`, laid out by `PlayerColumns.kt`): the
   playback, and the lyrics or the queue in the right half. In a high window
