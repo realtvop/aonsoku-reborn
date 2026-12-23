@@ -15,6 +15,8 @@ final class NowPlayingState {
     var isExpanded = false
     /// The player is laid out in two columns.
     var usesWideLayout = false
+    /// The player is laid out for a low, wide window.
+    var usesLowLayout = false
     /// Where the collapsed player is, once the shell has placed it.
     var dock: PlayerDockLayout?
 
@@ -28,7 +30,7 @@ final class NowPlayingState {
     var isWidePanelOpen: Bool { usesWideLayout && panel != nil }
 
     var artworkSlot: NowPlayingArtworkSlot {
-        .slot(panel: panel, usesWideLayout: usesWideLayout)
+        .slot(panel: panel, usesWideLayout: usesWideLayout || usesLowLayout)
     }
 
     /// Shows `panel` (nil for the cover), preparing the queue first.

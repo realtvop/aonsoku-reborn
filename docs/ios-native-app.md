@@ -576,7 +576,9 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
   moves and resizes between the native accessory destination and
   layout-only slots in the main page, lyrics and queue headers. It keeps the
   same large-resolution image through every transition, including
-  paused scaling and dismissal. In regular-width landscape windows at least
+  paused scaling and dismissal. In low, wide windows the cover
+  stays large on the left while the title, controls, lyrics and queue change
+  beside it. In other regular-width landscape windows at least
   900pt wide, the cover, song title and playback controls keep their sizes and
   slide together from the center into the left column. The grabber stays
   centered, with audio output and devices at bottom left and Lyrics and Queue

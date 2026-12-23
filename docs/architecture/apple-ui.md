@@ -538,6 +538,18 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   stores the landscape panel in app
   preferences and restores it if the first opening after launch is in
   landscape.
+  Low, wide windows (`NowPlayingMetrics.usesLowLayout`: under 600pt high, at
+  least 560pt wide and 1.3 times wider than high) use the low layout
+  (`NowPlayingLowLayout`) on an iPhone on its side and in a flat iPad window
+  alike; it goes before the wide layout. The cover keeps the left on every
+  page and only the column beside it changes: the cover page has the title
+  row, scrubber, transport and, just above the page buttons, volume; over
+  lyrics the same title row rests at the column's top; the queue's
+  current-song row has no artwork slot and full-size metadata, so it matches
+  that title row, which travels between its places (`LowPageTransition`, on
+  the cover's clock) and hands over to the queue's row on arrival. The layout
+  spans the whole window with the grabber at its center: only the cover and
+  the column keep clear of the safe area. Lyrics hide just the page buttons.
   Regular-width landscape windows at least 900pt wide use the wide layout
   (`NowPlayingColumns`) to reserve both columns across all pages. The
   playback column keeps the same cover slot, song metadata, scrubber,
@@ -552,7 +564,7 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   ratio during scene restoration, outside an active rotation. During
   `viewWillTransition(to:with:)`, the container lifts the surface mask when
   stationary, animates the cover frame, clip, corner radius and shadow with
-  UIKit's rotation transition, and crossfades Wide <-> Compact metadata and
+  UIKit's rotation transition, and crossfades metadata between layouts and
   queue snapshots across staggered keyframes so titles never double-draw. Opening or
   closing the side panel from the full-screen player's controls animates the
   playback column. The grabber and bottom actions stay fixed; both action
@@ -605,7 +617,7 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   without content movement and a short linear artwork transition. Page
   selection and cover moves animate only through their own reveal and
   springs, never an enclosing animation block.
-  In the portrait full-screen lyrics page, an upward pan at 450pt/s slides
+  In the portrait or low full-screen lyrics page, an upward pan at 450pt/s slides
   the footer (progress, transport, volume and bottom actions) out and expands
   the lyrics viewport. A downward pan at the same speed or a tap restores it.
   The first natural playback-following scroll after opening the lyrics page
@@ -897,8 +909,8 @@ and do not seek. The playback column above the panels passes touches
 through, so the lyrics and the queue scroll and take taps under it.
 
 On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt
-in the stacked layout and 40pt in the wide two-column layout, before Dynamic
-Type scaling. The lyrics viewport width is used for wrapping and spacing.
+in the stacked layout, 40pt in the wide two-column layout and 6.2% of the
+window's height (24–31.2pt) in the low one, before Dynamic Type scaling. The lyrics viewport width is used for wrapping and spacing.
 Synced lyrics also pause their frame updates while the iOS scene is in the background
 and snap to a fresh playback sample as their window enters the foreground.
 If the native scroll range needs another layout pass, the canvas temporarily

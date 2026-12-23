@@ -14,9 +14,9 @@ final class LyricsPanelView: UIView {
     private var shown: LyricsLoadState?
     private var shownTranslation: Bool?
 
-    /// 31.2pt lines in the compact layout, 40pt in the wide one.
-    var isCompact = true {
-        didSet { if isCompact != oldValue { (content as? SyncedLyricsView)?.isCompact = isCompact } }
+    /// The lines' size in the player's layout (`LyricsMetrics`).
+    var baseSize = LyricsMetrics.baseSize(isCompact: true) {
+        didSet { if baseSize != oldValue { (content as? SyncedLyricsView)?.baseSize = baseSize } }
     }
 
     /// The page shows: synced lyrics follow the song.
@@ -90,7 +90,7 @@ final class LyricsPanelView: UIView {
         case let .loaded(lyrics):
             if lyrics.isSynced {
                 let view = SyncedLyricsView(context: context, lyrics: lyrics, showsTranslation: translation)
-                view.isCompact = isCompact
+                view.baseSize = baseSize
                 view.scroll.panGestureRecognizer.addTarget(self, action: #selector(lyricsPanned(_:)))
                 view.follower.onPlaybackScroll = { [weak self] in self?.onPlaybackScroll?() }
                 view.isActive = isActive
@@ -309,8 +309,8 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     /// The line under the pointer or the Apple Pencil, which shows the box.
     private weak var hoveredLine: LyricLineView?
 
-    var isCompact = true {
-        didSet { if isCompact != oldValue { remeasure() } }
+    var baseSize = LyricsMetrics.baseSize(isCompact: true) {
+        didSet { if baseSize != oldValue { remeasure() } }
     }
 
     var isActive = false {
@@ -455,7 +455,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         measuredWidth = width
         let typeScale = UIFontMetrics(forTextStyle: .title1).scaledValue(for: 1)
         let metrics = LyricsLineMetrics(
-            size: bounds.size, base: LyricsMetrics.baseSize(isCompact: isCompact) * Double(typeScale)
+            size: bounds.size, base: baseSize * Double(typeScale)
         )
         self.metrics = metrics
         for (index, line) in lines.enumerated() {

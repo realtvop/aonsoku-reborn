@@ -21,7 +21,10 @@ struct NowPlayingArtworkTarget: Equatable {
 /// scrubber, transport and volume, and a bar for lyrics, AirPlay, Aonsoku
 /// devices and the queue. Lyrics and the queue move the cover into a compact
 /// header; on a wide iPad they open beside the playback column, which slides
-/// aside. The cover itself is the container's: this view only says where it
+/// aside. In a low, wide window (an iPhone on its side, a flat iPad window)
+/// the cover fills the left and everything else changes beside it: the title
+/// row moves between the controls and the top, over lyrics or the queue. The
+/// cover itself is the container's: this view only says where it
 /// goes (`artworkTarget`).
 final class NowPlayingContentView: UIView {
     private let context: AppContext
@@ -54,6 +57,7 @@ final class NowPlayingContentView: UIView {
     private var shownPanel: NowPlayingPanel?
     private var hasShownPanel = false
     private var usesWideLayout = false
+    private var usesLowLayout = false
     private var hasLaidOut = false
     private var lyricsControlsHidden = false
     private var didAutoHideLyricsFooter = false
@@ -64,6 +68,7 @@ final class NowPlayingContentView: UIView {
     private var coverRect: CGRect = .zero
     private var displayedArtworkBottom: CGFloat = 0
     private var compactTransition: CompactPageTransition?
+    private var lowTransition: LowPageTransition?
     private let departingQueueMask = CAGradientLayer()
     private var rotationTransition: RotationTransition?
     private var metadataHeight: CGFloat = 64
@@ -163,8 +168,11 @@ final class NowPlayingContentView: UIView {
         column.addSubview(coverTitle)
         column.addSubview(controls)
         coverTitle.attachSwipe(to: column) { [weak self] point in
-            guard let self, self.isExpanded, self.isCoverTitleShown, !self.isFooterHidden else { return false }
-            return self.coverSwipeArea.frame.contains(point)
+            guard let self, self.isExpanded, self.isCoverTitleShown else { return false }
+            // The low layout's title stays while lyrics hide the footer, and
+            // its cover and title have the controls beside and below them.
+            if self.usesLowLayout, self.coverTitle.frame.contains(point) { return true }
+            return (self.usesLowLayout || !self.isFooterHidden) && self.coverSwipeArea.frame.contains(point)
         }
 
         lyricsButton.addAction(UIAction { [weak self] _ in self?.toggle(.lyrics) }, for: .primaryActionTriggered)
@@ -248,7 +256,7 @@ final class NowPlayingContentView: UIView {
             updateLyricsLoad()
         }
         if paused != isPaused {
-            if hasLaidOut, compactTransition == nil { onArtworkChange?(PlayerMotion.pausedCover) }
+            if hasLaidOut, !isChangingPage { onArtworkChange?(PlayerMotion.pausedCover) }
             isPaused = paused
             if hasLaidOut { onArtworkChange?(nil) }
         }
@@ -354,14 +362,20 @@ final class NowPlayingContentView: UIView {
     // MARK: Pages
 
     private var canHideLyricsFooter: Bool {
-        isPresented && shownPanel == .lyrics && !usesWideLayout && bounds.height > bounds.width
+        isPresented && shownPanel == .lyrics && !usesWideLayout && (usesLowLayout || bounds.height > bounds.width)
     }
+
+    /// The low layout shows lyrics and the queue in the controls' place.
+    private var areControlsReplaced: Bool { usesLowLayout && shownPanel != nil }
 
     private var isFooterHidden: Bool { canHideLyricsFooter && lyricsControlsHidden }
 
     func lyricsOwnsFooterRecovery(in scroll: UIScrollView) -> Bool {
         isFooterHidden && scroll.isDescendant(of: lyricsPanel)
     }
+
+    /// A page change is running on the cover's clock.
+    private var isChangingPage: Bool { compactTransition != nil || lowTransition != nil }
 
     private struct CompactPageTransition {
         let from: NowPlayingPanel?
@@ -383,6 +397,7 @@ final class NowPlayingContentView: UIView {
     }
 
     private func beginCompactPageTransition(from previous: NowPlayingPanel?) {
+        if usesLowLayout { return beginLowPageTransition(from: previous) }
         let reduceMotion = UIAccessibility.isReduceMotionEnabled
         func liveState(of view: UIView) -> (alpha: CGFloat, offset: CGFloat) {
             if compactTransition != nil {
@@ -489,8 +504,9 @@ final class NowPlayingContentView: UIView {
     }
 
     private func finishCompactPageTransition() {
-        guard compactTransition != nil else { return }
+        guard isChangingPage else { return }
         compactTransition = nil
+        lowTransition = nil
         clearDepartingQueue()
         queuePanel.pageRowsPresentation = nil
         for row in [coverTitle, headerTitle, queueTitle] { row.setPagePresentation(offset: 0, opacity: 1) }
@@ -511,17 +527,18 @@ final class NowPlayingContentView: UIView {
     private func applyPanelState(animated: Bool) {
         let panel = shownPanel
         let compact = !usesWideLayout
-        lyricsPanel.isCompact = compact
         lyricsPanel.isActive = panel == .lyrics && isPresented
         // A scrolling table can keep drawing rows while they are being recycled.
         queuePanel.isHidden = panel != .queue
         queuePanel.showsCurrentTrack = compact
+        queuePanel.keepsCurrentArtworkSlot = !usesLowLayout
+        queueTitle.isFullSize = usesLowLayout
         queuePanel.isActive = panel == .queue && isPresented
         panels.isUserInteractionEnabled = panel != nil
         panels.accessibilityElementsHidden = panel == nil
-        headerArtworkButton.isHidden = !(compact && panel == .lyrics)
+        headerArtworkButton.isHidden = !(compact && !usesLowLayout && panel == .lyrics)
 
-        if compactTransition == nil, rotationTransition?.didSwitchLayout != true {
+        if !isChangingPage, rotationTransition?.didSwitchLayout != true {
             let rise = compact ? PlayerRevealTiming.panelRise : 0
             let slide = compact ? 0 : PlayerRevealTiming.wideSlide
             PlayerContentReveal.apply(
@@ -531,7 +548,7 @@ final class NowPlayingContentView: UIView {
                 to: queuePanel, visible: compact || panel == .queue, rise: 0, slide: slide,
                 animated: animated && panel == .queue
             )
-        } else if compactTransition == nil {
+        } else if !isChangingPage {
             lyricsPanel.transform = .identity
             lyricsPanel.alpha = panel == .lyrics ? 1 : 0
             lyricsPanel.isUserInteractionEnabled = panel == .lyrics
@@ -550,12 +567,21 @@ final class NowPlayingContentView: UIView {
         updateFooterInteraction()
     }
 
-    private var isCoverTitleShown: Bool { usesWideLayout || shownPanel == nil }
-    private var isHeaderTitleShown: Bool { !usesWideLayout && shownPanel == .lyrics }
+    /// The low layout keeps the title row over lyrics too. Over the queue it
+    /// is the list's own row once the page change ends.
+    private var isCoverTitleShown: Bool {
+        usesWideLayout || shownPanel == nil || (usesLowLayout && shownPanel == .lyrics)
+    }
+    private var isHeaderTitleShown: Bool { !usesWideLayout && !usesLowLayout && shownPanel == .lyrics }
     private var isQueueTitleShown: Bool { !usesWideLayout && shownPanel == .queue && isPresented }
 
+    /// The title row the selected page shows.
+    private var shownTitle: NowPlayingTitleRow {
+        if isCoverTitleShown { return coverTitle }
+        return shownPanel == .lyrics ? headerTitle : queueTitle
+    }
+
     private struct RotationTransition {
-        let oldWide: Bool
         let panel: NowPlayingPanel?
         var didSwitchLayout = false
         var outgoingTitle: NowPlayingTitleRow?
@@ -566,13 +592,13 @@ final class NowPlayingContentView: UIView {
     func beginRotationTransition(to size: CGSize) {
         finishCompactPageTransition()
         finishRotationTransition()
-        let oldWide = usesWideLayout
         let panel = shownPanel
-        let likelyWide = NowPlayingMetrics.usesWideLayout(
+        let likelyLow = NowPlayingMetrics.usesLowLayout(size: size)
+        let likelyWide = !likelyLow && NowPlayingMetrics.usesWideLayout(
             size: size, isRegularWidth: traitCollection.horizontalSizeClass == .regular || size.width >= 680
         )
         var snapshot: UIView?
-        if isExpanded, panel == .queue, likelyWide != oldWide {
+        if isExpanded, panel == .queue, likelyWide != usesWideLayout || likelyLow != usesLowLayout {
             if let captured = queuePanel.snapshotForRotation() {
                 rotationDepartingQueue.frame = panels.convert(queuePanel.frame, to: self)
                 captured.frame = rotationDepartingQueue.bounds
@@ -582,9 +608,7 @@ final class NowPlayingContentView: UIView {
                 snapshot = captured
             }
         }
-        rotationTransition = RotationTransition(
-            oldWide: oldWide, panel: panel, departingQueueSnapshot: snapshot
-        )
+        rotationTransition = RotationTransition(panel: panel, departingQueueSnapshot: snapshot)
     }
 
     func animateRotationTransition(with coordinator: UIViewControllerTransitionCoordinator) {
@@ -642,7 +666,7 @@ final class NowPlayingContentView: UIView {
         coverTitle.accessibilityElementsHidden = !isCoverTitleShown
         headerTitle.isMarqueeActive = isHeaderTitleShown || headerTitle.alpha > 0.01
         queueTitle.isMarqueeActive = isQueueTitleShown || queueTitle.alpha > 0.01
-        if compactTransition != nil || rotationTransition?.didSwitchLayout == true {
+        if isChangingPage || rotationTransition?.didSwitchLayout == true {
             coverTitle.isUserInteractionEnabled = isCoverTitleShown
             headerTitle.isUserInteractionEnabled = isHeaderTitleShown
             headerTitle.accessibilityElementsHidden = !isHeaderTitleShown
@@ -667,6 +691,7 @@ final class NowPlayingContentView: UIView {
     /// synchronized with zero overlap or detached buttons.
     func updatePageTransition(artwork: CGRect, progress: CGFloat?) {
         displayedArtworkBottom = artwork.maxY
+        if let lowTransition { return updateLowPageTransition(lowTransition, progress: progress) }
         guard let transition = compactTransition else { return }
         guard let progress, progress < 1 else {
             finishCompactPageTransition()
@@ -788,19 +813,135 @@ final class NowPlayingContentView: UIView {
         queueTitle.isMarqueeActive = isQueueTitleShown || queueTitle.alpha > 0.01
     }
 
+    // MARK: Low layout pages
+
+    /// A page change beside the low layout's cover. The title row travels
+    /// between its place over the controls and the top of the column, where
+    /// the queue's own row takes over once it has arrived.
+    private struct LowPageTransition {
+        let to: NowPlayingPanel?
+        /// Where the title row was, or nil if it had scrolled out of the queue.
+        let fromTitleY: CGFloat?
+        let fromTitleAlpha: CGFloat
+        let fromControlsAlpha: CGFloat
+        let fromLyricsAlpha: CGFloat
+        let fromLyricsOffset: CGFloat
+        let fromQueueRows: QueuePanelView.RowsPresentation?
+        let departingSnapshot: UIView?
+        let reduceMotion: Bool
+    }
+
+    private func beginLowPageTransition(from previous: NowPlayingPanel?) {
+        let isInterrupting = lowTransition != nil
+        let controlsAlpha = controls.layer.presentation().map { CGFloat($0.opacity) } ?? controls.alpha
+        let lyricsAlpha = isInterrupting || previous == .lyrics ? lyricsPanel.alpha : 0
+        let lyricsOffset = isInterrupting ? lyricsPanel.transform.ty : 0
+
+        var titleY: CGFloat? = coverTitle.center.y + coverTitle.transform.ty
+        var titleAlpha = coverTitle.alpha
+        if !isInterrupting, previous == .queue {
+            titleY = queuePanel.isCurrentRowVisible
+                ? queuePanel.currentRowFrame.map { queuePanel.convert($0, to: self).midY } : nil
+            titleAlpha = titleY == nil ? 0 : 1
+        }
+
+        var continuationRows: QueuePanelView.RowsPresentation?
+        if let snapshot = lowTransition?.departingSnapshot {
+            continuationRows = .init(offset: snapshot.frame.minY, opacity: snapshot.alpha)
+        }
+        clearDepartingQueue()
+        var departingSnapshot: UIView?
+        if previous == .queue, shownPanel != .queue,
+           let capture = queuePanel.snapshotForDeparture(hidingCurrentMetadata: { [weak self] in
+               self?.queueTitle.setPagePresentation(offset: 0, opacity: 0)
+           }) {
+            departingQueue.frame = queuePanel.convert(capture.frame, to: self)
+            departingQueue.isHidden = false
+            updateDepartingQueueMask(topFade: capture.tracksArtwork ? 0 : 8, bottomFade: 28)
+            capture.view.frame = departingQueue.bounds
+            departingQueue.addSubview(capture.view)
+            departingSnapshot = capture.view
+        }
+
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        lowTransition = LowPageTransition(
+            to: shownPanel, fromTitleY: titleY, fromTitleAlpha: titleAlpha,
+            fromControlsAlpha: controlsAlpha, fromLyricsAlpha: lyricsAlpha, fromLyricsOffset: lyricsOffset,
+            fromQueueRows: shownPanel == .queue
+                ? .init(offset: reduceMotion ? 0 : continuationRows?.offset ?? 18, opacity: continuationRows?.opacity ?? 0)
+                : nil,
+            departingSnapshot: departingSnapshot, reduceMotion: reduceMotion
+        )
+        controls.layer.removeAllAnimations()
+        lyricsPanel.layer.removeAllAnimations()
+    }
+
+    private func updateLowPageTransition(_ transition: LowPageTransition, progress: CGFloat?) {
+        guard let progress, progress < 1 else {
+            finishCompactPageTransition()
+            return
+        }
+        let reduceMotion = transition.reduceMotion
+        func phase(_ range: ClosedRange<CGFloat>) -> CGFloat {
+            reduceMotion ? progress : pagePhase(progress, in: range)
+        }
+
+        // The title row travels opaque; from out of view it fades in.
+        let travel = transition.fromTitleY.map { $0 - coverTitle.center.y } ?? 0
+        if reduceMotion {
+            let from = abs(travel) > 1 ? 0 : transition.fromTitleAlpha
+            coverTitle.setPagePresentation(offset: 0, opacity: playerMix(from, 1, progress))
+        } else {
+            coverTitle.setPagePresentation(
+                offset: travel * (1 - progress), opacity: playerMix(transition.fromTitleAlpha, 1, phase(0.00...0.50))
+            )
+        }
+        queueTitle.setPagePresentation(offset: 0, opacity: 0)
+        coverTitle.isMarqueeActive = true
+
+        controls.alpha = transition.to == nil
+            ? playerMix(transition.fromControlsAlpha, 1, phase(0.34...0.92))
+            : transition.fromControlsAlpha * (1 - phase(0.00...0.45))
+
+        if transition.to == .lyrics {
+            let start = transition.fromLyricsOffset != 0 ? transition.fromLyricsOffset : 18
+            let offset = reduceMotion ? 0 : playerMix(start, 0, springWindow(progress, in: 0.20...1.0))
+            lyricsPanel.transform = CGAffineTransform(translationX: 0, y: offset)
+            lyricsPanel.alpha = playerMix(transition.fromLyricsAlpha, 1, phase(0.30...0.88))
+        } else {
+            let drift = reduceMotion ? 0 : 18 * springWindow(progress, in: 0.00...0.70)
+            lyricsPanel.transform = CGAffineTransform(translationX: 0, y: transition.fromLyricsOffset + drift)
+            lyricsPanel.alpha = transition.fromLyricsAlpha * (1 - phase(0.00...0.50))
+        }
+
+        queuePanel.pageRowsPresentation = transition.fromQueueRows.map {
+            .init(
+                offset: reduceMotion ? 0 : playerMix($0.offset, 0, springWindow(progress, in: 0.22...1.0)),
+                opacity: playerMix($0.opacity, 1, phase(0.30...0.90))
+            )
+        }
+        if let snapshot = transition.departingSnapshot {
+            let offset = reduceMotion ? 0 : 18 * springWindow(progress, in: 0.00...0.65)
+            snapshot.center = CGPoint(x: departingQueue.bounds.midX, y: departingQueue.bounds.midY + offset)
+            snapshot.alpha = 1 - phase(0.00...0.50)
+        }
+    }
+
     /// The footer takes touches once the player is open, and stays mounted
     /// but out of reach while lyrics hide it.
     private func updateFooterInteraction() {
         let hidden = isFooterHidden
         let enabled = !hidden && isExpanded
-        controls.isUserInteractionEnabled = enabled
+        let controlsEnabled = enabled && !areControlsReplaced
+        controls.isUserInteractionEnabled = controlsEnabled
         bottomBar.isUserInteractionEnabled = enabled
         statusRow.isUserInteractionEnabled = isExpanded
-        coverSwipeArea.isUserInteractionEnabled = enabled && isCoverTitleShown
-        coverTitle.isUserInteractionEnabled = enabled && isCoverTitleShown
-        controls.accessibilityElementsHidden = hidden || !isExpanded
+        let titleEnabled = (enabled || (usesLowLayout && isExpanded)) && isCoverTitleShown
+        coverSwipeArea.isUserInteractionEnabled = titleEnabled
+        coverTitle.isUserInteractionEnabled = titleEnabled
+        controls.accessibilityElementsHidden = !controlsEnabled
         bottomBar.accessibilityElementsHidden = hidden || !isExpanded
-        controls.alpha = hidden ? 0 : 1
+        if lowTransition == nil { controls.alpha = hidden || areControlsReplaced ? 0 : 1 }
         bottomBar.alpha = hidden ? 0 : 1
     }
 
@@ -827,36 +968,40 @@ final class NowPlayingContentView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let content = bounds.inset(by: contentInsets)
-        let wide = NowPlayingMetrics.usesWideLayout(
+        let low = NowPlayingMetrics.usesLowLayout(size: bounds.size)
+        let wide = !low && NowPlayingMetrics.usesWideLayout(
             size: content.size, isRegularWidth: traitCollection.horizontalSizeClass == .regular
         )
+        lyricsPanel.baseSize = low
+            ? LyricsMetrics.lowBaseSize(windowHeight: Double(bounds.height)) : LyricsMetrics.baseSize(isCompact: !wide)
         let resizedColumns = NowPlayingColumns(width: content.width)
-        let switchedWide = wide != usesWideLayout && hasLaidOut
-        if wide != usesWideLayout || !hasLaidOut {
-            usesWideLayout = wide
+        let switchesLayout = wide != usesWideLayout || low != usesLowLayout
+        let switchedLayout = switchesLayout && hasLaidOut
+        if switchesLayout || !hasLaidOut {
             finishCompactPageTransition()
+            let previousTitle = shownTitle
+            usesWideLayout = wide
+            usesLowLayout = low
             if state.usesWideLayout != wide { state.usesWideLayout = wide }
+            if state.usesLowLayout != low { state.usesLowLayout = low }
             lyricsControlsHidden = false
             columns = resizedColumns
             slide.snap(to: [Double(columns.playbackOffset(isSplit: wide && shownPanel != nil))])
             slideLink.isEnabled = false
             transport.showsModeButtons = wide
-            if switchedWide, rotationTransition != nil, shownPanel != nil {
+            if switchedLayout, rotationTransition != nil, shownPanel != nil {
                 rotationTransition?.didSwitchLayout = true
-                // In Compact -> Wide Queue, `queueTitle` is captured inside
+                // Leaving the queue's own row, `queueTitle` is captured inside
                 // `rotationDepartingQueue` so it fades out cleanly instead of
                 // vanishing when `rebuild()` drops `QueueCurrentCell`.
-                let outgoing: NowPlayingTitleRow? = if wide {
-                    shownPanel == .lyrics ? headerTitle : nil
-                } else {
-                    coverTitle
-                }
-                let incoming: NowPlayingTitleRow = wide ? coverTitle : (shownPanel == .lyrics ? headerTitle : queueTitle)
+                let nextTitle = shownTitle
+                let outgoing = previousTitle === queueTitle || previousTitle === nextTitle ? nil : previousTitle
+                let incoming = previousTitle === nextTitle && nextTitle !== queueTitle ? nil : nextTitle
                 rotationTransition?.outgoingTitle = outgoing
                 rotationTransition?.incomingTitle = incoming
                 UIView.performWithoutAnimation {
                     outgoing?.setPagePresentation(offset: 0, opacity: 1)
-                    incoming.setPagePresentation(offset: 0, opacity: 0)
+                    incoming?.setPagePresentation(offset: 0, opacity: 0)
                     if shownPanel == .queue { queuePanel.alpha = 0 }
                 }
             }
@@ -879,7 +1024,9 @@ final class NowPlayingContentView: UIView {
             column.transform = .identity
             column.frame = bounds
         }
-        if wide {
+        if low {
+            layoutLow(snapBounds: snapBoundsForRotation)
+        } else if wide {
             layoutWide(in: content, snapBounds: snapBoundsForRotation)
         } else {
             layoutCompact(in: content, snapBounds: snapBoundsForRotation)
@@ -891,19 +1038,23 @@ final class NowPlayingContentView: UIView {
                 self.headerTitle.layoutIfNeeded()
                 self.panels.layoutIfNeeded()
                 self.bottomBar.layoutIfNeeded()
-                if switchedWide, !wide, self.shownPanel == .queue {
+                if switchedLayout, !wide, self.shownPanel == .queue {
                     self.queuePanel.prepareForPresentation()
                 }
             }
-        } else if switchedWide, !wide, shownPanel == .queue {
+        } else if switchedLayout, !wide, shownPanel == .queue {
             queuePanel.layoutIfNeeded()
             queuePanel.prepareForPresentation()
         }
         applySlide()
         if isFooterHidden, !UIAccessibility.isReduceMotionEnabled {
-            let drop = controls.bounds.height + bottomBar.bounds.height + contentInsets.bottom
-            controls.center.y += drop
-            bottomBar.center.y += drop
+            if usesLowLayout {
+                bottomBar.center.y += bounds.maxY - bottomBar.center.y + bottomBar.bounds.height / 2
+            } else {
+                let drop = controls.bounds.height + bottomBar.bounds.height + contentInsets.bottom
+                controls.center.y += drop
+                bottomBar.center.y += drop
+            }
         }
         updateFooterInteraction()
         onArtworkChange?(nil)
@@ -916,13 +1067,16 @@ final class NowPlayingContentView: UIView {
             + volume.sizeThatFits(CGSize(width: width, height: 0)).height
     }
 
-    private func layoutControls(in frame: CGRect, transportPadding: CGFloat, snapBounds: Bool) {
+    private func layoutControls(
+        in frame: CGRect, transportPadding: CGFloat, showsVolume: Bool = true, snapBounds: Bool
+    ) {
         let layoutInternal = {
             self.controls.bounds = CGRect(origin: .zero, size: frame.size)
             let width = frame.width
             let scrubberHeight = self.scrubber.sizeThatFits(CGSize(width: width, height: 0)).height
             let transportHeight = self.transport.sizeThatFits(CGSize(width: width, height: 0)).height
-            let volumeHeight = self.volume.sizeThatFits(CGSize(width: width, height: 0)).height
+            let volumeHeight = showsVolume ? self.volume.sizeThatFits(CGSize(width: width, height: 0)).height : 0
+            self.volume.isHidden = !showsVolume
             self.scrubber.frame = CGRect(x: 0, y: 0, width: width, height: scrubberHeight)
             self.transport.frame = CGRect(
                 x: 0, y: scrubberHeight + transportPadding, width: width, height: transportHeight
@@ -984,15 +1138,7 @@ final class NowPlayingContentView: UIView {
         let barHeight = spacing.barTop + 44 + spacing.barBottom
         let barFrame = CGRect(x: area.minX, y: area.maxY - barHeight, width: area.width, height: barHeight)
         place(bottomBar, barFrame, snapBounds: snapBounds)
-        // The outer glyphs line up with the controls' edges; the middle
-        // buttons share the space between them.
-        let buttons = [lyricsButton, routeButton, devicesButton, queueButton] as [UIView]
-        let first = Self.footerButtonX(glyphLeading: inset, glyph: lyricsButton.glyphWidth)
-        let last = Self.footerButtonX(glyphTrailing: area.width - inset, glyph: queueButton.glyphWidth)
-        let step = max(last - first, 0) / CGFloat(buttons.count - 1)
-        for (index, button) in buttons.enumerated() {
-            place(button, CGRect(x: first + CGFloat(index) * step, y: spacing.barTop, width: 44, height: 44), snapBounds: snapBounds)
-        }
+        layoutPageButtons(width: area.width, top: spacing.barTop, snapBounds: snapBounds)
         let controlsHeight = controlsHeight(width: controlsWidth, transportPadding: spacing.transportPadding)
         let controlsFrame = CGRect(
             x: area.minX + inset, y: barFrame.minY - controlsHeight, width: controlsWidth, height: controlsHeight
@@ -1029,6 +1175,89 @@ final class NowPlayingContentView: UIView {
         )
         place(queuePanel, panelBounds.insetBy(dx: inset, dy: 0), snapBounds: snapBounds)
         queuePanel.currentHeaderHeight = max(NowPlayingMetrics.headerArtworkSide, metadataHeight)
+    }
+
+    /// The page buttons in a bar `width` wide: the outer glyphs line up with
+    /// the controls' edges; the middle buttons share the space between them.
+    private func layoutPageButtons(width: CGFloat, top: CGFloat, snapBounds: Bool) {
+        let inset = NowPlayingMetrics.playbackInset
+        let buttons = [lyricsButton, routeButton, devicesButton, queueButton] as [UIView]
+        let first = Self.footerButtonX(glyphLeading: inset, glyph: lyricsButton.glyphWidth)
+        let last = Self.footerButtonX(glyphTrailing: width - inset, glyph: queueButton.glyphWidth)
+        let step = max(last - first, 0) / CGFloat(buttons.count - 1)
+        for (index, button) in buttons.enumerated() {
+            place(button, CGRect(x: first + CGFloat(index) * step, y: top, width: 44, height: 44), snapBounds: snapBounds)
+        }
+    }
+
+    /// The low layout covers the whole window, so its grabber is centered on
+    /// it; only the cover and the column keep clear of the safe area.
+    private func layoutLow(snapBounds: Bool) {
+        let layout = NowPlayingLowLayout(
+            size: bounds.size, top: contentInsets.top, left: contentInsets.left,
+            bottom: contentInsets.bottom, right: contentInsets.right
+        )
+        let column = layout.column
+        let inset = NowPlayingMetrics.playbackInset
+        layoutGrabber(CGRect(
+            x: bounds.midX - 80, y: contentInsets.top, width: 160, height: NowPlayingLowLayout.grabberHeight
+        ))
+        let top = layoutStatus(in: column, top: column.minY, snapBounds: snapBounds)
+
+        // The bar reaches past the column by the inset its glyphs keep.
+        let barFrame = CGRect(
+            x: column.minX - inset, y: layout.barTop, width: column.width + inset * 2,
+            height: NowPlayingLowLayout.barButtonSide
+        )
+        place(bottomBar, barFrame, snapBounds: snapBounds)
+        layoutPageButtons(width: barFrame.width, top: 0, snapBounds: snapBounds)
+
+        let fitting = CGSize(width: column.width, height: 0)
+        let titleHeight = coverTitle.preferredHeight
+        let playbackHeight = scrubber.sizeThatFits(fitting).height + transport.sizeThatFits(fitting).height
+        let volumeHeight = volume.sizeThatFits(fitting).height
+        let places = layout.controls(
+            top: top, titleHeight: titleHeight, playbackHeight: playbackHeight, volumeHeight: volumeHeight
+        )
+        let controlsHeight = playbackHeight + places.transportPadding * 2 + (places.showsVolume ? volumeHeight : 0)
+        layoutControls(
+            in: CGRect(x: column.minX, y: places.top, width: column.width, height: controlsHeight),
+            transportPadding: places.transportPadding, showsVolume: places.showsVolume, snapBounds: snapBounds
+        )
+
+        // Over lyrics and the queue the title row rests where the queue's
+        // own row does, 8 points into the list.
+        let titleFrame = CGRect(
+            x: column.minX, y: shownPanel == nil ? places.titleTop : top + 8, width: column.width, height: titleHeight
+        )
+        place(coverTitle, titleFrame, snapBounds: snapBounds)
+        place(headerTitle, CGRect(origin: titleFrame.origin, size: titleFrame.size), snapBounds: snapBounds)
+        metadataHeight = titleHeight
+        coverRect = layout.cover
+        coverSwipeArea.frame = layout.cover
+        headerArtworkButton.frame = .zero
+
+        let bottom = isFooterHidden ? bounds.maxY : layout.barTop
+        let panelFrame = CGRect(
+            x: barFrame.minX, y: top, width: barFrame.width, height: max(bottom - top, 0)
+        )
+        place(panels, panelFrame, snapBounds: snapBounds)
+        // The lyrics' own padding puts their text under the title.
+        let lyricsWidth = column.width + 40
+        let padding = LyricsMetrics.horizontalPadding(width: Double(lyricsWidth), base: lyricsPanel.baseSize)
+        let lyricsTop = 8 + titleHeight + 4
+        place(
+            lyricsPanel,
+            CGRect(
+                x: inset - CGFloat(padding), y: lyricsTop,
+                width: column.width + CGFloat(padding) * 2, height: max(panelFrame.height - lyricsTop, 0)
+            ),
+            snapBounds: snapBounds
+        )
+        place(
+            queuePanel, CGRect(x: inset, y: 0, width: column.width, height: panelFrame.height), snapBounds: snapBounds
+        )
+        queuePanel.currentHeaderHeight = titleHeight
     }
 
     private func layoutWide(in content: CGRect, snapBounds: Bool) {
@@ -1120,6 +1349,12 @@ final class NowPlayingContentView: UIView {
                 slide: slideOffset
             )
         }
+        if usesLowLayout {
+            return NowPlayingArtworkTarget(
+                frame: PlayerArtworkGeometry.paused(coverRect, isPaused: isPaused),
+                shadow: NowPlayingMetrics.coverShadow
+            )
+        }
         switch shownPanel {
         case nil:
             return NowPlayingArtworkTarget(
@@ -1153,8 +1388,8 @@ final class NowPlayingContentView: UIView {
     /// The progress and volume sliders' touch areas, which the dismiss pan
     /// leaves alone while the footer shows.
     func sliderFrames() -> [CGRect] {
-        guard !isFooterHidden else { return [] }
-        var frames = [volume.convert(volume.bounds, to: self)]
+        guard !isFooterHidden, !areControlsReplaced else { return [] }
+        var frames = volume.isHidden ? [] : [volume.convert(volume.bounds, to: self)]
         let scrubberFrame = scrubber.touchFrame
         if !scrubberFrame.isEmpty { frames.append(scrubber.convert(scrubberFrame, to: self)) }
         return frames
@@ -1164,6 +1399,7 @@ final class NowPlayingContentView: UIView {
     /// toasts stay above; nil while lyrics hide them.
     func toastLimit() -> CGFloat? {
         guard !isFooterHidden else { return nil }
+        if areControlsReplaced { return convert(bottomBar.bounds, from: bottomBar).minY }
         return convert(controls.bounds, from: controls).minY
     }
 
@@ -1257,6 +1493,12 @@ final class NowPlayingTitleRow: UIView, UIGestureRecognizerDelegate {
 
     var isMarqueeActive = true {
         didSet { updateMarqueeActivity() }
+    }
+
+    /// The compact row at the title row's own size, as the low layout's
+    /// queue shows it.
+    var isFullSize = false {
+        didSet { if isFullSize != oldValue { setNeedsLayout() } }
     }
 
     init(context: AppContext, isCompact: Bool) {
@@ -1397,7 +1639,7 @@ final class NowPlayingTitleRow: UIView, UIGestureRecognizerDelegate {
         let titleHeight = ceil(title.font.lineHeight)
         let artistHeight = ceil(artist.font.lineHeight)
         let textHeight = titleHeight + 2 + artistHeight
-        let scale = isCompact ? PlayerRevealTiming.compactTitleScale : 1
+        let scale = isCompact && !isFullSize ? PlayerRevealTiming.compactTitleScale : 1
         texts.transform = .identity
         texts.bounds = CGRect(x: 0, y: 0, width: textWidth, height: textHeight)
         let leadingOverflow = isCompact ? 0 : NowPlayingMetrics.playbackInset
