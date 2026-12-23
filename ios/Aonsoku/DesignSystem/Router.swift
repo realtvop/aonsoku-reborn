@@ -677,9 +677,11 @@ final class Router {
     }
 
     /// Keep the sidebar destination and its detail pages visible in compact Library.
-    func adaptSelectionForCompact(preferences: PreferencesService) {
+    /// `hasDiscoveryTab`: the compact tab bar lists Discovery, which then stays.
+    func adaptSelectionForCompact(preferences: PreferencesService, hasDiscoveryTab: Bool) {
         if !sidebarReturnOrigins.isEmpty { sidebarReturnOrigins.removeAll() }
         let oldTab = selectedTab
+        if hasDiscoveryTab, oldTab == .discovery { return }
         guard let route = oldTab.sidebarRoute(preferences: preferences) else { return }
         paths[.library] = [route] + path(for: oldTab)
         paths.removeValue(forKey: oldTab)

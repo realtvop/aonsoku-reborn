@@ -205,7 +205,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   like album links, keeping the native Back button, the swipe back and the
   top bar's inline navigation items; only the sidebar row itself opens a
   playlist as its own tab. `Router` keeps a path per
-  tab and transfers the selected sidebar stack into Library at compact width.
+  tab and transfers the selected sidebar stack into Library at compact width
+  (Discovery keeps its own tab on iOS 26+).
   At regular iPad width, manual tab selection resets both the previous and
   newly selected tab paths to root.
   While an iPad window changes between compact and regular width, UIKit
