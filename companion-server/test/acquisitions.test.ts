@@ -196,6 +196,25 @@ describe("add to library", () => {
     expect((await until(body.id, ["cancelled"])).error).toBeNull();
   });
 
+  test("downloads nothing the library has", async () => {
+    navidrome.songs.push({
+      id: "nd-3",
+      title: "Owned",
+      artist: "Tester",
+      duration: 100,
+    });
+    await ctx.library.refresh();
+    const { body } = await add({
+      externalId: "owned",
+      fallback: { title: "Owned", artist: "Tester", durationSec: 101 },
+    });
+    expect(body).toMatchObject({
+      state: "ready",
+      runId: null,
+      librarySongIds: ["nd-3"],
+    });
+  });
+
   test("refuses what it cannot name", async () => {
     expect((await add({ externalId: "unknown" })).status).toBe(404);
     expect((await add({ provider: "nope" })).status).toBe(404);

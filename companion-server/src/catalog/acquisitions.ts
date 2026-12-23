@@ -240,8 +240,37 @@ export class AcquisitionManager {
          VALUES (?, ?, ?, ?, ?, 'queued', NULL, '[]', NULL, 0, NULL, ?, ?)`,
       )
       .run(id, provider, externalId, type, JSON.stringify(item), now, now);
+    const known = type === "track" ? this.#librarySong(provider, item) : null;
+    if (known) {
+      // The library has it already: nothing to download.
+      const file: AcquiredFile = {
+        path: "",
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        durationSec: item.durationSec,
+        sizeBytes: 0,
+        suffix: "",
+        source: {},
+        songId: known,
+      };
+      this.#update(this.#row(id), {
+        state: "ready",
+        files: JSON.stringify([file]),
+      });
+      return this.get(id);
+    }
     await this.#startRun(this.#row(id));
     return this.get(id);
+  }
+
+  /** The library song a source's song is, by its import or its names. */
+  #librarySong(provider: string, item: SearchItem): string | null {
+    const imported = this.store
+      .imported(provider, [item.externalId])
+      .get(item.externalId);
+    if (imported && this.library.has(imported)) return imported;
+    return this.library.match(item);
   }
 
   /** Continues a failed one from the step that failed. */
