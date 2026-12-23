@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -31,6 +32,27 @@ class AppNavigator(
      */
     var onOpen: () -> Unit = {}
 
+    /** The pages that were opened by zooming out of their artwork. */
+    val zooms = PageZooms()
+
+    /** What brought the current page up; decides which transition plays. */
+    private var lastMove: Move by mutableStateOf(Move.Pop)
+    private var openingFrom: ZoomSource? = null
+
+    /** The zoom of the current page, which back would play in reverse. */
+    val currentZoom: PageZoom?
+        get() = controller.currentBackStackEntry?.let { zooms[it.id] }
+
+    /** Runs [action], letting the page it opens zoom out of [source]. */
+    fun openFrom(source: ZoomSource?, action: () -> Unit) {
+        openingFrom = source
+        try {
+            action()
+        } finally {
+            openingFrom = null
+        }
+    }
+
     /**
      * Pushes [route] unless that exact page is already on top (a second tap
      * on the same link). Another album or artist is a new page, so this must
@@ -45,6 +67,9 @@ class AppNavigator(
             runCatching { current.toRoute<Any>(type) == route }.getOrDefault(false)
         if (alreadyOpen) return
         controller.navigate(route)
+        val page = controller.currentBackStackEntry ?: return
+        lastMove = Move.Open(page.id)
+        openingFrom?.takeIf { it.route == route }?.let { zooms.start(page.id, it) }
     }
 
     fun back() {
@@ -66,6 +91,7 @@ class AppNavigator(
             launchSingleTop = true
             restoreState = true
         }
+        controller.currentBackStackEntry?.let { lastMove = Move.Tab(it.id) }
     }
 
     /**
@@ -78,8 +104,30 @@ class AppNavigator(
         controller.clearBackStack(tab.route())
     }
 
-    /** Keeps [currentTab] in sync when system back lands on another tab root. */
+    /** Whether [target] is coming up because its tab was selected. */
+    fun isTabSwitch(target: NavBackStackEntry): Boolean = lastMove == Move.Tab(target.id)
+
+    fun isTabRoot(entry: NavBackStackEntry): Boolean = tabOf(entry.destination) != null
+
+    /** Whether the page is coming up because it was just opened. */
+    internal fun isOpening(pageId: String): Boolean = lastMove == Move.Open(pageId)
+
+    /**
+     * Whether a page that is leaving stays on a back stack, below a page that
+     * was opened over it or in a tab that was left. If not, it is closing.
+     */
+    internal fun isCovered(pageId: String): Boolean = when (val move = lastMove) {
+        is Move.Open -> move.pageId != pageId
+        is Move.Tab -> move.pageId != pageId
+        Move.Pop -> false
+    }
+
+    /**
+     * Keeps [currentTab] in sync when system back lands on another tab root.
+     * Runs within every navigation: [open] and [selectTab] then say what it was.
+     */
     fun onDestinationChanged(destination: NavDestination) {
+        lastMove = Move.Pop
         tabOf(destination)?.let { currentTab = it }
     }
 
@@ -97,6 +145,12 @@ class AppNavigator(
         TopLevelTab.Library -> LibraryRoute
         TopLevelTab.Search -> SearchRoute
     }
+}
+
+private sealed interface Move {
+    data class Open(val pageId: String) : Move
+    data class Tab(val pageId: String) : Move
+    data object Pop : Move
 }
 
 val LocalNavigator = staticCompositionLocalOf<AppNavigator> {

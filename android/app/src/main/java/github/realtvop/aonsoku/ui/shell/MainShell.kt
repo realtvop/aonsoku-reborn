@@ -6,15 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -52,18 +45,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.ui.navigation.AppNavigator
-import github.realtvop.aonsoku.ui.navigation.DiscoverRoute
+import github.realtvop.aonsoku.ui.navigation.BackGestureHost
 import github.realtvop.aonsoku.ui.navigation.HomeRoute
-import github.realtvop.aonsoku.ui.navigation.LibraryRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
-import github.realtvop.aonsoku.ui.navigation.SearchRoute
 import github.realtvop.aonsoku.ui.navigation.TopLevelTab
 import github.realtvop.aonsoku.ui.navigation.appDestinations
+import github.realtvop.aonsoku.ui.navigation.rememberPageTransitions
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.OverlayController
 import github.realtvop.aonsoku.ui.overlays.OverlayHost
@@ -151,28 +142,24 @@ fun MainShell() {
                     .fillMaxSize()
                     .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier),
             ) {
-                NavHost(
-                    navController = navController,
-                    startDestination = HomeRoute,
-                    modifier = Modifier.fillMaxSize(),
-                    enterTransition = {
-                        if (targetState.destination.isBottomNavigationDestination()) {
-                            EnterTransition.None
-                        } else {
-                            forwardEnter(spatial, effects)
+                val transitions = rememberPageTransitions(navigator)
+                BackGestureHost(navigator) {
+                    with(transitions) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = HomeRoute,
+                            modifier = Modifier.fillMaxSize(),
+                            enterTransition = { enter() },
+                            exitTransition = { exit() },
+                            popEnterTransition = { popEnter() },
+                            popExitTransition = { popExit() },
+                            // A back gesture does not use the pop transitions.
+                            predictivePopEnterTransition = { previewEnter() },
+                            predictivePopExitTransition = { edge -> previewExit(edge) },
+                        ) {
+                            appDestinations()
                         }
-                    },
-                    exitTransition = {
-                        if (targetState.destination.isBottomNavigationDestination()) {
-                            ExitTransition.None
-                        } else {
-                            forwardExit(effects)
-                        }
-                    },
-                    popEnterTransition = { EnterTransition.None },
-                    popExitTransition = { backExit() },
-                ) {
-                    appDestinations()
+                    }
                 }
 
                 AnimatedVisibility(
@@ -258,26 +245,3 @@ fun floatingBarsContentPadding(top: Dp = 0.dp, horizontal: Dp = 0.dp): PaddingVa
         top = top,
         bottom = LocalFloatingBarsPadding.current + 8.dp,
     )
-
-private fun forwardEnter(
-    spatial: FiniteAnimationSpec<IntOffset>,
-    effects: FiniteAnimationSpec<Float>,
-): EnterTransition = slideInHorizontally(spatial) { it / 8 } + fadeIn(effects)
-
-private fun forwardExit(effects: FiniteAnimationSpec<Float>): ExitTransition =
-    fadeOut(effects) + scaleOut(effects, targetScale = 0.98f)
-
-private fun androidx.navigation.NavDestination.isBottomNavigationDestination(): Boolean =
-    hasRoute<HomeRoute>() || hasRoute<DiscoverRoute>() || hasRoute<LibraryRoute>() || hasRoute<SearchRoute>()
-
-/**
- * Going back, the page on top shrinks and then fades away while the page below
- * stays as it is, so a back gesture shows where it leads. A back gesture moves
- * through this transition as it goes, so it uses tweens, which never overshoot.
- */
-private fun backExit(): ExitTransition =
-    scaleOut(tween(BACK_MS, easing = FastOutSlowInEasing), targetScale = 0.9f) +
-        fadeOut(tween(BACK_FADE_MS, delayMillis = BACK_MS - BACK_FADE_MS))
-
-private const val BACK_MS = 350
-private const val BACK_FADE_MS = 120

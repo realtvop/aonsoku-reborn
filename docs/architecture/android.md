@@ -285,10 +285,21 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   between them while a Companion Server is configured, plus a detached
   Search button), with the floating `ui/player/MiniPlayer` above it once
   something is loaded. Scrolling pages add `LocalFloatingBarsPadding` to
-  their content padding. Going back, the page on top shrinks and then fades
-  away while the page below stays as it is, so a predictive back gesture
-  shows where it leads; this relies on every page being drawn on the app
-  background, which `page<Route>` in `AppDestinations.kt` does.
+  their content padding.
+- Page motion (`ui/navigation/PageTransitions.kt`) is decided in one place, by
+  how a page comes up and never per page: opening and closing move along
+  Material's shared X axis with the theme's motion scheme, switching tabs has
+  no transition (also when a tab comes back with a page on its stack, or back
+  leads from one tab's root to another's), and a back gesture previews the way
+  back as Android's predictive back guide has it. `NavHost` uses the
+  `predictivePop*` transitions for a gesture, not the `pop*` ones, so both must
+  be passed. `AppNavigator` records what brought a page up (`Move`);
+  navigate through `open`/`selectTab`, or a push is taken for a pop.
+  `BackGestureHost` sits between the system's gesture and the `NavHost`: it
+  eases the progress (`BackGestureEasing`), keeps part of the transition for
+  the commit and springs back when cancelled. Back handlers inside a page
+  would register with the `NavHost`'s private dispatcher, so put them beside
+  `BackGestureHost`.
 - `ui/player/`: tapping `MiniPlayer` opens `FullscreenPlayer`, a sheet that
   `MainShell` draws over the pages and the floating bars. It slides up,
   follows a downward drag and a predictive back gesture, closes on back, and

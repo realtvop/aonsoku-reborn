@@ -1,10 +1,12 @@
 package github.realtvop.aonsoku.ui.navigation
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
@@ -60,19 +62,37 @@ fun NavGraphBuilder.appDestinations() {
 }
 
 /**
- * Registers a page drawn on the app background, so that while going back the
- * page on top hides the one below it wherever it still covers it.
+ * Registers a page drawn on the app background, so that a page zooming out of
+ * its artwork or back hides the one below it wherever it still covers it.
  */
 private inline fun <reified T : Any> NavGraphBuilder.page(
     noinline content: @Composable (NavBackStackEntry) -> Unit,
 ) {
-    composable<T> { entry ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-        ) {
-            content(entry)
+    composable<T> { entry -> Page(entry, content) }
+}
+
+@Composable
+private fun AnimatedContentScope.Page(
+    entry: NavBackStackEntry,
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    val zoom = LocalNavigator.current.zooms[entry.id]
+    CompositionLocalProvider(LocalPageId provides entry.id, LocalPageZoom provides zoom) {
+        if (zoom == null) {
+            PageBackground { content(entry) }
+        } else {
+            ZoomingPage(zoom, entry.id) { PageBackground { content(entry) } }
         }
+    }
+}
+
+@Composable
+private fun PageBackground(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        content()
     }
 }
