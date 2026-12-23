@@ -6,7 +6,10 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -83,6 +86,7 @@ import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.theme.LocalSystemBarsOverride
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
+import github.realtvop.aonsoku.ui.navigation.BackGestureEasing
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.CancellationException
@@ -172,6 +176,9 @@ private const val CLOSED = 1f
 /** How far the sheet follows a back gesture before the gesture is committed. */
 private const val PREDICTIVE_BACK_FRACTION = 0.12f
 
+/** How far a back gesture alone fades from another tab to the playing view. */
+private const val TAB_PREVIEW_REACH = 0.6f
+
 /** A drag released past this fraction, or faster than the fling speed, closes the player. */
 private const val CLOSE_FRACTION = 0.25f
 private val CloseFlingSpeed = 600.dp
@@ -238,20 +245,38 @@ fun FullscreenPlayer(
     }
     // Looked up while the player is open: the lyrics button depends on them.
     val lyrics = rememberPlayerLyrics(song)
+    val tabState = remember { SeekableTransitionState(tab) }
+    LaunchedEffect(tab) { tabState.animateTo(tab) }
+    val previewSettle = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     var height by remember { mutableIntStateOf(0) }
     val closeFlingSpeed = with(LocalDensity.current) { CloseFlingSpeed.toPx() }
 
-    // Back returns to the playing view first. From there the sheet follows
-    // the back gesture down a little before it closes, or settles again.
+    // Back returns to the playing view first, which the gesture fades in. From
+    // there the sheet follows the gesture down a little before it closes.
+    // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
         val closing = tab == PlayerTab.Playing
         try {
             progress.collect { event ->
-                if (closing) offset.snapTo(event.progress * PREDICTIVE_BACK_FRACTION)
+                val eased = BackGestureEasing.transform(event.progress)
+                if (closing) {
+                    offset.snapTo(eased * PREDICTIVE_BACK_FRACTION)
+                } else {
+                    tabState.seekTo(eased * TAB_PREVIEW_REACH, PlayerTab.Playing)
+                }
             }
             if (closing) sheet.close() else sheet.show(PlayerTab.Playing)
         } catch (cancelled: CancellationException) {
-            if (closing) scope.launch { offset.animateTo(OPEN, SheetSpring) }
+            scope.launch {
+                if (closing) {
+                    offset.animateTo(OPEN, SheetSpring)
+                } else {
+                    animate(tabState.fraction, 0f, animationSpec = previewSettle) { value, _ ->
+                        launch { tabState.seekTo(value.coerceIn(0f, 1f)) }
+                    }
+                    tabState.snapTo(tab)
+                }
+            }
             throw cancelled
         }
     }
@@ -324,13 +349,11 @@ fun FullscreenPlayer(
                         RemoteDeviceChip(name = name, onClick = { overlays.show(Overlay.Devices) })
                     }
                     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                    AnimatedContent(
-                        targetState = tab,
+                    rememberTransition(tabState, label = "playerTab").AnimatedContent(
                         transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        label = "playerTab",
                     ) { current ->
                         when (current) {
                             PlayerTab.Playing -> PlayingView(state)

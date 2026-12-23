@@ -314,7 +314,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   back stacks open pages without the zoom.
 - `ui/player/`: tapping `MiniPlayer` opens `FullscreenPlayer`, a sheet that
   `MainShell` draws over the pages and the floating bars. It slides up,
-  follows a downward drag and a predictive back gesture, closes on back, and
+  follows a downward drag and a predictive back gesture, closes on back (from
+  another tab, back first returns to Playing, which the gesture fades in), and
   while it is open the content below is removed from the semantics tree. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
