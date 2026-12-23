@@ -38,7 +38,7 @@ export function CompanionPreviewBadge({ songId, className }: BadgeProps) {
  * The source's icon in its own colors, or the Discovery icon while it loads
  * and when the source is unknown or has none.
  */
-function SourceBadge({
+export function SourceBadge({
   provider,
   className,
 }: {
@@ -86,6 +86,8 @@ function SourceBadge({
           src={icon}
           alt=""
           draggable={false}
+          // The cover's opening animation must not take it for the cover.
+          data-source-icon=""
           className={cn(
             "absolute inset-0 size-full object-cover",
             state !== "loaded" && "opacity-0",

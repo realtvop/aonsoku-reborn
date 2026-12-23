@@ -117,7 +117,10 @@ function findFullscreenArtwork(drawer: Element, inWindow: boolean) {
 }
 
 function loadedImage(artwork: Element | null) {
-  const image = artwork?.querySelector("img");
+  // A preview's badge holds an image too: its source's icon.
+  const image = artwork?.querySelector<HTMLImageElement>(
+    "img:not([data-source-icon])",
+  );
   return image?.complete && image.naturalWidth > 0 ? image : null;
 }
 
