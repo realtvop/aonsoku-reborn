@@ -1,20 +1,16 @@
 package github.realtvop.aonsoku.ui.overlays
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,8 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
@@ -37,12 +31,11 @@ import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.SheetHeader
 import github.realtvop.aonsoku.ui.components.SheetTitle
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
-import github.realtvop.aonsoku.ui.components.rememberExpandedSheetState
 import github.realtvop.aonsoku.ui.navigation.AlbumRoute
 import github.realtvop.aonsoku.ui.navigation.ArtistRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** Sleep timer lengths offered by the web app, in minutes. */
 private val SleepTimerPresets = listOf(5, 10, 15, 30, 45, 60)
@@ -91,6 +84,11 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
             onClick = { controller.show(Overlay.SleepTimer) },
         )
         if (!preview) {
+            ActionItem(
+                icon = Icons.Rounded.Lyrics,
+                label = t("fullscreen.selectLyrics"),
+                onClick = { controller.show(Overlay.LyricsSettings) },
+            )
             if (!song.artistId.isNullOrEmpty() || !song.albumId.isNullOrEmpty()) {
                 ActionDivider()
                 song.artistId?.takeIf { it.isNotEmpty() }?.let { artistId ->
@@ -175,46 +173,3 @@ private fun sleepTimerStatus(timer: SleepTimerState): String? {
     val clock = String.format(Locale.US, "%d:%02d", remaining / 60, remaining % 60)
     return t("player.sleepTimer.remaining", "time" to clock)
 }
-
-/** How strongly the artwork color tints the full-screen player. */
-@Composable
-fun PlayerColorsSheet(controller: OverlayController) {
-    val settings = LocalAppGraph.current.settings
-    val label = t("settings.appearance.colors.queue.intensity")
-    val slider = remember {
-        SliderState(
-            settings.current.songColorIntensity,
-            INTENSITY_STEPS,
-            INTENSITY_MIN..INTENSITY_MAX,
-        )
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = controller::dismiss,
-        sheetState = rememberExpandedSheetState(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-        ) {
-            SheetTitle(label)
-            Slider(
-                state = slider,
-                onValueChange = { value ->
-                    slider.value = value
-                    settings.update { it.copy(songColorIntensity = value) }
-                },
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .semantics { contentDescription = label },
-            )
-        }
-    }
-}
-
-private const val INTENSITY_MIN = 0.3f
-private const val INTENSITY_MAX = 1f
-
-/** Stops between the ends for increments of 0.05. */
-private const val INTENSITY_STEPS = 13

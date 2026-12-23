@@ -64,14 +64,14 @@ val LocalPlayerBackdrop = staticCompositionLocalOf<State<Color>> {
 }
 
 /**
- * The theme background mixed with [songColor] at [intensity]; without a color
- * the backdrop is the plain background.
+ * The theme background mixed with [songColor]; without a color the backdrop
+ * is the plain background.
  */
 @Composable
-fun rememberBackdropColor(songColor: Color?, intensity: Float): Color {
+fun rememberBackdropColor(songColor: Color?): Color {
     val base = MaterialTheme.colorScheme.background
-    return remember(base, songColor, intensity) {
-        if (songColor != null) mixSrgb(base, songColor, intensity) else base
+    return remember(base, songColor) {
+        if (songColor != null) mixSrgb(base, songColor, SONG_COLOR_AMOUNT) else base
     }
 }
 
@@ -179,6 +179,9 @@ private fun mixSrgb(base: Color, overlay: Color, amount: Float): Color {
 
 private const val DARK_BACKDROP_LUMINANCE = 0.43f
 private const val ARTWORK_SAMPLE_PX = 96
+
+/** How much of the backdrop is the color of the artwork. */
+private const val SONG_COLOR_AMOUNT = 0.65f
 
 private val LightContent = Color(0xFF22252A)
 private val LightActive = Color(0xFF059467)

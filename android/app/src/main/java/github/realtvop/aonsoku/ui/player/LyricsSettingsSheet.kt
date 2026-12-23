@@ -1,8 +1,6 @@
 package github.realtvop.aonsoku.ui.player
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,10 +8,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -38,7 +35,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,9 +50,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -61,19 +62,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.lyrics.LyricsCandidate
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
+import github.realtvop.aonsoku.data.lyrics.LyricsSong
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.t
-import kotlinx.coroutines.launch
+import github.realtvop.aonsoku.ui.components.AppBottomSheet
+import github.realtvop.aonsoku.ui.components.rememberExpandedSheetState
+import github.realtvop.aonsoku.ui.overlays.OverlayController
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val PreviewHeight = 208.dp
 private val EmptyStateHeight = 192.dp
-private const val CARD_ALPHA = 0.08f
-private const val PREVIEW_ALPHA = 0.06f
 
 /** "+0.3s"; positive shows the lyrics later. */
 internal fun formatLyricsOffset(seconds: Double): String {
@@ -85,21 +89,34 @@ internal fun formatLyricsOffset(seconds: Double): String {
 /**
  * What the user decides about the lyrics of the song that is playing: none at
  * all, a timing offset, or one of the entries a custom lyrics server offers.
- * [onChosen] runs once an entry was picked.
+ * Opened from the song's menu and from a lyrics tab without lyrics.
  */
 @Composable
-fun LyricsSettingsView(
-    lyrics: PlayerLyrics,
-    onChosen: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun LyricsSettingsSheet(controller: OverlayController) {
     val graph = LocalAppGraph.current
-    val palette = LocalPlayerPalette.current
+    val playerState by graph.player.state.collectAsStateWithLifecycle()
+    val current = playerState.current?.takeIf { !playerState.isRadio }
+    if (current == null || current.isCompanionPreview) {
+        LaunchedEffect(Unit) { controller.dismiss() }
+        return
+    }
+    val sheetState = rememberExpandedSheetState()
+    val scope = rememberCoroutineScope()
+    AppBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
+        LyricsSettings(
+            song = rememberLyricsSong(current),
+            onChosen = { scope.launch { sheetState.hide() }.invokeOnCompletion { controller.dismiss() } },
+        )
+    }
+}
+
+@Composable
+private fun LyricsSettings(song: LyricsSong?, onChosen: () -> Unit) {
+    val graph = LocalAppGraph.current
     val scope = rememberCoroutineScope()
     val settings by graph.settings.state.collectAsStateWithLifecycle()
-    val song = lyrics.song
-    val choice = lyrics.choice
-    val disabled = lyrics.disabled
+    val choice = song?.let { settings.lyrics.selected[it.key] }
+    val disabled = choice?.disabled == true
     val serverReady = settings.lyrics.customServerEnabled && settings.lyrics.customServerUrl.isNotBlank()
     val saveError = t("lyrics.customSelect.saveError")
 
@@ -123,8 +140,8 @@ fun LyricsSettingsView(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().imePadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
@@ -144,18 +161,18 @@ fun LyricsSettingsView(
                             t("player.noSongPlaying")
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.muted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                PlayerPill(
+                SheetButton(
                     icon = if (disabled) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     label = t(
                         if (disabled) "lyrics.customSelect.lyricsDisabled" else "lyrics.customSelect.disableLyrics",
                     ),
-                    active = disabled,
+                    filled = disabled,
                     enabled = song != null,
                     onClick = {
                         if (song != null) {
@@ -207,14 +224,14 @@ fun LyricsSettingsView(
                                 ""
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.faint,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 12.dp),
                         )
-                        FilledPlayerButton(
+                        SheetButton(
                             icon = Icons.Rounded.Search,
                             label = t("lyrics.customSelect.search"),
                             enabled = title.isNotBlank() || artist.isNotBlank(),
@@ -234,7 +251,7 @@ fun LyricsSettingsView(
                         Text(
                             text = t("lyrics.customSelect.offsetLabel"),
                             style = MaterialTheme.typography.labelLarge,
-                            color = palette.muted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
@@ -242,34 +259,45 @@ fun LyricsSettingsView(
                             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             modifier = Modifier.padding(end = 12.dp),
                         )
-                        PlayerPill(
+                        SheetButton(
                             icon = Icons.Rounded.RestartAlt,
                             label = t("lyrics.customSelect.offsetReset"),
-                            active = false,
+                            filled = false,
                             enabled = !disabled && offset != 0.0,
                             onClick = { setOffset(0.0) },
                         )
                     }
-                    PlayerSlider(
-                        value = offset.toFloat(),
-                        onValueChange = { setOffset(it.toDouble()) },
-                        onValueChangeFinished = { setOffset(it.toDouble()) },
-                        label = t("lyrics.customSelect.offsetLabel"),
-                        valueRange = LyricsRepository.OFFSET_MIN.toFloat()..LyricsRepository.OFFSET_MAX.toFloat(),
+                    val offsetLabel = t("lyrics.customSelect.offsetLabel")
+                    val slider = remember {
+                        SliderState(
+                            offset.toFloat(),
+                            0,
+                            LyricsRepository.OFFSET_MIN.toFloat()..LyricsRepository.OFFSET_MAX.toFloat(),
+                        )
+                    }
+                    LaunchedEffect(offset) { slider.value = offset.toFloat() }
+                    Slider(
+                        state = slider,
+                        onValueChange = {
+                            slider.value = it
+                            setOffset(it.toDouble())
+                        },
                         enabled = !disabled,
-                        valueText = { formatLyricsOffset(it.toDouble()) },
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.semantics {
+                            contentDescription = offsetLabel
+                            stateDescription = formatLyricsOffset(offset)
+                        },
                     )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = PlayerSliderInset),
+                            .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         val style = MaterialTheme.typography.labelSmall
-                        Text(formatLyricsOffset(LyricsRepository.OFFSET_MIN), style = style, color = palette.faint)
-                        Text(t("lyrics.customSelect.offsetHint"), style = style, color = palette.faint)
-                        Text(formatLyricsOffset(LyricsRepository.OFFSET_MAX), style = style, color = palette.faint)
+                        Text(formatLyricsOffset(LyricsRepository.OFFSET_MIN), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("lyrics.customSelect.offsetHint"), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatLyricsOffset(LyricsRepository.OFFSET_MAX), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -302,17 +330,13 @@ fun LyricsSettingsView(
 
 @Composable
 private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
-    val palette = LocalPlayerPalette.current
-    val shape = MaterialTheme.shapes.large
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(palette.content.copy(alpha = CARD_ALPHA))
-            .border(BorderStroke(1.dp, palette.outline), shape)
-            .padding(12.dp),
-        content = content,
-    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(modifier = Modifier.padding(12.dp), content = content)
+    }
 }
 
 @Composable
@@ -323,7 +347,6 @@ private fun SearchField(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalPlayerPalette.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -333,44 +356,22 @@ private fun SearchField(
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         shape = MaterialTheme.shapes.medium,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = palette.content,
-            unfocusedTextColor = palette.content,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            cursorColor = palette.content,
-            selectionColors = TextSelectionColors(
-                handleColor = palette.content,
-                backgroundColor = palette.content.copy(alpha = 0.3f),
-            ),
-            focusedBorderColor = palette.muted,
-            unfocusedBorderColor = palette.outline,
-            focusedLabelColor = palette.content,
-            unfocusedLabelColor = palette.muted,
-        ),
     )
 }
 
-/** The one filled button of a card, in the colors of the play button. */
+/** A button of the sheet: the one that matters most on its card is [filled]. */
 @Composable
-private fun FilledPlayerButton(
+private fun SheetButton(
     icon: ImageVector?,
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
     filled: Boolean = true,
 ) {
-    val palette = LocalPlayerPalette.current
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (filled) palette.playContainer else palette.container,
-            contentColor = if (filled) palette.playContent else palette.content,
-            disabledContainerColor = palette.content.copy(alpha = 0.12f),
-            disabledContentColor = palette.content.copy(alpha = 0.38f),
-        ),
+        colors = if (filled) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
         if (icon != null) {
@@ -389,7 +390,6 @@ private fun CandidateCard(
     selected: Boolean,
     onSelect: () -> Unit,
 ) {
-    val palette = LocalPlayerPalette.current
     SettingsCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -407,13 +407,13 @@ private fun CandidateCard(
                 Text(
                     text = artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = palette.muted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(12.dp))
-            FilledPlayerButton(
+            SheetButton(
                 icon = Icons.Rounded.Check.takeIf { selected },
                 label = t(if (selected) "lyrics.customSelect.selected" else "lyrics.customSelect.select"),
                 filled = !selected,
@@ -425,7 +425,7 @@ private fun CandidateCard(
             Text(
                 text = t("lyrics.customSelect.lyricsId", "id" to id),
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.faint,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -435,15 +435,14 @@ private fun CandidateCard(
                 .fillMaxWidth()
                 .height(PreviewHeight)
                 .clip(MaterialTheme.shapes.medium)
-                .background(palette.content.copy(alpha = PREVIEW_ALPHA))
-                .border(BorderStroke(1.dp, palette.outline), MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp),
         ) {
             Text(
                 text = candidate.lyrics?.trim().orEmpty().ifEmpty { t("lyrics.customSelect.noPreview") },
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.content.copy(alpha = 0.75f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -451,12 +450,11 @@ private fun CandidateCard(
 
 @Composable
 private fun RomajiBadge() {
-    val palette = LocalPlayerPalette.current
     Row(
         modifier = Modifier
             .padding(start = 8.dp)
             .clip(CircleShape)
-            .background(palette.container)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -468,7 +466,6 @@ private fun RomajiBadge() {
 
 @Composable
 private fun EmptyState(message: String) {
-    val palette = LocalPlayerPalette.current
     SettingsCard {
         Column(
             modifier = Modifier
@@ -480,13 +477,13 @@ private fun EmptyState(message: String) {
             Icon(
                 Icons.Rounded.MusicNote,
                 contentDescription = null,
-                tint = palette.muted,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(32.dp),
             )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge,
-                color = palette.muted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }

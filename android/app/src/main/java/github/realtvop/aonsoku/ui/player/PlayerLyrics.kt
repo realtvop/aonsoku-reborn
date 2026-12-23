@@ -35,6 +35,17 @@ data class PlayerLyrics(
     val offsetMs: Long get() = ((choice?.offset ?: 0.0) * 1000).roundToLong()
 }
 
+/** What the lyrics of [song] are remembered by; null until it is identified. */
+@Composable
+fun rememberLyricsSong(song: QueueSong?): LyricsSong? {
+    val graph = LocalAppGraph.current
+    val identified by produceState<LyricsSong?>(initialValue = null, song?.id) {
+        value = null
+        value = song?.let { graph.lyrics.identify(graph.player.songFor(it)) }
+    }
+    return identified?.takeIf { it.id == song?.id }
+}
+
 /**
  * Loads the lyrics of [song] and follows what decides them: the lyric
  * settings, the choice made for the song, and the server coming into reach.
@@ -46,11 +57,7 @@ fun rememberPlayerLyrics(song: QueueSong?): PlayerLyrics {
     val online by graph.network.isOnline.collectAsStateWithLifecycle()
     val revision by graph.lyrics.revision.collectAsStateWithLifecycle()
 
-    val identified by produceState<LyricsSong?>(initialValue = null, song?.id) {
-        value = null
-        value = song?.let { graph.lyrics.identify(graph.player.songFor(it)) }
-    }
-    val current = identified?.takeIf { it.id == song?.id }
+    val current = rememberLyricsSong(song)
     val lyricsSettings = settings.lyrics
     val choice = current?.let { lyricsSettings.selected[it.key] }
 

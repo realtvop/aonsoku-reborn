@@ -285,14 +285,79 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   between them while a Companion Server is configured, plus a detached
   Search button), with the floating `ui/player/MiniPlayer` above it once
   something is loaded. Scrolling pages add `LocalFloatingBarsPadding` to
-  their content padding. Going back, the page on top shrinks and then fades
-  away while the page below stays as it is, so a predictive back gesture
-  shows where it leads; this relies on every page being drawn on the app
-  background, which `page<Route>` in `AppDestinations.kt` does.
-- `ui/player/`: tapping `MiniPlayer` opens `FullscreenPlayer`, a sheet that
-  `MainShell` draws over the pages and the floating bars. It slides up,
-  follows a downward drag and a predictive back gesture, closes on back, and
-  while it is open the content below is removed from the semantics tree. The
+  their content padding.
+- `FloatingBars` places the mini player, `FloatingNavBar` and Search. On
+  screens under 600 dp with something loaded, scrolling a page down joins them
+  in one row: a button for the current tab (tapping it brings the bars back),
+  the player without its next button, and Search. Scrolling up, pulling at the
+  top or any navigation expands them. `FloatingBarsState.scroll` hears this
+  through nested scrolling around `PageHost`, so pages do nothing for it. One
+  spring moves the bars sideways and another moves the player down, so that
+  they pass around each other. `LocalFloatingBarsPadding` stays the expanded
+  height.
+- Pages are shown by `ui/navigation/PageHost.kt`, not by a `NavHost`, over the
+  back stack of its own `PageNavigator` (register pages with `page<Route>`). It
+  keeps the page below the current one composed but undrawn, so that going
+  back reveals a finished page from the first frame. That page's lifecycle is
+  only `CREATED`: anything that moves or asks for the focus by itself must
+  wait for `STARTED` or `RESUMED` (the Home carousel, `NowPlayingBars`, the
+  search field).
+- Page motion is decided in one place, by how a page comes up and never per
+  page. `PageStage` starts a `PageMotion` in the same call that changes the back
+  stack, so navigate through `AppNavigator` (`open`, `back`, `selectTab`), never
+  the controller. One motion can be turned around or taken over by a gesture
+  at any time and continues from where it is, with its speed.
+  - `SlideMotion` is Android's own animation between activities, with the
+    values of `CrossActivityBackAnimation` in AOSP: a back gesture shrinks the
+    page into a card over the dimmed page behind; letting go slides it away.
+    Opening a page and the back button use the same positions.
+  - `ZoomMotion` (`PageZoom.kt`) takes album and playlist pages out of the
+    tapped artwork and back into it, as on iOS. A card names its page
+    (`MediaCard(opens = ...)`, or `rememberZoomSource` + `Modifier.zoomSource` +
+    `AppNavigator.openFrom`) and hands over its loaded artwork
+    (`onCover = { zoom?.cover = it }`); the cover in `DetailHeader` is the
+    `zoomDestination`. A single cover is drawn all the way between the two while
+    the page's content fades and the artwork itself is hidden. When the cover
+    has scrolled away, the artwork fades in over the page; a playlist's icon
+    tile has no artwork, so its page fades out; when the card is no longer on
+    screen the page slides instead. While the page loads, `DetailLoading` shows
+    the tapped artwork where the header will have it. Menus, links and restored
+    back stacks open pages without the zoom.
+  - Switching tabs has no motion, nor does the back button between two tabs'
+    roots.
+- `ui/player/`: tapping `MiniPlayer` or pulling it up opens
+  `FullscreenPlayer`, which `MainShell` draws over the pages and the floating
+  bars. It follows a downward drag and a predictive back gesture, and closes
+  on back (from another tab, back first returns to Playing) or on a tap on
+  the handle at its top, which has no close button beside it. While it is
+  open the content below is removed from the semantics tree. `PlayerMotion`
+  is the single source of the movement between the two: one surface grows out of the mini player and shrinks back into it
+  (corners, color and size on one expressive spring), the contents fade into
+  each other on it, and one cover, kept loaded in full size by
+  `PlayerCoverEffect`, flies between their places. While a finger holds the
+  open player it only moves down; letting go sends it on with the finger's
+  speed, and it can be caught again on the way. A tab that shows the current
+  song's cover marks it with `Modifier.playerCoverSlot` and hides it with
+  `hiddenInFlight`; without a cover on screen the contents only fade. While it
+  moves, `MiniPlayer` draws nothing itself but records its content for the
+  surface. Without a mini player (nothing loaded any more, keyboard open) the
+  player slides from below the screen instead.
+  `PlayerTabMotion` moves between the tabs, driven by one seekable transition,
+  so that a back gesture previews it. The same cover flies between the large
+  artwork and the current song's row. The parts of a tab move by themselves:
+  mark them with `tabBody` (rises over Playing, slides sideways among the
+  other tabs in the order of their buttons; rows pass a `step` to follow each
+  other), `tabSongRow` and the like.
+  `PlayerPages` (`PlayerFooter.kt`) lays the tabs out above one shared footer
+  with `PlaybackControls` and the buttons for lyrics, devices and queue, so
+  the footer stays in place between them. As on iOS only the lyrics hide it,
+  and only on an upright screen, through `PlayerFooterState`: a pan up of at
+  least 450dp/s, or once by itself when the lyrics move on with the song. A
+  fast pan down, a tap, another song, another tab or a back gesture show it
+  again. Lyrics at their top (unless the footer was hidden when the touch
+  began) and the current song's row resting at the top of the queue pull the
+  player down. Windows lower than 480dp drop the volume bar, and all controls
+  on the queue, which then has its own shuffle and repeat buttons. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
   `MainActivity` hands the request to the shell through `PlayerSheetLink`.
@@ -303,24 +368,29 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   landscape openings use the saved landscape tab, while portrait openings
   start on Playing. Add a tab to `PlayerTab` to keep it in the same sheet.
   The sheet is tinted with the artwork
-  (`PlayerPalette.kt`: the backdrop mixes the cover's
-  average color into the theme background by the `songColorIntensity`
-  setting, and `PlayerPalette` picks content colors that contrast with it;
-  composables inside read `LocalPlayerPalette` instead of the theme's
+  (`PlayerPalette.kt`: the backdrop mixes the cover's average color into the
+  theme background by a fixed amount, and `PlayerPalette` picks content
+  colors that contrast with it; composables inside read `LocalPlayerPalette` instead of the theme's
   on-colors), and it reports through `LocalSystemBarsOverride` whether the
-  system bar icons must be light or dark. `PlayingView` is the
-  artwork/progress/transport/volume view built from `PlayerControls.kt`.
+  system bar icons must be light or dark. `PlayingView` has the
+  album name, the artwork (smaller while paused) and the song line;
+  `PlayerControls.kt` has the seek bar, the transport buttons, whose pressed
+  one widens at the expense of its neighbors and which get lower from play to
+  skip to shuffle and repeat, and the volume bar. Both bars
+  are a `PlayerSlider`: no thumb, a drag moves the value from where it was
+  instead of jumping to the finger, a fling coasts, and the volume bar
+  stretches past its ends.
   `rememberPlayerLyrics` loads the lyrics of the current song while the
   player is open and reloads them when a lyric setting, the choice for the
-  song, or the reachability of the server changes; the lyrics tab button is
-  only disabled once it is known that there are none. `LyricsView` shows
+  song, or the reachability of the server changes. `LyricsView` shows
   synced lyrics that follow a frame clock interpolated between the service's
   position reports (active line lit and resting near the top, others dimmed
-  and, on Android 12+, blurred; a tap seeks; scrolling by hand hides the
-  controls and pauses following for a few seconds; a long pause, a late
+  and, on Android 12+, blurred; a tap seeks; scrolling by hand pauses
+  following for a few seconds; a long pause, a late
   first line included, shows dots filling up) or plain lyrics;
-  `LyricsSettingsView` is the per-song page (lyrics off, offset, custom-server
-  search and entries).
+  `LyricsSettingsSheet` (`Overlay.LyricsSettings`) has the choices for the
+  current song (lyrics off, offset, custom-server search and entries); the
+  song's menu opens it, and so does the lyrics tab when it has no lyrics.
   `QueueView` shows the play history above the current song (out of sight
   until scrolled to; a scroll that settles between them goes back within 44dp
   of where it rested and otherwise on to the other place, as on iOS, with
@@ -456,8 +526,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   as modal bottom sheets built with `ui/components/ActionSheet.kt`, add to
   playlist, playlist and radio forms, delete confirmations, song info, the
   zoomable `ArtworkViewer`, and the player's sheets in `PlayerMenus.kt`:
-  current-song menu, sleep timer, and color intensity). Add new menus as
-  `Overlay` subtypes rather than page-local sheet state. An `ActionSheet`
+  current-song menu and sleep timer). Add new menus as
+  `Overlay` subtypes rather than page-local sheet state. What comes up from
+  below goes back down: build sheets with `AppBottomSheet`
+  (`ui/components/Sheets.kt`), which a predictive back gesture pulls down,
+  not with `ModalBottomSheet`, which shrinks. The full-screen player does
+  the same. An `ActionSheet`
   item runs after the sheet has closed, so resolve what it acts on (a queue
   index, for example) at that moment rather than when the sheet opened.
 

@@ -53,9 +53,6 @@ object LegacySettingsImporter {
             settings = settings.copy(
                 useAlbumCoverForSongs = player.optJSONObject("coverArt")
                     ?.optBoolean("useAlbumCoverForSongs", false) ?: false,
-                songColorIntensity = player.optJSONObject("colors")
-                    ?.optDouble("currentSongColorIntensity", 0.65)
-                    ?.toFloat()?.coerceIn(0f, 1f) ?: 0.65f,
                 hapticFeedback = player.optJSONObject("hapticFeedback")
                     ?.optBoolean("hapticFeedbackEnabled", true) ?: true,
                 lrcLibEnabled = player.optJSONObject("privacy")

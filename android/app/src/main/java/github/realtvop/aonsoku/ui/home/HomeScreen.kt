@@ -44,7 +44,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.AlbumFilters
 import github.realtvop.aonsoku.data.HomeSection
@@ -69,6 +72,8 @@ import github.realtvop.aonsoku.ui.navigation.AlbumRoute
 import github.realtvop.aonsoku.ui.navigation.AlbumsRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.PlaylistRoute
+import github.realtvop.aonsoku.ui.navigation.rememberZoomSource
+import github.realtvop.aonsoku.ui.navigation.zoomSource
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import github.realtvop.aonsoku.ui.shell.floatingBarsContentPadding
@@ -232,12 +237,16 @@ private fun HomeCarousel(albums: List<Album>, onAlbum: (Album) -> Unit) {
         if (looping) Int.MAX_VALUE else albums.size
     }
 
-    LaunchedEffect(pagerState, albums.size) {
+    // Rests while another page covers this one: an album zooms back into its card.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(pagerState, albums.size, lifecycle) {
         if (!looping) return@LaunchedEffect
-        while (true) {
-            delay(CAROUSEL_INTERVAL_MS)
-            if (!pagerState.isScrollInProgress) {
-                runCatching { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(CAROUSEL_INTERVAL_MS)
+                if (!pagerState.isScrollInProgress) {
+                    runCatching { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                }
             }
         }
     }
@@ -262,6 +271,9 @@ private fun CarouselCard(album: Album, onClick: () -> Unit) {
     // Blur needs Android 12; older versions get a denser scrim instead.
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val scrim = if (canBlur) listOf(0.40f, 0.80f) else listOf(0.72f, 0.92f)
+    val navigator = LocalNavigator.current
+    val coverShape = MaterialTheme.shapes.large
+    val zoom = rememberZoomSource(AlbumRoute(album.id), art, CoverKind.Album, coverShape)
 
     Box(
         modifier = Modifier
@@ -269,7 +281,7 @@ private fun CarouselCard(album: Album, onClick: () -> Unit) {
             .height(148.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(onClick = onClick),
+            .clickable(onClick = { navigator.openFrom(zoom, onClick) }),
     ) {
         CoverImage(
             art = art,
@@ -286,9 +298,10 @@ private fun CarouselCard(album: Album, onClick: () -> Unit) {
         Row(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             CoverImage(
                 art = art,
-                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
-                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxHeight().aspectRatio(1f).zoomSource(zoom),
+                shape = coverShape,
                 contentDescription = album.name,
+                onCover = { zoom?.cover = it },
             )
             Spacer(Modifier.width(14.dp))
             Column(
@@ -345,6 +358,7 @@ private fun PinnedSection(
                         onClick = { onOpen(entry) },
                         onLongClick = { onMenu(entry) },
                         modifier = Modifier.width(PreviewCardWidth),
+                        opens = AlbumRoute(entry.album.id),
                     )
                     is PinnedEntry.PinnedPlaylist -> {
                         val playlist = if (entry.playlist.isFavorites) {
@@ -372,6 +386,7 @@ private fun PinnedSection(
                             onLongClick = { onMenu(entry) },
                             modifier = Modifier.width(PreviewCardWidth),
                             kind = CoverKind.Playlist,
+                            opens = PlaylistRoute(playlist.id),
                         )
                     }
                 }

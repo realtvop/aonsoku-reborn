@@ -1,16 +1,12 @@
 package github.realtvop.aonsoku.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,15 +18,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +62,8 @@ import github.realtvop.aonsoku.data.lyrics.LyricLine
 import github.realtvop.aonsoku.data.lyrics.Lyrics
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
+import github.realtvop.aonsoku.ui.overlays.LocalOverlays
+import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -96,7 +96,9 @@ private val BlurMax = 7.dp
 
 private val EdgeFade = 40.dp
 
-/** After a scroll by hand ends: when the controls return, and when the lyrics follow the song again. */
+private const val NO_LINE = -2
+
+/** After a scroll by hand ends: when the other lines go out of focus, and when the lyrics follow the song again. */
 private const val ALIGN_RESTORE_MS = 500L
 private const val FOLLOW_RESUME_MS = 5_000L
 
@@ -112,27 +114,29 @@ private const val MAX_EXTRAPOLATION_MS = 500L
 private const val JITTER_MS = 120L
 
 /**
- * The lyrics tab: the song on top, its lyrics, and the playback controls,
- * which make room while the lyrics are scrolled by hand.
+ * The lyrics tab: the song on top and its lyrics, which hide the controls
+ * below them through [footer].
  */
 @Composable
 fun LyricsView(
     state: PlayerState,
     lyrics: PlayerLyrics,
+    footer: PlayerFooterState,
     onShowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val song = state.current
     val shown = lyrics.lyrics
-    // False while the lyrics are scrolled by hand.
-    var aligned by remember { mutableStateOf(true) }
+    // Only lyrics that scroll can bring hidden controls back.
+    LaunchedEffect(song?.id, shown == null) { footer.show() }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (song != null) CurrentSongRow(state = state, song = song, onClick = onShowPlaying)
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .tabBody(),
         ) {
             when {
                 song == null -> LyricsMessage(t("player.noSongPlaying"))
@@ -140,27 +144,14 @@ fun LyricsView(
                     lyrics = shown,
                     offsetMs = lyrics.offsetMs,
                     advancing = state.isPlaying && !state.isLoading,
-                    aligned = aligned,
-                    onAlignedChange = { aligned = it },
+                    footer = footer,
                 )
-                shown is Lyrics.Plain -> PlainLyrics(shown)
+                shown is Lyrics.Plain -> PlainLyrics(shown, footer)
                 lyrics.loading -> LyricsMessage(t("fullscreen.loadingLyrics"))
-                else -> LyricsMessage(t("fullscreen.noLyrics"))
-            }
-        }
-        AnimatedVisibility(
-            visible = aligned,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 4.dp),
-            ) {
-                PlayerProgress()
-                TransportControls(state, modifier = Modifier.padding(top = 4.dp))
-                VolumeBar(modifier = Modifier.padding(top = 8.dp))
+                else -> LyricsMessage(
+                    text = t(if (lyrics.disabled) "lyrics.customSelect.lyricsDisabled" else "fullscreen.noLyrics"),
+                    canChoose = !state.isCompanionPreview,
+                )
             }
         }
     }
@@ -210,13 +201,13 @@ private fun SyncedLyrics(
     lyrics: Lyrics.Synced,
     offsetMs: Long,
     advancing: Boolean,
-    aligned: Boolean,
-    onAlignedChange: (Boolean) -> Unit,
+    footer: PlayerFooterState,
 ) {
     val player = LocalAppGraph.current.player
     val lines = remember(lyrics.lines) { withIntroPause(lyrics.lines) }
     val clock = rememberPlaybackClock(advancing)
     val offset = rememberUpdatedState(offsetMs)
+    val isAdvancing by rememberUpdatedState(advancing)
     val position by remember(lines) {
         derivedStateOf { lyricPositionAt(lines, clock.longValue - offset.value) }
     }
@@ -230,13 +221,16 @@ private fun SyncedLyrics(
     val listState = remember(lines) { LazyListState() }
     var following by remember(lines) { mutableStateOf(true) }
     var placed by remember(lines) { mutableStateOf(false) }
-    val onAligned by rememberUpdatedState(onAlignedChange)
+    // False while the lyrics are scrolled by hand, when all lines are in focus.
+    var aligned by remember(lines) { mutableStateOf(true) }
+    // The line the list went to on its own, for telling the song moving on from a seek.
+    var followed by remember(lines) { mutableIntStateOf(NO_LINE) }
 
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { interaction ->
             if (interaction is DragInteraction.Start) {
                 following = false
-                onAligned(false)
+                aligned = false
             }
         }
     }
@@ -245,13 +239,19 @@ private fun SyncedLyrics(
         snapshotFlow { listState.isScrollInProgress }.collectLatest { scrolling ->
             if (scrolling) return@collectLatest
             delay(ALIGN_RESTORE_MS)
-            onAligned(true)
+            aligned = true
             delay(FOLLOW_RESUME_MS - ALIGN_RESTORE_MS)
             following = true
         }
     }
     LaunchedEffect(listState, position.anchor, following) {
-        if (!following) return@LaunchedEffect
+        if (!following) {
+            followed = NO_LINE
+            return@LaunchedEffect
+        }
+        val movedOn = followed != NO_LINE && position.anchor == followed + 1
+        followed = position.anchor
+        if (movedOn && isAdvancing) footer.lyricsFollowed()
         if (placed) {
             listState.animateScrollToItem(position.anchor)
         } else {
@@ -259,16 +259,11 @@ private fun SyncedLyrics(
             placed = true
         }
     }
-    // Other lyrics, or no timed lyrics any more: whatever was scrolled is gone.
-    DisposableEffect(lines) {
-        onAligned(true)
-        onDispose { onAligned(true) }
-    }
-
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .movesFooter(footer, listState)
             .fadingEdges(EdgeFade),
         contentPadding = PaddingValues(top = anchorTop, bottom = tail),
     ) {
@@ -289,8 +284,9 @@ private fun SyncedLyrics(
                     fontSize = fontSize,
                     onClick = {
                         player.seek((line.startMs + offset.value).coerceAtLeast(0L) / 1000.0)
+                        followed = NO_LINE
                         following = true
-                        onAligned(true)
+                        aligned = true
                     },
                 )
             }
@@ -404,13 +400,14 @@ private const val INTERLUDE_DOTS = 3
 
 /** Lyrics without timestamps, to read and scroll. */
 @Composable
-private fun PlainLyrics(lyrics: Lyrics.Plain) {
+private fun PlainLyrics(lyrics: Lyrics.Plain, footer: PlayerFooterState) {
     val palette = LocalPlayerPalette.current
     val listState = remember(lyrics) { LazyListState() }
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
+            .movesFooter(footer, listState)
             .fadingEdges(EdgeFade),
         contentPadding = PaddingValues(horizontal = LineInset + PlayerRowContentInset, vertical = 24.dp),
     ) {
@@ -434,13 +431,17 @@ private fun PlainLyrics(lyrics: Lyrics.Plain) {
     }
 }
 
+/** Says why there are no lyrics; with [canChoose] others can be looked for. */
 @Composable
-private fun LyricsMessage(text: String) {
-    Box(
+private fun LyricsMessage(text: String, canChoose: Boolean = false) {
+    val overlays = LocalOverlays.current
+    val palette = LocalPlayerPalette.current
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Text(
             text = text,
@@ -448,11 +449,20 @@ private fun LyricsMessage(text: String) {
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
+        if (canChoose) {
+            Button(
+                onClick = { overlays.show(Overlay.LyricsSettings) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.container,
+                    contentColor = palette.content,
+                ),
+            ) { Text(t("fullscreen.selectLyrics")) }
+        }
     }
 }
 
-/** Lets the content fade out towards the top and the bottom instead of being cut off. */
-private fun Modifier.fadingEdges(height: Dp): Modifier = this
+/** Lets the content fade out towards the bottom, and the [top], instead of being cut off. */
+internal fun Modifier.fadingEdges(height: Dp, top: Boolean = true): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -460,7 +470,7 @@ private fun Modifier.fadingEdges(height: Dp): Modifier = this
         val fraction = (height.toPx() / size.height).coerceAtMost(0.5f)
         drawRect(
             brush = Brush.verticalGradient(
-                0f to Color.Transparent,
+                0f to if (top) Color.Transparent else Color.Black,
                 fraction to Color.Black,
                 1f - fraction to Color.Black,
                 1f to Color.Transparent,

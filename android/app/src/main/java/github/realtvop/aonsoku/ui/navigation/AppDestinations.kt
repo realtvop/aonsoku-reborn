@@ -1,15 +1,7 @@
 package github.realtvop.aonsoku.ui.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Modifier
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.ui.companion.CompanionFeedScreen
@@ -57,22 +49,4 @@ fun NavGraphBuilder.appDestinations() {
     page<CompanionItemRoute> { CompanionItemScreen(it.toRoute()) }
 
     page<SettingsRoute> { SettingsScreen(it.toRoute()) }
-}
-
-/**
- * Registers a page drawn on the app background, so that while going back the
- * page on top hides the one below it wherever it still covers it.
- */
-private inline fun <reified T : Any> NavGraphBuilder.page(
-    noinline content: @Composable (NavBackStackEntry) -> Unit,
-) {
-    composable<T> { entry ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-        ) {
-            content(entry)
-        }
-    }
 }

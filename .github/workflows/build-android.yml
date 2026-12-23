@@ -51,6 +51,20 @@ jobs:
       - name: Fetch QuickJS-ng sources
         run: bash scripts/fetch-quickjs-ng.sh
 
+      # One debug key for every build, so the APKs install over each other.
+      # Pull requests from forks cannot read it and get a key of their own.
+      - name: Restore debug signing key
+        env:
+          ANDROID_DEBUG_KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE_B64" ]; then
+            echo "No shared debug key; Gradle generates one."
+            exit 0
+          fi
+          directory="${ANDROID_USER_HOME:-$HOME/.android}"
+          mkdir -p "$directory"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_B64" | base64 --decode > "$directory/debug.keystore"
+
       - name: Run native unit tests
         working-directory: android
         run: ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest :app:testDebugUnitTest
@@ -64,4 +78,16 @@ jobs:
         with:
           name: aonsoku-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # Optimized and not debuggable, so it runs at release speed.
+      - name: Build Profile APK
+        working-directory: android
+        run: ./gradlew :app:assembleProfile
+
+      - name: Upload Profile APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aonsoku-profile-apk
+          path: android/app/build/outputs/apk/profile/app-profile.apk
           if-no-files-found: error

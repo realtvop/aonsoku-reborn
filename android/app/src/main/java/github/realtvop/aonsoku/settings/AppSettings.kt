@@ -146,8 +146,6 @@ data class AppSettings(
     /** Language code such as "en-US"; empty follows the system locale. */
     val language: String = "",
     val useAlbumCoverForSongs: Boolean = false,
-    /** Blend strength of the artwork color in the full-screen player (0..1). */
-    val songColorIntensity: Float = 0.65f,
     val hapticFeedback: Boolean = true,
     val replayGain: ReplayGainSettings = ReplayGainSettings(),
     /** Playlist shuffles also leave out the songs marked "skip when shuffling". */
