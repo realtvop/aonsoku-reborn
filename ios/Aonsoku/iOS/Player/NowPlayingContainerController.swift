@@ -16,8 +16,7 @@ import UIKit.UIGestureRecognizerSubclass
 /// released mid-way) retargets the motion instead of restarting it; that is
 /// why the clock is a display link and not a property animator. A newer
 /// transition replaces the older one and its completion.
-final class NowPlayingContainerController: UIViewController, UIGestureRecognizerDelegate,
-    UIContextMenuInteractionDelegate {
+final class NowPlayingContainerController: UIViewController, UIGestureRecognizerDelegate {
     private let context: AppContext
     private let state: NowPlayingState
     private var router: Router { context.router }
@@ -26,6 +25,7 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
     private let stage = UIView()
     private let glass: UIVisualEffectView
     private var glassIsInteractive = true
+    private let menuHost = PlayerMenuHost()
     private let mini: MiniPlayerView
     private let bar: PadPlayerBarView
     private let surface = UIView()
@@ -110,8 +110,13 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
         view.addSubview(stage)
 
         stage.addSubview(glass)
-        glass.contentView.addSubview(mini)
-        glass.contentView.addSubview(bar)
+        menuHost.frame = glass.contentView.bounds
+        menuHost.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        glass.contentView.addSubview(menuHost)
+        menuHost.addSubview(mini)
+        menuHost.addSubview(bar)
+        menuHost.menuElements = { [weak self] in self?.menuElements() }
+        menuHost.onMenuVisibilityChange = { [weak self] in self?.menuVisibilityChanged($0) }
         mini.onOpen = { [weak self] in self?.open(nil) }
         bar.onOpen = { [weak self] in self?.open(nil) }
         bar.onOpenPanel = { [weak self] panel in self?.open(panel) }
@@ -166,7 +171,6 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             hover.cancelsTouchesInView = false
             glass.addGestureRecognizer(hover)
         }
-        glass.addInteraction(UIContextMenuInteraction(delegate: self))
 
         observe { [weak self] in self?.followDock() }
         observe { [weak self] in self?.followPresentation() }
@@ -831,11 +835,8 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
 
     // MARK: Context menu
 
-    func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
-    ) -> UIContextMenuConfiguration? {
+    private func menuElements() -> [UIMenuElement]? {
         guard let dock = lastDock, !isPresented, !isExpanded, transition == nil, !dock.isCovered else { return nil }
-        let context = context
         let items: [UIMenuElement]
         if dock.style == .bar {
             guard peek({ context.player.hasMedia }) else { return nil }
@@ -844,35 +845,17 @@ final class NowPlayingContainerController: UIViewController, UIGestureRecognizer
             guard let song = peek({ context.player.currentSong }) else { return nil }
             items = PlayerMenus.song(song, place: .nowPlaying, context: context)
         }
+        // The finger now belongs to the menu: sliding up onto it must not
+        // open the player.
         press.cancelTracking()
-        return UIContextMenuConfiguration(
-            identifier: nil,
-            previewProvider: { PlayerMenuPreviewController(context: context) },
-            actionProvider: { _ in UIMenu(children: items) }
-        )
+        return items
     }
 
-    /// The whole capsule lifts: its glass, controls and cover.
-    func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
-        highlightPreviewForItemWithIdentifier identifier: any NSCopying
-    ) -> UITargetedPreview? {
-        capsulePreview()
-    }
-
-    func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
-        dismissalPreviewForItemWithIdentifier identifier: any NSCopying
-    ) -> UITargetedPreview? {
-        capsulePreview()
-    }
-
-    private func capsulePreview() -> UITargetedPreview? {
-        guard let pill = displayed?.pill, !pill.isEmpty else { return nil }
-        let parameters = UIPreviewParameters()
-        parameters.visiblePath = UIBezierPath(roundedRect: pill, cornerRadius: pill.height / 2)
-        parameters.backgroundColor = .clear
-        return UITargetedPreview(view: stage, parameters: parameters)
+    /// The paging pans recognize alongside anything, so they stop while the
+    /// menu follows the finger; sliding sideways must not change the song.
+    private func menuVisibilityChanged(_ isVisible: Bool) {
+        mini.pager.pan.isEnabled = !isVisible
+        bar.pager.pan.isEnabled = !isVisible
     }
 
     // MARK: Dismiss pan

@@ -204,14 +204,21 @@ enum PlayerMenus {
     }
 }
 
-/// The compact card a collapsed player's context menu shows: the cover and
-/// the song's title, artist and album.
-final class PlayerMenuPreviewController: UIViewController {
-    private let context: AppContext
+/// Holds the collapsed player's controls and opens the song's menu on a long
+/// press. A `UIControl` presents the system's compact menu, which follows the
+/// finger that opened it: it can slide onto an item and let go there. A plain
+/// `UIContextMenuInteraction` presents the modal menu with a preview instead.
+final class PlayerMenuHost: UIControl {
+    /// The menu's items; nil keeps the menu closed.
+    var menuElements: () -> [UIMenuElement]? = { nil }
+    var onMenuVisibilityChange: (Bool) -> Void = { _ in }
 
-    init(context: AppContext) {
-        self.context = context
-        super.init(nibName: nil, bundle: nil)
+    private var pressX: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = false
+        isContextMenuInteractionEnabled = true
     }
 
     @available(*, unavailable)
@@ -219,56 +226,80 @@ final class PlayerMenuPreviewController: UIViewController {
         fatalError("init(coder:) is not supported")
     }
 
-    override func loadView() {
-        let player = context.player
-        let t = context.t
-        let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
-        let cover = PlayerCoverView(loader: ArtworkLoader(artwork: context.artwork), size: .large)
-        cover.content = PlayerCoverContent.current(context: context)
-        cover.layer.cornerRadius = PlayerArtworkGeometry.cornerRadius(side: 72)
-        cover.layer.cornerCurve = .continuous
-        cover.clipsToBounds = true
-        cover.translatesAutoresizingMaskIntoConstraints = false
+    /// Above the capsule, which this view fills, over the finger.
+    private var menuAnchor: CGPoint {
+        CGPoint(x: pressX, y: bounds.minY - PlayerMenuAnchor.clearance)
+    }
 
-        let title = UILabel()
-        title.text = peek { PlayerTitles.title(player, t) }
-        title.font = PlatformFont.text(.subheadline, weight: .semibold)
-        title.numberOfLines = 2
-        var lines: [UIView] = [title]
-        for text in [peek { PlayerTitles.subtitle(player, t) }, peek { player.currentSong?.album }] {
-            guard let text, !text.isEmpty else { continue }
-            let label = UILabel()
-            label.text = text
-            label.font = PlatformFont.text(.footnote)
-            label.textColor = .secondaryLabel
-            label.numberOfLines = 1
-            lines.append(label)
+    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
+        menuAnchor
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let elements = menuElements() else { return nil }
+        pressX = location.x
+        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+            UIMenu(children: elements)
         }
-        let stack = UIStackView(arrangedSubviews: lines)
-        stack.axis = .vertical
-        stack.spacing = 3
-        stack.alignment = .leading
-        let row = UIStackView(arrangedSubviews: [cover, stack])
-        row.axis = .horizontal
-        row.spacing = 12
-        row.alignment = .center
-        row.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(row)
-        NSLayoutConstraint.activate([
-            cover.widthAnchor.constraint(equalToConstant: 72),
-            cover.heightAnchor.constraint(equalToConstant: 72),
-            row.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
-            row.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
-            row.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
-            row.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -12),
-        ])
-        self.view = view
-        let size = view.systemLayoutSizeFitting(
-            CGSize(width: 272, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        PlayerMenuAnchor.preview(in: self, at: menuAnchor)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        PlayerMenuAnchor.preview(in: self, at: menuAnchor)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        onMenuVisibilityChange(true)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        onMenuVisibilityChange(false)
+    }
+}
+
+/// Where the collapsed player's menus start.
+@MainActor
+enum PlayerMenuAnchor {
+    /// How far above the capsule's top edge a menu starts.
+    static let clearance: CGFloat = 12
+
+    /// A menu grows out of, and shrinks back into, this preview: a clear
+    /// sliver above the capsule, so neither the controls nor the glass is
+    /// lifted into the menu.
+    static func preview(in container: UIView, at anchor: CGPoint, width: CGFloat = 44) -> UITargetedPreview {
+        let sliver = UIView(frame: CGRect(x: 0, y: 0, width: width, height: 1))
+        sliver.backgroundColor = .clear
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.shadowPath = UIBezierPath()
+        return UITargetedPreview(
+            view: sliver,
+            parameters: parameters,
+            target: UIPreviewTarget(container: container, center: CGPoint(x: anchor.x, y: anchor.y - 0.5))
         )
-        preferredContentSize = CGSize(width: 272, height: ceil(size.height))
     }
 }
 

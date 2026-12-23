@@ -403,10 +403,15 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   resigns active the press is cancelled, and a player a press opened less
   than 0.6s before closes again. The growth is one scale about the pill
   applied to the glass, controls and the shared artwork.
-  The song context menu (`UIContextMenuInteraction` on the glass) uses the
-  whole collapsed capsule as its source, including the glass, shared artwork
-  and playback controls. Its preview (`PlayerMenuPreviewController`) is a
-  compact artwork and metadata card. In every now-playing menu, Lyrics
+  The song context menu belongs to `PlayerMenuHost`, a `UIControl` that fills
+  the collapsed glass and holds the mini player and the iPad bar. A control
+  presents the system's compact menu, so the finger that opened it can slide
+  onto an item and let go there; a plain `UIContextMenuInteraction` presents
+  the modal menu with a preview, so do not go back to one. The menu starts
+  12pt above the capsule, over the finger, from a clear sliver
+  (`PlayerMenuAnchor`), and the glass stays in place. While it is open the
+  press is cancelled and the paging pans are off, so sliding never opens Now
+  Playing or changes the song. In every now-playing menu, Lyrics
   settings has the source of the loaded lyrics as its subtitle, with the
   service a custom server names, as in "Custom · 网易云音乐"
   (`PlayerTitles.lyricsSource`, also the line below the lyrics); lyrics load only while the player is open,

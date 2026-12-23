@@ -222,9 +222,6 @@ final class PadPlayerMoreMenuButton: UIButton {
 
     private var isMenuOpen = false
 
-    /// How far above the capsule's top edge the menu starts.
-    private static let menuClearance: CGFloat = 12
-
     init() {
         super.init(frame: .zero)
         backgroundColor = .clear
@@ -284,28 +281,15 @@ final class PadPlayerMoreMenuButton: UIButton {
     /// is centered vertically in the bar.
     private var menuAnchor: CGPoint {
         let barTop = bounds.midY - PlayerBarLayout.height / 2
-        return CGPoint(x: bounds.midX, y: barTop - Self.menuClearance)
+        return CGPoint(x: bounds.midX, y: barTop - PlayerMenuAnchor.clearance)
     }
 
     override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
         menuAnchor
     }
 
-    /// The menu grows out of, and shrinks back into, this preview: a clear
-    /// sliver above the capsule, so neither the button nor the bar's glass is
-    /// lifted into the menu.
     private func anchorPreview() -> UITargetedPreview {
-        let sliver = UIView(frame: CGRect(x: 0, y: 0, width: bounds.width, height: 1))
-        sliver.backgroundColor = .clear
-        let parameters = UIPreviewParameters()
-        parameters.backgroundColor = .clear
-        parameters.shadowPath = UIBezierPath()
-        let anchor = menuAnchor
-        return UITargetedPreview(
-            view: sliver,
-            parameters: parameters,
-            target: UIPreviewTarget(container: self, center: CGPoint(x: anchor.x, y: anchor.y - 0.5))
-        )
+        PlayerMenuAnchor.preview(in: self, at: menuAnchor, width: bounds.width)
     }
 
     override func contextMenuInteraction(
