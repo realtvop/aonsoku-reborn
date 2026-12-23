@@ -1,5 +1,5 @@
 import { Loader2, SearchIcon } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ExploreLanding,
@@ -13,6 +13,7 @@ import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog"
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { CompanionShell } from "@/app/pages/companion/shell";
+import { useDiscoverRequest } from "@/companion/discover-request";
 import { companionErrorMessage } from "@/companion/errors";
 import type {
   CompanionCapabilities,
@@ -39,6 +40,15 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
   const [type, setType] = useState<DiscoveryType>("track");
   const [providers, setProviders] = useState<string[]>([]);
   const [download, setDownload] = useState<DiscoveryResult | null>(null);
+  const requested = useDiscoverRequest((state) => state.query);
+  useEffect(() => {
+    if (requested === null) return;
+    useDiscoverRequest.setState({ query: null });
+    setDraft(requested);
+    setQuery(requested);
+    setType("track");
+    setProviders([]);
+  }, [requested]);
   const searchable = capabilities.providers.filter((p) => p.supportsSearch);
   const params = useMemo(
     () => ({ query, providers, type }),

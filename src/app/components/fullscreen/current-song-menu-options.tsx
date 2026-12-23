@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { AddPreviewMenuItem } from "@/app/components/companion/add-button";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { SleepTimerMenuOptions } from "@/app/components/player/sleep-timer-menu-options";
@@ -17,8 +18,15 @@ export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
   const navigate = useNavigate();
   const { createNewPlaylist, addToPlaylist, openSongInfo } = useOptions();
 
-  // A Companion preview is not in the library: only the sleep timer applies.
-  if (isCompanionPreviewId(song.id)) return <SleepTimerMenuOptions />;
+  // A Companion preview is not in the library: it can only be added to it.
+  if (isCompanionPreviewId(song.id)) {
+    return (
+      <>
+        <AddPreviewMenuItem song={song} />
+        <SleepTimerMenuOptions />
+      </>
+    );
+  }
 
   return (
     <>

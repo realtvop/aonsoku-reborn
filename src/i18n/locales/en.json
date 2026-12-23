@@ -1450,6 +1450,24 @@
       "readOnly": "The music folder is read-only.",
       "noMatches": "No files match “{{query}}”"
     },
+    "add": {
+      "add": "Add to library",
+      "working": "Adding to library…",
+      "cancel": "Stop adding",
+      "attention": "Needs your review",
+      "retry": "Try again",
+      "more": "More options",
+      "options": "Download with options…",
+      "needsAttention": "“{{title}}” needs your review before it can be added.",
+      "failed": "Couldn't add “{{title}}”: {{message}}",
+      "favoriteFailed": "The song was added, but it couldn't be added to your favorites."
+    },
+    "search": {
+      "title": "More sources",
+      "searching": "Searching other sources…",
+      "failed": "Couldn't search other sources.",
+      "retry": "Retry"
+    },
     "preview": {
       "label": "Preview",
       "from": "From {{name}}",

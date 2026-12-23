@@ -1441,6 +1441,24 @@
       "readOnly": "音乐文件夹为只读。",
       "noMatches": "没有与“{{query}}”匹配的文件"
     },
+    "add": {
+      "add": "添加到资料库",
+      "working": "正在添加到资料库…",
+      "cancel": "停止添加",
+      "attention": "需要你确认",
+      "retry": "重试",
+      "more": "更多选项",
+      "options": "自定义下载…",
+      "needsAttention": "“{{title}}”需要你确认后才能添加。",
+      "failed": "无法添加“{{title}}”：{{message}}",
+      "favoriteFailed": "歌曲已添加，但无法加入收藏。"
+    },
+    "search": {
+      "title": "更多来源",
+      "searching": "正在搜索其他来源…",
+      "failed": "无法搜索其他来源。",
+      "retry": "重试"
+    },
     "preview": {
       "label": "试听",
       "from": "来自 {{name}}",

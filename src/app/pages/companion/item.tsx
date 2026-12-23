@@ -3,9 +3,11 @@ import { Download, Play } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
+import { AddToLibraryButton } from "@/app/components/companion/add-button";
 import {
   artistRoute,
   canDownload,
+  DownloadOptions,
   SectionView,
   usePreviews,
 } from "@/app/components/companion/explore";
@@ -19,7 +21,7 @@ import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
-import { useCompanionItem } from "@/queries/companion";
+import { useCanAcquire, useCompanionItem } from "@/queries/companion";
 
 const KINDS: readonly string[] = ["album", "artist", "playlist"];
 
@@ -42,6 +44,7 @@ function Item({ capabilities }: { capabilities: CompanionCapabilities }) {
     externalId,
   );
   const [download, setDownload] = useState<DiscoveryResult | null>(null);
+  const canAcquire = useCanAcquire();
   const item = page.data?.item;
   // Play queues the first track list: an album's or playlist's tracks, an
   // artist's top songs.
@@ -132,7 +135,13 @@ function Item({ capabilities }: { capabilities: CompanionCapabilities }) {
                 {t("companion.explore.play")}
               </Button>
             )}
-            {canDownload(item, capabilities) && (
+            {canDownload(item, capabilities) && canAcquire && (
+              <>
+                <AddToLibraryButton item={item} labeled />
+                <DownloadOptions onSelect={() => setDownload(item)} />
+              </>
+            )}
+            {canDownload(item, capabilities) && !canAcquire && (
               <Button variant="outline" onClick={() => setDownload(item)}>
                 <Download className="mr-2 size-4" />
                 {t("companion.discover.download")}

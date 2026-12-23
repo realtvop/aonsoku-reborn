@@ -1,14 +1,24 @@
-import { ChevronRight, Play, SearchIcon } from "lucide-react";
+import { ChevronRight, Pause, Play, SearchIcon } from "lucide-react";
 import { startTransition, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useDebouncedCallback } from "use-debounce";
+import { AddToLibraryButton } from "@/app/components/companion/add-button";
+import { resultKey } from "@/app/components/companion/explore";
+import {
+  OutsideCover,
+  type OutsideSongs,
+  useOutsideSongs,
+} from "@/app/components/companion/outside-songs";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { BrowseGenres } from "@/app/components/genres/browse-genres";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { useSongList } from "@/app/hooks/use-song-list";
+import { requestDiscoverSearch } from "@/companion/discover-request";
+import { useCompanionPreviewPlaying } from "@/companion/preview-playback";
+import type { DiscoveryResult } from "@/companion/types";
 import {
   getOfflineSearchResults,
   useOfflineQuery,
@@ -82,9 +92,62 @@ function SearchResultItem({
   );
 }
 
+/** A song of an outside source: it plays here, or goes into the library. */
+function OutsideResultItem({
+  result,
+  outside,
+}: {
+  result: DiscoveryResult;
+  outside: OutsideSongs;
+}) {
+  const { t } = useTranslation();
+  const preview = outside.preview(result);
+  const playing = useCompanionPreviewPlaying(preview?.id ?? "");
+  const names = (
+    <>
+      <OutsideCover result={result} className="size-11" />
+      <span className="flex min-w-0 flex-1 flex-col justify-center">
+        <span className="truncate text-sm font-medium">{result.title}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {[result.artist, result.album].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+      {preview && (
+        <span className="flex size-11 shrink-0 items-center justify-center">
+          {playing ? (
+            <Pause className="size-4 fill-foreground" />
+          ) : (
+            <Play className="size-4 fill-foreground" />
+          )}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <div className="flex min-h-14 w-full items-center gap-1 px-4 py-2 active:bg-accent/50 hover-supported:bg-accent/40 md:px-6">
+      {preview ? (
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-label={`${t("companion.discover.preview")}: ${result.title}`}
+          onClick={() => outside.play(preview)}
+        >
+          {names}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-3">{names}</div>
+      )}
+      {outside.canAdd(result) && (
+        <AddToLibraryButton item={result} className="size-11" />
+      )}
+    </div>
+  );
+}
+
 interface SectionProps {
   title: string;
   seeMoreHref?: string;
+  onSeeMore?: () => void;
   children: React.ReactNode;
 }
 
@@ -92,7 +155,12 @@ interface SectionProps {
 const captionClass =
   "text-xs font-bold uppercase tracking-[0.6px] text-muted-foreground";
 
-function ResultSection({ title, seeMoreHref, children }: SectionProps) {
+function ResultSection({
+  title,
+  seeMoreHref,
+  onSeeMore,
+  children,
+}: SectionProps) {
   const { t } = useTranslation();
   return (
     <section className="flex flex-col">
@@ -100,6 +168,7 @@ function ResultSection({ title, seeMoreHref, children }: SectionProps) {
         {seeMoreHref ? (
           <Link
             to={seeMoreHref}
+            onClick={onSeeMore}
             title={t("generic.seeMore")}
             className={`pressable flex min-w-0 items-center gap-1.5 ${captionClass}`}
           >
@@ -175,7 +244,13 @@ export default function SearchPage() {
 
   const hasResults =
     albums.length > 0 || artists.length > 0 || songs.length > 0;
-  const showNoResults = enableQuery && !hasResults;
+  const outside = useOutsideSongs(query, enableQuery);
+  const showNoResults =
+    enableQuery &&
+    !hasResults &&
+    !outside.isLoading &&
+    !outside.error &&
+    outside.results.length === 0;
 
   const composingRef = useRef(false);
 
@@ -321,6 +396,43 @@ export default function SearchPage() {
                   navigateWithFlush(ROUTES.ALBUM.PAGE(song.albumId))
                 }
                 onPlayClick={() => playSong(song)}
+              />
+            ))}
+          </ResultSection>
+        )}
+
+        {(outside.results.length > 0 || outside.isLoading || outside.error) && (
+          <ResultSection
+            title={t("companion.search.title")}
+            seeMoreHref={ROUTES.COMPANION.DISCOVER}
+            onSeeMore={() => {
+              debounced.flush();
+              requestDiscoverSearch(query);
+            }}
+          >
+            {outside.isLoading && (
+              <p className="px-4 py-2 text-sm text-muted-foreground md:px-6">
+                {t("companion.search.searching")}
+              </p>
+            )}
+            {outside.error && (
+              <p className="flex items-center gap-2 px-4 py-2 text-sm text-muted-foreground md:px-6">
+                {t("companion.search.failed")}
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  onClick={outside.retry}
+                >
+                  {t("companion.search.retry")}
+                </Button>
+              </p>
+            )}
+            {outside.results.map((result) => (
+              <OutsideResultItem
+                key={resultKey(result)}
+                result={result}
+                outside={outside}
               />
             ))}
           </ResultSection>

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Download,
+  EllipsisVertical,
   Pause,
   Play,
 } from "lucide-react";
@@ -15,9 +16,16 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
+import { AddToLibraryButton } from "@/app/components/companion/add-button";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
 import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
 import {
@@ -31,7 +39,11 @@ import {
 } from "@/companion/station-playback";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
-import { useCompanionExplore, useCompanionStations } from "@/queries/companion";
+import {
+  useCanAcquire,
+  useCompanionExplore,
+  useCompanionStations,
+} from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import type { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
@@ -198,6 +210,32 @@ function PreviewButton({
   );
 }
 
+/** The form behind Add to library, for another workflow or format. */
+export function DownloadOptions({ onSelect }: { onSelect: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="-ml-2 size-9 shrink-0 rounded-full"
+          aria-label={t("companion.add.more")}
+          title={t("companion.add.more")}
+        >
+          <EllipsisVertical className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onSelect}>
+          <Download className="mr-2 size-4" />
+          {t("companion.add.options")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** One result as a row: search results, track lists and charts. */
 export function ResultRow({
   result,
@@ -222,6 +260,7 @@ export function ResultRow({
 }) {
   const { t } = useTranslation();
   const page = itemRoute(result, capabilities);
+  const canAdd = useCanAcquire() && canDownload(result, capabilities);
   const artistPage = artistRoute(result, capabilities);
   const providerName =
     capabilities.providers.find((p) => p.id === result.provider)?.name ??
@@ -278,7 +317,7 @@ export function ResultRow({
               {convertSecondsToTime(result.durationSec)}
             </span>
           )}
-          {result.inLibrary && (
+          {result.inLibrary && !canAdd && (
             <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="size-3" />
               {t("companion.discover.inLibrary")}
@@ -287,17 +326,24 @@ export function ResultRow({
         </div>
       </div>
       {preview && <PreviewButton song={preview} onPlay={onPreview} />}
-      {canDownload(result, capabilities) && (
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-9 shrink-0 rounded-full"
-          onClick={() => onDownload(result)}
-          aria-label={t("companion.discover.download")}
-          title={t("companion.discover.download")}
-        >
-          <Download className="size-4" />
-        </Button>
+      {canAdd ? (
+        <>
+          <AddToLibraryButton item={result} />
+          <DownloadOptions onSelect={() => onDownload(result)} />
+        </>
+      ) : (
+        canDownload(result, capabilities) && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-9 shrink-0 rounded-full"
+            onClick={() => onDownload(result)}
+            aria-label={t("companion.discover.download")}
+            title={t("companion.discover.download")}
+          >
+            <Download className="size-4" />
+          </Button>
+        )
       )}
       {page && !preview && (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
