@@ -19,6 +19,7 @@ import github.realtvop.aonsoku.ui.companion.CompanionDisconnectDialog
 import github.realtvop.aonsoku.ui.companion.CompanionResultMenuSheet
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.devices.DevicesSheet
+import github.realtvop.aonsoku.ui.player.LyricsSettingsSheet
 
 /** Menus, pickers, and dialogs that can be opened from anywhere in the app. */
 sealed interface Overlay {
@@ -71,6 +72,9 @@ sealed interface Overlay {
     data object CurrentSongMenu : Overlay
 
     data object SleepTimer : Overlay
+
+    /** The choices about the lyrics of the song that is playing. */
+    data object LyricsSettings : Overlay
 
     /** The devices of the cross-device account: control them, or continue their playback here. */
     data object Devices : Overlay
@@ -127,6 +131,7 @@ fun OverlayHost(controller: OverlayController) {
             is Overlay.SongInfo -> SongInfoSheet(overlay, controller)
             Overlay.CurrentSongMenu -> CurrentSongMenuSheet(controller)
             Overlay.SleepTimer -> SleepTimerSheet(controller)
+            Overlay.LyricsSettings -> LyricsSettingsSheet(controller)
             Overlay.Devices -> DevicesSheet(controller)
             is Overlay.CompanionResultMenu -> CompanionResultMenuSheet(overlay, controller)
             Overlay.CompanionDisconnect -> CompanionDisconnectDialog(controller)

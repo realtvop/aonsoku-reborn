@@ -37,7 +37,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material3.Icon
@@ -58,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -72,6 +72,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -96,8 +98,8 @@ import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** What the full-screen player shows between its header and its tab buttons. */
-enum class PlayerTab { Playing, Lyrics, LyricsSettings, Queue }
+/** What the full-screen player shows above its controls. */
+enum class PlayerTab { Playing, Lyrics, Queue }
 
 /** Whether the full-screen player is open, and on which tab. */
 @Stable
@@ -174,6 +176,9 @@ fun rememberFullscreenPlayerState(): FullscreenPlayerState {
 }
 
 private val ContentMaxWidth = 560.dp
+
+/** Screens lower than this, phones on their side, have no room for all the controls. */
+private const val SHORT_SCREEN = 480
 private val NoArtwork = CoverArt(emptyList())
 
 /** How much of the time from another tab to the playing view a back gesture alone goes through. */
@@ -227,14 +232,16 @@ fun FullscreenPlayer(
         label = "playerBackdrop",
     )
     val palette = rememberPlayerPalette(backdropColor)
-    val tab = when {
-        state.isRadio -> PlayerTab.Playing
-        // A Companion preview asks no lyrics source, so there is nothing to choose.
-        state.isCompanionPreview && sheet.tab == PlayerTab.LyricsSettings -> PlayerTab.Playing
-        else -> sheet.tab
-    }
+    val tab = if (state.isRadio) PlayerTab.Playing else sheet.tab
     SideEffect { motion.tab = tab }
-    // Looked up while the player is open: the lyrics button depends on them.
+    val configuration = LocalConfiguration.current
+    val short = configuration.screenHeightDp < SHORT_SCREEN
+    val footer = remember { PlayerFooterState() }
+    SideEffect {
+        footer.canHide = shown && tab == PlayerTab.Lyrics &&
+            configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    }
+    LaunchedEffect(tab, shown) { footer.reset() }
     val lyrics = rememberPlayerLyrics(song)
     val tabState = remember { SeekableTransitionState(tab) }
     LaunchedEffect(tab) { tabState.animateTo(tab) }
@@ -246,6 +253,7 @@ fun FullscreenPlayer(
     // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
         val closing = tab == PlayerTab.Playing
+        footer.show()
         try {
             progress.collect { event ->
                 if (closing) {
@@ -279,6 +287,15 @@ fun FullscreenPlayer(
     }
 
     val dragState = rememberDraggableState(motion::dragBy)
+    val release by rememberUpdatedState { velocity: Float ->
+        val close = motion.closesAt(velocity, closeFlingSpeed)
+        motion.settle(open = !close, velocity)
+        if (close) sheet.close() else if (!shown) sheet.open(tab)
+    }
+    val lyricsShown by rememberUpdatedState(tab == PlayerTab.Lyrics)
+    val pullFromTop = remember(motion, footer) {
+        PullFromTop(motion, footer, canPull = { lyricsShown }, onRelease = { release(it) })
+    }
     val miniColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -299,11 +316,7 @@ fun FullscreenPlayer(
                 .draggable(
                     state = dragState,
                     orientation = Orientation.Vertical,
-                    onDragStopped = { velocity ->
-                        val close = motion.closesAt(velocity, closeFlingSpeed)
-                        motion.settle(open = !close, velocity)
-                        if (close) sheet.close() else if (!shown) sheet.open(tab)
-                    },
+                    onDragStopped = { velocity -> release(velocity) },
                 )
                 .drawWithContent {
                     drawRect(lerp(backdrop.value, miniColor, motion.miniTint))
@@ -334,46 +347,55 @@ fun FullscreenPlayer(
                         }
                         val transition = rememberTransition(tabState, label = "playerTab")
                         val tabs = rememberPlayerTabMotion(transition, motion)
-                        transition.AnimatedContent(
-                            // The parts of the tabs move by themselves.
-                            transitionSpec = {
-                                EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                        ) { current ->
-                            CompositionLocalProvider(
-                                LocalPlayerCoverSlot provides motion.slot(current),
-                                LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
-                            ) {
-                                when (current) {
-                                    PlayerTab.Playing -> PlayingView(state)
-                                    PlayerTab.Lyrics -> LyricsView(
-                                        state = state,
-                                        lyrics = lyrics,
-                                        onShowPlaying = { sheet.show(PlayerTab.Playing) },
-                                    )
-                                    PlayerTab.LyricsSettings -> LyricsSettingsView(
-                                        lyrics = lyrics,
-                                        onChosen = { sheet.show(PlayerTab.Lyrics) },
-                                    )
-                                    PlayerTab.Queue -> QueueView(
-                                        state = state,
-                                        onShowPlaying = { sheet.show(PlayerTab.Playing) },
-                                    )
+                        PlayerPages(
+                            state = footer,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            body = {
+                                transition.AnimatedContent(
+                                    // The parts of the tabs move by themselves.
+                                    transitionSpec = {
+                                        EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
+                                    },
+                                    modifier = Modifier.nestedScroll(pullFromTop),
+                                ) { current ->
+                                    CompositionLocalProvider(
+                                        LocalPlayerCoverSlot provides motion.slot(current),
+                                        LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
+                                    ) {
+                                        when (current) {
+                                            PlayerTab.Playing -> PlayingView(state)
+                                            PlayerTab.Lyrics -> LyricsView(
+                                                state = state,
+                                                lyrics = lyrics,
+                                                footer = footer,
+                                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                            )
+                                            PlayerTab.Queue -> QueueView(
+                                                state = state,
+                                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                                onRelease = { release(it) },
+                                                modeButtons = short,
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                        }
-                        PlayerTabs(
-                            modifier = Modifier.risesWithPlayer(5),
-                            tab = tab,
-                            hasLyrics = lyrics.mayExist,
-                            canChooseLyrics = !state.isCompanionPreview,
-                            isRadio = state.isRadio,
-                            controlling = state.isRemote,
-                            onToggle = sheet::toggle,
-                            onDevices = { overlays.show(Overlay.Devices) },
+                            },
+                            footer = {
+                                PlaybackControls(
+                                    state = state,
+                                    short = short,
+                                    tab = tab,
+                                    visible = shown && !footer.isHidden,
+                                )
+                                PlayerTabs(
+                                    modifier = Modifier.risesWithPlayer(5),
+                                    tab = tab,
+                                    isRadio = state.isRadio,
+                                    controlling = state.isRemote,
+                                    onToggle = sheet::toggle,
+                                    onDevices = { overlays.show(Overlay.Devices) },
+                                )
+                            },
                         )
                     }
                 }
@@ -451,14 +473,13 @@ private fun PlayerHandle(onClose: () -> Unit) {
 }
 
 /**
- * Switches between the tabs, the selected one returning to the playing view,
- * and opens the devices. A radio stream has neither lyrics nor a queue.
+ * Lyrics and queue at the ends of the controls, the selected one returning to
+ * the playing view, and the devices between them. A radio stream has neither
+ * lyrics nor a queue.
  */
 @Composable
 private fun PlayerTabs(
     tab: PlayerTab,
-    hasLyrics: Boolean,
-    canChooseLyrics: Boolean,
     isRadio: Boolean,
     controlling: Boolean,
     onToggle: (PlayerTab) -> Unit,
@@ -466,42 +487,40 @@ private fun PlayerTabs(
     modifier: Modifier = Modifier,
 ) {
     Row(
+        // The outer icons, not their buttons, line up with the bars above.
         modifier = modifier
-            .fillMaxWidth(0.75f)
-            .padding(top = 8.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(top = 12.dp, bottom = 8.dp)
+            .layout { measurable, constraints ->
+                val outside = ((SelectedTabWidth - TabIconSize) / 2).roundToPx()
+                val row = measurable.measure(constraints.copy(
+                    minWidth = constraints.maxWidth + 2 * outside,
+                    maxWidth = constraints.maxWidth + 2 * outside,
+                ))
+                layout(constraints.maxWidth, row.height) { row.place(-outside, 0) }
+            },
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!isRadio) {
-            PlayerTabButton(
-                icon = Icons.Rounded.Lyrics,
-                label = t("fullscreen.lyrics"),
-                selected = tab == PlayerTab.Lyrics,
-                // Without lyrics there is nothing to open, but an open tab can always be left.
-                enabled = hasLyrics || tab == PlayerTab.Lyrics,
-                onClick = { onToggle(PlayerTab.Lyrics) },
-            )
-            if (canChooseLyrics) {
-                PlayerTabButton(
-                    icon = Icons.Rounded.Checklist,
-                    label = t("fullscreen.selectLyrics"),
-                    selected = tab == PlayerTab.LyricsSettings,
-                    onClick = { onToggle(PlayerTab.LyricsSettings) },
-                )
-            }
-            PlayerTabButton(
-                icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                label = t("fullscreen.queue"),
-                selected = tab == PlayerTab.Queue,
-                onClick = { onToggle(PlayerTab.Queue) },
-            )
-        }
+        PlayerTabButton(
+            icon = Icons.Rounded.Lyrics,
+            label = t("fullscreen.lyrics"),
+            selected = tab == PlayerTab.Lyrics,
+            enabled = !isRadio,
+            onClick = { onToggle(PlayerTab.Lyrics) },
+        )
         // Lit while another device is controlled, like the web's device button.
         PlayerTabButton(
             icon = Icons.Rounded.Devices,
             label = t("settings.crossDevice.title"),
             selected = controlling,
             onClick = onDevices,
+        )
+        PlayerTabButton(
+            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            label = t("fullscreen.queue"),
+            selected = tab == PlayerTab.Queue,
+            enabled = !isRadio,
+            onClick = { onToggle(PlayerTab.Queue) },
         )
     }
 }
@@ -565,25 +584,29 @@ private fun PlayerTabButton(
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "playerTabContainer",
     )
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier
-            .width(width)
-            .semantics { this.selected = selected },
-        enabled = enabled,
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = container,
-            contentColor = if (selected) palette.content else palette.muted,
-            disabledContentColor = palette.content.copy(alpha = 0.3f),
-        ),
-        interactionSource = interaction,
-        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
-    ) {
-        Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp))
+    // Always as wide as the selected button, so that the icons keep their places.
+    Box(modifier = Modifier.width(SelectedTabWidth), contentAlignment = Alignment.Center) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .width(width)
+                .semantics { this.selected = selected },
+            enabled = enabled,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = container,
+                contentColor = if (selected) palette.content else palette.muted,
+                disabledContentColor = palette.content.copy(alpha = 0.3f),
+            ),
+            interactionSource = interaction,
+            shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+        ) {
+            Icon(icon, contentDescription = label, modifier = Modifier.size(TabIconSize))
+        }
     }
 }
 
 private val TabButtonSize = 40.dp
+private val TabIconSize = 24.dp
 private val SelectedTabWidth = 56.dp
 private val SelectedTabCorner = 14.dp
 private val PressedTabCorner = 8.dp

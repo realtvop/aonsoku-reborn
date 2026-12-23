@@ -82,6 +82,8 @@ class PlayerMotion(
     /** How far the open player was pulled down, in pixels. */
     private val pulled = Animatable(0f, 0.5f)
 
+    internal val pull: Float get() = pulled.value
+
     /** How far a back gesture shrinks the open player, from 0 to 1. */
     private val lift = Animatable(0f, FRACTION_THRESHOLD)
 
@@ -227,7 +229,12 @@ class PlayerMotion(
     private fun Density.coverCorner(): Float {
         val corner = { tab: PlayerTab ->
             val slot = slots.getValue(tab)
-            coverOn(tab)?.let { slot.shape.corner(it.size, this) }
+            coverOn(tab)?.let {
+                // Measured at its full size: a cover may be drawn smaller.
+                val width = slot.coordinates?.size?.width?.toFloat() ?: it.width
+                val scale = if (width > 0f) it.width / width else 1f
+                slot.shape.corner(it.size / scale, this) * scale
+            }
         }
         val moving = tabs?.takeIf { it.isMoving }
         val value = if (moving != null) moving.cover(corner, { _, _ -> true }, ::lerp) else corner(tab)

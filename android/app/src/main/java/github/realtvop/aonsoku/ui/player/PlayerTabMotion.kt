@@ -10,11 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -38,9 +35,6 @@ class PlayerTabMotion internal constructor(
     /** 0 where the cover is the large artwork, 1 where it is in the song's row. */
     private val compact: State<Float>,
 ) {
-    /** The lyrics hide the playback controls while they are scrolled by hand. */
-    var lyricsHaveControls by mutableStateOf(true)
-
     /** The tabs that are composed; the one that is opened is so a frame late. */
     internal val present = mutableStateListOf<PlayerTab>()
 
@@ -60,19 +54,12 @@ class PlayerTabMotion internal constructor(
         // with a kick; its spring alone never goes further than this.
         val away = compact.value.coerceIn(-MAX_BOUNCE, 1f + MAX_BOUNCE)
         val amongRows = from != PlayerTab.Playing && to != PlayerTab.Playing
-        if (from == PlayerTab.LyricsSettings || to == PlayerTab.LyricsSettings) return null
         // The next row is where the last one was, until it is laid out.
         val row = slot(row) ?: slot(from).takeIf { amongRows } ?: return null
         if (amongRows && !near(slot(from) ?: return null, row)) return null
         if (amongRows && abs(1f - away) < 0.001f) return row
         return mix(slot(PlayerTab.Playing) ?: return null, row, away)
     }
-
-    /** Whether the playback controls are on both tabs. */
-    internal val keepsControls: Boolean
-        get() = lyricsHaveControls && isMoving && hasControls(from) && hasControls(to)
-
-    private fun hasControls(tab: PlayerTab) = tab == PlayerTab.Playing || tab == PlayerTab.Lyrics
 }
 
 @Composable
@@ -191,17 +178,6 @@ fun Modifier.tabSongRow(name: Boolean): Modifier {
             alpha = presence.alpha
             if (flies && name) translationX = motion.coverBesideRow
         }
-    }
-}
-
-/** The playback controls, which stay when both tabs have them and otherwise leave downward. */
-@Composable
-fun Modifier.tabControls(): Modifier = tabLayer { presence ->
-    if (presence.tabs.keepsControls) {
-        alpha = presence.sharedAlpha
-    } else {
-        alpha = presence.alpha
-        translationY = presence.away * BodyRise.toPx()
     }
 }
 

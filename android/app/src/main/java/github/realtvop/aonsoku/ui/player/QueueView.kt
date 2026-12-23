@@ -97,6 +97,7 @@ private val SourceLabelHeight = 20.dp
 private val EmptyMessageHeight = 52.dp
 private val IndicatorHeight = 32.dp
 private val QueueBottomPadding = 16.dp
+private val QueueFade = 20.dp
 
 /** Rows are inset from the screen edge and their content from the row. */
 private val RowInset = PlayerRowInset
@@ -169,17 +170,28 @@ private fun List<QueueEntry>.moved(from: Any, to: Any): List<QueueEntry> {
 
 /**
  * The queue tab: play history (hidden above until scrolled to), the current
- * song, the shuffle and repeat buttons, the manually queued songs, and what
- * continues from the album or playlist. Rows of the last two can be reordered.
+ * song, the manually queued songs, and what continues from the album or
+ * playlist. Rows of the last two can be reordered. With [modeButtons] shuffle
+ * and repeat are in the list, for when the controls are not below it.
+ * [onRelease] gets the speed at which a player pulled down by the current song
+ * is let go.
  */
 @Composable
-fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier = Modifier) {
+fun QueueView(
+    state: PlayerState,
+    onShowPlaying: () -> Unit,
+    onRelease: (Float) -> Unit,
+    modeButtons: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val graph = LocalAppGraph.current
     val player = graph.player
     val overlays = LocalOverlays.current
     val palette = LocalPlayerPalette.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val motion = LocalPlayerMotion.current
+    val release by rememberUpdatedState(onRelease)
     val settings by graph.settings.state.collectAsStateWithLifecycle()
     val hapticsEnabled by rememberUpdatedState(settings.hapticFeedback)
 
@@ -354,7 +366,8 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
     val contextStep = if (userShown.isEmpty()) 1 else userShown.size + 2
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        var below = CurrentSongRowHeight + ModeButtonsHeight + QueueBottomPadding
+        var below = CurrentSongRowHeight + QueueBottomPadding
+        if (modeButtons) below += ModeButtonsHeight
         if (userShown.isNotEmpty()) below += SectionHeaderHeight + QueueRowHeight * userShown.size
         if (contextShown.isNotEmpty()) {
             below += SectionHeaderHeight + QueueRowHeight * contextShown.size
@@ -370,7 +383,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().fadingEdges(QueueFade, top = false),
             contentPadding = PaddingValues(bottom = QueueBottomPadding),
         ) {
             if (history.isNotEmpty()) {
@@ -399,9 +412,22 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
             }
 
             item(key = "current", contentType = "current") {
-                CurrentSongRow(state = state, song = current, onClick = onShowPlaying)
+                CurrentSongRow(
+                    state = state,
+                    song = current,
+                    onClick = onShowPlaying,
+                    // Resting at the top it takes the player down with it, as on iOS.
+                    modifier = Modifier.pullsPlayer(
+                        motion = motion,
+                        canPull = {
+                            listState.firstVisibleItemIndex == latestCurrentIndex &&
+                                listState.firstVisibleItemScrollOffset == 0
+                        },
+                        onRelease = { release(it) },
+                    ),
+                )
             }
-            item(key = "modes", contentType = "modes") { QueueModeButtons(state) }
+            if (modeButtons) item(key = "modes", contentType = "modes") { QueueModeButtons(state) }
 
             if (userShown.isNotEmpty()) {
                 item(key = "user-header", contentType = "header") {

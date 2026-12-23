@@ -330,8 +330,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   bars. It follows a downward drag and a predictive back gesture, and closes
   on back (from another tab, back first returns to Playing) or on a tap on
   the handle at its top, which has no close button beside it. While it is
-  open the content below is removed from the semantics tree. `PlayerMotion` is the single source of the movement between
-  the two: one surface grows out of the mini player and shrinks back into it
+  open the content below is removed from the semantics tree. `PlayerMotion`
+  is the single source of the movement between the two: one surface grows out of the mini player and shrinks back into it
   (corners, color and size on one expressive spring), the contents fade into
   each other on it, and one cover, kept loaded in full size by
   `PlayerCoverEffect`, flies between their places. While a finger holds the
@@ -347,8 +347,17 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   artwork and the current song's row. The parts of a tab move by themselves:
   mark them with `tabBody` (rises over Playing, slides sideways among the
   other tabs in the order of their buttons; rows pass a `step` to follow each
-  other), `tabControls`, `tabSongRow` and the like. `PlaybackControls` is laid
-  out alike on Playing and Lyrics and stays in place between them. The
+  other), `tabSongRow` and the like.
+  `PlayerPages` (`PlayerFooter.kt`) lays the tabs out above one shared footer
+  with `PlaybackControls` and the buttons for lyrics, devices and queue, so
+  the footer stays in place between them. As on iOS only the lyrics hide it,
+  and only on an upright screen, through `PlayerFooterState`: a pan up of at
+  least 450dp/s, or once by itself when the lyrics move on with the song. A
+  fast pan down, a tap, another song, another tab or a back gesture show it
+  again. Lyrics at their top (unless the footer was hidden when the touch
+  began) and the current song's row resting at the top of the queue pull the
+  player down. Windows lower than 480dp drop the volume bar, and all controls
+  on the queue, which then has its own shuffle and repeat buttons. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
   `MainActivity` hands the request to the shell through `PlayerSheetLink`.
@@ -359,23 +368,29 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   landscape openings use the saved landscape tab, while portrait openings
   start on Playing. Add a tab to `PlayerTab` to keep it in the same sheet.
   The sheet is tinted with the artwork
-  (`PlayerPalette.kt`: the backdrop mixes the cover's
-  average color into the theme background by a fixed amount, and `PlayerPalette` picks content colors that contrast with it;
-  composables inside read `LocalPlayerPalette` instead of the theme's
+  (`PlayerPalette.kt`: the backdrop mixes the cover's average color into the
+  theme background by a fixed amount, and `PlayerPalette` picks content
+  colors that contrast with it; composables inside read `LocalPlayerPalette` instead of the theme's
   on-colors), and it reports through `LocalSystemBarsOverride` whether the
-  system bar icons must be light or dark. `PlayingView` is the
-  artwork/progress/transport/volume view built from `PlayerControls.kt`.
+  system bar icons must be light or dark. `PlayingView` has the
+  album name, the artwork (smaller while paused) and the song line;
+  `PlayerControls.kt` has the seek bar, the transport buttons, whose pressed
+  one widens at the expense of its neighbors and which get lower from play to
+  skip to shuffle and repeat, and the volume bar. Both bars
+  are a `PlayerSlider`: no thumb, a drag moves the value from where it was
+  instead of jumping to the finger, a fling coasts, and the volume bar
+  stretches past its ends.
   `rememberPlayerLyrics` loads the lyrics of the current song while the
   player is open and reloads them when a lyric setting, the choice for the
-  song, or the reachability of the server changes; the lyrics tab button is
-  only disabled once it is known that there are none. `LyricsView` shows
+  song, or the reachability of the server changes. `LyricsView` shows
   synced lyrics that follow a frame clock interpolated between the service's
   position reports (active line lit and resting near the top, others dimmed
-  and, on Android 12+, blurred; a tap seeks; scrolling by hand hides the
-  controls and pauses following for a few seconds; a long pause, a late
+  and, on Android 12+, blurred; a tap seeks; scrolling by hand pauses
+  following for a few seconds; a long pause, a late
   first line included, shows dots filling up) or plain lyrics;
-  `LyricsSettingsView` is the per-song page (lyrics off, offset, custom-server
-  search and entries).
+  `LyricsSettingsSheet` (`Overlay.LyricsSettings`) has the choices for the
+  current song (lyrics off, offset, custom-server search and entries); the
+  song's menu opens it, and so does the lyrics tab when it has no lyrics.
   `QueueView` shows the play history above the current song (out of sight
   until scrolled to; a scroll that settles between them goes back within 44dp
   of where it rested and otherwise on to the other place, as on iOS, with

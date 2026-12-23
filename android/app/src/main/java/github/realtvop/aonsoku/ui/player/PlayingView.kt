@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -29,10 +31,12 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,7 +56,7 @@ import github.realtvop.aonsoku.ui.overlays.Overlay
 
 internal val ArtworkMaxSize = 480.dp
 
-/** The "now playing" tab: album name, artwork, the song line, and the controls. */
+/** The "now playing" tab: album name, artwork, and the song line above the controls. */
 @Composable
 fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
     val palette = LocalPlayerPalette.current
@@ -60,7 +64,7 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = PlayerInset),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -82,36 +86,34 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
             PlayerArtwork(
                 artwork = song?.let { Artwork(queueSongCoverArt(it), it.isCompanionPreview) },
                 side = minOf(maxWidth, maxHeight, ArtworkMaxSize),
+                paused = !state.isPlaying,
             )
         }
         SongLine(
             state = state,
             song = song,
-            modifier = Modifier.risesWithPlayer(1).tabSongLine().padding(top = 24.dp, bottom = 12.dp),
+            modifier = Modifier.risesWithPlayer(1).tabSongLine().padding(top = 20.dp, bottom = 10.dp),
         )
-        PlaybackControls(state)
-    }
-}
-
-/** Seek bar, transport and volume, in the same place on every tab that has them. */
-@Composable
-fun PlaybackControls(state: PlayerState, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.tabControls()) {
-        if (!state.isRadio) PlayerProgress(modifier = Modifier.risesWithPlayer(2))
-        TransportControls(state, modifier = Modifier.risesWithPlayer(3).padding(top = 8.dp))
-        VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 12.dp))
     }
 }
 
 /** The current song's cover, and whether it is a Companion preview's, which carries a badge. */
 private data class Artwork(val art: CoverArt, val preview: Boolean)
 
-/** Square artwork that swaps with a short scale and fade; a radio shows an icon instead. */
+/**
+ * Square artwork that swaps with a short scale and fade and is smaller while
+ * [paused]; a radio shows an icon instead.
+ */
 @Composable
-private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
+private fun PlayerArtwork(artwork: Artwork?, side: Dp, paused: Boolean) {
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val shape = MaterialTheme.shapes.large
+    val scale by animateFloatAsState(
+        targetValue = if (paused) PAUSED_SCALE else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "playerArtworkScale",
+    )
     AnimatedContent(
         targetState = artwork,
         transitionSpec = {
@@ -119,7 +121,14 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
                 .togetherWith(fadeOut(effects) + scaleOut(effects, targetScale = 1.05f))
                 .using(SizeTransform(clip = false))
         },
-        modifier = Modifier.size(side).playerCoverSlot(shape).tabArtwork(),
+        modifier = Modifier
+            .size(side)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .playerCoverSlot(shape)
+            .tabArtwork(),
         label = "playerArtwork",
     ) { current ->
         if (current == null) {
@@ -152,6 +161,8 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
     }
 }
 
+private const val PAUSED_SCALE = 0.8f
+
 /** Title and artist with the like and options buttons of the current song. */
 @Composable
 private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = Modifier) {
@@ -180,7 +191,7 @@ private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = 
                 )
                 Text(
                     text = currentSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = palette.muted,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),
@@ -188,8 +199,11 @@ private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = 
             }
         }
         if (song != null) {
-            LikeButton(state = state, song = song)
-            SongOptionsButton(song = song)
+            // The last icon, not its button, ends where the bars below do.
+            Row(modifier = Modifier.offset(x = 12.dp)) {
+                LikeButton(state = state, song = song)
+                SongOptionsButton(song = song)
+            }
         }
     }
 }

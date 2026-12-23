@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Timer
@@ -33,8 +34,8 @@ import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.navigation.AlbumRoute
 import github.realtvop.aonsoku.ui.navigation.ArtistRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
-import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** Sleep timer lengths offered by the web app, in minutes. */
 private val SleepTimerPresets = listOf(5, 10, 15, 30, 45, 60)
@@ -83,6 +84,11 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
             onClick = { controller.show(Overlay.SleepTimer) },
         )
         if (!preview) {
+            ActionItem(
+                icon = Icons.Rounded.Lyrics,
+                label = t("fullscreen.selectLyrics"),
+                onClick = { controller.show(Overlay.LyricsSettings) },
+            )
             if (!song.artistId.isNullOrEmpty() || !song.albumId.isNullOrEmpty()) {
                 ActionDivider()
                 song.artistId?.takeIf { it.isNotEmpty() }?.let { artistId ->

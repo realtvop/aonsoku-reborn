@@ -20,9 +20,9 @@ differs, what it adds, and what can only be checked on a device.
   download, add to playlist, playlist and radio forms (a playlist's edit
   form also puts its songs in order), delete confirmations, go to artist or
   album, and song info.
-- **Player**: mini player; full player with the playing view, lyrics, the
-  per-song lyrics page, and the queue; sleep timer, like,
-  shuffle, repeat, volume, and ReplayGain. While a song waits for audio,
+- **Player**: mini player; full player with the playing view, lyrics, and the
+  queue above shared controls, which the lyrics can hide; per-song lyrics
+  settings, sleep timer, like, shuffle, repeat, volume, and ReplayGain. While a song waits for audio,
   Pause stays and, after 800ms, moving stripes cover the rest of the full
   player's seek bar.
 - **Lyrics**: source priority, LRCLIB, a custom lyrics server, per-song

@@ -29,10 +29,10 @@ import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 
-val CurrentSongRowHeight = 72.dp
+val CurrentSongRowHeight = 80.dp
 
 /** Rows of the player's tabs start this far from the edge, and their content a little further. */
-val PlayerRowInset = 8.dp
+val PlayerRowInset = 18.dp
 val PlayerRowContentInset = 12.dp
 
 /**
@@ -59,7 +59,7 @@ fun CurrentSongRow(
     ) {
         val art = queueSongCoverArt(song)
         val shape = MaterialTheme.shapes.small
-        Box(modifier = Modifier.size(48.dp).playerCoverSlot(shape).tabArtwork()) {
+        Box(modifier = Modifier.size(64.dp).playerCoverSlot(shape).tabArtwork()) {
             CoverImage(
                 art = art,
                 modifier = Modifier.fillMaxSize().hiddenInFlight(),
@@ -69,18 +69,18 @@ fun CurrentSongRow(
             )
             if (song.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f).clipToBounds().tabSongRow(name = true)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = song.artist,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
