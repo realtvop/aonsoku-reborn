@@ -208,6 +208,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   tab and transfers the selected sidebar stack into Library at compact width.
   At regular iPad width, manual tab selection resets both the previous and
   newly selected tab paths to root.
+  While an iPad window changes between compact and regular width, UIKit
+  selects a tab of its own (it mixes up the positions in
+  `compactTabIdentifiers` and `tabs`, whose orders differ) and reports it as
+  if the user had. `TabShellController` ignores selections until the width
+  has settled (`isAdaptingWidth`) and goes back to the router's tab and path.
   Only the selected stack's player slot reports where the collapsed player
   docks. The search text
   lives in `Router.searchText` (Return counts `searchSubmissions`); `SearchView`

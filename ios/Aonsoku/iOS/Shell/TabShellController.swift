@@ -84,6 +84,9 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     private var pendingCurrentPageRestoreTask: Task<Void, Never>?
     private var isForcingCurrentPageRestore = false
     private var isSynchronizing = false
+    /// Whether the window was compact when the selection last followed the
+    /// router. While the size class differs, the selection has yet to adapt.
+    private var settledCompact: Bool?
     /// The newest configuration while a switch was under way, applied
     /// once the switch is done.
     private var deferredConfiguration: TabShellConfiguration?
@@ -190,6 +193,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         defer { isSynchronizing = false }
 
         if controller.tabs.isEmpty {
+            settledCompact = isCompact(in: controller)
             currentPageContainer.view.backgroundColor = .clear
             currentPageContainer.onLayoutChange = { [weak self] in
                 (self?.controller as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
@@ -514,6 +518,14 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         let sizeClass = controller.traitCollection.horizontalSizeClass
         if sizeClass != .unspecified { return sizeClass == .compact }
         return configuration.isCompact || !configuration.usesPadBar
+    }
+
+    /// Whether the window is changing between widths. UIKit then selects a
+    /// tab of its own: it mixes up the positions in `compactTabIdentifiers`
+    /// and `tabs`, whose orders differ. Only the router's tab counts.
+    private func isAdaptingWidth(in controller: UITabBarController) -> Bool {
+        (controller as? AdaptivePadTabBarController)?.isTransitioningSize == true
+            || settledCompact != isCompact(in: controller)
     }
 
     private func isSidebarShown(in controller: UITabBarController) -> Bool {
@@ -1261,6 +1273,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         isSynchronizing = true
         defer { isSynchronizing = false }
         let compact = isCompact(in: controller)
+        settledCompact = compact
         if !compact, isSidebarShown(in: controller), router.selectedTab == .library, router.currentPath.isEmpty,
            let category = libraryLayout.sidebarTab(preferring: router.lastLibraryTab) {
             router.select(category, resetPaths: true)
@@ -1304,7 +1317,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     }
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        guard !isSynchronizing else { return true }
+        guard !isSynchronizing, !isAdaptingWidth(in: tabBarController) else { return true }
         if tab === currentPageTab { return false }
         if let page = tab.userInfo as? AppTab, router.selectedTab == page {
             router.select(page, resetPaths: !isCompact(in: tabBarController))
@@ -1323,7 +1336,13 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         _ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?
     ) {
         (tabBarController as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
-        guard !isSynchronizing, let page = selectedTab.userInfo as? AppTab else { return }
+        guard !isSynchronizing else { return }
+        if isAdaptingWidth(in: tabBarController) {
+            // Not the user's choice: go back to the router's tab and pages.
+            scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
+            return
+        }
+        guard let page = selectedTab.userInfo as? AppTab else { return }
         if currentPageHost != nil, selectedTab !== currentPageTab { restoreCurrentPageHost() }
         // UIKit can update its traits before the main shell transfers the sidebar stack.
         guard !isCompact(in: tabBarController) || !router.selectedTab.isSidebarOnly else { return }
@@ -1592,7 +1611,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
     private let contentColumnMarker = ContentColumnMarkerView()
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
-    private var isTransitioningSize = false
+    private(set) var isTransitioningSize = false
     private var pendingContentColumnTask: Task<Void, Never>?
     private var hasAppliedContentColumn = false
     private var sceneObservers: [NSObjectProtocol] = []
