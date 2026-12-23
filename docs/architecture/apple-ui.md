@@ -53,29 +53,40 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   regular 20pt tinted artist links, and genre/year badges. Artist and genre
   navigation use plain buttons without disclosure arrows. The shared capsule
   Liquid Glass playback row and its Shuffle/Favorite actions stay below.
-  On iOS 18+, album and playlist links open their page with UIKit's zoom
-  transition out of the tapped artwork (`DetailZoomTransition.swift`).
+  On iOS 18+, album and playlist links open their page out of the tapped
+  artwork, and the Back button and the router close it back into it, with
+  `DetailZoomAnimator` (`iOS/Shell/`). One spring without bounce moves the
+  page, its scale and the card around it, so the cover goes straight between
+  the two sizes. No cover may grow past its larger end and shrink back in a
+  transition: UIKit's own zoom does that on the way in (to about 1.3 times
+  the page's cover on an iPad), so it carries only the swipe back. The
+  animator transforms a view around the page, never the page's own view: a
+  layout of the stack in the turn that starts a pop puts the page back at the
+  stack's origin, which tore the cover from the artwork under UIKit's zoom.
+  UIKit prefers a page's `preferredTransition` to the navigation delegate's
+  animator, so `DetailZoomTransitions` (`DetailZoomTransition.swift`) sets
+  `.zoom` only while the page rests (`pageDidSettle`), which also installs
+  the swipe's gesture, and clears it for a pop no gesture drives
+  (`prepareToClose`).
   `detailZoomSource` and `detailZoomDestination` mark the two album artwork
   slots. The live SwiftUI artwork surface (image, clipping, border and shadow)
-  moves into the detail slot for UIKit's zoom and back to the source slot after
-  a completed pop. It stays in detail on a cancelled swipe. Both slots provide
-  rendered artwork for UIKit's snapshots. Playlist artwork uses transparent
+  moves into the detail slot as the page opens and back to the source slot
+  after a completed pop. It stays in detail on a cancelled swipe. Both slots
+  provide rendered artwork. Playlist artwork uses transparent
   anchors. `AppNavigationLink` records each link push
-  (`DetailZoom.noteLinkPush`); `RouteStackController` asks
-  `prepareZoom(for:pushedOnto:animated:)` for each page it pushes, which
-  sets `.zoom` as its `preferredTransition`, and the zoom's
-  `alignmentRectProvider` lines the page cover up with the artwork (the whole
-  page zooms when the cover is not half visible). `AppWindow.sendEvent`
+  (`DetailZoom.noteLinkPush`); `RouteStackController` calls
+  `prepareZoom(for:pushedOnto:animated:)` for each page it pushes. The whole
+  page shrinks into the artwork and fades when its cover is not half visible,
+  and fades in place when the artwork is out of sight. `AppWindow.sendEvent`
   keeps the last touch to choose between tiles of the same album. Popping
-  zooms back into that artwork, or into the same item's artwork nearest its
-  old frame when a list recreated it. Playlist sources hide the artwork in
-  front of the anchor until the pop ends or the swipe back is cancelled.
-  Only horizontal interactive dismissal (the swipe back) may begin;
+  goes back into that artwork, or into the same item's artwork nearest its
+  old frame when a list recreated it. During a swipe back, playlist sources
+  hide the artwork in front of the anchor until the pop ends or the swipe is
+  cancelled. Only horizontal interactive dismissal (the swipe back) may begin;
   vertical drags still scroll and pull to refresh. A pop no gesture drives
-  (the Back button, the router) runs to its end: no touch catches the
-  shrinking page, and `AppWindow.hitTest` sends touches that land on it or
-  on the transition's views to the page it uncovers, where a link opens
-  its page once the pop ends. Menu and other
+  (the Back button, the router) runs to its end, and `AppWindow.hitTest`
+  sends touches that land on the stack meanwhile to the page it uncovers,
+  where a link opens its page once the pop ends. Menu and other
   programmatic navigation pushes normally, as does iOS 16/17.
   A link's push and the album page's Back button pop start in the tap's
   turn: `Router.navigate(to:)` and that button call `followPathsNow()`,

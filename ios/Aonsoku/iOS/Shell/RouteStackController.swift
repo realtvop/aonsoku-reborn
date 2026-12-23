@@ -123,6 +123,7 @@ final class RouteStackController: UINavigationController, UINavigationController
             push(NavigationSignposts.measure("Make page") { makePage(for: route) }, animated: animated)
         } else if common == path.count {
             isFollowing = true
+            prepareToClose(animated: animated)
             NavigationSignposts.measure("Pop call") {
                 _ = super.popToViewController(viewControllers[path.count], animated: animated)
             }
@@ -156,6 +157,12 @@ final class RouteStackController: UINavigationController, UINavigationController
         NavigationSignposts.measure("Push call") { super.pushViewController(page, animated: animated) }
     }
 
+    /// An album or playlist opened from its artwork closes back into it.
+    private func prepareToClose(animated: Bool) {
+        guard #available(iOS 18, *), animated, viewControllers.count > 1, let page = topViewController else { return }
+        DetailZoomTransitions.shared.prepareToClose(page, in: self)
+    }
+
     // MARK: Pops the stack makes itself
 
     override func popViewController(animated: Bool) -> UIViewController? {
@@ -164,6 +171,7 @@ final class RouteStackController: UINavigationController, UINavigationController
            shell?.stack(self, shouldTakeOverPopTo: viewControllers.count - 2) == true {
             return nil
         }
+        prepareToClose(animated: animated)
         return super.popViewController(animated: animated)
     }
 
@@ -173,6 +181,7 @@ final class RouteStackController: UINavigationController, UINavigationController
            shell?.stack(self, shouldTakeOverPopTo: index) == true {
             return nil
         }
+        prepareToClose(animated: animated)
         return super.popToViewController(viewController, animated: animated)
     }
 
@@ -180,10 +189,26 @@ final class RouteStackController: UINavigationController, UINavigationController
         if !isFollowing, viewControllers.count > 1, shell?.stack(self, shouldTakeOverPopTo: 0) == true {
             return nil
         }
+        prepareToClose(animated: animated)
         return super.popToRootViewController(animated: animated)
     }
 
     // MARK: UINavigationControllerDelegate
+
+    /// UIKit asks only for pages without a `preferredTransition`; nil keeps
+    /// its own push and pop.
+    func navigationController(
+        _ navigationController: UINavigationController,
+        animationControllerFor operation: UINavigationController.Operation,
+        from fromVC: UIViewController, to toVC: UIViewController
+    ) -> (any UIViewControllerAnimatedTransitioning)? {
+        guard #available(iOS 18, *) else { return nil }
+        return switch operation {
+        case .push: DetailZoomTransitions.shared.openingAnimator(for: toVC)
+        case .pop: DetailZoomTransitions.shared.closingAnimator(for: fromVC, in: self)
+        default: nil
+        }
+    }
 
     func navigationController(
         _ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool
@@ -206,6 +231,7 @@ final class RouteStackController: UINavigationController, UINavigationController
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
         NavigationSignposts.endTransition()
+        if #available(iOS 18, *) { DetailZoomTransitions.shared.pageDidSettle(viewController) }
         let didPop = viewControllers.count < settledCount
         settledCount = viewControllers.count
         let shown = Set(viewControllers.map(ObjectIdentifier.init))

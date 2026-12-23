@@ -215,10 +215,13 @@ private struct DetailZoomAnchor: UIViewRepresentable {
 
 // MARK: - Transition
 
-/// Opens album and playlist pages from the tapped artwork with UIKit's zoom
-/// transition. SwiftUI's own zoom navigation transition cannot line the
-/// page's cover up with the artwork. `RouteStackController` asks for the
-/// transition of each page it pushes (`prepareZoom(for:pushedOnto:)`), and
+/// Opens album and playlist pages from the tapped artwork and closes them
+/// back into it. `DetailZoomAnimator` runs the push and the pops no finger
+/// drives; UIKit's zoom transition runs the swipe back, which it can follow.
+/// UIKit asks for an animator only while the page has no
+/// `preferredTransition`, so the page has the zoom only while it rests
+/// (`pageDidSettle(_:)`). `RouteStackController` prepares each page it pushes
+/// (`prepareZoom(for:pushedOnto:)`) or pops (`prepareToClose(_:in:)`), and
 /// `AppWindow` reports where links are tapped (`noteTouch(at:in:)`).
 @available(iOS 18.0, *)
 final class DetailZoomTransitions {
@@ -234,9 +237,18 @@ final class DetailZoomTransitions {
         private let albumCoverID: String?
         private let sharedArtwork: (UIView & UIContentView)?
         private var artworkReturned = false
-        /// The Back button or the router is zooming the page back: no
-        /// touch catches it on the way.
+        /// The animator to give UIKit for the push or pop about to start.
+        var next: Move?
+        /// When UIKit let a swipe back begin.
+        var swipeBegan: CFTimeInterval = -.infinity
+        /// The page is zooming back without a finger on it: no touch
+        /// catches it on the way.
         var isPoppingOnItsOwn = false
+
+        enum Move {
+            case opening
+            case closing
+        }
 
         init(key: DetailZoomKey, source: DetailZoomAnchorView, sourceFrame: CGRect) {
             self.key = key
@@ -309,8 +321,73 @@ final class DetailZoomTransitions {
               let source = tappedSource(for: pending.key, in: container)
         else { return }
         let zoom = Zoom(key: pending.key, source: source.anchor, sourceFrame: source.frame)
-        page.preferredTransition = transition(zoom)
+        zoom.next = .opening
         zoomedPages.setObject(zoom, forKey: page)
+    }
+
+    /// The stack is about to pop `page`, its top page. Unless a swipe back
+    /// drives the pop, the page closes with `DetailZoomAnimator`.
+    func prepareToClose(_ page: UIViewController, in navigationController: UINavigationController) {
+        guard let zoom = zoomedPages.object(forKey: page), navigationController.transitionCoordinator == nil,
+              CACurrentMediaTime() - zoom.swipeBegan > 0.25, !Self.isSwipingBack(in: navigationController)
+        else { return }
+        zoom.next = .closing
+        page.preferredTransition = nil
+    }
+
+    /// `page` is at rest on top of its stack: the swipe back zooms it back
+    /// into its artwork. Setting the transition adds its gesture.
+    func pageDidSettle(_ page: UIViewController) {
+        guard let zoom = zoomedPages.object(forKey: page) else { return }
+        zoom.next = nil
+        if page.preferredTransition == nil { page.preferredTransition = transition(zoom) }
+    }
+
+    /// The animator for a push of `page`, when a link opens it from artwork.
+    func openingAnimator(for page: UIViewController) -> DetailZoomAnimator? {
+        guard let zoom = zoomedPages.object(forKey: page), zoom.next == .opening else { return nil }
+        zoom.next = nil
+        return DetailZoomAnimator(isOpening: true) { [weak self] context in
+            guard let self else { return .init() }
+            return .init(
+                artwork: zoom.source.flatMap { Self.frame(of: $0, in: context.containerView) },
+                cover: coverFrame(for: zoom, in: page)
+            )
+        } completion: { _ in }
+    }
+
+    /// The animator for a pop of `page` that no gesture drives.
+    func closingAnimator(
+        for page: UIViewController, in navigationController: UINavigationController
+    ) -> DetailZoomAnimator? {
+        guard let zoom = zoomedPages.object(forKey: page), zoom.next == .closing else { return nil }
+        zoom.next = nil
+        return DetailZoomAnimator(isOpening: false) { [weak self, weak navigationController] context in
+            guard let self, let list = context.view(forKey: .to) else { return .init() }
+            runningPop = RunningPop(navigation: navigationController, destination: list)
+            let source = NavigationSignposts.measure("Zoom source lookup") {
+                self.returningSource(for: zoom, in: list)
+            }
+            return .init(
+                artwork: source.flatMap { Self.frame(of: $0, in: context.containerView) },
+                cover: coverFrame(for: zoom, in: page)
+            )
+        } completion: { [weak self, weak navigationController] finished in
+            guard let self else { return }
+            if runningPop?.navigation === navigationController { runningPop = nil }
+            if finished { zoom.returnArtwork(to: zoom.source) }
+        }
+    }
+
+    private static func isSwipingBack(in navigationController: UINavigationController) -> Bool {
+        var gestures = [navigationController.interactivePopGestureRecognizer]
+        if #available(iOS 26, *) { gestures.append(navigationController.interactiveContentPopGestureRecognizer) }
+        return gestures.contains { $0?.state == .began || $0?.state == .changed }
+    }
+
+    /// All of `anchor` in `container`, if any of it is on screen.
+    private static func frame(of anchor: DetailZoomAnchorView, in container: UIView) -> CGRect? {
+        visibleFrame(of: anchor) == nil ? nil : anchor.convert(anchor.bounds, to: container)
     }
 
     /// The SwiftUI header can recreate its slot when the window changes size.
@@ -334,9 +411,12 @@ final class DetailZoomTransitions {
         // Swiping back from the edge zooms the page back into its artwork. A
         // vertical drag keeps scrolling the page and pulling to refresh.
         options.interactiveDismissShouldBegin = { context in
-            // A pop the Back button started runs to its end: a tap during
-            // it is meant for the page it uncovers.
-            !zoom.isPoppingOnItsOwn && context.willBegin && abs(context.velocity.dy) <= abs(context.velocity.dx)
+            // A pop on its own runs to its end: a tap during it is meant
+            // for the page it uncovers.
+            let begins = !zoom.isPoppingOnItsOwn && context.willBegin
+                && abs(context.velocity.dy) <= abs(context.velocity.dx)
+            if begins { zoom.swipeBegan = CACurrentMediaTime() }
+            return begins
         }
         return .zoom(options: options) { context in
             self.sourceView(for: zoom, in: context)
@@ -377,8 +457,9 @@ final class DetailZoomTransitions {
     /// Where a touch that lands while the Back button zooms a page back
     /// goes: on the shrinking page or the transition's own views it would
     /// catch the page on its way (UIKit's zoom is interruptible), so it
-    /// goes to the page being uncovered, as after the pop. `AppWindow`
-    /// asks for every hit test.
+    /// goes to the page being uncovered, as after the pop. While an
+    /// animator runs, UIKit takes no touches in the stack at all, and the
+    /// hit is a view around it. `AppWindow` asks for every hit test.
     func hit(_ hit: UIView?, at point: CGPoint, in window: UIWindow, with event: UIEvent?) -> UIView? {
         guard let pop = runningPop, let hit else { return hit }
         guard let navigation = pop.navigation, let destination = pop.destination,
@@ -387,8 +468,11 @@ final class DetailZoomTransitions {
             runningPop = nil
             return hit
         }
-        guard destination.window === window, hit.isDescendant(of: navigation.view),
-              !hit.isDescendant(of: destination), !hit.isDescendant(of: navigation.navigationBar)
+        let bar = navigation.navigationBar
+        guard destination.window === window,
+              hit.isDescendant(of: navigation.view) || navigation.view.isDescendant(of: hit),
+              !hit.isDescendant(of: destination), !hit.isDescendant(of: bar),
+              !bar.bounds.contains(bar.convert(point, from: window))
         else { return hit }
         return destination.hitTest(destination.convert(point, from: window), with: event) ?? hit
     }
