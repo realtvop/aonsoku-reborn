@@ -336,15 +336,6 @@ internal class ZoomMotion(
         }
     }
 
-    private fun DrawScope.drawCropped(painter: Painter, target: Rect, alpha: Float) {
-        val natural = painter.intrinsicSize.takeIf { it.isSpecified && !it.isEmpty() } ?: target.size
-        val scale = max(target.width / natural.width, target.height / natural.height)
-        val filled = Size(natural.width * scale, natural.height * scale)
-        translate(target.center.x - filled.width / 2f, target.center.y - filled.height / 2f) {
-            with(painter) { draw(filled, alpha) }
-        }
-    }
-
     private fun landingCorner(frame: Frame, density: Density): Float =
         zoom.source.shape.corner(frame.landing.size, density)
 
@@ -416,11 +407,21 @@ internal class ZoomMotion(
     }
 }
 
+/** Draws [painter] over all of [target], as `ContentScale.Crop` does; clip to [target] first. */
+internal fun DrawScope.drawCropped(painter: Painter, target: Rect, alpha: Float) {
+    val natural = painter.intrinsicSize.takeIf { it.isSpecified && !it.isEmpty() } ?: target.size
+    val scale = max(target.width / natural.width, target.height / natural.height)
+    val filled = Size(natural.width * scale, natural.height * scale)
+    translate(target.center.x - filled.width / 2f, target.center.y - filled.height / 2f) {
+        with(painter) { draw(filled, alpha) }
+    }
+}
+
 /** 0 up to [from], 1 past [to]. */
-private fun ramp(value: Float, from: Float, to: Float): Float =
+internal fun ramp(value: Float, from: Float, to: Float): Float =
     ((value - from) / (to - from)).coerceIn(0f, 1f)
 
-private data class CropShape(val rect: Rect, val radius: Float) : Shape {
+internal data class CropShape(val rect: Rect, val radius: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) =
         Outline.Rounded(RoundRect(rect, CornerRadius(radius)))
 }

@@ -1,6 +1,9 @@
 package github.realtvop.aonsoku.ui.player
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,11 +29,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,24 +65,59 @@ import github.realtvop.aonsoku.ui.shell.floatingBarSurface
  *
  * As [collapse] goes to 1 it becomes a pill without the next button, which
  * shares a row with the navigation.
+ *
+ * Pulled up, it opens under the finger. While [PlayerMotion] moves it, it only
+ * keeps its place and hands over its content.
  */
 @Composable
 fun MiniPlayer(
     state: PlayerState,
     onExpand: () -> Unit,
+    /** Before the finger pulls the full-screen player out. */
+    onPull: () -> Unit,
     modifier: Modifier = Modifier,
     collapsed: Boolean = false,
     collapse: () -> Float = { 0f },
 ) {
     val player = LocalAppGraph.current.player
+    val motion = LocalPlayerMotion.current
+    val content = rememberGraphicsLayer()
+    DisposableEffect(motion, content) {
+        motion.miniContent = content
+        onDispose { if (motion.miniContent === content) motion.miniContent = null }
+    }
+    SideEffect { motion.miniCorner = { lerp(ExpandedCorner, CollapsedCorner, collapse()).toPx() } }
+    val pull = rememberDraggableState(motion::dragBy)
+    val density = LocalDensity.current
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .floatingBarSurface(MaterialTheme.colorScheme.surfaceContainerHigh) {
+                .onGloballyPositioned { motion.miniPlayer = it }
+                .floatingBarSurface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    visible = { !motion.hidesMiniPlayer },
+                ) {
                     lerp(ExpandedCorner, CollapsedCorner, collapse())
                 }
-                .clickable(onClick = onExpand),
+                .draggable(
+                    state = pull,
+                    orientation = Orientation.Vertical,
+                    onDragStarted = { onPull() },
+                    onDragStopped = { velocity ->
+                        val opens = with(density) {
+                            motion.opensAt(velocity, PullFlingSpeed.toPx(), PullDistance.toPx())
+                        }
+                        motion.settle(opens, velocity)
+                        if (opens) onExpand()
+                    },
+                )
+                .clickable(onClick = onExpand)
+                .drawWithContent {
+                    content.alpha = 1f
+                    content.record { this@drawWithContent.drawContent() }
+                    if (!motion.hidesMiniPlayer) drawLayer(content)
+                },
         ) {
             Row(
                 modifier = Modifier
@@ -166,6 +212,10 @@ fun MiniPlayer(
     }
 }
 
+/** Let go past this distance, or faster than the fling speed, the player opens. */
+private val PullDistance = 56.dp
+private val PullFlingSpeed = 400.dp
+
 private val ExpandedCorner = 24.dp
 private val CollapsedCorner = 28.dp
 
@@ -175,7 +225,11 @@ private const val COLLAPSED_ARTWORK_SCALE = 40f / 44f
 @Composable
 private fun MiniArtwork(state: PlayerState) {
     val song = state.current
-    if (state.isRadio || song == null) {
+    val motion = LocalPlayerMotion.current
+    val art = if (state.isRadio || song == null) null else queueSongCoverArt(song)
+    // Not the cover of the song before, should this one have none.
+    LaunchedEffect(motion, art) { motion.miniCover = null }
+    if (art == null) {
         Surface(
             modifier = Modifier.size(44.dp),
             shape = MaterialTheme.shapes.small,
@@ -191,12 +245,21 @@ private fun MiniArtwork(state: PlayerState) {
         }
         return
     }
-    Box(modifier = Modifier.size(44.dp)) {
+    val shape = MaterialTheme.shapes.small
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .onGloballyPositioned {
+                motion.miniCoverShape = shape
+                motion.miniCoverSlot = it
+            },
+    ) {
         CoverImage(
-            art = queueSongCoverArt(song),
-            modifier = Modifier.fillMaxSize(),
+            art = art,
+            modifier = Modifier.fillMaxSize().hiddenInFlight(),
             kind = CoverKind.Song,
-            shape = MaterialTheme.shapes.small,
+            shape = shape,
+            onCover = { motion.miniCover = it },
         )
         if (state.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
     }

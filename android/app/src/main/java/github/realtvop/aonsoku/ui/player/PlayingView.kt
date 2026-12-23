@@ -50,7 +50,7 @@ import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 
-private val ArtworkMaxSize = 480.dp
+internal val ArtworkMaxSize = 480.dp
 
 /** The "now playing" tab: album name, artwork, the song line, and the controls. */
 @Composable
@@ -86,11 +86,11 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
         SongLine(
             state = state,
             song = song,
-            modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
+            modifier = Modifier.risesWithPlayer(1).padding(top = 24.dp, bottom = 12.dp),
         )
-        if (!state.isRadio) PlayerProgress()
-        TransportControls(state, modifier = Modifier.padding(top = 8.dp))
-        VolumeBar(modifier = Modifier.padding(top = 12.dp))
+        if (!state.isRadio) PlayerProgress(modifier = Modifier.risesWithPlayer(2))
+        TransportControls(state, modifier = Modifier.risesWithPlayer(3).padding(top = 8.dp))
+        VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 12.dp))
     }
 }
 
@@ -110,7 +110,7 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
                 .togetherWith(fadeOut(effects) + scaleOut(effects, targetScale = 1.05f))
                 .using(SizeTransform(clip = false))
         },
-        modifier = Modifier.size(side),
+        modifier = Modifier.size(side).playerCoverSlot(shape),
         label = "playerArtwork",
     ) { current ->
         if (current == null) {
@@ -132,9 +132,10 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
             Box(modifier = Modifier.fillMaxSize()) {
                 CoverImage(
                     art = current.art,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().hiddenInFlight(),
                     kind = CoverKind.Song,
                     shape = shape,
+                    placeholder = LocalPlayerMotion.current.coverOf(current.art),
                 )
                 if (current.preview) CompanionPreviewBadge(Modifier.matchParentSize())
             }

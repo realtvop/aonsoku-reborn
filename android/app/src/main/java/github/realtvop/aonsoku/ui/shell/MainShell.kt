@@ -36,6 +36,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -58,7 +59,9 @@ import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.OverlayController
 import github.realtvop.aonsoku.ui.overlays.OverlayHost
 import github.realtvop.aonsoku.ui.player.FullscreenPlayer
+import github.realtvop.aonsoku.ui.player.LocalPlayerMotion
 import github.realtvop.aonsoku.ui.player.LocalPlayerSheetLink
+import github.realtvop.aonsoku.ui.player.PlayerMotion
 import github.realtvop.aonsoku.ui.player.QueueReplacementDialog
 import github.realtvop.aonsoku.ui.player.rememberFullscreenPlayerState
 import kotlinx.coroutines.flow.first
@@ -107,6 +110,13 @@ fun MainShell() {
     val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val floatingBarsHeight = floatingBarsHeight(hasPlayer = playerState.hasMedia)
     val imeVisible = WindowInsets.isImeVisible
+    val playerMotion = remember(navigator) {
+        PlayerMotion(
+            scope = pageScope,
+            open = fullscreenPlayer.isOpen && playerState.hasMedia,
+            screenCorner = { navigator.stage.metrics.screenCorner },
+        )
+    }
 
     NotificationPermissionEffect(isPlaying = playerState.isPlaying)
 
@@ -132,11 +142,13 @@ fun MainShell() {
     CompositionLocalProvider(
         LocalNavigator provides navigator,
         LocalOverlays provides overlays,
+        LocalPlayerMotion provides playerMotion,
         LocalFloatingBarsPadding provides floatingBarsHeight + navigationBarInset,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { playerMotion.host = it }
                 .background(MaterialTheme.colorScheme.background),
         ) {
             val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
@@ -166,6 +178,7 @@ fun MainShell() {
                         state = floatingBars,
                         playerState = playerState,
                         onOpenPlayer = { fullscreenPlayer.open() },
+                        onPullPlayer = fullscreenPlayer::prepare,
                         currentTab = navigator.currentTab,
                         onSelectTab = navigator::selectTab,
                         // A page restored before the connection is read keeps its tab.

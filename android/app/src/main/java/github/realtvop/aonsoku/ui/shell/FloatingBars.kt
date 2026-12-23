@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -119,6 +119,7 @@ fun FloatingBars(
     state: FloatingBarsState,
     playerState: PlayerState,
     onOpenPlayer: () -> Unit,
+    onPullPlayer: () -> Unit,
     currentTab: TopLevelTab,
     onSelectTab: (TopLevelTab) -> Unit,
     showDiscover: Boolean,
@@ -151,6 +152,7 @@ fun FloatingBars(
                 MiniPlayer(
                     state = playerState,
                     onExpand = onOpenPlayer,
+                    onPull = onPullPlayer,
                     collapsed = collapsed,
                     collapse = { across.value },
                 )
@@ -217,13 +219,17 @@ private enum class BarSlot { Player, Navigation, Search }
 private val LeadSpec = spring<Float>(dampingRatio = 0.8f, stiffness = 1000f)
 
 /** The surface of a floating bar, whose corners can move without recomposition. */
-internal fun Modifier.floatingBarSurface(color: Color, corner: Density.() -> Dp): Modifier =
+internal fun Modifier.floatingBarSurface(
+    color: Color,
+    visible: () -> Boolean = { true },
+    corner: Density.() -> Dp,
+): Modifier =
     graphicsLayer {
         shape = RoundedCornerShape(corner().coerceAtLeast(0.dp))
         clip = true
-        shadowElevation = 8.dp.toPx()
+        shadowElevation = if (visible()) 8.dp.toPx() else 0f
     }
-        .background(color)
+        .drawBehind { if (visible()) drawRect(color) }
         // Touches beside the controls do not reach the page.
         .pointerInput(Unit) {}
 

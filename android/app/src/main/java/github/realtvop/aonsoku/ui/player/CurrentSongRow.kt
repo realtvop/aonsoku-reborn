@@ -56,12 +56,15 @@ fun CurrentSongRow(
             .padding(start = PlayerRowContentInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.size(48.dp)) {
+        val art = queueSongCoverArt(song)
+        val shape = MaterialTheme.shapes.small
+        Box(modifier = Modifier.size(48.dp).playerCoverSlot(shape)) {
             CoverImage(
-                art = queueSongCoverArt(song),
-                modifier = Modifier.fillMaxSize(),
+                art = art,
+                modifier = Modifier.fillMaxSize().hiddenInFlight(),
                 kind = CoverKind.Song,
-                shape = MaterialTheme.shapes.small,
+                shape = shape,
+                placeholder = LocalPlayerMotion.current.coverOf(art),
             )
             if (song.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
         }

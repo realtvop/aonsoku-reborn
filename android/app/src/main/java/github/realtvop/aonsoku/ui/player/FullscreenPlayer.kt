@@ -5,16 +5,14 @@ import android.content.res.Configuration
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SeekableTransitionState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -32,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Checklist
@@ -55,7 +52,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,14 +63,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,10 +86,10 @@ import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.theme.LocalSystemBarsOverride
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.navigation.BackGestureEasing
+import github.realtvop.aonsoku.ui.navigation.CropShape
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** What the full-screen player shows between its header and its tab buttons. */
@@ -112,6 +111,11 @@ class FullscreenPlayerState(
     fun open(tab: PlayerTab = defaultTab()) {
         this.tab = tab
         isOpen = true
+    }
+
+    /** Chooses the tab that opening will show, for a player that is pulled open. */
+    fun prepare() {
+        if (!isOpen) tab = defaultTab()
     }
 
     fun close() {
@@ -166,40 +170,19 @@ fun rememberFullscreenPlayerState(): FullscreenPlayerState {
 }
 
 private val ContentMaxWidth = 560.dp
-private val MovingShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 private val NoArtwork = CoverArt(emptyList())
-
-/** Position of the sheet as a fraction of its height: 0 is open, 1 is below the screen. */
-private const val OPEN = 0f
-private const val CLOSED = 1f
-
-/** How far the sheet follows a back gesture before the gesture is committed. */
-private const val PREDICTIVE_BACK_FRACTION = 0.12f
 
 /** How far a back gesture alone fades from another tab to the playing view. */
 private const val TAB_PREVIEW_REACH = 0.6f
 
-/** A drag released past this fraction, or faster than the fling speed, closes the player. */
-private const val CLOSE_FRACTION = 0.25f
+/** A drag released faster than this closes the player from anywhere. */
 private val CloseFlingSpeed = 600.dp
-private const val SCRIM_ALPHA = 0.32f
-
-/** The bars follow the player once it covers more than half of the screen. */
-private const val BARS_FRACTION = 0.5f
-
-/** Half a pixel on a tall screen; the default would end the slide with a visible jump. */
-private const val SHEET_THRESHOLD = 0.0005f
-
-private val SheetSpring = spring(
-    dampingRatio = Spring.DampingRatioNoBouncy,
-    stiffness = Spring.StiffnessMediumLow,
-    visibilityThreshold = SHEET_THRESHOLD,
-)
 
 /**
- * The player as a sheet over the whole shell: it rises from the mini player,
- * follows a downward drag, and closes on back or once nothing is loaded. Its
- * backdrop is the theme background tinted with the artwork of the song.
+ * The player over the whole shell: it grows out of the mini player and shrinks
+ * back into it as [PlayerMotion] says, follows a downward drag, and closes on
+ * back or once nothing is loaded. Its backdrop is the theme background tinted
+ * with the artwork of the song.
  */
 @Composable
 fun FullscreenPlayer(
@@ -221,13 +204,17 @@ fun FullscreenPlayer(
 
     // Worked out while the player is closed too, so that it opens in its colors.
     val song = state.current?.takeIf { !state.isRadio }
-    val songColor = rememberArtworkColor(if (song != null) queueSongCoverArt(song) else NoArtwork)
+    val art = if (song != null) queueSongCoverArt(song) else NoArtwork
+    val songColor = rememberArtworkColor(art)
     val backdropColor = rememberBackdropColor(songColor, settings.songColorIntensity)
 
-    val offset = remember { Animatable(if (shown) OPEN else CLOSED, SHEET_THRESHOLD) }
-    LaunchedEffect(shown) { offset.animateTo(if (shown) OPEN else CLOSED, SheetSpring) }
-    val offscreen by remember { derivedStateOf { offset.value >= CLOSED } }
-    if (!shown && offscreen) return
+    val motion = LocalPlayerMotion.current
+    PlayerCoverEffect(motion, art)
+    LaunchedEffect(shown) {
+        // A finger that let go has already sent it there, at its own speed.
+        if (motion.isOpening != shown) motion.settle(shown, hasMiniPlayer = playerState.hasMedia)
+    }
+    if (!shown && motion.isDocked) return
 
     val scope = rememberCoroutineScope()
     val overlays = LocalOverlays.current
@@ -243,16 +230,16 @@ fun FullscreenPlayer(
         state.isCompanionPreview && sheet.tab == PlayerTab.LyricsSettings -> PlayerTab.Playing
         else -> sheet.tab
     }
+    SideEffect { motion.tab = tab }
     // Looked up while the player is open: the lyrics button depends on them.
     val lyrics = rememberPlayerLyrics(song)
     val tabState = remember { SeekableTransitionState(tab) }
     LaunchedEffect(tab) { tabState.animateTo(tab) }
     val previewSettle = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    var height by remember { mutableIntStateOf(0) }
     val closeFlingSpeed = with(LocalDensity.current) { CloseFlingSpeed.toPx() }
 
     // Back returns to the playing view first, which the gesture fades in. From
-    // there the sheet follows the gesture down a little before it closes.
+    // there the gesture lifts the player off the screen before it closes.
     // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
         val closing = tab == PlayerTab.Playing
@@ -260,7 +247,7 @@ fun FullscreenPlayer(
             progress.collect { event ->
                 val eased = BackGestureEasing.transform(event.progress)
                 if (closing) {
-                    offset.snapTo(eased * PREDICTIVE_BACK_FRACTION)
+                    motion.liftTo(eased)
                 } else {
                     tabState.seekTo(eased * TAB_PREVIEW_REACH, PlayerTab.Playing)
                 }
@@ -269,7 +256,7 @@ fun FullscreenPlayer(
         } catch (cancelled: CancellationException) {
             scope.launch {
                 if (closing) {
-                    offset.animateTo(OPEN, SheetSpring)
+                    motion.settle(open = true)
                 } else {
                     animate(tabState.fraction, 0f, animationSpec = previewSettle) { value, _ ->
                         launch { tabState.seekTo(value.coerceIn(0f, 1f)) }
@@ -283,109 +270,134 @@ fun FullscreenPlayer(
 
     // The status bar icons have to be readable on the backdrop, not on the theme.
     val bars = LocalSystemBarsOverride.current
-    val coversBars by remember { derivedStateOf { offset.value < BARS_FRACTION } }
+    val coversBars by remember { derivedStateOf { motion.coversTop } }
     DisposableEffect(bars, coversBars, palette.isDark) {
         if (coversBars) bars.value = palette.isDark
         onDispose { bars.value = null }
     }
 
-    val dragState = rememberDraggableState { delta ->
-        if (height > 0) {
-            // Undispatched: the sheet has to follow the finger in the same frame.
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                offset.snapTo((offset.value + delta / height).coerceIn(OPEN, CLOSED))
-            }
-        }
-    }
+    val dragState = rememberDraggableState(motion::dragBy)
+    val miniColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind {
-                    drawRect(Color.Black, alpha = SCRIM_ALPHA * (CLOSED - offset.value))
-                },
+                .drawBehind { drawRect(Color.Black, alpha = motion.scrim) },
         )
+        // The size of the screen all the time; only what is visible of it changes.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onSizeChanged { height = it.height }
                 .graphicsLayer {
-                    translationY = offset.value * size.height
-                    shape = if (offset.value > OPEN) MovingShape else RectangleShape
+                    with(motion) { shape = CropShape(surface(), corner()) }
                     clip = true
+                    shadowElevation = 8.dp.toPx()
                 }
                 .draggable(
                     state = dragState,
                     orientation = Orientation.Vertical,
                     onDragStopped = { velocity ->
-                        val close = !shown || velocity > closeFlingSpeed ||
-                            (offset.value > CLOSE_FRACTION && velocity >= 0f)
-                        offset.animateTo(
-                            targetValue = if (close) CLOSED else OPEN,
-                            animationSpec = SheetSpring,
-                            initialVelocity = if (height > 0) velocity / height else 0f,
-                        )
-                        if (close) sheet.close()
+                        val close = motion.closesAt(velocity, closeFlingSpeed)
+                        motion.settle(open = !close, velocity)
+                        if (close) sheet.close() else if (!shown) sheet.open(tab)
                     },
                 )
-                .drawBehind { drawRect(backdrop.value) },
+                .drawWithContent {
+                    drawRect(lerp(backdrop.value, miniColor, motion.miniTint))
+                    drawContent()
+                    with(motion) {
+                        drawMiniContent()
+                        drawCover()
+                    }
+                },
         ) {
             CompositionLocalProvider(
                 LocalPlayerBackdrop provides backdrop,
                 LocalPlayerPalette provides palette,
                 LocalContentColor provides palette.content,
             ) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .safeDrawingPadding()
-                        .widthIn(max = ContentMaxWidth)
-                        .fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    PlayerHeader(onClose = sheet::close)
-                    state.remoteDevice?.let { name ->
-                        RemoteDeviceChip(name = name, onClick = { overlays.show(Overlay.Devices) })
-                    }
-                    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                    rememberTransition(tabState, label = "playerTab").AnimatedContent(
-                        transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) },
+                Box(modifier = Modifier.fillMaxSize().playerContent(motion)) {
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                    ) { current ->
-                        when (current) {
-                            PlayerTab.Playing -> PlayingView(state)
-                            PlayerTab.Lyrics -> LyricsView(
-                                state = state,
-                                lyrics = lyrics,
-                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
-                            )
-                            PlayerTab.LyricsSettings -> LyricsSettingsView(
-                                lyrics = lyrics,
-                                onChosen = { sheet.show(PlayerTab.Lyrics) },
-                            )
-                            PlayerTab.Queue -> QueueView(
-                                state = state,
-                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
-                            )
+                            .align(Alignment.TopCenter)
+                            .safeDrawingPadding()
+                            .widthIn(max = ContentMaxWidth)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        PlayerHeader(onClose = sheet::close)
+                        state.remoteDevice?.let { name ->
+                            RemoteDeviceChip(name = name, onClick = { overlays.show(Overlay.Devices) })
                         }
+                        val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                        rememberTransition(tabState, label = "playerTab").AnimatedContent(
+                            transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        ) { current ->
+                            CompositionLocalProvider(LocalPlayerCoverSlot provides motion.slot(current)) {
+                                when (current) {
+                                    PlayerTab.Playing -> PlayingView(state)
+                                    PlayerTab.Lyrics -> LyricsView(
+                                        state = state,
+                                        lyrics = lyrics,
+                                        onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                    )
+                                    PlayerTab.LyricsSettings -> LyricsSettingsView(
+                                        lyrics = lyrics,
+                                        onChosen = { sheet.show(PlayerTab.Lyrics) },
+                                    )
+                                    PlayerTab.Queue -> QueueView(
+                                        state = state,
+                                        onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                    )
+                                }
+                            }
+                        }
+                        PlayerTabs(
+                            modifier = Modifier.risesWithPlayer(5),
+                            tab = tab,
+                            hasLyrics = lyrics.mayExist,
+                            canChooseLyrics = !state.isCompanionPreview,
+                            isRadio = state.isRadio,
+                            controlling = state.isRemote,
+                            onToggle = sheet::toggle,
+                            onDevices = { overlays.show(Overlay.Devices) },
+                        )
                     }
-                    PlayerTabs(
-                        tab = tab,
-                        hasLyrics = lyrics.mayExist,
-                        canChooseLyrics = !state.isCompanionPreview,
-                        isRadio = state.isRadio,
-                        controlling = state.isRemote,
-                        onToggle = sheet::toggle,
-                        onDevices = { overlays.show(Overlay.Devices) },
-                    )
                 }
+            }
+            if (!shown) {
+                // On its way down only the player as a whole can be tapped, which
+                // brings it back; its controls are no longer to be seen.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clearAndSetSemantics { }
+                        .clickable(interactionSource = null, indication = null) { sheet.open(tab) },
+                )
             }
         }
     }
 }
+
+/** Puts the open player's content on the moving surface. */
+private fun Modifier.playerContent(motion: PlayerMotion): Modifier =
+    graphicsLayer {
+        with(motion) {
+            val surface = surface()
+            val offset = contentOffset(surface)
+            val scale = contentScale(surface)
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = scale
+            scaleY = scale
+            translationX = offset.x
+            translationY = offset.y
+            alpha = contentAlpha
+        }
+    }.onGloballyPositioned { motion.content = it }
 
 /** Close on the left, the drag handle in the middle, and the color settings on the right. */
 @Composable
@@ -437,9 +449,10 @@ private fun PlayerTabs(
     controlling: Boolean,
     onToggle: (PlayerTab) -> Unit,
     onDevices: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth(0.75f)
             .padding(top = 8.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,

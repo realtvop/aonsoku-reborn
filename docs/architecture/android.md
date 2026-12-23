@@ -325,11 +325,23 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
     back stacks open pages without the zoom.
   - Switching tabs has no motion, nor does the back button between two tabs'
     roots.
-- `ui/player/`: tapping `MiniPlayer` opens `FullscreenPlayer`, a sheet that
-  `MainShell` draws over the pages and the floating bars. It slides up,
-  follows a downward drag and a predictive back gesture, closes on back (from
-  another tab, back first returns to Playing, which the gesture fades in), and
-  while it is open the content below is removed from the semantics tree. The
+- `ui/player/`: tapping `MiniPlayer` or pulling it up opens
+  `FullscreenPlayer`, which `MainShell` draws over the pages and the floating
+  bars. It follows a downward drag and a predictive back gesture, closes on
+  back (from another tab, back first returns to Playing, which the gesture
+  fades in), and while it is open the content below is removed from the
+  semantics tree. `PlayerMotion` is the single source of the movement between
+  the two: one surface grows out of the mini player and shrinks back into it
+  (corners, color and size on one expressive spring), the contents fade into
+  each other on it, and one cover, kept loaded in full size by
+  `PlayerCoverEffect`, flies between their places. While a finger holds the
+  open player it only moves down; letting go sends it on with the finger's
+  speed, and it can be caught again on the way. A tab that shows the current
+  song's cover marks it with `Modifier.playerCoverSlot` and hides it with
+  `hiddenInFlight`; without a cover on screen the contents only fade. While it
+  moves, `MiniPlayer` draws nothing itself but records its content for the
+  surface. Without a mini player (nothing loaded any more, keyboard open) the
+  player slides from below the screen instead. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
   `MainActivity` hands the request to the shell through `PlayerSheetLink`.
