@@ -530,10 +530,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   bar reserve its thumbnail space. The full player reports where the cover
   goes (`NowPlayingArtworkTarget`: frame, shadow, clipping and whether it is
   offscreen) from its cover, lyrics-header and queue-row slots.
-  A Companion preview's cover carries `CompanionPreviewBadgeView`: the
-  Discovery tab's symbol (`CompanionSymbols.discovery`) in a theme-primary
-  circle at the bottom-right corner, labelled with
-  `companion.preview.label`. The one `PlayerArtworkView` (bar, mini player,
+  A Companion preview's cover carries `CompanionPreviewBadgeView`: its
+  source's icon in a circle at the bottom-right corner, labelled with
+  `companion.preview.from`, or the Discovery tab's symbol
+  (`CompanionSymbols.discovery`, `companion.preview.label`) when the source
+  is unknown or has no icon (companion-server.md §9). The one `PlayerArtworkView` (bar, mini player,
   full player), the queue rows and the menu preview all show it without
   another current-track image; it scales with the cover's side between 14
   and 32pt, keeps clear of the rounded corner, and has no animation of its

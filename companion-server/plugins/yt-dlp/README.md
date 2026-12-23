@@ -71,6 +71,8 @@ point `$schema` at it and editors complete and check the fields:
   `ALLOWED_IDENTITY_ORIGINS`, `DATA_DIR` and `MUSIC_DIR` are never passed.
 - `settings` and `actions` are described below; `requiresServices`,
   `recommendedWorkflowId` and `callTimeoutMs` in the schema.
+- `icon` names a square PNG in the folder (128 to 512 px, at most 256 KiB).
+  The apps show it on the covers of the plugin's songs.
 
 ## The protocol
 
@@ -85,7 +87,7 @@ log. Calls run concurrently.
 |---|---|---|
 | `initialize` | `{ protocolVersion, dataDir, settings }` | none (no reply) |
 | `health` | `{}` | `{ status: "healthy" \| "degraded" \| "unavailable", message }` |
-| `search` | `{ query, type: "track" \| "album" \| "playlist", limit, services }` | `{ items: [{ externalId, title, type?, artist?, album?, durationSec?, artworkUrl?, sourceUrl?, qualityHint?, supportsInstantPreview? }] }` |
+| `search` | `{ query, type: "track" \| "album" \| "playlist", limit, services }` | `{ items: [{ externalId, title, type?, artist?, album?, durationSec?, artworkUrl?, sourceUrl?, qualityHint?, supportsInstantPreview?, isrc? }] }` |
 | `preview` | `{ externalId, services }` | `{ url, headers?, mimeType? }` or `{ path }` |
 | `artwork` | `{ externalId, services }` | `{ url }`, `{ path }` or `null` |
 | `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }` |

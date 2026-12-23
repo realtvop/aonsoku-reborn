@@ -516,7 +516,8 @@ welcome, other failures retry on the heartbeat tick.
 
 `packages/core/src/companion` serves the optional Companion Server to native
 hosts as `Companion.*` RPCs on channel 0 (`index.ts`, `rpcs.ts`).
-`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`)
+`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`,
+`acquisition.ts`)
 is browser-safe and shared with the web client: request builders, schemas
 that mirror the server's answers, error mapping, pure run and plugin
 helpers, and the preview song ID scheme.
@@ -562,6 +563,10 @@ helpers, and the preview song ID scheme.
   `releaseDate`, `trackCount`, `trackNumber` and `description` as optional
   keys (older servers leave them out); natively each gets its `previewPath`
   like a search result.
+- **Add to library.** `acquisition.ts` has the acquisition schemas and the
+  pure rules the clients share: the request for an item, the button's state,
+  the item a preview names, and which hearts are due. `companionApi` has the
+  requests; there are no RPCs for them yet (companion-server.md §5.8).
 - **Stations.** `companionApi.stations` and `stationNext` (RPCs
   `Companion.stations`, `Companion.stationNext`) list every provider's
   stations and fetch the next tracks of one (companion-server.md §5.3).

@@ -276,8 +276,9 @@ route params and always remount. Their client is a thin
 wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs
-(no scrobble, history, lyrics, cache or coordination snapshot; a cover badge),
-are described in `docs/architecture/companion-server.md` §9.
+(no scrobble, history, lyrics, cache or coordination snapshot; their source's
+icon on the cover), Add to library, the search page's More sources group and
+the heart on a source's song are described in `docs/architecture/companion-server.md` §9.
 
 ## Component Patterns
 

@@ -616,9 +616,9 @@ previews); `data/companion/` mirrors the iOS store.
 - `CompanionPreviewButton` (on tiles) plays its page's `CompanionPreviewList`
   and shows the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
   marks a preview's cover in the mini player, the full player's artwork, the
-  queue header (`CurrentSongRow`) and queue rows: the Discover icon in a
-  theme-primary circle, a fifth of the cover's width kept within 14–36 dp,
-  named by `companion.preview.label`.
+  queue header (`CurrentSongRow`) and queue rows: its source's icon in a
+  circle, a fifth of the cover's width kept within 14–36 dp, or the Discover
+  icon when the source is unknown or has none (`companion-server.md` §9).
 - Settings → Companion Server (`CompanionSettings`, `SettingsRoute("companion")`)
   edits the address and token (the token is never kept in saved state; an
   empty one keeps the saved token), with Connect, the status, Test, and

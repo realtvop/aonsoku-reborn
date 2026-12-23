@@ -77,10 +77,10 @@ all clients get them now, since all of them already draw the badge.
 - `GET /v1/discovery/providers/:id/icon` serves it with
   `X-Content-Type-Options: nosniff` and a long private cache time. It needs
   authentication like other media routes.
-- `/v1/capabilities` gives each provider `iconUrl`
-  (`/v1/discovery/providers/<id>/icon?v=<content hash>`), or null.
-- The bundled `yt-dlp` plugin and `_template` get an icon. `yt-dlp` uses its
-  own project's icon, since it covers many sites.
+- Clients derive the path from the provider's ID, so capabilities do not name
+  it; a 404 means there is no icon.
+- The bundled `yt-dlp` plugin and `_template` get an icon, both drawn for this
+  project.
 
 ### Which source a song came from
 
@@ -95,16 +95,16 @@ all clients get them now, since all of them already draw the badge.
 
 ### Clients
 
-- The badge finds the provider in the loaded capabilities and loads `iconUrl`
-  through the existing preview cover loader, as the cover ID
-  `companion-preview:<iconUrl>`. The token is still added only at load time.
+- The badge loads the icon of the provider the preview names through the
+  existing preview cover loader, as the cover ID
+  `companion-preview:/v1/discovery/providers/<id>/icon`. The token is still added only at load time.
 - It keeps its place and size: bottom-right, a fifth of the cover, within each
   client's present limits.
 - The icon fills the circle in its own colors, untinted, on a neutral
   background with a thin ring so that it shows on any cover.
 - The accessibility label and tooltip name the source ("From {{name}}").
-- The Discovery symbol remains only as the fallback: no source, no icon,
-  capabilities not loaded, or a failed load.
+- The Discovery symbol remains only as the fallback: no source, no icon, or a
+  failed load.
 - Surfaces: Web and Electron `CompanionPreviewBadge`; Apple
   `CompanionPreviewBadge` (SwiftUI) and `CompanionPreviewBadgeView` (UIKit),
   and the Mac's `MacPlayerArtworkView`; Android `CompanionPreviewBadge`.
@@ -128,7 +128,8 @@ A source's song matches a library song when either holds:
    3 seconds. An unknown duration on either side is no match.
 
 Normalizing uses Unicode NFKC, lower case, Simplified Chinese (the `opencc-js`
-forms search ranking uses), and drops punctuation and "feat." credits. Words
+forms search ranking uses), and drops punctuation and "feat." credits. Accents
+stay. Words
 that name another recording, such as "live", "remix", "acoustic" or
 "instrumental", stay, so those versions do not match the studio one. When
 several songs match, the same album wins, then the lowest ID.
@@ -169,7 +170,7 @@ server without it, keep today's download dialog.
 
 | State | Meaning |
 |---|---|
-| `queued`, `downloading` | A workflow run exists; `progress` is its download step's |
+| `queued`, `downloading` | A workflow run exists; `progress` is the whole run's, 0 to 100 |
 | `importing` | Files are moving into the music folder |
 | `indexing` | Waiting for Navidrome's scan and the match |
 | `ready` | `librarySongIds` is filled |
@@ -178,6 +179,8 @@ server without it, keep today's download dialog.
 | `cancelled` | Stopped by a person |
 
 ### Steps
+
+A track the library already has is `ready` at once, without a run.
 
 1. **Choose the workflow.** The first of the item's `downloadWorkflowIds`, the
    recommended one leading, whose required inputs are all known from the item
@@ -188,15 +191,16 @@ server without it, keep today's download dialog.
    gave exactly one file. Otherwise: `needs_attention`. A workflow that imports
    on its own goes straight on. Once a person commits a waiting run, the
    acquisition continues by itself.
-4. **Index.** Wait for the debounced scan to finish, refresh the index and
-   match each file by its final tags, with size and suffix deciding ties. A
-   file skipped as a duplicate is matched the same way.
+4. **Index.** Wait for the debounced scan to finish, look each file up by its
+   title through `search3`, and match it by its final tags, or by size and
+   suffix when only one song has them. A file skipped as a duplicate is matched
+   the same way.
 5. **Ready.** Store the IDs in the acquisition and in `imports`.
 
 If no match appears within five minutes, the acquisition is `failed` with
 `INDEX_TIMEOUT`. The file stays imported, and a retry repeats only step 4.
-After a server restart, an acquisition whose run was interrupted is retried
-once; other states resume from the database.
+After a server restart, an acquisition whose run the stop or a crash
+interrupted is retried once; other states resume from the database.
 
 ## 4. Web and Electron
 
@@ -244,13 +248,14 @@ search. Starting one shows no toast; `needs_attention` and `failed` do.
 
 - Pressing the heart on a Discovery preview fills it at once, records an
   **intent** and starts an acquisition if there is none.
-- Intents hold the account scope, provider, external ID, kind (`star`) and
-  time. They persist through `src/store/native-storage.ts`, survive restarts
-  and are erased with the account's data.
+- Intents hold the account scope, server, provider, external ID, time, and
+  whether the heart started the download. They persist through
+  `src/store/native-storage.ts`, survive restarts and are erased with the
+  account's data.
 - When the acquisition is ready, the device calls `getSong` with its own
-  account. If the song exists and its normalized title matches, it is favorited
-  through the normal action and the intent is removed. This also protects an
-  account whose Navidrome is not the one the Companion Server uses.
+  account. If the song exists and one normalized title holds the other (sources
+  add words to titles), it is favorited and the intent is removed. This also
+  protects an account whose Navidrome is not the one the Companion Server uses.
 - If that check fails, the intent is removed and a toast says the song was
   added but could not be favorited. A network error keeps the intent for the
   next start or reconnect.
