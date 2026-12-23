@@ -286,6 +286,15 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   Search button), with the floating `ui/player/MiniPlayer` above it once
   something is loaded. Scrolling pages add `LocalFloatingBarsPadding` to
   their content padding.
+- `FloatingBars` places the mini player, `FloatingNavBar` and Search. On
+  screens under 600 dp with something loaded, scrolling a page down joins them
+  in one row: a button for the current tab (tapping it brings the bars back),
+  the player without its next button, and Search. Scrolling up, pulling at the
+  top or any navigation expands them. `FloatingBarsState.scroll` hears this
+  through nested scrolling around `PageHost`, so pages do nothing for it. One
+  spring moves the bars sideways and another moves the player down, so that
+  they pass around each other. `LocalFloatingBarsPadding` stays the expanded
+  height.
 - Pages are shown by `ui/navigation/PageHost.kt`, not by a `NavHost`, over the
   back stack of its own `PageNavigator` (register pages with `page<Route>`). It
   keeps the page below the current one composed but undrawn, so that going

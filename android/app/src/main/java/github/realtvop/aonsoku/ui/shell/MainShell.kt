@@ -11,9 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -61,7 +59,6 @@ import github.realtvop.aonsoku.ui.overlays.OverlayController
 import github.realtvop.aonsoku.ui.overlays.OverlayHost
 import github.realtvop.aonsoku.ui.player.FullscreenPlayer
 import github.realtvop.aonsoku.ui.player.LocalPlayerSheetLink
-import github.realtvop.aonsoku.ui.player.MiniPlayer
 import github.realtvop.aonsoku.ui.player.QueueReplacementDialog
 import github.realtvop.aonsoku.ui.player.rememberFullscreenPlayerState
 import kotlinx.coroutines.flow.first
@@ -74,7 +71,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 val LocalFloatingBarsPadding = staticCompositionLocalOf { 0.dp }
 
 private val FloatingBarsBottomMargin = 12.dp
-private val FloatingBarsSpacing = 8.dp
 
 /** How long a request to open the player waits for playback to bind after a start. */
 private const val OPEN_REQUEST_WAIT_MS = 5_000L
@@ -99,6 +95,11 @@ fun MainShell() {
         }
         navController.addOnDestinationChangedListener(listener)
         onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
+
+    val floatingBars = rememberFloatingBarsState()
+    LaunchedEffect(navController, floatingBars) {
+        navController.currentBackStackEntryFlow.collect { floatingBars.expand() }
     }
 
     val graph = LocalAppGraph.current
@@ -150,7 +151,7 @@ fun MainShell() {
                 PageHost(
                     navigator = navigator,
                     startDestination = HomeRoute,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().nestedScroll(floatingBars.scroll),
                 ) {
                     appDestinations()
                 }
@@ -161,33 +162,18 @@ fun MainShell() {
                     enter = slideInVertically(spatial) { it } + fadeIn(effects),
                     exit = slideOutVertically(spatial) { it } + fadeOut(effects),
                 ) {
-                    Column(
+                    FloatingBars(
+                        state = floatingBars,
+                        playerState = playerState,
+                        onOpenPlayer = { fullscreenPlayer.open() },
+                        currentTab = navigator.currentTab,
+                        onSelectTab = navigator::selectTab,
+                        // A page restored before the connection is read keeps its tab.
+                        showDiscover = companionConfigured || navigator.currentTab == TopLevelTab.Discover,
                         modifier = Modifier
                             .navigationBarsPadding()
                             .padding(bottom = FloatingBarsBottomMargin),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(FloatingBarsSpacing),
-                    ) {
-                        AnimatedVisibility(
-                            visible = playerState.hasMedia,
-                            enter = slideInVertically(spatial) { it / 2 } + fadeIn(effects),
-                            exit = slideOutVertically(spatial) { it / 2 } + fadeOut(effects),
-                        ) {
-                            MiniPlayer(
-                                state = playerState,
-                                onExpand = { fullscreenPlayer.open() },
-                                modifier = Modifier
-                                    .padding(horizontal = 12.dp)
-                                    .widthIn(max = 560.dp),
-                            )
-                        }
-                        FloatingNavBar(
-                            currentTab = navigator.currentTab,
-                            onSelect = navigator::selectTab,
-                            // A page restored before the connection is read keeps its tab.
-                            showDiscover = companionConfigured || navigator.currentTab == TopLevelTab.Discover,
-                        )
-                    }
+                    )
                 }
             }
 
