@@ -21,7 +21,7 @@ differs, what it adds, and what can only be checked on a device.
   form also puts its songs in order), delete confirmations, go to artist or
   album, and song info.
 - **Player**: mini player; full player with the playing view, lyrics, the
-  per-song lyrics page, and the queue; sleep timer, color intensity, like,
+  per-song lyrics page, and the queue; sleep timer, like,
   shuffle, repeat, volume, and ReplayGain. While a song waits for audio,
   Pause stays and, after 800ms, moving stripes cover the rest of the full
   player's seek bar.

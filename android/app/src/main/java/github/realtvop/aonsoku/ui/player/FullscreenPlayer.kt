@@ -40,7 +40,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -83,8 +82,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
@@ -195,7 +192,6 @@ fun FullscreenPlayer(
     sheet: FullscreenPlayerState,
     modifier: Modifier = Modifier,
 ) {
-    val settings by LocalAppGraph.current.settings.state.collectAsStateWithLifecycle()
     val shown = sheet.isOpen && playerState.hasMedia
     LaunchedEffect(playerState.connected, playerState.hasMedia) {
         // Nothing is loaded: starting something later must not reopen the player.
@@ -211,7 +207,7 @@ fun FullscreenPlayer(
     val song = state.current?.takeIf { !state.isRadio }
     val art = if (song != null) queueSongCoverArt(song) else NoArtwork
     val songColor = rememberArtworkColor(art)
-    val backdropColor = rememberBackdropColor(songColor, settings.songColorIntensity)
+    val backdropColor = rememberBackdropColor(songColor)
 
     val motion = LocalPlayerMotion.current
     PlayerCoverEffect(motion, art)
@@ -410,10 +406,9 @@ private fun Modifier.playerContent(motion: PlayerMotion): Modifier =
         }
     }.onGloballyPositioned { motion.content = it }
 
-/** Close on the left, the drag handle in the middle, and the color settings on the right. */
+/** Close on the left and the drag handle in the middle. */
 @Composable
 private fun PlayerHeader(onClose: () -> Unit) {
-    val overlays = LocalOverlays.current
     val palette = LocalPlayerPalette.current
     Box(
         modifier = Modifier
@@ -437,11 +432,6 @@ private fun PlayerHeader(onClose: () -> Unit) {
                 description = t("fullscreen.close"),
                 onClick = onClose,
                 iconSize = 28.dp,
-            )
-            PlayerIconButton(
-                icon = Icons.Rounded.Tune,
-                description = t("settings.label"),
-                onClick = { overlays.show(Overlay.PlayerColors) },
             )
         }
     }

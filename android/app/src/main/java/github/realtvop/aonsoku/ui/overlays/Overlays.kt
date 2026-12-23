@@ -72,9 +72,6 @@ sealed interface Overlay {
 
     data object SleepTimer : Overlay
 
-    /** How strongly the artwork tints the full-screen player. */
-    data object PlayerColors : Overlay
-
     /** The devices of the cross-device account: control them, or continue their playback here. */
     data object Devices : Overlay
 
@@ -130,7 +127,6 @@ fun OverlayHost(controller: OverlayController) {
             is Overlay.SongInfo -> SongInfoSheet(overlay, controller)
             Overlay.CurrentSongMenu -> CurrentSongMenuSheet(controller)
             Overlay.SleepTimer -> SleepTimerSheet(controller)
-            Overlay.PlayerColors -> PlayerColorsSheet(controller)
             Overlay.Devices -> DevicesSheet(controller)
             is Overlay.CompanionResultMenu -> CompanionResultMenuSheet(overlay, controller)
             Overlay.CompanionDisconnect -> CompanionDisconnectDialog(controller)

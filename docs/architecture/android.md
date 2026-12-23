@@ -359,8 +359,7 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   start on Playing. Add a tab to `PlayerTab` to keep it in the same sheet.
   The sheet is tinted with the artwork
   (`PlayerPalette.kt`: the backdrop mixes the cover's
-  average color into the theme background by the `songColorIntensity`
-  setting, and `PlayerPalette` picks content colors that contrast with it;
+  average color into the theme background by a fixed amount, and `PlayerPalette` picks content colors that contrast with it;
   composables inside read `LocalPlayerPalette` instead of the theme's
   on-colors), and it reports through `LocalSystemBarsOverride` whether the
   system bar icons must be light or dark. `PlayingView` is the
