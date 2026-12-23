@@ -28,13 +28,13 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import coil3.SingletonImageLoader
 import coil3.compose.asPainter
@@ -97,7 +97,7 @@ class PlayerMotion(
     private var settling: Job? = null
 
     /** The area of the whole shell, which the open player fills. */
-    var host: LayoutCoordinates? = null
+    internal var host: LayoutCoordinates? = null
 
     internal var miniPlayer: LayoutCoordinates? = null
     internal var miniCoverSlot: LayoutCoordinates? = null
@@ -130,7 +130,11 @@ class PlayerMotion(
     /** The large cover, when it is the one of [art]. */
     fun coverOf(art: CoverArt): Painter? = cover.takeIf { coverArt == art }
 
-    private val size: Size get() = host?.takeIf { it.isAttached }?.size?.toSize() ?: Size.Zero
+    /**
+     * The size of [host]. Observed: when the screen turns, the surface is cropped
+     * anew though nothing moves it.
+     */
+    internal var size: Size by mutableStateOf(Size.Zero)
 
     private fun boundsOf(element: LayoutCoordinates?): Rect? {
         val host = host?.takeIf { it.isAttached } ?: return null
@@ -398,6 +402,16 @@ class PlayerMotion(
 }
 
 val LocalPlayerMotion = staticCompositionLocalOf<PlayerMotion> { error("PlayerMotion is not provided") }
+
+/** Marks the area that the open player fills. */
+fun Modifier.playerHost(motion: PlayerMotion): Modifier = this
+    .layout { measurable, constraints ->
+        // Known before the player inside is laid out, which is cropped to it.
+        motion.size = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val area = measurable.measure(constraints)
+        layout(area.width, area.height) { area.place(0, 0) }
+    }
+    .onGloballyPositioned { motion.host = it }
 
 /** Where the tab being composed shows the current song's cover. */
 val LocalPlayerCoverSlot = staticCompositionLocalOf<PlayerCoverSlot?> { null }

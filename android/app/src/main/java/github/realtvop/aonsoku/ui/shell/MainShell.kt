@@ -36,7 +36,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -60,6 +59,7 @@ import github.realtvop.aonsoku.ui.overlays.OverlayController
 import github.realtvop.aonsoku.ui.overlays.OverlayHost
 import github.realtvop.aonsoku.ui.player.FullscreenPlayer
 import github.realtvop.aonsoku.ui.player.LocalPlayerMotion
+import github.realtvop.aonsoku.ui.player.playerHost
 import github.realtvop.aonsoku.ui.player.LocalPlayerSheetLink
 import github.realtvop.aonsoku.ui.player.PlayerMotion
 import github.realtvop.aonsoku.ui.player.QueueReplacementDialog
@@ -148,7 +148,7 @@ fun MainShell() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { playerMotion.host = it }
+                .playerHost(playerMotion)
                 .background(MaterialTheme.colorScheme.background),
         ) {
             val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
