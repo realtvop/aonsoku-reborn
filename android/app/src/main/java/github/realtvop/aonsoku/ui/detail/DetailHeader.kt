@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,9 @@ import github.realtvop.aonsoku.ui.navigation.zoomDestination
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One entry of a header info line. [onClick] turns it into a link. */
 @Immutable
@@ -153,6 +157,7 @@ fun DetailHeader(
     secondaryBadges: List<HeaderBadge> = emptyList(),
 ) {
     val overlays = LocalOverlays.current
+    val scope = rememberCoroutineScope()
     val background = MaterialTheme.colorScheme.background
     val colors = rememberDetailColors(state)
     val isFavorites = kind == CoverKind.Playlist && art.ids.firstOrNull() == FAVORITES_PLAYLIST_ID
@@ -185,7 +190,12 @@ fun DetailHeader(
                 title = title,
                 onClick = { overlays.show(Overlay.Artwork(art, kind, title)) }
                     .takeUnless { art.isEmpty || isFavorites },
-                onBitmap = { bitmap -> averageColor(bitmap)?.let { state.accent = it } },
+                onBitmap = { bitmap ->
+                    scope.launch {
+                        withContext(Dispatchers.Default) { averageColor(bitmap) }
+                            ?.let { state.accent = it }
+                    }
+                },
             )
 
             Spacer(Modifier.height(14.dp))
@@ -244,11 +254,12 @@ private fun DetailArtwork(
     onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
 ) {
     val zoom = LocalPageZoom.current
+    val sameArt = zoom != null && zoom.art == art
     val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium
     Box(
         modifier = Modifier
             .size(ArtworkSize)
-            .zoomDestination(zoom)
+            .zoomDestination(zoom, shape)
             .shadow(ArtworkElevation, shape)
             .clickable(enabled = onClick != null) { onClick?.invoke() },
     ) {
@@ -259,7 +270,8 @@ private fun DetailArtwork(
             shape = shape,
             contentDescription = title,
             onBitmap = onBitmap,
-            placeholderKey = zoom?.memoryKey?.takeIf { zoom.art == art },
+            placeholder = zoom?.tappedCover?.takeIf { sameArt },
+            onCover = { if (sameArt) zoom.pageCover = it },
         )
     }
 }

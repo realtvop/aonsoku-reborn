@@ -44,7 +44,10 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.AlbumFilters
 import github.realtvop.aonsoku.data.HomeSection
@@ -234,12 +237,16 @@ private fun HomeCarousel(albums: List<Album>, onAlbum: (Album) -> Unit) {
         if (looping) Int.MAX_VALUE else albums.size
     }
 
-    LaunchedEffect(pagerState, albums.size) {
+    // Rests while another page covers this one: an album zooms back into its card.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(pagerState, albums.size, lifecycle) {
         if (!looping) return@LaunchedEffect
-        while (true) {
-            delay(CAROUSEL_INTERVAL_MS)
-            if (!pagerState.isScrollInProgress) {
-                runCatching { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(CAROUSEL_INTERVAL_MS)
+                if (!pagerState.isScrollInProgress) {
+                    runCatching { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                }
             }
         }
     }
@@ -294,7 +301,7 @@ private fun CarouselCard(album: Album, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxHeight().aspectRatio(1f).zoomSource(zoom),
                 shape = coverShape,
                 contentDescription = album.name,
-                onMemoryKey = { zoom?.memoryKey = it },
+                onCover = { zoom?.cover = it },
             )
             Spacer(Modifier.width(14.dp))
             Column(

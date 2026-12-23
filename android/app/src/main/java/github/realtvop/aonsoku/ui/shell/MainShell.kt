@@ -32,6 +32,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -45,16 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.ui.navigation.AppNavigator
-import github.realtvop.aonsoku.ui.navigation.BackGestureHost
 import github.realtvop.aonsoku.ui.navigation.HomeRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
+import github.realtvop.aonsoku.ui.navigation.PageHost
+import github.realtvop.aonsoku.ui.navigation.PageNavigator
+import github.realtvop.aonsoku.ui.navigation.PageStage
 import github.realtvop.aonsoku.ui.navigation.TopLevelTab
 import github.realtvop.aonsoku.ui.navigation.appDestinations
-import github.realtvop.aonsoku.ui.navigation.rememberPageTransitions
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.OverlayController
 import github.realtvop.aonsoku.ui.overlays.OverlayHost
@@ -80,9 +81,13 @@ private const val OPEN_REQUEST_WAIT_MS = 5_000L
 
 @Composable
 fun MainShell() {
-    val navController = rememberNavController()
+    val pages = remember { PageNavigator() }
+    val navController = rememberNavController(pages)
+    val pageScope = rememberCoroutineScope()
     val initialTab = rememberSaveable { TopLevelTab.Home }
-    val navigator = remember(navController) { AppNavigator(navController, initialTab) }
+    val navigator = remember(navController) {
+        AppNavigator(navController, PageStage(pages, navController, pageScope), initialTab)
+    }
     val overlays = remember { OverlayController() }
     val fullscreenPlayer = rememberFullscreenPlayerState()
     // A link followed from the player or one of its menus leads to a page below it.
@@ -142,24 +147,12 @@ fun MainShell() {
                     .fillMaxSize()
                     .then(if (covered) Modifier.clearAndSetSemantics { } else Modifier),
             ) {
-                val transitions = rememberPageTransitions(navigator)
-                BackGestureHost(navigator) {
-                    with(transitions) {
-                        NavHost(
-                            navController = navController,
-                            startDestination = HomeRoute,
-                            modifier = Modifier.fillMaxSize(),
-                            enterTransition = { enter() },
-                            exitTransition = { exit() },
-                            popEnterTransition = { popEnter() },
-                            popExitTransition = { popExit() },
-                            // A back gesture does not use the pop transitions.
-                            predictivePopEnterTransition = { previewEnter() },
-                            predictivePopExitTransition = { edge -> previewExit(edge) },
-                        ) {
-                            appDestinations()
-                        }
-                    }
+                PageHost(
+                    navigator = navigator,
+                    startDestination = HomeRoute,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    appDestinations()
                 }
 
                 AnimatedVisibility(

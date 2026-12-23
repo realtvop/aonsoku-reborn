@@ -21,6 +21,7 @@ import kotlin.reflect.KClass
 @Stable
 class AppNavigator(
     val controller: NavHostController,
+    val stage: PageStage,
     initialTab: TopLevelTab = TopLevelTab.Home,
 ) {
     var currentTab by mutableStateOf(initialTab)
@@ -32,16 +33,7 @@ class AppNavigator(
      */
     var onOpen: () -> Unit = {}
 
-    /** The pages that were opened by zooming out of their artwork. */
-    val zooms = PageZooms()
-
-    /** What brought the current page up; decides which transition plays. */
-    private var lastMove: Move by mutableStateOf(Move.Pop)
     private var openingFrom: ZoomSource? = null
-
-    /** The zoom of the current page, which back would play in reverse. */
-    val currentZoom: PageZoom?
-        get() = controller.currentBackStackEntry?.let { zooms[it.id] }
 
     /** Runs [action], letting the page it opens zoom out of [source]. */
     fun openFrom(source: ZoomSource?, action: () -> Unit) {
@@ -68,13 +60,33 @@ class AppNavigator(
         if (alreadyOpen) return
         controller.navigate(route)
         val page = controller.currentBackStackEntry ?: return
-        lastMove = Move.Open(page.id)
-        openingFrom?.takeIf { it.route == route }?.let { zooms.start(page.id, it) }
+        if (current == null || page.id == current.id) return
+        stage.open(page, current, openingFrom?.takeIf { it.route == route })
     }
 
     fun back() {
-        if (!controller.popBackStack()) {
+        val closed = controller.currentBackStackEntry
+        if (controller.popBackStack()) {
+            playClose(closed)
+        } else {
             selectTab(TopLevelTab.Home)
+        }
+    }
+
+    /** Goes back for the system: its button, or a gesture that was let go. */
+    internal fun commitBack() {
+        val closed = controller.currentBackStackEntry
+        if (controller.popBackStack()) playClose(closed) else stage.release()
+    }
+
+    private fun playClose(closed: NavBackStackEntry?) {
+        val current = controller.currentBackStackEntry
+        // Back leads from the root of one tab to another's: as if it was selected.
+        val betweenTabs = closed != null && current != null && isTabRoot(closed) && isTabRoot(current)
+        if (closed == null || current == null || (betweenTabs && !stage.isHeld)) {
+            stage.stop()
+        } else {
+            stage.close(closed, current)
         }
     }
 
@@ -82,7 +94,12 @@ class AppNavigator(
     fun selectTab(tab: TopLevelTab) {
         val route = tab.route()
         if (tab == currentTab) {
-            controller.popBackStack(route, inclusive = false)
+            val closed = controller.currentBackStackEntry
+            if (closed != null && !isTabRoot(closed) &&
+                controller.popBackStack(route, inclusive = false)
+            ) {
+                playClose(closed)
+            }
             return
         }
         currentTab = tab
@@ -91,7 +108,7 @@ class AppNavigator(
             launchSingleTop = true
             restoreState = true
         }
-        controller.currentBackStackEntry?.let { lastMove = Move.Tab(it.id) }
+        stage.stop()
     }
 
     /**
@@ -104,30 +121,10 @@ class AppNavigator(
         controller.clearBackStack(tab.route())
     }
 
-    /** Whether [target] is coming up because its tab was selected. */
-    fun isTabSwitch(target: NavBackStackEntry): Boolean = lastMove == Move.Tab(target.id)
+    private fun isTabRoot(entry: NavBackStackEntry): Boolean = tabOf(entry.destination) != null
 
-    fun isTabRoot(entry: NavBackStackEntry): Boolean = tabOf(entry.destination) != null
-
-    /** Whether the page is coming up because it was just opened. */
-    internal fun isOpening(pageId: String): Boolean = lastMove == Move.Open(pageId)
-
-    /**
-     * Whether a page that is leaving stays on a back stack, below a page that
-     * was opened over it or in a tab that was left. If not, it is closing.
-     */
-    internal fun isCovered(pageId: String): Boolean = when (val move = lastMove) {
-        is Move.Open -> move.pageId != pageId
-        is Move.Tab -> move.pageId != pageId
-        Move.Pop -> false
-    }
-
-    /**
-     * Keeps [currentTab] in sync when system back lands on another tab root.
-     * Runs within every navigation: [open] and [selectTab] then say what it was.
-     */
+    /** Keeps [currentTab] in sync when system back lands on another tab root. */
     fun onDestinationChanged(destination: NavDestination) {
-        lastMove = Move.Pop
         tabOf(destination)?.let { currentTab = it }
     }
 
@@ -145,12 +142,6 @@ class AppNavigator(
         TopLevelTab.Library -> LibraryRoute
         TopLevelTab.Search -> SearchRoute
     }
-}
-
-private sealed interface Move {
-    data class Open(val pageId: String) : Move
-    data class Tab(val pageId: String) : Move
-    data object Pop : Move
 }
 
 val LocalNavigator = staticCompositionLocalOf<AppNavigator> {

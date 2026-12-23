@@ -81,6 +81,8 @@ cross-device use.
 - The full player follows the predictive back gesture.
 - Album and playlist pages zoom out of the tapped artwork and back into it, with
   the predictive back gesture too, as on iOS.
+- Other pages open and close like Android's own activities, and the predictive
+  back gesture previews the page behind the same way.
 - While a volume bar of this device's playback is on screen, the volume keys
   change the volume without the system's volume panel. The web app asks its
   native host for the same while its full player is open.

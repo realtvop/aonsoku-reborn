@@ -40,7 +40,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import github.realtvop.aonsoku.AppGraph
@@ -137,8 +139,11 @@ fun SearchScreen() {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
-        if (state.query.isEmpty()) runCatching { focusRequester.requestFocus() }
+        // Not while it is only made ready below another page.
+        val shown = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        if (shown && state.query.isEmpty()) runCatching { focusRequester.requestFocus() }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -299,7 +304,7 @@ private fun ResultRow(
             modifier = Modifier.size(44.dp).zoomSource(zoom),
             kind = kind,
             shape = shape,
-            onMemoryKey = { zoom?.memoryKey = it },
+            onCover = { zoom?.cover = it },
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

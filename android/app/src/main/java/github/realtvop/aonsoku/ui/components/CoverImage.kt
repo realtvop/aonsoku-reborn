@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,14 +26,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
-import coil3.request.allowHardware
+import coil3.request.crossfade
 import coil3.toBitmap
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.image.CoverArt
@@ -94,8 +95,8 @@ fun queueSongCoverArt(song: QueueSong): CoverArt =
 
 /**
  * Artwork from the native image cache with a themed placeholder. Pass
- * [onBitmap] to receive the decoded (software) bitmap, for example to derive
- * an accent color.
+ * [onBitmap] to receive the decoded bitmap, for example to derive an accent
+ * color. It may be a hardware bitmap, so read it off the main thread.
  */
 @Composable
 fun CoverImage(
@@ -105,9 +106,9 @@ fun CoverImage(
     shape: Shape = MaterialTheme.shapes.small,
     contentDescription: String? = null,
     onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
-    /** An image already in memory to show until this one has loaded. */
-    placeholderKey: MemoryCache.Key? = null,
-    onMemoryKey: ((MemoryCache.Key?) -> Unit)? = null,
+    /** The same artwork, loaded elsewhere, to show until this one has loaded. */
+    placeholder: Painter? = null,
+    onCover: ((Painter) -> Unit)? = null,
 ) {
     if (kind == CoverKind.Playlist && art.ids.firstOrNull() == FAVORITES_PLAYLIST_ID) {
         Box(
@@ -130,7 +131,14 @@ fun CoverImage(
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
-        if (!loaded) {
+        if (placeholder != null) {
+            Image(
+                painter = placeholder,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (!loaded) {
             Icon(
                 imageVector = kind.placeholder,
                 contentDescription = null,
@@ -140,11 +148,10 @@ fun CoverImage(
         }
         if (!art.isEmpty) {
             val context = LocalContext.current
-            val request = remember(art, onBitmap != null, placeholderKey) {
+            val request = remember(art, placeholder != null) {
                 ImageRequest.Builder(context)
                     .data(art)
-                    .placeholderMemoryCacheKey(placeholderKey)
-                    .apply { if (onBitmap != null) allowHardware(false) }
+                    .apply { if (placeholder != null) crossfade(false) }
                     .build()
             }
             AsyncImage(
@@ -154,7 +161,7 @@ fun CoverImage(
                 modifier = Modifier.fillMaxSize(),
                 onSuccess = { state ->
                     loaded = true
-                    onMemoryKey?.invoke(state.result.memoryCacheKey)
+                    onCover?.invoke(state.painter)
                     if (onBitmap != null) {
                         runCatching { state.result.image.toBitmap() }.getOrNull()?.let(onBitmap)
                     }
@@ -173,7 +180,7 @@ fun SquareCover(
     kind: CoverKind = CoverKind.Album,
     shape: Shape = MaterialTheme.shapes.medium,
     contentDescription: String? = null,
-    onMemoryKey: ((MemoryCache.Key?) -> Unit)? = null,
+    onCover: ((Painter) -> Unit)? = null,
 ) {
     CoverImage(
         art = art,
@@ -181,6 +188,6 @@ fun SquareCover(
         kind = kind,
         shape = shape,
         contentDescription = contentDescription,
-        onMemoryKey = onMemoryKey,
+        onCover = onCover,
     )
 }

@@ -80,7 +80,7 @@ fun MediaCard(
             kind = kind,
             shape = shape,
             contentDescription = title,
-            onMemoryKey = { zoom?.memoryKey = it },
+            onCover = { zoom?.cover = it },
         )
         Spacer(Modifier.height(8.dp))
         Text(

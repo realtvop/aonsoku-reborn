@@ -286,32 +286,36 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   Search button), with the floating `ui/player/MiniPlayer` above it once
   something is loaded. Scrolling pages add `LocalFloatingBarsPadding` to
   their content padding.
-- Page motion (`ui/navigation/PageTransitions.kt`) is decided in one place, by
-  how a page comes up and never per page: opening and closing move along
-  Material's shared X axis with the theme's motion scheme, switching tabs has
-  no transition (also when a tab comes back with a page on its stack, or back
-  leads from one tab's root to another's), and a back gesture previews the way
-  back as Android's predictive back guide has it. `NavHost` uses the
-  `predictivePop*` transitions for a gesture, not the `pop*` ones, so both must
-  be passed. `AppNavigator` records what brought a page up (`Move`);
-  navigate through `open`/`selectTab`, or a push is taken for a pop.
-  `BackGestureHost` sits between the system's gesture and the `NavHost`: it
-  eases the progress (`BackGestureEasing`), keeps part of the transition for
-  the commit and springs back when cancelled. Back handlers inside a page
-  would register with the `NavHost`'s private dispatcher, so put them beside
-  `BackGestureHost`.
-- Album and playlist pages zoom out of the tapped artwork and back into it, as
-  on iOS (`ui/navigation/PageZoom.kt`). A card names its page
-  (`MediaCard(opens = ...)`, or `rememberZoomSource` + `Modifier.zoomSource` +
-  `AppNavigator.openFrom`), and the cover in `DetailHeader` is the
-  `zoomDestination` that is lined up with it. A back gesture lifts the page
-  off and lets it follow the finger; the commit lands it. Pages are disposed
-  while covered, so closing looks the artwork up again: the same item on the
-  same page, nearest to where it was. Without matching artwork at either end
-  (the cover scrolled away, a playlist's icon tile, a card that is gone) the
-  page fades out on the way. While the page loads, `DetailLoading` shows the
-  tapped artwork where the header will have it. Menus, links and restored
-  back stacks open pages without the zoom.
+- Pages are shown by `ui/navigation/PageHost.kt`, not by a `NavHost`, over the
+  back stack of its own `PageNavigator` (register pages with `page<Route>`). It
+  keeps the page below the current one composed but undrawn, so that going
+  back reveals a finished page from the first frame. That page's lifecycle is
+  only `CREATED`: anything that moves or asks for the focus by itself must
+  wait for `STARTED` or `RESUMED` (the Home carousel, `NowPlayingBars`, the
+  search field).
+- Page motion is decided in one place, by how a page comes up and never per
+  page. `PageStage` starts a `PageMotion` in the same call that changes the back
+  stack, so navigate through `AppNavigator` (`open`, `back`, `selectTab`), never
+  the controller. One motion can be turned around or taken over by a gesture
+  at any time and continues from where it is, with its speed.
+  - `SlideMotion` is Android's own animation between activities, with the
+    values of `CrossActivityBackAnimation` in AOSP: a back gesture shrinks the
+    page into a card over the dimmed page behind; letting go slides it away.
+    Opening a page and the back button use the same positions.
+  - `ZoomMotion` (`PageZoom.kt`) takes album and playlist pages out of the
+    tapped artwork and back into it, as on iOS. A card names its page
+    (`MediaCard(opens = ...)`, or `rememberZoomSource` + `Modifier.zoomSource` +
+    `AppNavigator.openFrom`) and hands over its loaded artwork
+    (`onCover = { zoom?.cover = it }`); the cover in `DetailHeader` is the
+    `zoomDestination`. A single cover is drawn all the way between the two while
+    the page's content fades and the artwork itself is hidden. When the cover
+    has scrolled away, the artwork fades in over the page; a playlist's icon
+    tile has no artwork, so its page fades out; when the card is no longer on
+    screen the page slides instead. While the page loads, `DetailLoading` shows
+    the tapped artwork where the header will have it. Menus, links and restored
+    back stacks open pages without the zoom.
+  - Switching tabs has no motion, nor does the back button between two tabs'
+    roots.
 - `ui/player/`: tapping `MiniPlayer` opens `FullscreenPlayer`, a sheet that
   `MainShell` draws over the pages and the floating bars. It slides up,
   follows a downward drag and a predictive back gesture, closes on back (from
