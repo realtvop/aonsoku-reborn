@@ -47,18 +47,23 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.ui.navigation.TopLevelTab
 
 /** Height of the floating bar surfaces, used to pad scrolling content. */
-val FloatingNavBarHeight = 64.dp
+val FloatingNavBarHeight = 56.dp
+
+/** Space around the 40 dp tabs inside the bar. */
+private val NavBarInset = 8.dp
 
 /**
  * Floating bottom navigation: a pill holding the Home and Library tabs with a
- * detached circular Search action beside it. [showDiscover] adds the Discover
- * tab between them while a Companion Server is set up; on a phone only the
- * selected tab then keeps its label, so the bar still fits.
+ * detached circular Search action beside it. Only the selected tab has an icon
+ * beside its label, which keeps the bar small. [showDiscover] adds the Discover
+ * tab between them while a Companion Server is set up; where three labels do
+ * not fit, the other tabs then show their icon instead.
  */
 @Composable
 fun FloatingNavBar(
@@ -67,10 +72,12 @@ fun FloatingNavBar(
     modifier: Modifier = Modifier,
     showDiscover: Boolean = false,
 ) {
-    val compact = showDiscover && LocalConfiguration.current.screenWidthDp < COMPACT_BAR_WIDTH_DP
+    val configuration = LocalConfiguration.current
+    val iconsOnly = showDiscover &&
+        configuration.screenWidthDp < LABELS_WIDTH_DP * configuration.fontScale
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
@@ -82,7 +89,7 @@ fun FloatingNavBar(
             Row(
                 modifier = Modifier
                     .height(FloatingNavBarHeight)
-                    .padding(6.dp),
+                    .padding(NavBarInset),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -92,7 +99,7 @@ fun FloatingNavBar(
                     selectedIcon = Icons.Rounded.Home,
                     selected = currentTab == TopLevelTab.Home,
                     onClick = { onSelect(TopLevelTab.Home) },
-                    showLabel = !compact || currentTab == TopLevelTab.Home,
+                    iconOnly = iconsOnly,
                 )
                 AnimatedVisibility(
                     visible = showDiscover,
@@ -105,7 +112,7 @@ fun FloatingNavBar(
                         selectedIcon = Icons.Rounded.Explore,
                         selected = currentTab == TopLevelTab.Discover,
                         onClick = { onSelect(TopLevelTab.Discover) },
-                        showLabel = !compact || currentTab == TopLevelTab.Discover,
+                        iconOnly = iconsOnly,
                     )
                 }
                 NavPill(
@@ -114,7 +121,7 @@ fun FloatingNavBar(
                     selectedIcon = Icons.Rounded.LibraryMusic,
                     selected = currentTab == TopLevelTab.Library,
                     onClick = { onSelect(TopLevelTab.Library) },
-                    showLabel = !compact || currentTab == TopLevelTab.Library,
+                    iconOnly = iconsOnly,
                 )
             }
         }
@@ -167,8 +174,13 @@ private fun NavPill(
     selectedIcon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
-    showLabel: Boolean = true,
+    /** Shows the icon instead of the label while the tab is not selected. */
+    iconOnly: Boolean,
 ) {
+    val showIcon = selected || iconOnly
+    val showLabel = selected || !iconOnly
+    val sizeSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
+    val fadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val container by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -202,36 +214,46 @@ private fun NavPill(
                 indication = ripple(),
             )
             .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = label })
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = if (selected) selectedIcon else icon,
-            contentDescription = null,
-            tint = content,
-            modifier = Modifier.size(22.dp),
-        )
+        AnimatedVisibility(
+            visible = showIcon,
+            enter = expandHorizontally(sizeSpec) + fadeIn(fadeSpec),
+            exit = shrinkHorizontally(sizeSpec) + fadeOut(fadeSpec),
+        ) {
+            Icon(
+                imageVector = if (selected) selectedIcon else icon,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = showIcon && showLabel,
+            enter = expandHorizontally(sizeSpec),
+            exit = shrinkHorizontally(sizeSpec),
+        ) {
+            Spacer(Modifier.width(8.dp))
+        }
         AnimatedVisibility(
             visible = showLabel,
-            enter = expandHorizontally() + fadeIn(),
-            exit = shrinkHorizontally() + fadeOut(),
+            enter = expandHorizontally(sizeSpec) + fadeIn(fadeSpec),
+            exit = shrinkHorizontally(sizeSpec) + fadeOut(fadeSpec),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
-/** Below this width, three labeled tabs and Search do not fit side by side. */
-private const val COMPACT_BAR_WIDTH_DP = 480
+/** Below this width, at normal text size, three labels and Search do not fit. */
+private const val LABELS_WIDTH_DP = 400
 
 /** Expressive press feedback: the element springs slightly smaller while held. */
 @Composable
