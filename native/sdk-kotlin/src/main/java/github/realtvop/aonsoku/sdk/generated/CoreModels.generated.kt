@@ -521,6 +521,14 @@ data class CompanionCapabilitiesAuth(
 )
 
 @Serializable
+data class CompanionCapabilitiesModulesAcquisition(
+    @SerialName("enabled")
+    val enabled: kotlin.Boolean,
+    @SerialName("reason")
+    val reason: kotlin.String? = null,
+)
+
+@Serializable
 data class CompanionCapabilitiesModulesDiscovery(
     @SerialName("enabled")
     val enabled: kotlin.Boolean,
@@ -546,6 +554,8 @@ data class CompanionCapabilitiesModulesWorkflow(
 
 @Serializable
 data class CompanionCapabilitiesModules(
+    @SerialName("acquisition")
+    val acquisition: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesAcquisition? = null,
     @SerialName("discovery")
     val discovery: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesDiscovery,
     @SerialName("library")
@@ -698,6 +708,8 @@ data class CompanionDiscoveryResult(
     val externalId: kotlin.String,
     @SerialName("inLibrary")
     val inLibrary: kotlin.Boolean,
+    @SerialName("librarySongId")
+    val librarySongId: kotlin.String? = null,
     @SerialName("previewPath")
     val previewPath: kotlin.String?,
     @SerialName("provider")

@@ -1,5 +1,10 @@
 import { Option, Schema } from "effect";
 import {
+  CompanionAcquisition,
+  CompanionAcquisitionList,
+  type CompanionAcquisitionRequest,
+} from "./acquisition.ts";
+import {
   type CompanionActionRequest,
   CompanionActionResult,
   CompanionAdminSettings,
@@ -270,6 +275,26 @@ export const companionApi = {
       },
       CompanionStationNext,
       60_000,
+    ),
+
+  /** Items being added to the library and the recent ones, newest first. */
+  acquisitions: () => get("/v1/acquisitions", CompanionAcquisitionList),
+  /** Adds an item, or answers with what is already known of it. */
+  acquire: (request: CompanionAcquisitionRequest) =>
+    send("POST", "/v1/acquisitions", request, CompanionAcquisition),
+  retryAcquisition: (id: string) =>
+    send(
+      "POST",
+      `/v1/acquisitions/${enc(id)}/retry`,
+      undefined,
+      CompanionAcquisition,
+    ),
+  cancelAcquisition: (id: string) =>
+    send(
+      "DELETE",
+      `/v1/acquisitions/${enc(id)}`,
+      undefined,
+      CompanionAcquisition,
     ),
 
   workflows: () => get("/v1/workflows", CompanionWorkflowList),

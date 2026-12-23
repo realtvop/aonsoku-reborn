@@ -15,6 +15,7 @@
       "recommendedWorkflowId": "fake-download",
       "downloadWorkflowIds": [],
       "inLibrary": false,
+      "librarySongId": null,
       "artistId": null,
       "releaseDate": null,
       "trackCount": null,

@@ -17,6 +17,10 @@
       "enabled": true,
       "readOnly": false,
       "tagEditing": false
+    },
+    "acquisition": {
+      "enabled": false,
+      "reason": "Navidrome is not configured"
     }
   },
   "navidrome": {

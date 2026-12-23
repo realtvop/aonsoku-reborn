@@ -2,15 +2,15 @@
   {
     "type": "run.updated",
     "data": {
-      "runId": "run_01M9B40CBJ5V311KAT76",
+      "runId": "run_01MAJK7NR9WHKQHNBYXF",
       "status": "awaiting_review",
-      "updatedAt": "2026-12-08T15:22:57.270Z"
+      "updatedAt": "2026-12-23T23:19:27.756Z"
     }
   },
   {
     "type": "step.updated",
     "data": {
-      "runId": "run_01M9B40CBJ5V311KAT76",
+      "runId": "run_01MAJK7NR9WHKQHNBYXF",
       "stepId": "fetch",
       "status": "succeeded",
       "progress": 100
@@ -19,7 +19,7 @@
   {
     "type": "step.updated",
     "data": {
-      "runId": "run_01M9B40CBJ5V311KAT76",
+      "runId": "run_01MAJK7NR9WHKQHNBYXF",
       "stepId": "import",
       "status": "skipped",
       "progress": null
@@ -28,19 +28,19 @@
   {
     "type": "step.log",
     "data": {
-      "runId": "run_01M9B40CBJ5V311KAT76",
+      "runId": "run_01MAJK7NR9WHKQHNBYXF",
       "stepId": "fetch",
       "stream": "stdout",
       "line": "downloading",
-      "ts": "2026-12-08T15:22:57.268Z"
+      "ts": "2026-12-23T23:19:27.755Z"
     }
   },
   {
     "type": "artifact.ready",
     "data": {
-      "runId": "run_01M9B40CBJ5V311KAT76",
+      "runId": "run_01MAJK7NR9WHKQHNBYXF",
       "artifact": {
-        "id": "art_01M9B40CBP15KZ2BVYNX",
+        "id": "art_01MAJK7NRCPMFD9WDSRE",
         "filename": "track.mp3",
         "mimeType": "audio/mpeg",
         "sizeBytes": 4096,
@@ -48,7 +48,7 @@
         "codec": null,
         "bitrateKbps": null,
         "sampleRateHz": null,
-        "streamUrl": "/v1/runs/run_01M9B40CBJ5V311KAT76/artifacts/art_01M9B40CBP15KZ2BVYNX/stream",
+        "streamUrl": "/v1/runs/run_01MAJK7NR9WHKQHNBYXF/artifacts/art_01MAJK7NRCPMFD9WDSRE/stream?provider=fake",
         "artworkUrl": null,
         "metadata": {
           "title": "Song",

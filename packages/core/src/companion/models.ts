@@ -77,6 +77,14 @@ export const CompanionCapabilities = Schema.Struct({
       readOnly: Bool,
       tagEditing: optional(Bool),
     }),
+    /** Add to library; older servers leave it out. */
+    acquisition: optional(
+      Schema.Struct({
+        enabled: Bool,
+        /** Why it is off, for an authenticated caller. */
+        reason: optional(NullStr),
+      }),
+    ),
   }),
   navidrome: optional(Schema.Struct({ scanConfigured: Bool })),
   /** Only for an authenticated caller. */
@@ -159,6 +167,8 @@ export const CompanionDiscoveryResult = Schema.Struct({
   recommendedWorkflowId: NullStr,
   downloadWorkflowIds: optional(list(Str)),
   inLibrary: Bool,
+  /** The library song it is; null when unknown, absent on older servers. */
+  librarySongId: optional(NullStr),
   /** The artist's own external id, when the provider has artist pages. */
   artistId: optional(NullStr),
   releaseDate: optional(NullStr),
