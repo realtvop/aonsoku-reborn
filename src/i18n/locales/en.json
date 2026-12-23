@@ -1452,6 +1452,7 @@
     },
     "preview": {
       "label": "Preview",
+      "from": "From {{name}}",
       "close": "Stop preview",
       "notice": "Previews don't enter your queue or history.",
       "error": "Couldn't play this preview"
