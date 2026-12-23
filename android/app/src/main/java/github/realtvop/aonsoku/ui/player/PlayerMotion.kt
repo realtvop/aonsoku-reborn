@@ -79,13 +79,10 @@ class PlayerMotion(
     /** 0 is open, 1 is the mini player; a little beyond either while it bounces. */
     private val flight = Animatable(if (open) 0f else 1f, FRACTION_THRESHOLD)
 
-    /** How far the open player was pulled down, in pixels. */
+    /** How far a finger or a back gesture pulled the open player down, in pixels. */
     private val pulled = Animatable(0f, 0.5f)
 
     internal val pull: Float get() = pulled.value
-
-    /** How far a back gesture shrinks the open player, from 0 to 1. */
-    private val lift = Animatable(0f, FRACTION_THRESHOLD)
 
     /** At rest as the mini player, which then draws itself. */
     var isDocked by mutableStateOf(!open)
@@ -148,15 +145,7 @@ class PlayerMotion(
     }
 
     /** The open player as it is held by a finger or a back gesture. */
-    private fun held(): Rect {
-        val size = size
-        val scale = 1f - LIFT_SHRINK * lift.value
-        val width = size.width * scale
-        return Rect(
-            Offset((size.width - width) / 2f, max(pulled.value, 0f) + size.height * LIFT_DROP * lift.value),
-            Size(width, size.height * scale),
-        )
-    }
+    private fun held(): Rect = Rect(Offset(0f, max(pulled.value, 0f)), size)
 
     /** The surface of the player. */
     internal fun Density.surface(): Rect {
@@ -168,7 +157,7 @@ class PlayerMotion(
     }
 
     internal fun Density.corner(): Float {
-        val moved = max(max(lift.value, flight.value) * CORNER_SPEED, pulled.value / CornerDistance.toPx())
+        val moved = max(flight.value * CORNER_SPEED, pulled.value / CornerDistance.toPx())
         val lifted = max(screenCorner(), LiftedCorner.toPx()) * moved.coerceIn(0f, 1f)
         return if (isSliding) lifted else lerp(lifted, miniCorner(), closed)
     }
@@ -317,12 +306,10 @@ class PlayerMotion(
                 // Pulled down but not away, only the pull has to be undone.
                 val held = flight.value == 0f
                 launch { pulled.animateTo(0f, HeldSpec, if (held) velocity else 0f) }
-                launch { lift.animateTo(0f, HeldSpec) }
                 if (!held) flight.animateTo(0f, spec, speed)
             } else {
                 flight.animateTo(1f, spec, speed)
                 pulled.snapTo(0f)
-                lift.snapTo(0f)
                 isDocked = true
             }
         }
@@ -344,10 +331,10 @@ class PlayerMotion(
         }
     }
 
-    /** Follows a back gesture with the open player. */
-    fun liftTo(progress: Float) {
+    /** Follows a back gesture, which pulls the open player down like a finger. */
+    fun followBack(progress: Float) {
         settling?.cancel()
-        lift.follow(progress)
+        pulled.follow(progress * BACK_PULL * size.height)
     }
 
     /** Whether letting go of the open player at [velocity] closes it. */
@@ -380,8 +367,9 @@ class PlayerMotion(
 
     private companion object {
         const val SCRIM = 0.32f
-        const val LIFT_SHRINK = 0.1f
-        const val LIFT_DROP = 0.07f
+
+        /** How far a back gesture goes, as a share of the screen. */
+        const val BACK_PULL = 0.25f
         const val CORNER_SPEED = 8f
         const val TOP_FRACTION = 0.03f
 

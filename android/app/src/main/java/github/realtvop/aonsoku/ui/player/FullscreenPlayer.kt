@@ -249,7 +249,7 @@ fun FullscreenPlayer(
     val closeFlingSpeed = with(LocalDensity.current) { CloseFlingSpeed.toPx() }
 
     // Back returns to the playing view first, on whose way the gesture sets out. From
-    // there the gesture lifts the player off the screen before it closes.
+    // there the gesture pulls the player down before it closes.
     // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
         val closing = tab == PlayerTab.Playing
@@ -257,7 +257,7 @@ fun FullscreenPlayer(
         try {
             progress.collect { event ->
                 if (closing) {
-                    motion.liftTo(BackGestureEasing.transform(event.progress))
+                    motion.followBack(BackGestureEasing.transform(event.progress))
                 } else {
                     tabState.seekTo(event.progress * TAB_PREVIEW_REACH, PlayerTab.Playing)
                 }

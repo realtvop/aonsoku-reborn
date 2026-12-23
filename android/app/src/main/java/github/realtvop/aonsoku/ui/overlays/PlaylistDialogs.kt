@@ -21,7 +21,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Switch
@@ -46,6 +45,7 @@ import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.actions.PlaylistSettings
 import github.realtvop.aonsoku.i18n.plural
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.ui.components.AppBottomSheet
 import github.realtvop.aonsoku.ui.components.rememberExpandedSheetState
 import kotlinx.coroutines.launch
 
@@ -262,7 +262,7 @@ private fun PlaylistEditSheet(
     val moveUp = t("generic.moveUp")
     val moveDown = t("generic.moveDown")
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    AppBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

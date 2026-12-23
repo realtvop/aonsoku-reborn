@@ -526,8 +526,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   as modal bottom sheets built with `ui/components/ActionSheet.kt`, add to
   playlist, playlist and radio forms, delete confirmations, song info, the
   zoomable `ArtworkViewer`, and the player's sheets in `PlayerMenus.kt`:
-  current-song menu, sleep timer, and color intensity). Add new menus as
-  `Overlay` subtypes rather than page-local sheet state. An `ActionSheet`
+  current-song menu and sleep timer). Add new menus as
+  `Overlay` subtypes rather than page-local sheet state. What comes up from
+  below goes back down: build sheets with `AppBottomSheet`
+  (`ui/components/Sheets.kt`), which a predictive back gesture pulls down,
+  not with `ModalBottomSheet`, which shrinks. The full-screen player does
+  the same. An `ActionSheet`
   item runs after the sheet has closed, so resolve what it acts on (a queue
   index, for example) at that moment rather than when the sheet opened.
 

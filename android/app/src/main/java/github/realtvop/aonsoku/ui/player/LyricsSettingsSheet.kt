@@ -34,7 +34,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -69,6 +68,7 @@ import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsSong
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.ui.components.AppBottomSheet
 import github.realtvop.aonsoku.ui.components.rememberExpandedSheetState
 import github.realtvop.aonsoku.ui.overlays.OverlayController
 import java.util.Locale
@@ -102,7 +102,7 @@ fun LyricsSettingsSheet(controller: OverlayController) {
     }
     val sheetState = rememberExpandedSheetState()
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
+    AppBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
         LyricsSettings(
             song = rememberLyricsSong(current),
             onChosen = { scope.launch { sheetState.hide() }.invokeOnCompletion { controller.dismiss() } },

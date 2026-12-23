@@ -25,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.image.AvatarArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.session.SessionState
+import github.realtvop.aonsoku.ui.components.AppBottomSheet
 import github.realtvop.aonsoku.ui.components.rememberExpandedSheetState
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.SettingsRoute
@@ -140,7 +140,7 @@ private fun UserSheet(onDismiss: () -> Unit) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    AppBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
             Row(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
