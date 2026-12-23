@@ -21,7 +21,8 @@ differs, what it adds, and what can only be checked on a device.
   form also puts its songs in order), delete confirmations, go to artist or
   album, and song info.
 - **Player**: mini player; full player with the playing view, lyrics, and the
-  queue above shared controls, which the lyrics can hide; per-song lyrics
+  queue above shared controls, which the lyrics can hide, or beside them in
+  landscape; per-song lyrics
   settings, sleep timer, like, shuffle, repeat, volume, and ReplayGain. While a song waits for audio,
   Pause stays and, after 800ms, moving stripes cover the rest of the full
   player's seek bar.
@@ -98,6 +99,9 @@ cross-device use.
   and headset buttons, audio focus, and the sleep timer.
 - The notification tap, the volume keys in the player, and predictive back
   (Android 14 and later).
+- The full player in two columns on a phone on its side: opening and closing
+  the lyrics and the queue, turning the phone with either open, and the cover
+  flying to and from the mini player.
 - Scrolling and lyric blur performance (blur needs Android 12 or later).
 - Waiting for audio on a slow connection: Pause in both players, Pause in
   the notification up to Android 12 and the system's loading spinner in the

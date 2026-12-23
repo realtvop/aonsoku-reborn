@@ -38,6 +38,9 @@ class PlayerTabMotion internal constructor(
     /** The tabs that are composed; the one that is opened is so a frame late. */
     internal val present = mutableStateListOf<PlayerTab>()
 
+    /** How far the change to a tab that is not the playing view is, a little beyond it while it bounces. */
+    internal val away: Float get() = compact.value
+
     internal val from: PlayerTab get() = transition.currentState
     internal val to: PlayerTab get() = transition.targetState
     internal val isMoving: Boolean get() = from != to
@@ -62,16 +65,17 @@ class PlayerTabMotion internal constructor(
     }
 }
 
+/** With a [motion] the cover flies between the tabs; without one it is not on them. */
 @Composable
-fun rememberPlayerTabMotion(transition: Transition<PlayerTab>, motion: PlayerMotion): PlayerTabMotion {
+fun rememberPlayerTabMotion(transition: Transition<PlayerTab>, motion: PlayerMotion?): PlayerTabMotion {
     val compact = transition.animateFloat(
         transitionSpec = { CoverSpec },
         label = "playerTabCover",
     ) { if (it == PlayerTab.Playing) 0f else 1f }
     val tabs = remember(transition, compact) { PlayerTabMotion(transition, compact) }
     DisposableEffect(motion, tabs) {
-        motion.tabs = tabs
-        onDispose { if (motion.tabs === tabs) motion.tabs = null }
+        motion?.tabs = tabs
+        onDispose { if (motion != null && motion.tabs === tabs) motion.tabs = null }
     }
     return tabs
 }

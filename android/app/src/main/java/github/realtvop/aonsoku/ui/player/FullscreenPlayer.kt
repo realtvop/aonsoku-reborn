@@ -8,6 +8,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.rememberTransition
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +74,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -176,6 +179,9 @@ fun rememberFullscreenPlayerState(): FullscreenPlayerState {
 }
 
 private val ContentMaxWidth = 560.dp
+private val HandleHeight = 48.dp
+private val ShortHandleHeight = 28.dp
+private val DeviceChipMaxWidth = 280.dp
 
 /** Screens lower than this, phones on their side, have no room for all the controls. */
 private const val SHORT_SCREEN = 480
@@ -225,7 +231,6 @@ fun FullscreenPlayer(
     if (!shown && motion.isDocked) return
 
     val scope = rememberCoroutineScope()
-    val overlays = LocalOverlays.current
     val backdrop = animateColorAsState(
         targetValue = backdropColor,
         animationSpec = MaterialTheme.motionScheme.slowEffectsSpec<Color>(),
@@ -233,8 +238,10 @@ fun FullscreenPlayer(
     )
     val palette = rememberPlayerPalette(backdropColor)
     val tab = if (state.isRadio) PlayerTab.Playing else sheet.tab
-    SideEffect { motion.tab = tab }
     val configuration = LocalConfiguration.current
+    val columns = configuration.fitsPlayerColumns
+    // In two columns the cover is in the same place on every tab.
+    SideEffect { motion.tab = if (columns) PlayerTab.Playing else tab }
     val short = configuration.screenHeightDp < SHORT_SCREEN
     val footer = remember { PlayerFooterState() }
     SideEffect {
@@ -249,10 +256,11 @@ fun FullscreenPlayer(
     val closeFlingSpeed = with(LocalDensity.current) { CloseFlingSpeed.toPx() }
 
     // Back returns to the playing view first, on whose way the gesture sets out. From
-    // there the gesture pulls the player down before it closes.
+    // there the gesture pulls the player down before it closes. In two columns the
+    // playing view is there already, and the panel stays for the next time.
     // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
-        val closing = tab == PlayerTab.Playing
+        val closing = columns || tab == PlayerTab.Playing
         footer.show()
         try {
             progress.collect { event ->
@@ -333,69 +341,33 @@ fun FullscreenPlayer(
                 LocalContentColor provides palette.content,
             ) {
                 Box(modifier = Modifier.fillMaxSize().playerContent(motion)) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .safeDrawingPadding()
-                            .widthIn(max = ContentMaxWidth)
-                            .fillMaxHeight(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        PlayerHandle(onClose = sheet::close)
-                        state.remoteDevice?.let { name ->
-                            RemoteDeviceChip(name = name, onClick = { overlays.show(Overlay.Devices) })
-                        }
-                        val transition = rememberTransition(tabState, label = "playerTab")
-                        val tabs = rememberPlayerTabMotion(transition, motion)
-                        PlayerPages(
-                            state = footer,
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            body = {
-                                transition.AnimatedContent(
-                                    // The parts of the tabs move by themselves.
-                                    transitionSpec = {
-                                        EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
-                                    },
-                                    modifier = Modifier.nestedScroll(pullFromTop),
-                                ) { current ->
-                                    CompositionLocalProvider(
-                                        LocalPlayerCoverSlot provides motion.slot(current),
-                                        LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
-                                    ) {
-                                        when (current) {
-                                            PlayerTab.Playing -> PlayingView(state)
-                                            PlayerTab.Lyrics -> LyricsView(
-                                                state = state,
-                                                lyrics = lyrics,
-                                                footer = footer,
-                                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
-                                            )
-                                            PlayerTab.Queue -> QueueView(
-                                                state = state,
-                                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
-                                                onRelease = { release(it) },
-                                                modeButtons = short,
-                                            )
-                                        }
-                                    }
-                                }
-                            },
-                            footer = {
-                                PlaybackControls(
-                                    state = state,
-                                    short = short,
-                                    tab = tab,
-                                    visible = shown && !footer.isHidden,
-                                )
-                                PlayerTabs(
-                                    modifier = Modifier.risesWithPlayer(5),
-                                    tab = tab,
-                                    isRadio = state.isRadio,
-                                    controlling = state.isRemote,
-                                    onToggle = sheet::toggle,
-                                    onDevices = { overlays.show(Overlay.Devices) },
-                                )
-                            },
+                    val transition = rememberTransition(tabState, label = "playerTab")
+                    if (columns) {
+                        ColumnsPlayer(
+                            state = state,
+                            sheet = sheet,
+                            tab = tab,
+                            transition = transition,
+                            lyrics = lyrics,
+                            footer = footer,
+                            short = short,
+                            visible = shown,
+                            pullFromTop = pullFromTop,
+                            onRelease = { release(it) },
+                        )
+                    } else {
+                        StackedPlayer(
+                            state = state,
+                            sheet = sheet,
+                            tab = tab,
+                            transition = transition,
+                            lyrics = lyrics,
+                            footer = footer,
+                            short = short,
+                            visible = shown,
+                            pullFromTop = pullFromTop,
+                            onRelease = { release(it) },
+                            modifier = Modifier.align(Alignment.TopCenter),
                         )
                     }
                 }
@@ -411,6 +383,197 @@ fun FullscreenPlayer(
                 )
             }
         }
+    }
+}
+
+/** The tabs of the player above one another's place, with the controls below them. */
+@Composable
+private fun StackedPlayer(
+    state: PlayerState,
+    sheet: FullscreenPlayerState,
+    tab: PlayerTab,
+    transition: Transition<PlayerTab>,
+    lyrics: PlayerLyrics,
+    footer: PlayerFooterState,
+    short: Boolean,
+    visible: Boolean,
+    pullFromTop: NestedScrollConnection,
+    onRelease: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = LocalPlayerMotion.current
+    val overlays = LocalOverlays.current
+    val tabs = rememberPlayerTabMotion(transition, motion)
+    Column(
+        modifier = modifier
+            .safeDrawingPadding()
+            .widthIn(max = ContentMaxWidth)
+            .fillMaxHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PlayerHandle(onClose = sheet::close)
+        state.remoteDevice?.let { name ->
+            RemoteDeviceChip(
+                name = name,
+                onClick = { overlays.show(Overlay.Devices) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        PlayerPages(
+            state = footer,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            body = {
+                transition.AnimatedContent(
+                    // The parts of the tabs move by themselves.
+                    transitionSpec = {
+                        EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
+                    },
+                    modifier = Modifier.nestedScroll(pullFromTop),
+                ) { current ->
+                    CompositionLocalProvider(
+                        LocalPlayerCoverSlot provides motion.slot(current),
+                        LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
+                    ) {
+                        when (current) {
+                            PlayerTab.Playing -> PlayingView(state)
+                            PlayerTab.Lyrics -> LyricsView(
+                                state = state,
+                                lyrics = lyrics,
+                                footer = footer,
+                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                            )
+                            PlayerTab.Queue -> QueueView(
+                                state = state,
+                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                onRelease = onRelease,
+                                modeButtons = short,
+                            )
+                        }
+                    }
+                }
+            },
+            footer = {
+                PlaybackControls(
+                    state = state,
+                    short = short,
+                    shown = !short || tab != PlayerTab.Queue,
+                    visible = visible && !footer.isHidden,
+                )
+                PlayerTabs(
+                    modifier = Modifier.risesWithPlayer(5),
+                    tab = tab,
+                    isRadio = state.isRadio,
+                    controlling = state.isRemote,
+                    onToggle = sheet::toggle,
+                    onDevices = { overlays.show(Overlay.Devices) },
+                )
+            },
+        )
+    }
+}
+
+/**
+ * The playback on the left and the lyrics or the queue on the right, or the
+ * playback alone. The song and its cover stay the same all the time, so the
+ * cover has only the playing view's place for [PlayerMotion].
+ */
+@Composable
+private fun ColumnsPlayer(
+    state: PlayerState,
+    sheet: FullscreenPlayerState,
+    tab: PlayerTab,
+    transition: Transition<PlayerTab>,
+    lyrics: PlayerLyrics,
+    footer: PlayerFooterState,
+    short: Boolean,
+    visible: Boolean,
+    pullFromTop: NestedScrollConnection,
+    onRelease: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = LocalPlayerMotion.current
+    val overlays = LocalOverlays.current
+    val tabs = rememberPlayerTabMotion(transition, motion = null)
+    val song = state.current?.takeIf { !state.isRadio }
+    val panelWidth = (LocalConfiguration.current.screenWidthDp / 2).dp
+    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            PlayerHandle(
+                onClose = sheet::close,
+                height = if (short) ShortHandleHeight else HandleHeight,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            state.remoteDevice?.let { name ->
+                // In the row of the handle: a low screen has none to spare for it.
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                    RemoteDeviceChip(
+                        name = name,
+                        onClick = { overlays.show(Overlay.Devices) },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = PlayerInset)
+                            .widthIn(max = DeviceChipMaxWidth),
+                    )
+                }
+            }
+        }
+        PlayerColumns(
+            split = { tabs.away },
+            short = short,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            album = { AlbumName(song) },
+            cover = {
+                CompositionLocalProvider(LocalPlayerCoverSlot provides motion.slot(PlayerTab.Playing)) {
+                    PlayerArtwork(song = song, paused = !state.isPlaying)
+                }
+            },
+            songLine = { SongLine(state = state, song = song, modifier = Modifier.risesWithPlayer(1)) },
+            controls = {
+                Column {
+                    PlaybackControls(state = state, short = short, shown = true, visible = visible)
+                    PlayerTabs(
+                        modifier = Modifier.risesWithPlayer(5),
+                        tab = tab,
+                        isRadio = state.isRadio,
+                        controlling = state.isRemote,
+                        onToggle = sheet::toggle,
+                        onDevices = { overlays.show(Overlay.Devices) },
+                    )
+                }
+            },
+            panel = {
+                transition.AnimatedContent(
+                    // The parts of the panel move by themselves.
+                    transitionSpec = {
+                        EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
+                    },
+                    modifier = Modifier.nestedScroll(pullFromTop),
+                ) { current ->
+                    CompositionLocalProvider(
+                        LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
+                    ) {
+                        when (current) {
+                            PlayerTab.Playing -> Box(modifier = Modifier.fillMaxSize())
+                            PlayerTab.Lyrics -> LyricsView(
+                                state = state,
+                                lyrics = lyrics,
+                                footer = footer,
+                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                width = panelWidth,
+                                showsSong = false,
+                            )
+                            PlayerTab.Queue -> QueueView(
+                                state = state,
+                                onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                onRelease = onRelease,
+                                modeButtons = false,
+                                showsSong = false,
+                            )
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -435,7 +598,7 @@ private fun Modifier.playerContent(motion: PlayerMotion): Modifier =
  * along its row. Dragging it moves the player like dragging anything else does.
  */
 @Composable
-private fun PlayerHandle(onClose: () -> Unit) {
+private fun PlayerHandle(onClose: () -> Unit, modifier: Modifier = Modifier, height: Dp = HandleHeight) {
     val palette = LocalPlayerPalette.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -451,9 +614,9 @@ private fun PlayerHandle(onClose: () -> Unit) {
     )
     val description = t("fullscreen.close")
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(height)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -527,14 +690,14 @@ private fun PlayerTabs(
 
 /** Says which device the player shows and controls; opens the devices. */
 @Composable
-private fun RemoteDeviceChip(name: String, onClick: () -> Unit) {
+private fun RemoteDeviceChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPlayerPalette.current
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = palette.container,
         contentColor = palette.content,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),

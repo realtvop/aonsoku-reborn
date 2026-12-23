@@ -97,6 +97,9 @@ private val SourceLabelHeight = 20.dp
 private val EmptyMessageHeight = 52.dp
 private val IndicatorHeight = 32.dp
 private val QueueBottomPadding = 16.dp
+
+/** Takes the place of the current song when that is shown beside the queue. */
+private val RestingRowHeight = 8.dp
 private val QueueFade = 20.dp
 
 /** Rows are inset from the screen edge and their content from the row. */
@@ -174,7 +177,8 @@ private fun List<QueueEntry>.moved(from: Any, to: Any): List<QueueEntry> {
  * playlist. Rows of the last two can be reordered. With [modeButtons] shuffle
  * and repeat are in the list, for when the controls are not below it.
  * [onRelease] gets the speed at which a player pulled down by the current song
- * is let go.
+ * is let go. With [showsSong] false the song and the controls are beside the
+ * queue, which then rests just below its history.
  */
 @Composable
 fun QueueView(
@@ -183,6 +187,7 @@ fun QueueView(
     onRelease: (Float) -> Unit,
     modeButtons: Boolean,
     modifier: Modifier = Modifier,
+    showsSong: Boolean = true,
 ) {
     val graph = LocalAppGraph.current
     val player = graph.player
@@ -360,13 +365,14 @@ fun QueueView(
     }
 
     val showEmpty = userShown.isEmpty() && contextShown.isEmpty()
-    val repeating = state.repeat != RepeatMode.Off
+    val repeating = showsSong && state.repeat != RepeatMode.Off
+    val shuffling = showsSong && state.shuffle
     val sourceName = state.sourceName?.takeIf { it.isNotBlank() }
     // The rows follow each other as the tab opens.
     val contextStep = if (userShown.isEmpty()) 1 else userShown.size + 2
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        var below = CurrentSongRowHeight + QueueBottomPadding
+        var below = (if (showsSong) CurrentSongRowHeight else RestingRowHeight) + QueueBottomPadding
         if (modeButtons) below += ModeButtonsHeight
         if (userShown.isNotEmpty()) below += SectionHeaderHeight + QueueRowHeight * userShown.size
         if (contextShown.isNotEmpty()) {
@@ -375,7 +381,7 @@ fun QueueView(
         }
         if (showEmpty) below += EmptyMessageHeight
         if (repeating) below += IndicatorHeight
-        if (state.shuffle) below += IndicatorHeight
+        if (shuffling) below += IndicatorHeight
         val tail = (maxHeight - below).coerceAtLeast(0.dp)
         // Above a short history, enough space for the current song to rest
         // just below the list while History is shown.
@@ -412,6 +418,10 @@ fun QueueView(
             }
 
             item(key = "current", contentType = "current") {
+                if (!showsSong) {
+                    Spacer(Modifier.height(RestingRowHeight))
+                    return@item
+                }
                 CurrentSongRow(
                     state = state,
                     song = current,
@@ -560,7 +570,7 @@ fun QueueView(
                     )
                 }
             }
-            if (state.shuffle) {
+            if (shuffling) {
                 item(key = "shuffling", contentType = "indicator") {
                     QueueIndicator(
                         icon = Icons.Rounded.Shuffle,

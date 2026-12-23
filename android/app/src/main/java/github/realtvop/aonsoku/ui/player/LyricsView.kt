@@ -82,7 +82,7 @@ private val LinePadding = PaddingValues(horizontal = PlayerRowContentInset, vert
 private const val FONT_WIDTH_FRACTION = 0.075f
 private const val FONT_MIN = 24f
 private const val FONT_MAX = 34f
-private const val LYRICS_MAX_WIDTH = 560
+private const val LYRICS_MAX_WIDTH = 560f
 private const val LINE_HEIGHT = 1.22f
 private const val SUB_LINE_SIZE = 0.55f
 
@@ -114,8 +114,9 @@ private const val MAX_EXTRAPOLATION_MS = 500L
 private const val JITTER_MS = 120L
 
 /**
- * The lyrics tab: the song on top and its lyrics, which hide the controls
- * below them through [footer].
+ * The lyrics tab: the song on top, unless it is shown beside them, and its
+ * lyrics, which hide the controls below them through [footer]. They are sized
+ * for a column of [width].
  */
 @Composable
 fun LyricsView(
@@ -124,6 +125,8 @@ fun LyricsView(
     footer: PlayerFooterState,
     onShowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
+    width: Dp = LocalConfiguration.current.screenWidthDp.dp,
+    showsSong: Boolean = true,
 ) {
     val song = state.current
     val shown = lyrics.lyrics
@@ -131,7 +134,7 @@ fun LyricsView(
     LaunchedEffect(song?.id, shown == null) { footer.show() }
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (song != null) CurrentSongRow(state = state, song = song, onClick = onShowPlaying)
+        if (song != null && showsSong) CurrentSongRow(state = state, song = song, onClick = onShowPlaying)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -145,6 +148,7 @@ fun LyricsView(
                     offsetMs = lyrics.offsetMs,
                     advancing = state.isPlaying && !state.isLoading,
                     footer = footer,
+                    width = width,
                 )
                 shown is Lyrics.Plain -> PlainLyrics(shown, footer)
                 lyrics.loading -> LyricsMessage(t("fullscreen.loadingLyrics"))
@@ -202,6 +206,7 @@ private fun SyncedLyrics(
     offsetMs: Long,
     advancing: Boolean,
     footer: PlayerFooterState,
+    width: Dp,
 ) {
     val player = LocalAppGraph.current.player
     val lines = remember(lyrics.lines) { withIntroPause(lyrics.lines) }
@@ -215,7 +220,7 @@ private fun SyncedLyrics(
     val configuration = LocalConfiguration.current
     val anchorTop = minOf(AnchorTop, configuration.screenHeightDp.dp * ANCHOR_SCREEN_FRACTION)
     val tail = configuration.screenHeightDp.dp * TAIL_SCREEN_FRACTION
-    val fontSize = (minOf(configuration.screenWidthDp, LYRICS_MAX_WIDTH) * FONT_WIDTH_FRACTION)
+    val fontSize = (minOf(width.value, LYRICS_MAX_WIDTH) * FONT_WIDTH_FRACTION)
         .coerceIn(FONT_MIN, FONT_MAX).sp
 
     val listState = remember(lines) { LazyListState() }

@@ -129,13 +129,13 @@ internal fun PlayerPages(
 }
 
 /**
- * Seek bar, transport and volume, in one place below every tab. On a [short]
- * screen the queue goes without them, and the volume is left to its keys.
+ * Seek bar, transport and volume, in one place below every tab, unless they
+ * are not [shown]. On a [short] screen the volume is left to its keys.
  */
 @Composable
-internal fun ColumnScope.PlaybackControls(state: PlayerState, short: Boolean, tab: PlayerTab, visible: Boolean) {
+internal fun ColumnScope.PlaybackControls(state: PlayerState, short: Boolean, shown: Boolean, visible: Boolean) {
     AnimatedVisibility(
-        visible = !short || tab != PlayerTab.Queue,
+        visible = shown,
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
     ) {

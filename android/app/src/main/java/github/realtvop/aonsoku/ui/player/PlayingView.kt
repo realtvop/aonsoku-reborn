@@ -59,7 +59,6 @@ internal val ArtworkMaxSize = 480.dp
 /** The "now playing" tab: album name, artwork, and the song line above the controls. */
 @Composable
 fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
-    val palette = LocalPlayerPalette.current
     val song = state.current?.takeIf { !state.isRadio }
     Column(
         modifier = modifier
@@ -67,16 +66,7 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
             .padding(horizontal = PlayerInset),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = song?.album.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.muted,
-            maxLines = 1,
-            modifier = Modifier
-                .tabFade()
-                .padding(top = 4.dp, bottom = 12.dp)
-                .basicMarquee(),
-        )
+        AlbumName(song, modifier = Modifier.tabFade().padding(top = 4.dp, bottom = 12.dp))
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -84,9 +74,9 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             PlayerArtwork(
-                artwork = song?.let { Artwork(queueSongCoverArt(it), it.isCompanionPreview) },
-                side = minOf(maxWidth, maxHeight, ArtworkMaxSize),
+                song = song,
                 paused = !state.isPlaying,
+                modifier = Modifier.size(minOf(maxWidth, maxHeight, ArtworkMaxSize)),
             )
         }
         SongLine(
@@ -97,15 +87,27 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+internal fun AlbumName(song: QueueSong?, modifier: Modifier = Modifier) {
+    Text(
+        text = song?.album.orEmpty(),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalPlayerPalette.current.muted,
+        maxLines = 1,
+        modifier = modifier.basicMarquee(),
+    )
+}
+
 /** The current song's cover, and whether it is a Companion preview's, which carries a badge. */
 private data class Artwork(val art: CoverArt, val preview: Boolean)
 
 /**
  * Square artwork that swaps with a short scale and fade and is smaller while
- * [paused]; a radio shows an icon instead.
+ * [paused]; a radio, without a [song], shows an icon instead.
  */
 @Composable
-private fun PlayerArtwork(artwork: Artwork?, side: Dp, paused: Boolean) {
+internal fun PlayerArtwork(song: QueueSong?, paused: Boolean, modifier: Modifier = Modifier) {
+    val artwork = song?.let { Artwork(queueSongCoverArt(it), it.isCompanionPreview) }
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val shape = MaterialTheme.shapes.large
@@ -121,8 +123,7 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp, paused: Boolean) {
                 .togetherWith(fadeOut(effects) + scaleOut(effects, targetScale = 1.05f))
                 .using(SizeTransform(clip = false))
         },
-        modifier = Modifier
-            .size(side)
+        modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -165,7 +166,7 @@ private const val PAUSED_SCALE = 0.8f
 
 /** Title and artist with the like and options buttons of the current song. */
 @Composable
-private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = Modifier) {
+internal fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = Modifier) {
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val title = state.radio?.name?.takeIf { state.isRadio } ?: song?.title.orEmpty()

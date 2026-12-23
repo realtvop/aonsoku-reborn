@@ -328,7 +328,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 - `ui/player/`: tapping `MiniPlayer` or pulling it up opens
   `FullscreenPlayer`, which `MainShell` draws over the pages and the floating
   bars. It follows a downward drag and a predictive back gesture, and closes
-  on back (from another tab, back first returns to Playing) or on a tap on
+  on back (from another tab, back first returns to Playing, except in two
+  columns) or on a tap on
   the handle at its top, which has no close button beside it. While it is
   open the content below is removed from the semantics tree. `PlayerMotion`
   is the single source of the movement between the two: one surface grows out of the mini player and shrinks back into it
@@ -357,7 +358,21 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   again. Lyrics at their top (unless the footer was hidden when the touch
   began) and the current song's row resting at the top of the queue pull the
   player down. Windows lower than 480dp drop the volume bar, and all controls
-  on the queue, which then has its own shuffle and repeat buttons. The
+  on the queue, which then has its own shuffle and repeat buttons.
+  Landscape windows at least 600dp wide, phones on their side and tablets, get
+  two columns instead (`ColumnsPlayer`, laid out by `PlayerColumns.kt`): the
+  playback, and the lyrics or the queue in the right half. In a high window
+  the playback column moves from the middle to the left half when the panel
+  opens. In one lower than 480dp the cover fills the left half with everything
+  else on the right; for the panel it shrinks to the side of the song's name
+  and the controls move below them. The change follows the same seekable tab
+  transition (`PlayerTabMotion.away`). There is one cover and one song line
+  on every tab: the cover is measured at its full size and only drawn
+  smaller, `PlayerMotion` always finds it in Playing's slot and has no
+  `tabs`, and `LyricsView` and `QueueView` leave the current song out
+  (`showsSong = false`; the queue then rests at an 8dp spacer below its
+  history). The controls stay on every tab, and back closes the player at
+  once, so the panel is still open the next time. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
   `MainActivity` hands the request to the shell through `PlayerSheetLink`.
