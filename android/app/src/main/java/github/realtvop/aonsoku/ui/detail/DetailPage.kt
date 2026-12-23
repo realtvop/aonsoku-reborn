@@ -48,6 +48,7 @@ import github.realtvop.aonsoku.ui.components.detailPageContentPadding
 import github.realtvop.aonsoku.ui.components.htmlText
 import github.realtvop.aonsoku.ui.components.linkify
 import github.realtvop.aonsoku.ui.components.rememberLinkStyles
+import github.realtvop.aonsoku.ui.navigation.LocalPageZoom
 
 /**
  * Scrolling detail page whose first item is a [DetailHeader]. The page bar
@@ -85,8 +86,16 @@ fun DetailPage(
 /** A detail page whose content is still loading. */
 @Composable
 fun DetailLoading() {
+    val zoom = LocalPageZoom.current
     Box(modifier = Modifier.fillMaxSize()) {
-        PageLoading()
+        if (zoom == null) {
+            PageLoading()
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                DetailLoadingArtwork(zoom)
+                Box(modifier = Modifier.weight(1f)) { PageLoading() }
+            }
+        }
         SubPageTopBar(title = "", collapsed = false)
     }
 }

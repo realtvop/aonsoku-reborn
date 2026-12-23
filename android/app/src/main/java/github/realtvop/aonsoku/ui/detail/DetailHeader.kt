@@ -65,6 +65,9 @@ import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.averageColor
 import github.realtvop.aonsoku.ui.components.subPageTopPadding
+import github.realtvop.aonsoku.ui.navigation.LocalPageZoom
+import github.realtvop.aonsoku.ui.navigation.PageZoom
+import github.realtvop.aonsoku.ui.navigation.zoomDestination
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlin.math.roundToInt
@@ -168,7 +171,7 @@ fun DetailHeader(
             .padding(
                 start = 24.dp,
                 end = 24.dp,
-                top = subPageTopPadding() + 4.dp,
+                top = subPageTopPadding() + HeaderTopPadding,
                 bottom = 12.dp,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -176,24 +179,14 @@ fun DetailHeader(
         CompositionLocalProvider(LocalContentColor provides colors.content) {
             if (artists.isNotEmpty()) ArtistLinks(artists, onArtist)
 
-            val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium
-            Box(
-                modifier = Modifier
-                    .size(ArtworkSize)
-                    .shadow(ArtworkElevation, shape)
-                    .clickable(enabled = !art.isEmpty && !isFavorites) {
-                        overlays.show(Overlay.Artwork(art, kind, title))
-                    },
-            ) {
-                CoverImage(
-                    art = art,
-                    modifier = Modifier.fillMaxSize(),
-                    kind = kind,
-                    shape = shape,
-                    contentDescription = title,
-                    onBitmap = { bitmap -> averageColor(bitmap)?.let { state.accent = it } },
-                )
-            }
+            DetailArtwork(
+                art = art,
+                kind = kind,
+                title = title,
+                onClick = { overlays.show(Overlay.Artwork(art, kind, title)) }
+                    .takeUnless { art.isEmpty || isFavorites },
+                onBitmap = { bitmap -> averageColor(bitmap)?.let { state.accent = it } },
+            )
 
             Spacer(Modifier.height(14.dp))
             Text(
@@ -238,6 +231,53 @@ fun DetailHeader(
             BadgeLine(badges)
             BadgeLine(secondaryBadges)
         }
+    }
+}
+
+/** The artwork of a detail header, on which the zoom into the page lands. */
+@Composable
+private fun DetailArtwork(
+    art: CoverArt,
+    kind: CoverKind,
+    title: String?,
+    onClick: (() -> Unit)? = null,
+    onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
+) {
+    val zoom = LocalPageZoom.current
+    val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium
+    Box(
+        modifier = Modifier
+            .size(ArtworkSize)
+            .zoomDestination(zoom)
+            .shadow(ArtworkElevation, shape)
+            .clickable(enabled = onClick != null) { onClick?.invoke() },
+    ) {
+        CoverImage(
+            art = art,
+            modifier = Modifier.fillMaxSize(),
+            kind = kind,
+            shape = shape,
+            contentDescription = title,
+            onBitmap = onBitmap,
+            placeholderKey = zoom?.memoryKey?.takeIf { zoom.art == art },
+        )
+    }
+}
+
+/**
+ * Stands in for the header of a page that zooms in before it has loaded: the
+ * artwork the page was opened from, where [DetailHeader] will have it.
+ */
+@Composable
+internal fun DetailLoadingArtwork(zoom: PageZoom) {
+    val artistLinks = if (zoom.kind == CoverKind.Album) ArtistLinksHeight else 0.dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = subPageTopPadding() + HeaderTopPadding + artistLinks),
+        contentAlignment = Alignment.Center,
+    ) {
+        DetailArtwork(art = zoom.art ?: CoverArt(emptyList()), kind = zoom.kind, title = null)
     }
 }
 
@@ -402,6 +442,10 @@ private fun SideAction(
 }
 
 private val ArtworkSize = 168.dp
+private val HeaderTopPadding = 4.dp
+
+/** One line of [ArtistLinks] with its padding. */
+private val ArtistLinksHeight = 40.dp
 private val ArtworkElevation = 14.dp
 private val SideActionSize = 48.dp
 

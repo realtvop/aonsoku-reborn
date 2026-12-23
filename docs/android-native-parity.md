@@ -79,6 +79,8 @@ cross-device use.
 - Tapping the playback notification or the system's media controls opens the
   full player.
 - The full player follows the predictive back gesture.
+- Album and playlist pages zoom out of the tapped artwork and back into it, with
+  the predictive back gesture too, as on iOS.
 - While a volume bar of this device's playback is on screen, the volume keys
   change the volume without the system's volume panel. The web app asks its
   native host for the same while its full player is open.

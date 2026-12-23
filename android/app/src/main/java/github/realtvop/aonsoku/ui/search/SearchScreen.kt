@@ -63,6 +63,8 @@ import github.realtvop.aonsoku.ui.navigation.AlbumsRoute
 import github.realtvop.aonsoku.ui.navigation.ArtistRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.SongsRoute
+import github.realtvop.aonsoku.ui.navigation.rememberZoomSource
+import github.realtvop.aonsoku.ui.navigation.zoomSource
 import github.realtvop.aonsoku.ui.shell.floatingBarsContentPadding
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -203,6 +205,7 @@ fun SearchScreen() {
                         kind = CoverKind.Album,
                         title = album.name,
                         subtitle = album.artistLabel,
+                        opens = AlbumRoute(album.id),
                         onClick = { navigator.open(AlbumRoute(album.id)) },
                         onPlay = { graph.actions.playAlbum(album) },
                     )
@@ -277,20 +280,26 @@ private fun ResultRow(
     subtitle: String,
     onClick: () -> Unit,
     onPlay: () -> Unit,
+    /** The album page [onClick] opens, which zooms out of the artwork. */
+    opens: Any? = null,
 ) {
+    val navigator = LocalNavigator.current
+    val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.small
+    val zoom = rememberZoomSource(opens, art, kind, shape)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(onClick = { navigator.openFrom(zoom, onClick) })
             .defaultMinSize(minHeight = 60.dp)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(
             art = art,
-            modifier = Modifier.size(44.dp),
+            modifier = Modifier.size(44.dp).zoomSource(zoom),
             kind = kind,
-            shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.small,
+            shape = shape,
+            onMemoryKey = { zoom?.memoryKey = it },
         )
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

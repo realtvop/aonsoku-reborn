@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
@@ -104,6 +105,9 @@ fun CoverImage(
     shape: Shape = MaterialTheme.shapes.small,
     contentDescription: String? = null,
     onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
+    /** An image already in memory to show until this one has loaded. */
+    placeholderKey: MemoryCache.Key? = null,
+    onMemoryKey: ((MemoryCache.Key?) -> Unit)? = null,
 ) {
     if (kind == CoverKind.Playlist && art.ids.firstOrNull() == FAVORITES_PLAYLIST_ID) {
         Box(
@@ -136,9 +140,10 @@ fun CoverImage(
         }
         if (!art.isEmpty) {
             val context = LocalContext.current
-            val request = remember(art, onBitmap != null) {
+            val request = remember(art, onBitmap != null, placeholderKey) {
                 ImageRequest.Builder(context)
                     .data(art)
+                    .placeholderMemoryCacheKey(placeholderKey)
                     .apply { if (onBitmap != null) allowHardware(false) }
                     .build()
             }
@@ -149,6 +154,7 @@ fun CoverImage(
                 modifier = Modifier.fillMaxSize(),
                 onSuccess = { state ->
                     loaded = true
+                    onMemoryKey?.invoke(state.result.memoryCacheKey)
                     if (onBitmap != null) {
                         runCatching { state.result.image.toBitmap() }.getOrNull()?.let(onBitmap)
                     }
@@ -167,6 +173,7 @@ fun SquareCover(
     kind: CoverKind = CoverKind.Album,
     shape: Shape = MaterialTheme.shapes.medium,
     contentDescription: String? = null,
+    onMemoryKey: ((MemoryCache.Key?) -> Unit)? = null,
 ) {
     CoverImage(
         art = art,
@@ -174,5 +181,6 @@ fun SquareCover(
         kind = kind,
         shape = shape,
         contentDescription = contentDescription,
+        onMemoryKey = onMemoryKey,
     )
 }

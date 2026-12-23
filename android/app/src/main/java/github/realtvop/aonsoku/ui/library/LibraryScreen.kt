@@ -59,6 +59,8 @@ import github.realtvop.aonsoku.ui.navigation.PlaylistRoute
 import github.realtvop.aonsoku.ui.navigation.PlaylistsRoute
 import github.realtvop.aonsoku.ui.navigation.RadiosRoute
 import github.realtvop.aonsoku.ui.navigation.SongsRoute
+import github.realtvop.aonsoku.ui.navigation.rememberZoomSource
+import github.realtvop.aonsoku.ui.navigation.zoomSource
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import github.realtvop.aonsoku.ui.shell.floatingBarsContentPadding
@@ -173,6 +175,7 @@ internal fun LibraryPlaylistRow(playlist: Playlist) {
         label = playlist.name,
         favoriteArtwork = playlist.isFavorites,
         onLongClick = { overlays.show(Overlay.PlaylistMenu(playlist, showPlay = true)) },
+        opens = PlaylistRoute(playlist.id),
         onClick = { navigator.open(PlaylistRoute(playlist.id)) },
     )
 }
@@ -183,16 +186,26 @@ private fun LibraryRow(
     label: String,
     favoriteArtwork: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    /** The playlist page [onClick] opens, which zooms out of the row's tile. */
+    opens: Any? = null,
     onClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val navigator = LocalNavigator.current
+    val zoom = rememberZoomSource(
+        route = opens,
+        // Other rows show an icon, which the page's cover fades into.
+        art = if (favoriteArtwork) CoverArt(FAVORITES_PLAYLIST_ID) else null,
+        kind = CoverKind.Playlist,
+        shape = MaterialTheme.shapes.medium,
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .clip(MaterialTheme.shapes.large)
             .combinedClickable(
-                onClick = onClick,
+                onClick = { navigator.openFrom(zoom, onClick) },
                 onLongClick = onLongClick?.let { action ->
                     {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -207,13 +220,14 @@ private fun LibraryRow(
         if (favoriteArtwork) {
             CoverImage(
                 art = CoverArt(FAVORITES_PLAYLIST_ID),
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(40.dp).zoomSource(zoom),
                 kind = CoverKind.Playlist,
                 shape = MaterialTheme.shapes.medium,
             )
         } else Box(
             modifier = Modifier
                 .size(40.dp)
+                .zoomSource(zoom)
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,

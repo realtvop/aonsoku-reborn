@@ -300,6 +300,18 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   the commit and springs back when cancelled. Back handlers inside a page
   would register with the `NavHost`'s private dispatcher, so put them beside
   `BackGestureHost`.
+- Album and playlist pages zoom out of the tapped artwork and back into it, as
+  on iOS (`ui/navigation/PageZoom.kt`). A card names its page
+  (`MediaCard(opens = ...)`, or `rememberZoomSource` + `Modifier.zoomSource` +
+  `AppNavigator.openFrom`), and the cover in `DetailHeader` is the
+  `zoomDestination` that is lined up with it. A back gesture lifts the page
+  off and lets it follow the finger; the commit lands it. Pages are disposed
+  while covered, so closing looks the artwork up again: the same item on the
+  same page, nearest to where it was. Without matching artwork at either end
+  (the cover scrolled away, a playlist's icon tile, a card that is gone) the
+  page fades out on the way. While the page loads, `DetailLoading` shows the
+  tapped artwork where the header will have it. Menus, links and restored
+  back stacks open pages without the zoom.
 - `ui/player/`: tapping `MiniPlayer` opens `FullscreenPlayer`, a sheet that
   `MainShell` draws over the pages and the floating bars. It slides up,
   follows a downward drag and a predictive back gesture, closes on back, and
