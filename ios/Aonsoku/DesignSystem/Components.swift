@@ -1151,7 +1151,7 @@ struct SongArtwork: View {
             // player artwork and the queue rows included.
             .overlay {
                 if song.isCompanionPreview {
-                    CompanionPreviewBadge()
+                    CompanionPreviewBadge(songId: song.id)
                 }
             }
         }

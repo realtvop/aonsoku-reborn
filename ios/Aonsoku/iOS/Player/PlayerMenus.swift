@@ -278,7 +278,7 @@ extension PlayerCoverContent {
     static func current(context: AppContext) -> PlayerCoverContent {
         let player = context.player
         if let song = player.currentSong {
-            return .song(coverArtId: song.coverArtId(context.trackCovers.policy), isPreview: song.isCompanionPreview)
+            return .song(coverArtId: song.coverArtId(context.trackCovers.policy), previewId: song.isCompanionPreview ? song.id : nil)
         }
         if player.isRadio {
             return .radio(name: player.radio?.current?.name ?? "")
@@ -289,6 +289,6 @@ extension PlayerCoverContent {
     /// A queue row's song.
     @MainActor
     static func song(_ song: Song, context: AppContext) -> PlayerCoverContent {
-        .song(coverArtId: song.coverArtId(context.trackCovers.policy), isPreview: song.isCompanionPreview)
+        .song(coverArtId: song.coverArtId(context.trackCovers.policy), previewId: song.isCompanionPreview ? song.id : nil)
     }
 }

@@ -41,6 +41,23 @@ public enum CompanionPreviewSong {
         return String(id.dropFirst(idPrefix.count))
     }
 
+    /// The source (provider ID) a preview song came from, read from its
+    /// media path; nil for a file of the music folder and any other ID.
+    public static func provider(of id: String?) -> String? {
+        guard let path = path(of: id),
+              let query = path.split(separator: "#").first?.split(separator: "?").dropFirst().first,
+              let pair = query.split(separator: "&").first(where: { $0.hasPrefix("provider=") }) else { return nil }
+        let value = String(pair.dropFirst("provider=".count))
+        return value.range(of: "^[a-z0-9][a-z0-9-]{0,63}$", options: .regularExpression) == nil ? nil : value
+    }
+
+    /// The cover art ID of a source's icon, loaded like a preview's cover.
+    /// Without one the server answers 404 and the badge shows the Discovery
+    /// symbol.
+    public static func providerIconId(_ provider: String) -> String {
+        "\(idPrefix)/v1/discovery/providers/\(provider)/icon"
+    }
+
     /// A preview as a song the player can queue. `duration` is in seconds;
     /// nil or unknown leaves it at 0, and the player then shows the length
     /// the stream reports.

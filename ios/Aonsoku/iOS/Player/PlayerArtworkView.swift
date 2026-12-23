@@ -3,11 +3,12 @@ import UIKit
 
 /// A cover for the player's UIKit surfaces: the song's image (a note while
 /// there is none), a station's colored square, or a note while nothing
-/// plays. A Companion preview's cover carries the Discovery badge. The owner
+/// plays. A Companion preview's cover carries its source's badge. The owner
 /// clips it; it draws no corners of its own.
 enum PlayerCoverContent: Equatable {
     case empty
-    case song(coverArtId: String?, isPreview: Bool)
+    /// `previewId` is the song's ID when it is a Companion preview.
+    case song(coverArtId: String?, previewId: String?)
     case radio(name: String)
 }
 
@@ -28,6 +29,7 @@ final class PlayerCoverView: UIView {
     ))
     private let badge = CompanionPreviewBadgeView()
     private var request: ArtworkRequest?
+    private var badgeRequest: ArtworkRequest?
 
     init(loader: ArtworkLoader, size: ArtworkSize) {
         self.loader = loader
@@ -96,6 +98,8 @@ final class PlayerCoverView: UIView {
     private func reload() {
         request?.cancel()
         request = nil
+        badgeRequest?.cancel()
+        badgeRequest = nil
         switch content {
         case .empty:
             show(image: nil, animated: false)
@@ -105,9 +109,17 @@ final class PlayerCoverView: UIView {
             show(image: nil, animated: false)
             setRadio(name)
             badge.isHidden = true
-        case let .song(coverArtId, isPreview):
+        case let .song(coverArtId, previewId):
             setRadio(nil)
-            badge.isHidden = !isPreview
+            badge.isHidden = previewId == nil
+            badge.icon = nil
+            if let provider = CompanionPreviewSong.provider(of: previewId) {
+                badgeRequest = loader.load(
+                    id: CompanionPreviewSong.providerIconId(provider), size: .small
+                ) { [weak self] icon in
+                    self?.badge.icon = icon
+                }
+            }
             var isFirst = true
             request = loader.load(id: coverArtId, size: size) { [weak self] image in
                 self?.show(image: image, animated: !isFirst)
@@ -147,9 +159,19 @@ final class PlayerCoverView: UIView {
     }
 }
 
-/// The Discovery symbol in a theme-primary circle at a preview cover's
-/// bottom-right corner. Its size follows the frame its cover gives it.
+/// The icon of a preview's source in a circle at its cover's bottom-right
+/// corner, or the Discovery symbol on the theme's primary color without one.
+/// Its size follows the frame its cover gives it.
 final class CompanionPreviewBadgeView: UIView {
+    var icon: UIImage? {
+        didSet {
+            iconView.image = icon
+            iconView.isHidden = icon == nil
+            symbol.isHidden = icon != nil
+        }
+    }
+
+    private let iconView = UIImageView()
     private let circle = UIView()
     private let symbol = UIImageView(image: UIImage(
         systemName: CompanionSymbols.discovery,
@@ -166,6 +188,13 @@ final class CompanionPreviewBadgeView: UIView {
         symbol.tintColor = .theme(.primaryForeground)
         symbol.contentMode = .scaleAspectFit
         addSubview(symbol)
+        iconView.backgroundColor = .white
+        iconView.contentMode = .scaleAspectFill
+        iconView.clipsToBounds = true
+        iconView.layer.borderWidth = 1
+        iconView.layer.borderColor = UIColor.white.withAlphaComponent(0.7).cgColor
+        iconView.isHidden = true
+        addSubview(iconView)
     }
 
     @available(*, unavailable)
@@ -183,6 +212,8 @@ final class CompanionPreviewBadgeView: UIView {
         circle.layer.shadowPath = UIBezierPath(ovalIn: circle.bounds).cgPath
         let side = diameter * 0.52
         symbol.frame = CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+        iconView.frame = bounds
+        iconView.layer.cornerRadius = diameter / 2
     }
 }
 
