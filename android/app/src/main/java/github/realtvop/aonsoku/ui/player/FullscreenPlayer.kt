@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -38,7 +39,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,7 +76,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -326,7 +328,7 @@ fun FullscreenPlayer(
                             .fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        PlayerHeader(onClose = sheet::close)
+                        PlayerHandle(onClose = sheet::close)
                         state.remoteDevice?.let { name ->
                             RemoteDeviceChip(name = name, onClick = { overlays.show(Overlay.Devices) })
                         }
@@ -406,34 +408,45 @@ private fun Modifier.playerContent(motion: PlayerMotion): Modifier =
         }
     }.onGloballyPositioned { motion.content = it }
 
-/** Close on the left and the drag handle in the middle. */
+/**
+ * The handle at the top, which closes the player when it is tapped anywhere
+ * along its row. Dragging it moves the player like dragging anything else does.
+ */
 @Composable
-private fun PlayerHeader(onClose: () -> Unit) {
+private fun PlayerHandle(onClose: () -> Unit) {
     val palette = LocalPlayerPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val width by animateDpAsState(
+        targetValue = if (pressed) 52.dp else 36.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "playerHandleWidth",
+    )
+    val color by animateColorAsState(
+        targetValue = palette.content.copy(alpha = if (pressed) 0.8f else 0.4f),
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "playerHandleColor",
+    )
+    val description = t("fullscreen.close")
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp),
+            .height(48.dp)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClose,
+            )
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(width = 36.dp, height = 4.dp)
+                .size(width = width, height = 4.dp)
                 .clip(CircleShape)
-                .background(palette.content.copy(alpha = 0.4f)),
+                .background(color),
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayerIconButton(
-                icon = Icons.Rounded.KeyboardArrowDown,
-                description = t("fullscreen.close"),
-                onClick = onClose,
-                iconSize = 28.dp,
-            )
-        }
     }
 }
 

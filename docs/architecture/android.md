@@ -327,9 +327,10 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
     roots.
 - `ui/player/`: tapping `MiniPlayer` or pulling it up opens
   `FullscreenPlayer`, which `MainShell` draws over the pages and the floating
-  bars. It follows a downward drag and a predictive back gesture, closes on
-  back (from another tab, back first returns to Playing), and while it is open the content below is removed from the
-  semantics tree. `PlayerMotion` is the single source of the movement between
+  bars. It follows a downward drag and a predictive back gesture, and closes
+  on back (from another tab, back first returns to Playing) or on a tap on
+  the handle at its top, which has no close button beside it. While it is
+  open the content below is removed from the semantics tree. `PlayerMotion` is the single source of the movement between
   the two: one surface grows out of the mini player and shrinks back into it
   (corners, color and size on one expressive spring), the contents fade into
   each other on it, and one cover, kept loaded in full size by
