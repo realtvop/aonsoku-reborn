@@ -3,6 +3,7 @@ import { buildPlaybackSnapshotFromNativeFullState } from "../coordination/shared
 import {
   companionPreviewCoverArtId,
   companionPreviewPath,
+  companionPreviewProvider,
   companionPreviewSongId,
   isCompanionPreviewId,
 } from "./preview-song.ts";
@@ -40,6 +41,18 @@ describe("Companion preview songs", () => {
     expect(isCompanionPreviewId("al-123")).toBe(false);
     expect(isCompanionPreviewId("companion-preview:")).toBe(false);
     expect(companionPreviewPath("al-123")).toBeNull();
+  });
+
+  it("names the source of a preview", () => {
+    const provider = (path: string) =>
+      companionPreviewProvider(companionPreviewSongId(path));
+    expect(provider(path)).toBe("yt-dlp");
+    expect(
+      provider("/v1/runs/run_1/artifacts/art_1/stream?provider=example"),
+    ).toBe("example");
+    expect(provider("/v1/library/stream?path=a.flac")).toBeNull();
+    expect(provider("/v1/discovery/preview?provider=..%2Fx")).toBeNull();
+    expect(companionPreviewProvider("song-1")).toBeNull();
   });
 
   it("publishes no snapshot while the queue holds a preview", () => {

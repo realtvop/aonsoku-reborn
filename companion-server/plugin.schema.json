@@ -23,6 +23,11 @@
     },
     "description": { "type": "string" },
     "homepage": { "type": "string", "format": "uri" },
+    "icon": {
+      "description": "A square PNG inside the plugin folder, 128 to 512 pixels wide and at most 256 KiB, e.g. \"icon.png\". The apps show it, cropped to a circle, on the covers of songs from this plugin.",
+      "type": "string",
+      "minLength": 1
+    },
     "repository": {
       "description": "GitHub repository whose releases publish this plugin, as owner/name. Lets the server offer updates for uploaded or hand-placed copies.",
       "type": "string",

@@ -8,6 +8,7 @@ import { randomToken } from "../util/ids";
 import { assertInside, isInside } from "../util/paths";
 import { baseChildEnv, killProcessGroup } from "../util/process";
 import { PLUGIN_PROTOCOL_VERSION, SERVER_VERSION } from "../version";
+import { readIcon } from "./icon";
 import {
   checkInputs,
   type PluginActionSpec,
@@ -75,6 +76,8 @@ export interface PluginManifest {
   version: string | null;
   description: string | null;
   homepage: string | null;
+  /** A square PNG inside the plugin's folder, shown on its songs' covers. */
+  icon: string | null;
   /** Argument array, run with the plugin directory as cwd. */
   command: string[];
   capabilities: {
@@ -175,6 +178,7 @@ export function parseManifest(raw: unknown): PluginManifest {
     version: text("version"),
     description: text("description"),
     homepage: text("homepage"),
+    icon: text("icon"),
     command: command as string[],
     capabilities: {
       search: caps.search === true,
@@ -335,6 +339,22 @@ export class PluginProvider implements Provider {
       feeds: this.manifest.capabilities.feeds,
       stations: this.manifest.capabilities.stations,
     };
+  }
+
+  #iconProblem: string | null = null;
+
+  /** The manifest's icon; null without a usable one, logged once. */
+  async icon(): Promise<Uint8Array | null> {
+    if (!this.manifest.icon) return null;
+    try {
+      return await readIcon(this.dir, this.manifest.icon);
+    } catch (error) {
+      const problem = errorMessage(error);
+      if (problem !== this.#iconProblem)
+        log.warn(`${this.id}: icon ${this.manifest.icon}: ${problem}`);
+      this.#iconProblem = problem;
+      return null;
+    }
   }
 
   async refreshHealth() {

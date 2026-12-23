@@ -133,6 +133,8 @@ export interface Provider {
   /** Changes when the provider restarts with new settings. */
   readonly generation?: number;
   info(): ProviderInfo;
+  /** Its icon as a PNG, or null when it has none. */
+  icon?(): Promise<Uint8Array | null>;
   /** Called once at startup and then periodically. */
   refreshHealth(): Promise<void>;
   search(

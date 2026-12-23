@@ -347,7 +347,7 @@ describe("workflow runs", () => {
       trackNumber: 3,
     });
 
-    const stream = await call(`${artifact.streamUrl}?token=test-token`, {
+    const stream = await call(`${artifact.streamUrl}&token=test-token`, {
       headers: { Range: "bytes=4000-" },
     });
     expect(stream.status).toBe(206);

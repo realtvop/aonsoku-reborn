@@ -510,6 +510,23 @@ export function discoveryRoutes(ctx: AppContext) {
   app.get("/preview", (c) => previewHandler(c));
   app.on("HEAD", "/preview", (c) => previewHandler(c));
 
+  /** A source's icon, which the apps show on the covers of its songs. */
+  app.get("/providers/:id/icon", async (c) => {
+    const icon = await ctx.providers.get(c.req.param("id")).icon?.();
+    if (!icon) throw new ApiError(404, "NOT_FOUND", "No icon");
+    const etag = `"${Bun.hash(icon).toString(16)}"`;
+    const headers = {
+      "cache-control": "private, max-age=86400",
+      "x-content-type-options": "nosniff",
+      etag,
+    };
+    if (c.req.header("if-none-match") === etag)
+      return new Response(null, { status: 304, headers });
+    return new Response(icon as Uint8Array<ArrayBuffer>, {
+      headers: { ...headers, "content-type": "image/png" },
+    });
+  });
+
   app.get("/artwork", async (c) => {
     const providerId = c.req.query("provider");
     const externalId = c.req.query("id");

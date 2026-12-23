@@ -51,3 +51,28 @@ export function companionPreviewPath(
     ? id.slice(COMPANION_PREVIEW_ID_PREFIX.length)
     : null;
 }
+
+/**
+ * The source (provider ID) a preview song came from, read from its media
+ * path: a Discovery preview and a run's file name it in `provider`. Null for
+ * a file of the music folder and for any other ID.
+ */
+export function companionPreviewProvider(
+  id: string | null | undefined,
+): string | null {
+  const query = companionPreviewPath(id)?.split("?")[1]?.split("#")[0];
+  const value = query
+    ?.split("&")
+    .find((pair) => pair.startsWith("provider="))
+    ?.slice("provider=".length);
+  return value && /^[a-z0-9][a-z0-9-]{0,63}$/.test(value) ? value : null;
+}
+
+/**
+ * The cover art ID of a source's icon, so every client loads it as it loads
+ * a preview's cover. A source without an icon, and an older server, answer
+ * 404; the badge then shows the Discovery symbol.
+ */
+export function companionProviderIconId(provider: string): string {
+  return `${COMPANION_PREVIEW_ID_PREFIX}/v1/discovery/providers/${provider}/icon`;
+}

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { iconProblem, readIcon } from "../src/providers/icon";
 import { loadPlugins, parseManifest } from "../src/providers/plugin";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "companion-plugins-"));
@@ -46,6 +47,34 @@ describe("plugin manifests", () => {
     const again = await loadPlugins(root, new Set(["fake"]), options);
     expect(again.plugins).toHaveLength(0);
     expect(again.errors.some((e) => e.error.includes("duplicate"))).toBe(true);
+  });
+});
+
+describe("plugin icons", () => {
+  const bundled = path.join(import.meta.dir, "..", "plugins", "yt-dlp");
+  const header = (width: number, height: number) => {
+    const bytes = new Uint8Array(24);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(16, width);
+    view.setUint32(20, height);
+    return bytes;
+  };
+
+  test("takes square PNGs of a usable size only", () => {
+    expect(iconProblem(header(256, 256))).toBeNull();
+    expect(iconProblem(header(256, 128))).toContain("square");
+    expect(iconProblem(header(64, 64))).toContain("pixels");
+    expect(iconProblem(header(1024, 1024))).toContain("pixels");
+    expect(iconProblem(new TextEncoder().encode("<svg/>"))).toContain("PNG");
+    expect(iconProblem(new Uint8Array(300 * 1024))).toContain("256 KiB");
+  });
+
+  test("reads the bundled icon and stays inside the plugin", async () => {
+    expect(iconProblem(await readIcon(bundled, "icon.png"))).toBeNull();
+    await expect(
+      readIcon(bundled, "../_template/icon.png"),
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
 });
 

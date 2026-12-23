@@ -361,6 +361,7 @@ export class RunStore {
     inLibraryMatch: RunArtifact["inLibraryMatch"] = null,
   ): RunArtifact {
     const base = `/v1/runs/${row.run_id}/artifacts/${row.id}`;
+    const source = JSON.parse(row.source) as ArtifactSource;
     return {
       id: row.id,
       filename: row.filename,
@@ -370,10 +371,13 @@ export class RunStore {
       codec: row.codec,
       bitrateKbps: row.bitrate_kbps,
       sampleRateHz: row.sample_rate_hz,
-      streamUrl: `${base}/stream`,
+      // Names the source, so a preview of the file can show its icon.
+      streamUrl: source.provider
+        ? `${base}/stream?provider=${encodeURIComponent(source.provider)}`
+        : `${base}/stream`,
       artworkUrl: row.artwork_path ? `${base}/artwork` : null,
       metadata: JSON.parse(row.metadata) as TrackMetadata,
-      source: JSON.parse(row.source) as ArtifactSource,
+      source,
       committedPath: row.committed_path,
       inLibraryMatch,
     };
