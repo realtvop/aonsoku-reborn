@@ -98,8 +98,8 @@ internal fun AlbumName(song: QueueSong?, modifier: Modifier = Modifier) {
     )
 }
 
-/** The current song's cover, and whether it is a Companion preview's, which carries a badge. */
-private data class Artwork(val art: CoverArt, val preview: Boolean)
+/** The current song's cover, and its ID when it is a Companion preview, whose cover carries a badge. */
+private data class Artwork(val art: CoverArt, val previewId: String?)
 
 /**
  * Square artwork that swaps with a short scale and fade and is smaller while
@@ -107,7 +107,7 @@ private data class Artwork(val art: CoverArt, val preview: Boolean)
  */
 @Composable
 internal fun PlayerArtwork(song: QueueSong?, paused: Boolean, modifier: Modifier = Modifier) {
-    val artwork = song?.let { Artwork(queueSongCoverArt(it), it.isCompanionPreview) }
+    val artwork = song?.let { Artwork(queueSongCoverArt(it), it.id.takeIf { _ -> it.isCompanionPreview }) }
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val shape = MaterialTheme.shapes.large
@@ -156,7 +156,7 @@ internal fun PlayerArtwork(song: QueueSong?, paused: Boolean, modifier: Modifier
                     shape = shape,
                     placeholder = LocalPlayerMotion.current.coverOf(current.art),
                 )
-                if (current.preview) CompanionPreviewBadge(Modifier.matchParentSize())
+                current.previewId?.let { CompanionPreviewBadge(it, Modifier.matchParentSize()) }
             }
         }
     }

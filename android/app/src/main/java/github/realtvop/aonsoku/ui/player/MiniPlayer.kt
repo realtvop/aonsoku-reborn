@@ -261,7 +261,7 @@ private fun MiniArtwork(state: PlayerState) {
             shape = shape,
             onCover = { motion.miniCover = it },
         )
-        if (state.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
+        if (song != null && state.isCompanionPreview) CompanionPreviewBadge(song.id, Modifier.matchParentSize())
     }
 }
 

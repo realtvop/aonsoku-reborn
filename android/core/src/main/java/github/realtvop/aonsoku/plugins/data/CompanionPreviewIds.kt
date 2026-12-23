@@ -33,4 +33,22 @@ object CompanionPreviewIds {
      * URL in a preview cover art ID; null for any other ID.
      */
     fun path(id: String?): String? = id?.takeIf(::isPreviewId)?.substring(PREFIX.length)
+
+    /**
+     * The source (provider ID) a preview song came from, read from its media
+     * path; null for a file of the music folder and any other ID.
+     */
+    fun provider(id: String?): String? =
+        path(id)?.substringBefore('#')?.substringAfter('?', "")?.split('&')
+            ?.firstOrNull { it.startsWith("provider=") }?.removePrefix("provider=")
+            ?.takeIf(PROVIDER_ID::matches)
+
+    /**
+     * The cover art ID of a source's icon, loaded like a preview's cover.
+     * Without one the server answers 404 and the badge shows the Discover
+     * icon.
+     */
+    fun providerIconId(provider: String): String = "$PREFIX/v1/discovery/providers/$provider/icon"
+
+    private val PROVIDER_ID = Regex("[a-z0-9][a-z0-9-]{0,63}")
 }

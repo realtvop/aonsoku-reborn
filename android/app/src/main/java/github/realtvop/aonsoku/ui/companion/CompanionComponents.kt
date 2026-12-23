@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.ui.companion
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.companion.CompanionFailure
 import github.realtvop.aonsoku.data.companion.CompanionLoad
@@ -67,11 +70,13 @@ import github.realtvop.aonsoku.data.companion.CompanionStatus
 import github.realtvop.aonsoku.data.companion.coverArt
 import github.realtvop.aonsoku.data.companion.previewSong
 import github.realtvop.aonsoku.data.companion.wireName
+import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.LocalStrings
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.SongPlayback
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryResult
 import github.realtvop.aonsoku.sdk.generated.CompanionItemType
 import github.realtvop.aonsoku.sdk.generated.CompanionSection
@@ -102,7 +107,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** The Discover tab's icon, also on a preview's cover. */
+/** The Discover tab's icon, also on the cover of a preview whose source has none. */
 val CompanionIcon = Icons.Rounded.Explore
 
 /** The settings page of the Companion Server (`SettingsRoute.page`). */
@@ -208,14 +213,24 @@ fun CompanionPreviewButton(
 }
 
 /**
- * Marks a Companion preview's cover in the player: the Discover icon in a
- * theme-primary circle at the bottom-right corner, a fifth of the cover's
- * width (between 14 and 36 dp), clear of its rounded corner. Place it over
- * the cover with the cover's size.
+ * Marks a Companion preview's cover in the player: the icon of the source
+ * [songId] comes from in a circle at the bottom-right corner, a fifth of the
+ * cover's width (between 14 and 36 dp), clear of its rounded corner. The
+ * Discover icon stands in while it loads, and for a song without a source or
+ * a source without an icon. Place it over the cover with the cover's size.
  */
 @Composable
-fun CompanionPreviewBadge(modifier: Modifier = Modifier) {
-    val label = t("companion.preview.label")
+fun CompanionPreviewBadge(songId: String, modifier: Modifier = Modifier) {
+    val companion = LocalAppGraph.current.companion
+    val capabilities by companion.capabilities.collectAsStateWithLifecycle()
+    val provider = remember(songId) { CompanionPreviewIds.provider(songId) }
+    val label = if (provider == null) {
+        t("companion.preview.label")
+    } else {
+        val name = capabilities?.providers?.firstOrNull { it.id == provider }?.rpcName ?: provider
+        t("companion.preview.from", "name" to name)
+    }
+    var loaded by remember(provider) { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.BottomEnd) {
         val side = minOf(maxWidth, maxHeight)
         val diameter = (side / 5).coerceIn(14.dp, 36.dp)
@@ -225,16 +240,33 @@ fun CompanionPreviewBadge(modifier: Modifier = Modifier) {
                 .padding(inset)
                 .size(diameter)
                 .shadow(diameter * 0.12f, CircleShape)
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .background(if (loaded) Color.White else MaterialTheme.colorScheme.primary, CircleShape)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = CompanionIcon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(diameter * 0.6f),
-            )
+            if (!loaded) {
+                Icon(
+                    imageVector = CompanionIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(diameter * 0.6f),
+                )
+            }
+            if (provider != null) {
+                AsyncImage(
+                    model = remember(provider) { CoverArt(CompanionPreviewIds.providerIconId(provider)) },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .then(
+                            if (loaded) Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape) else Modifier,
+                        ),
+                    onSuccess = { loaded = true },
+                    onError = { loaded = false },
+                )
+            }
         }
     }
 }

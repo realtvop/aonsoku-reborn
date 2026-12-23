@@ -669,7 +669,7 @@ private fun QueueRow(
                 kind = CoverKind.Song,
                 shape = MaterialTheme.shapes.extraSmall,
             )
-            if (CompanionPreviewIds.isPreviewId(songId)) CompanionPreviewBadge(Modifier.matchParentSize())
+            if (CompanionPreviewIds.isPreviewId(songId)) CompanionPreviewBadge(songId, Modifier.matchParentSize())
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

@@ -67,7 +67,7 @@ fun CurrentSongRow(
                 shape = shape,
                 placeholder = LocalPlayerMotion.current.coverOf(art),
             )
-            if (song.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
+            if (song.isCompanionPreview) CompanionPreviewBadge(song.id, Modifier.matchParentSize())
         }
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f).clipToBounds().tabSongRow(name = true)) {
