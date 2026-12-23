@@ -3,6 +3,7 @@ import {
   useRemotePlaybackProjection,
   useSmoothRemoteProgress,
 } from "@/app/components/remote-control/use-remote-playback-projection";
+import { useCanHeart } from "@/app/hooks/use-can-heart";
 import { useCurrentLyricLine } from "@/app/hooks/use-current-lyric-line";
 import { usePlaybackControls } from "@/app/hooks/use-playback-controls";
 import { useSystemVolume } from "@/app/hooks/use-system-volume";
@@ -12,6 +13,7 @@ import {
   usePlayerActions,
   usePlayerBufferedProgress,
   usePlayerProgress,
+  usePlayerSongStarred,
   usePlayerStore,
   useSongColor,
 } from "@/store/player.store";
@@ -47,6 +49,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
   const { currentSongColor } = useSongColor();
   const currentSong = usePlayerStore((s) => s.songlist.currentSong);
   const playerState = usePlayerStore((s) => s.playerState);
+  const songStarred = usePlayerSongStarred();
   const progress = usePlayerProgress();
   const bufferedProgress = usePlayerBufferedProgress();
   const remoteProjection = useRemotePlaybackProjection();
@@ -75,7 +78,8 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
       : playerState.volume;
   const isSongStarred = remoteProjection.active
     ? typeof remoteProjection.song?.starred === "string"
-    : playerState.isSongStarred;
+    : songStarred;
+  const canHeart = useCanHeart(displaySong?.id);
 
   const value = useMemo<MiniPlayerContextValue>(
     () => ({
@@ -88,6 +92,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
         hasPrev: canUsePreviousControl,
         hasNext: !cannotSkipNext,
         isSongStarred,
+        canStar: canHeart,
         currentSong: displaySong
           ? {
               id: displaySong.id,
@@ -138,6 +143,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
       isTransitioning,
       playerState,
       isSongStarred,
+      canHeart,
       isShuffleActive,
       loopState,
       cannotSkipNext,

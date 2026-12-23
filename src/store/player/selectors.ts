@@ -1,4 +1,5 @@
 import { shallow } from "zustand/shallow";
+import { useCompanionHeart } from "@/companion/hearts";
 import {
   getEffectiveIndex,
   getEffectiveQueue,
@@ -107,8 +108,14 @@ export const usePlayerIsTransitioning = () =>
 export const usePlayerDuration = () =>
   usePlayerStore((state) => state.playerState.currentDuration);
 
-export const usePlayerSongStarred = () =>
-  usePlayerStore((state) => state.playerState.isSongStarred);
+/** Whether the current song's heart is filled, a preview's included. */
+export const usePlayerSongStarred = () => {
+  const isStarred = usePlayerStore((state) => state.playerState.isSongStarred);
+  const hearted = useCompanionHeart(
+    usePlayerStore((state) => state.songlist.currentSong?.id),
+  );
+  return isStarred || hearted;
+};
 
 export const usePlayerShuffle = () =>
   usePlayerStore((state) => state.songlist.isShuffleActive);

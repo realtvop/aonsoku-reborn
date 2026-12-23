@@ -2,18 +2,22 @@ import {
   type CompanionAcquisition,
   isActiveAcquisition,
 } from "@aonsoku/core/companion-shared";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { isStartedHere } from "@/companion/acquisitions";
+import { settleCompanionHearts } from "@/companion/hearts";
 import { queryClient } from "@/lib/queryClient";
 import { useCompanionAcquisitions } from "@/queries/companion";
 import { router } from "@/routes/router";
 import { ROUTES } from "@/routes/routesList";
 import { syncService } from "@/service/cache/sync-worker-adapter";
-import { useCacheStore } from "@/store/cache.store";
+import { useCacheStore, useIsOnline } from "@/store/cache.store";
 import { useCompanionConnection } from "@/store/companion.store";
+import { useCompanionHeartsStore } from "@/store/companion-hearts.store";
 import { queryKeys } from "@/utils/queryKeys";
+
+const RETRY_MS = 30_000;
 
 /** The library changed: read it again, and ask the sources what is new. */
 async function refreshLibrary() {
@@ -39,12 +43,16 @@ async function refreshLibrary() {
 
 /**
  * Follows the items being added to the library. When one arrives it syncs
- * the library; when one started on this device needs a person, it says so.
+ * the library and favorites the ones that were hearted; when one started on
+ * this device needs a person, it says so.
  */
 export function CompanionAcquisitionObserver() {
   const { t } = useTranslation();
   const { url } = useCompanionConnection();
+  const isOnline = useIsOnline();
   const { data } = useCompanionAcquisitions();
+  const hearts = useCompanionHeartsStore((state) => state.hearts);
+  const [attempt, setAttempt] = useState(0);
   const before = useRef<{
     url: string;
     states: Map<string, CompanionAcquisition["state"]>;
@@ -82,6 +90,22 @@ export function CompanionAcquisitionObserver() {
     }
     if (arrived) refreshLibrary();
   }, [data, url, t]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed heart or another attempt looks again.
+  useEffect(() => {
+    if (!data || !isOnline) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    settleCompanionHearts(data.acquisitions).then((done) => {
+      if (!done && !stopped) {
+        timer = setTimeout(() => setAttempt((count) => count + 1), RETRY_MS);
+      }
+    });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [data, hearts, isOnline, attempt]);
 
   return null;
 }

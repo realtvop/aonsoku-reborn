@@ -3,8 +3,8 @@ import { Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
 import { Button } from "@/app/components/ui/button";
+import { useCanHeart } from "@/app/hooks/use-can-heart";
 import { useFullscreenContrast } from "@/app/hooks/use-fullscreen-contrast";
-import { isCompanionPreviewId } from "@/companion/preview-song";
 import {
   usePlayerActions,
   usePlayerSongStarred,
@@ -28,11 +28,8 @@ export function LikeButton({
   const remoteProjection = useRemotePlaybackProjection();
   const { t } = useTranslation();
   const { hoverBg } = useFullscreenContrast();
-  // A Companion preview is not in the library.
-  const isPreview = usePlayerStore(
-    (state) =>
-      !remoteProjection.active &&
-      isCompanionPreviewId(state.songlist.currentSong?.id),
+  const canHeart = useCanHeart(
+    usePlayerStore((state) => state.songlist.currentSong?.id),
   );
 
   const isOverride = className?.includes("size-");
@@ -62,7 +59,7 @@ export function LikeButton({
         className,
       )}
       onClick={handleClick}
-      disabled={isPreview}
+      disabled={!remoteProjection.active && !canHeart}
       style={isOverride ? undefined : { backfaceVisibility: "hidden" }}
       aria-label={
         effectiveIsStarred

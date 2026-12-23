@@ -1,5 +1,7 @@
+import { canHeart, isCompanionHearted } from "@/companion/hearts";
 import { seekPlaybackTarget } from "@/player/playback";
 import { getNativeQueueController } from "@/player/queue-controller";
+import { useCompanionHeartsStore } from "@/store/companion-hearts.store";
 import { usePlayerStore } from "@/store/player.store";
 import { LoopState } from "@/types/playerContext";
 import {
@@ -33,6 +35,8 @@ export interface MiniPlayerState {
   hasPrev: boolean;
   hasNext: boolean;
   isSongStarred: boolean;
+  /** False for a preview the library cannot take. */
+  canStar: boolean;
   currentSong: {
     id: string;
     title: string;
@@ -52,6 +56,7 @@ export interface MiniPlayerState {
 
 let channel: BroadcastChannel | null = null;
 let unsubscribeStore: (() => void) | null = null;
+let unsubscribeHearts: (() => void) | null = null;
 let lastCurrentLine: string | null = null;
 
 export function setCurrentLine(line: string | null) {
@@ -70,7 +75,9 @@ function getStateFromStore(): MiniPlayerState {
     loopState: state.playerState.loopState,
     hasPrev: Boolean(song),
     hasNext: state.playerState.hasNext,
-    isSongStarred: state.playerState.isSongStarred,
+    isSongStarred:
+      state.playerState.isSongStarred || isCompanionHearted(song?.id),
+    canStar: canHeart(song?.id),
     currentSong: song
       ? {
           id: song.id,
@@ -110,6 +117,9 @@ export function initMiniPlayerSync() {
   unsubscribeStore = usePlayerStore.subscribe(() => {
     broadcastState();
   });
+  unsubscribeHearts = useCompanionHeartsStore.subscribe(() => {
+    broadcastState();
+  });
 
   broadcastState();
 }
@@ -119,6 +129,8 @@ export function destroyMiniPlayerSync() {
     unsubscribeStore();
     unsubscribeStore = null;
   }
+  unsubscribeHearts?.();
+  unsubscribeHearts = null;
   if (channel) {
     channel.close();
     channel = null;

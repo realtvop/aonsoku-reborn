@@ -3,7 +3,7 @@ import { Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/app/components/ui/button";
 import { SimpleTooltip } from "@/app/components/ui/simple-tooltip";
-import { isCompanionPreviewId } from "@/companion/preview-song";
+import { useCanHeart } from "@/app/hooks/use-can-heart";
 import {
   usePlayerActions,
   usePlayerSongStarred,
@@ -23,6 +23,7 @@ export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
     artist,
   } = usePlayerStore((state) => state.songlist.currentSong) || {};
   const { starCurrentSong } = usePlayerActions();
+  const canHeart = useCanHeart(id);
 
   const translationLabel = `player.tooltips.${isSongStarred ? "dislike" : "like"}`;
   const likeTooltip = t(translationLabel, { song, artist });
@@ -32,8 +33,7 @@ export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
       <Button
         variant="ghost"
         className="rounded-full w-10 h-10 p-3 text-secondary-foreground"
-        // A Companion preview is not in the library.
-        disabled={disabled || isCompanionPreviewId(id)}
+        disabled={disabled || !canHeart}
         onClick={starCurrentSong}
         data-testid="player-like-button"
         unfocusable
