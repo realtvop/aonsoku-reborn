@@ -205,7 +205,11 @@ private val SideCoverBottom = 8.dp
 private const val SIDE_COVER_SHARE = 0.42f
 
 /** The song's name and the controls with the volume bar need this much. */
-private val SideVolumeMinHeight = 224.dp
+private val SideVolumeMinHeight = 220.dp
+
+/** With this much the play button is as high as on an upright screen. */
+private val SideTallMinHeight = 248.dp
+private val SideTabsTop = 4.dp
 
 /** Screens lower than this, phones on their side, have no room for all the controls. */
 private const val SHORT_SCREEN = 480
@@ -658,6 +662,7 @@ private fun CoverBesidePlayer(
                             controlling = state.isRemote,
                             onToggle = sheet::toggle,
                             onDevices = { overlays.show(Overlay.Devices) },
+                            top = SideTabsTop,
                         )
                     },
                 )
@@ -666,15 +671,17 @@ private fun CoverBesidePlayer(
     }
 }
 
-/** The song's name and the controls, spread over the height beside the cover. */
+/**
+ * The song's name and the controls, spread over the height beside the cover, with
+ * the volume right above the buttons for the tabs.
+ */
 @Composable
 private fun SideControls(state: PlayerState, song: QueueSong?, visible: Boolean) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val volume = maxHeight >= SideVolumeMinHeight
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = PlayerInset),
-            verticalArrangement = Arrangement.SpaceEvenly,
-        ) {
+        val playHeight = if (maxHeight >= SideTallMinHeight) 72.dp else 64.dp
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = PlayerInset)) {
+            Spacer(Modifier.weight(1f))
             MovingSongLine {
                 SongLine(
                     state = state,
@@ -683,9 +690,17 @@ private fun SideControls(state: PlayerState, song: QueueSong?, visible: Boolean)
                     compact = true,
                 )
             }
-            Column(modifier = Modifier.tabFade()) {
-                PlaybackControls(state = state, short = true, shown = true, visible = visible, volume = volume)
-            }
+            Spacer(Modifier.weight(1f))
+            val progress = Modifier.tabFade().risesWithPlayer(2)
+            if (state.isRadio) LiveProgress(progress) else PlayerProgress(progress)
+            Spacer(Modifier.weight(1f))
+            TransportControls(
+                state = state,
+                modifier = Modifier.tabFade().risesWithPlayer(3),
+                playHeight = playHeight,
+            )
+            Spacer(Modifier.weight(1f))
+            if (volume) VolumeBar(modifier = Modifier.tabFade().risesWithPlayer(4), visible = visible)
         }
     }
 }
@@ -847,11 +862,12 @@ private fun PlayerTabs(
     onToggle: (PlayerTab) -> Unit,
     onDevices: () -> Unit,
     modifier: Modifier = Modifier,
+    top: Dp = 12.dp,
 ) {
     Row(
         // The outer icons, not their buttons, line up with the bars above.
         modifier = modifier
-            .padding(top = 12.dp, bottom = 8.dp)
+            .padding(top = top, bottom = 8.dp)
             .layout { measurable, constraints ->
                 val outside = ((SelectedTabWidth - TabIconSize) / 2).roundToPx()
                 val row = measurable.measure(constraints.copy(

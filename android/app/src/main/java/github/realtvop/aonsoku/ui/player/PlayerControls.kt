@@ -250,16 +250,15 @@ private const val HELD_LABEL_SCALE = 1.1f
 /**
  * Previous, play/pause, and next between shuffle and repeat, as one group:
  * the pressed button widens at the expense of its neighbors and gets squarer.
- * The less a button matters the lower it is, less so on a [short] screen.
+ * The less a button matters the lower it is, less so when they all are.
  * Play/pause is round while paused; shuffle and repeat are filled and squarer
  * while on.
  */
 @Composable
-fun TransportControls(state: PlayerState, modifier: Modifier = Modifier, short: Boolean = false) {
+fun TransportControls(state: PlayerState, modifier: Modifier = Modifier, playHeight: Dp = 72.dp) {
     val player = LocalAppGraph.current.player
     val palette = LocalPlayerPalette.current
-    val playHeight = if (short) 48.dp else 72.dp
-    val skipHeight = if (short) 40.dp else 56.dp
+    val skipHeight = (playHeight - 16.dp).coerceAtLeast(ModeHeight)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

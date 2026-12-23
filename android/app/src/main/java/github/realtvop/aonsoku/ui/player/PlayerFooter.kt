@@ -130,8 +130,7 @@ internal fun PlayerPages(
 
 /**
  * Seek bar, transport and volume, in one place below every tab, unless they
- * are not [shown]. On a [short] screen they are lower, and the volume is left to
- * its keys unless there is room for its bar ([volume]).
+ * are not [shown]. On a [short] screen the volume is left to its keys.
  */
 @Composable
 internal fun ColumnScope.PlaybackControls(
@@ -139,7 +138,6 @@ internal fun ColumnScope.PlaybackControls(
     short: Boolean,
     shown: Boolean,
     visible: Boolean,
-    volume: Boolean = !short,
 ) {
     AnimatedVisibility(
         visible = shown,
@@ -152,9 +150,9 @@ internal fun ColumnScope.PlaybackControls(
             TransportControls(
                 state = state,
                 modifier = Modifier.risesWithPlayer(3).padding(top = 8.dp),
-                short = short,
+                playHeight = if (short) 48.dp else 72.dp,
             )
-            if (volume) VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 14.dp), visible = visible)
+            if (!short) VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 14.dp), visible = visible)
         }
     }
 }
