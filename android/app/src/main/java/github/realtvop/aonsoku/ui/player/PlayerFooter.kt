@@ -48,7 +48,7 @@ val PlayerInset = 30.dp
 private val FooterPanSpeed = 450.dp
 
 /**
- * Whether the controls below the tabs show. Like on iOS only the lyrics hide
+ * Whether the controls below the tabs show. As on iOS only the lyrics hide
  * them: on a fast pan up, and once by themselves when the lyrics move on with
  * the song. A fast pan down, a tap, another song or another tab bring them back.
  */
@@ -57,7 +57,7 @@ class PlayerFooterState {
     private var wantsHidden by mutableStateOf(false)
     private var hidByItself = false
 
-    /** The lyrics are shown on an upright screen. */
+    /** The lyrics are shown, with the controls below them. */
     internal var canHide by mutableStateOf(false)
 
     val isHidden: Boolean get() = canHide && wantsHidden
@@ -130,10 +130,17 @@ internal fun PlayerPages(
 
 /**
  * Seek bar, transport and volume, in one place below every tab, unless they
- * are not [shown]. On a [short] screen the volume is left to its keys.
+ * are not [shown]. On a [short] screen they are lower, and the volume is left to
+ * its keys unless there is room for its bar ([volume]).
  */
 @Composable
-internal fun ColumnScope.PlaybackControls(state: PlayerState, short: Boolean, shown: Boolean, visible: Boolean) {
+internal fun ColumnScope.PlaybackControls(
+    state: PlayerState,
+    short: Boolean,
+    shown: Boolean,
+    visible: Boolean,
+    volume: Boolean = !short,
+) {
     AnimatedVisibility(
         visible = shown,
         enter = expandVertically() + fadeIn(),
@@ -147,7 +154,7 @@ internal fun ColumnScope.PlaybackControls(state: PlayerState, short: Boolean, sh
                 modifier = Modifier.risesWithPlayer(3).padding(top = 8.dp),
                 short = short,
             )
-            if (!short) VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 14.dp), visible = visible)
+            if (volume) VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 14.dp), visible = visible)
         }
     }
 }

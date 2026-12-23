@@ -22,18 +22,27 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +91,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -93,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
+import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.theme.LocalSystemBarsOverride
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.navigation.BackGestureEasing
@@ -185,6 +196,17 @@ private val HandleHeight = 48.dp
 private val ShortHandleHeight = 28.dp
 private val DeviceChipMaxWidth = 280.dp
 
+private val CutoutGap = 8.dp
+
+/** Beside the cover on a low screen. */
+private val SideSongRowHeight = 56.dp
+private val SideCoverInset = 24.dp
+private val SideCoverBottom = 8.dp
+private const val SIDE_COVER_SHARE = 0.42f
+
+/** The song's name and the controls with the volume bar need this much. */
+private val SideVolumeMinHeight = 224.dp
+
 /** Screens lower than this, phones on their side, have no room for all the controls. */
 private const val SHORT_SCREEN = 480
 private val NoArtwork = CoverArt(emptyList())
@@ -256,7 +278,7 @@ fun FullscreenPlayer(
     val footer = remember { PlayerFooterState() }
     SideEffect {
         footer.canHide = shown && tab == PlayerTab.Lyrics &&
-            configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            (configuration.orientation == Configuration.ORIENTATION_PORTRAIT || (columns && short))
     }
     LaunchedEffect(tab, shown) { footer.reset() }
     val lyrics = rememberPlayerLyrics(song)
@@ -266,11 +288,12 @@ fun FullscreenPlayer(
     val closeFlingSpeed = with(LocalDensity.current) { CloseFlingSpeed.toPx() }
 
     // Back returns to the playing view first, on whose way the gesture sets out. From
-    // there the gesture pulls the player down before it closes. In two columns the
-    // playing view is there already, and the panel stays for the next time.
+    // there the gesture pulls the player down before it closes. Where the lyrics and
+    // the queue are beside the playback, it is there already, and they stay for the
+    // next time.
     // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
-        val closing = columns || tab == PlayerTab.Playing
+        val closing = (columns && !short) || tab == PlayerTab.Playing
         footer.show()
         try {
             progress.collect { event ->
@@ -352,7 +375,19 @@ fun FullscreenPlayer(
             ) {
                 Box(modifier = Modifier.fillMaxSize().playerContent(motion)) {
                     val transition = rememberTransition(tabState, label = "playerTab")
-                    if (columns) {
+                    if (columns && short) {
+                        CoverBesidePlayer(
+                            state = state,
+                            sheet = sheet,
+                            tab = tab,
+                            transition = transition,
+                            lyrics = lyrics,
+                            footer = footer,
+                            visible = shown,
+                            pullFromTop = pullFromTop,
+                            onRelease = { release(it) },
+                        )
+                    } else if (columns) {
                         ColumnsPlayer(
                             state = state,
                             sheet = sheet,
@@ -360,7 +395,6 @@ fun FullscreenPlayer(
                             transition = transition,
                             lyrics = lyrics,
                             footer = footer,
-                            short = short,
                             visible = shown,
                             pullFromTop = pullFromTop,
                             onRelease = { release(it) },
@@ -482,6 +516,180 @@ private fun StackedPlayer(
     }
 }
 
+/** The insets above and below; what is at the sides is left to [contentSides]. */
+private val SafeHeight: WindowInsets
+    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
+
+private class ContentSides(val start: Dp, val end: Dp)
+
+/**
+ * How far the cover, the texts and the buttons of two columns keep from the sides
+ * of the window. A camera or a navigation bar there only moves what it would
+ * cover: the columns are laid out over the whole window, not beside it.
+ */
+@Composable
+private fun contentSides(): ContentSides {
+    val direction = LocalLayoutDirection.current
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val start = safe.calculateStartPadding(direction)
+    val end = safe.calculateEndPadding(direction)
+    return ContentSides(
+        start = if (start > 0.dp) start + CutoutGap else 0.dp,
+        end = maxOf(PlayerInset, if (end > 0.dp) end + CutoutGap else 0.dp),
+    )
+}
+
+/** The handle and, at the end of its row, the device the player controls. */
+@Composable
+private fun ColumnsHeader(state: PlayerState, onClose: () -> Unit, end: Dp, height: Dp = HandleHeight) {
+    val overlays = LocalOverlays.current
+    Box(modifier = Modifier.fillMaxWidth()) {
+        PlayerHandle(onClose = onClose, height = height, modifier = Modifier.align(Alignment.Center))
+        state.remoteDevice?.let { name ->
+            // A low screen has no room to spare around it.
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                RemoteDeviceChip(
+                    name = name,
+                    onClick = { overlays.show(Overlay.Devices) },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = end)
+                        .widthIn(max = DeviceChipMaxWidth),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The player on a low screen, a phone on its side, as in Apple Music: the cover
+ * stays on the left, as high as the screen allows, and the tabs change beside it.
+ * The lyrics and the queue take the place of the controls, and the song's name
+ * moves to the top of them.
+ */
+@Composable
+private fun CoverBesidePlayer(
+    state: PlayerState,
+    sheet: FullscreenPlayerState,
+    tab: PlayerTab,
+    transition: Transition<PlayerTab>,
+    lyrics: PlayerLyrics,
+    footer: PlayerFooterState,
+    visible: Boolean,
+    pullFromTop: NestedScrollConnection,
+    onRelease: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = LocalPlayerMotion.current
+    val overlays = LocalOverlays.current
+    // The cover is the same on every tab, so there is none to fly between them.
+    val tabs = rememberPlayerTabMotion(transition, motion = null)
+    val song = state.current?.takeIf { !state.isRadio }
+    val songRow: @Composable (QueueSong) -> Unit = { current ->
+        MovingSongLine(
+            modifier = Modifier
+                .padding(horizontal = PlayerInset)
+                .clickable(interactionSource = null, indication = null) { sheet.show(PlayerTab.Playing) },
+        ) {
+            SongLine(state, current, Modifier.height(SideSongRowHeight), compact = true)
+        }
+    }
+    val sides = contentSides()
+    Column(modifier = modifier.fillMaxSize().windowInsetsPadding(SafeHeight)) {
+        ColumnsHeader(state = state, onClose = sheet::close, end = sides.end, height = ShortHandleHeight)
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val side = minOf(maxHeight - SideCoverBottom, maxWidth * SIDE_COVER_SHARE).coerceAtLeast(0.dp)
+            val coverStart = maxOf(SideCoverInset, sides.start)
+            // What is beside the cover has the usual inset itself.
+            val more = sides.end - PlayerInset
+            val sideWidth = maxWidth - coverStart - side - more
+            Row(modifier = Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalPlayerCoverSlot provides motion.slot(PlayerTab.Playing)) {
+                    PlayerArtwork(
+                        song = song,
+                        paused = !state.isPlaying,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .padding(start = coverStart, bottom = SideCoverBottom)
+                            .size(side),
+                    )
+                }
+                PlayerPages(
+                    state = footer,
+                    modifier = Modifier.weight(1f).fillMaxHeight().padding(end = more),
+                    body = {
+                        transition.AnimatedContent(
+                            // The parts of the tabs move by themselves.
+                            transitionSpec = {
+                                EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
+                            },
+                            modifier = Modifier.nestedScroll(pullFromTop),
+                        ) { current ->
+                            CompositionLocalProvider(
+                                LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
+                            ) {
+                                when (current) {
+                                    PlayerTab.Playing -> SideControls(state = state, song = song, visible = visible)
+                                    PlayerTab.Lyrics -> LyricsView(
+                                        state = state,
+                                        lyrics = lyrics,
+                                        footer = footer,
+                                        onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                        width = sideWidth,
+                                        songRow = songRow,
+                                    )
+                                    PlayerTab.Queue -> QueueView(
+                                        state = state,
+                                        onShowPlaying = { sheet.show(PlayerTab.Playing) },
+                                        onRelease = onRelease,
+                                        modeButtons = true,
+                                        songRowHeight = SideSongRowHeight,
+                                        songRow = songRow,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    footer = {
+                        PlayerTabs(
+                            modifier = Modifier.risesWithPlayer(5),
+                            tab = tab,
+                            isRadio = state.isRadio,
+                            controlling = state.isRemote,
+                            onToggle = sheet::toggle,
+                            onDevices = { overlays.show(Overlay.Devices) },
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** The song's name and the controls, spread over the height beside the cover. */
+@Composable
+private fun SideControls(state: PlayerState, song: QueueSong?, visible: Boolean) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val volume = maxHeight >= SideVolumeMinHeight
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = PlayerInset),
+            verticalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            MovingSongLine {
+                SongLine(
+                    state = state,
+                    song = song,
+                    modifier = Modifier.risesWithPlayer(1).height(SideSongRowHeight),
+                    compact = true,
+                )
+            }
+            Column(modifier = Modifier.tabFade()) {
+                PlaybackControls(state = state, short = true, shown = true, visible = visible, volume = volume)
+            }
+        }
+    }
+}
+
 /**
  * The playback on the left and the lyrics or the queue on the right, or the
  * playback alone. The song and its cover stay the same all the time, so the
@@ -495,7 +703,6 @@ private fun ColumnsPlayer(
     transition: Transition<PlayerTab>,
     lyrics: PlayerLyrics,
     footer: PlayerFooterState,
-    short: Boolean,
     visible: Boolean,
     pullFromTop: NestedScrollConnection,
     onRelease: (Float) -> Unit,
@@ -506,30 +713,12 @@ private fun ColumnsPlayer(
     val tabs = rememberPlayerTabMotion(transition, motion = null)
     val song = state.current?.takeIf { !state.isRadio }
     val panelWidth = (LocalConfiguration.current.screenWidthDp / 2).dp
-    Column(modifier = modifier.fillMaxSize().safeDrawingPadding()) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            PlayerHandle(
-                onClose = sheet::close,
-                height = if (short) ShortHandleHeight else HandleHeight,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            state.remoteDevice?.let { name ->
-                // In the row of the handle: a low screen has none to spare for it.
-                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                    RemoteDeviceChip(
-                        name = name,
-                        onClick = { overlays.show(Overlay.Devices) },
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = PlayerInset)
-                            .widthIn(max = DeviceChipMaxWidth),
-                    )
-                }
-            }
-        }
+    val sides = contentSides()
+    Column(modifier = modifier.fillMaxSize().windowInsetsPadding(SafeHeight)) {
+        ColumnsHeader(state = state, onClose = sheet::close, end = sides.end)
         PlayerColumns(
             split = { tabs.away },
-            short = short,
+            start = maxOf(PlayerInset, sides.start),
             modifier = Modifier.weight(1f).fillMaxWidth(),
             album = { AlbumName(song) },
             cover = {
@@ -540,7 +729,7 @@ private fun ColumnsPlayer(
             songLine = { SongLine(state = state, song = song, modifier = Modifier.risesWithPlayer(1)) },
             controls = {
                 Column {
-                    PlaybackControls(state = state, short = short, shown = true, visible = visible)
+                    PlaybackControls(state = state, short = false, shown = true, visible = visible)
                     PlayerTabs(
                         modifier = Modifier.risesWithPlayer(5),
                         tab = tab,
@@ -557,7 +746,7 @@ private fun ColumnsPlayer(
                     transitionSpec = {
                         EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
                     },
-                    modifier = Modifier.nestedScroll(pullFromTop),
+                    modifier = Modifier.padding(end = sides.end - PlayerInset).nestedScroll(pullFromTop),
                 ) { current ->
                     CompositionLocalProvider(
                         LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
@@ -570,14 +759,14 @@ private fun ColumnsPlayer(
                                 footer = footer,
                                 onShowPlaying = { sheet.show(PlayerTab.Playing) },
                                 width = panelWidth,
-                                showsSong = false,
+                                songRow = null,
                             )
                             PlayerTab.Queue -> QueueView(
                                 state = state,
                                 onShowPlaying = { sheet.show(PlayerTab.Playing) },
                                 onRelease = onRelease,
                                 modeButtons = false,
-                                showsSong = false,
+                                songRow = null,
                             )
                         }
                     }

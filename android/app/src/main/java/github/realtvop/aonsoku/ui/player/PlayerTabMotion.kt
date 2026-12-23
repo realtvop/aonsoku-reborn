@@ -5,6 +5,8 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,8 +16,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -35,6 +40,9 @@ class PlayerTabMotion internal constructor(
     /** 0 where the cover is the large artwork, 1 where it is in the song's row. */
     private val compact: State<Float>,
 ) {
+    /** Where the tabs have the song's name, for [MovingSongLine]. */
+    internal val songLines = HashMap<PlayerTab, LayoutCoordinates>()
+
     /** The tabs that are composed; the one that is opened is so a frame late. */
     internal val present = mutableStateListOf<PlayerTab>()
 
@@ -152,6 +160,35 @@ fun Modifier.tabFade(): Modifier = tabLayer { presence -> alpha = presence.alpha
 fun Modifier.tabSongLine(): Modifier = tabLayer { presence ->
     alpha = presence.alpha
     translationY = -presence.away * SongLineRise.toPx()
+}
+
+/**
+ * The same [content] on every tab, the song's name: only one tab draws it, on its
+ * way from where the other one has it. It fades where the other has scrolled it away.
+ */
+@Composable
+internal fun MovingSongLine(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val presence = LocalPlayerTabPresence.current
+    // The place is taken outside the layer that moves the line.
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { place -> presence?.let { it.tabs.songLines[it.tab] = place } },
+    ) {
+        Box(
+            modifier = Modifier.tabLayer { own ->
+                val lines = own.tabs.songLines
+                val here = lines[own.tab]?.takeIf { it.isAttached }
+                val there = lines[own.tabs.other(own.tab)]?.takeIf { it.isAttached }
+                if (here == null || there == null) {
+                    alpha = own.alpha
+                } else {
+                    alpha = own.sharedAlpha
+                    translationY = own.away * here.localPositionOf(there, Offset.Zero).y
+                }
+            },
+        ) { content() }
+    }
 }
 
 /** What shows the cover; it goes by itself only to a tab without one, and otherwise the cover flies. */

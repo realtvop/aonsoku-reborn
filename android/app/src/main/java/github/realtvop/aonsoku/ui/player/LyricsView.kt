@@ -62,6 +62,7 @@ import github.realtvop.aonsoku.data.lyrics.LyricLine
 import github.realtvop.aonsoku.data.lyrics.Lyrics
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
+import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.delay
@@ -80,6 +81,9 @@ private val LinePadding = PaddingValues(horizontal = PlayerRowContentInset, vert
 
 /** Lines are sized by the width they have: about a dozen wide characters a line. */
 private const val FONT_WIDTH_FRACTION = 0.075f
+
+/** On a phone on its side, more than a few lines have to fit below each other. */
+private const val FONT_SCREEN_FRACTION = 0.06f
 private const val FONT_MIN = 24f
 private const val FONT_MAX = 34f
 private const val LYRICS_MAX_WIDTH = 560f
@@ -114,7 +118,7 @@ private const val MAX_EXTRAPOLATION_MS = 500L
 private const val JITTER_MS = 120L
 
 /**
- * The lyrics tab: the song on top, unless it is shown beside them, and its
+ * The lyrics tab: the song on top ([songRow], null when it is beside them) and its
  * lyrics, which hide the controls below them through [footer]. They are sized
  * for a column of [width].
  */
@@ -126,7 +130,7 @@ fun LyricsView(
     onShowPlaying: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = LocalConfiguration.current.screenWidthDp.dp,
-    showsSong: Boolean = true,
+    songRow: (@Composable (QueueSong) -> Unit)? = { CurrentSongRow(state, it, onShowPlaying) },
 ) {
     val song = state.current
     val shown = lyrics.lyrics
@@ -134,7 +138,7 @@ fun LyricsView(
     LaunchedEffect(song?.id, shown == null) { footer.show() }
 
     Column(modifier = modifier.fillMaxSize()) {
-        if (song != null && showsSong) CurrentSongRow(state = state, song = song, onClick = onShowPlaying)
+        if (song != null) songRow?.invoke(song)
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -220,8 +224,10 @@ private fun SyncedLyrics(
     val configuration = LocalConfiguration.current
     val anchorTop = minOf(AnchorTop, configuration.screenHeightDp.dp * ANCHOR_SCREEN_FRACTION)
     val tail = configuration.screenHeightDp.dp * TAIL_SCREEN_FRACTION
-    val fontSize = (minOf(width.value, LYRICS_MAX_WIDTH) * FONT_WIDTH_FRACTION)
-        .coerceIn(FONT_MIN, FONT_MAX).sp
+    val fontSize = minOf(
+        minOf(width.value, LYRICS_MAX_WIDTH) * FONT_WIDTH_FRACTION,
+        configuration.screenHeightDp * FONT_SCREEN_FRACTION,
+    ).coerceIn(FONT_MIN, FONT_MAX).sp
 
     val listState = remember(lines) { LazyListState() }
     var following by remember(lines) { mutableStateOf(true) }

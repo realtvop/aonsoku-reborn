@@ -164,9 +164,15 @@ internal fun PlayerArtwork(song: QueueSong?, paused: Boolean, modifier: Modifier
 
 private const val PAUSED_SCALE = 0.8f
 
-/** Title and artist with the like and options buttons of the current song. */
+/** Title and artist with the like and options buttons of the current song, in smaller type when [compact]. */
 @Composable
-internal fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = Modifier) {
+internal fun SongLine(
+    state: PlayerState,
+    song: QueueSong?,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val typography = MaterialTheme.typography
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val title = state.radio?.name?.takeIf { state.isRadio } ?: song?.title.orEmpty()
@@ -185,14 +191,14 @@ internal fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier =
             Column {
                 Text(
                     text = currentTitle,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = if (compact) typography.titleLarge else typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),
                 )
                 Text(
                     text = currentSubtitle,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (compact) typography.bodyMedium else typography.bodyLarge,
                     color = palette.muted,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),

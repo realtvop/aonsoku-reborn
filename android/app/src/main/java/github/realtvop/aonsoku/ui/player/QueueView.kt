@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -177,8 +178,8 @@ private fun List<QueueEntry>.moved(from: Any, to: Any): List<QueueEntry> {
  * playlist. Rows of the last two can be reordered. With [modeButtons] shuffle
  * and repeat are in the list, for when the controls are not below it.
  * [onRelease] gets the speed at which a player pulled down by the current song
- * is let go. With [showsSong] false the song and the controls are beside the
- * queue, which then rests just below its history.
+ * is let go. [songRow] shows that song, [songRowHeight] high; it is null when the
+ * song is beside the queue, which then rests just below its history.
  */
 @Composable
 fun QueueView(
@@ -187,7 +188,8 @@ fun QueueView(
     onRelease: (Float) -> Unit,
     modeButtons: Boolean,
     modifier: Modifier = Modifier,
-    showsSong: Boolean = true,
+    songRowHeight: Dp = CurrentSongRowHeight,
+    songRow: (@Composable (QueueSong) -> Unit)? = { CurrentSongRow(state, it, onShowPlaying) },
 ) {
     val graph = LocalAppGraph.current
     val player = graph.player
@@ -365,14 +367,14 @@ fun QueueView(
     }
 
     val showEmpty = userShown.isEmpty() && contextShown.isEmpty()
-    val repeating = showsSong && state.repeat != RepeatMode.Off
-    val shuffling = showsSong && state.shuffle
+    val repeating = songRow != null && state.repeat != RepeatMode.Off
+    val shuffling = songRow != null && state.shuffle
     val sourceName = state.sourceName?.takeIf { it.isNotBlank() }
     // The rows follow each other as the tab opens.
     val contextStep = if (userShown.isEmpty()) 1 else userShown.size + 2
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        var below = (if (showsSong) CurrentSongRowHeight else RestingRowHeight) + QueueBottomPadding
+        var below = (if (songRow != null) songRowHeight else RestingRowHeight) + QueueBottomPadding
         if (modeButtons) below += ModeButtonsHeight
         if (userShown.isNotEmpty()) below += SectionHeaderHeight + QueueRowHeight * userShown.size
         if (contextShown.isNotEmpty()) {
@@ -418,14 +420,11 @@ fun QueueView(
             }
 
             item(key = "current", contentType = "current") {
-                if (!showsSong) {
+                if (songRow == null) {
                     Spacer(Modifier.height(RestingRowHeight))
                     return@item
                 }
-                CurrentSongRow(
-                    state = state,
-                    song = current,
-                    onClick = onShowPlaying,
+                Box(
                     // Resting at the top it takes the player down with it, as on iOS.
                     modifier = Modifier.pullsPlayer(
                         motion = motion,
@@ -435,7 +434,7 @@ fun QueueView(
                         },
                         onRelease = { release(it) },
                     ),
-                )
+                ) { songRow(current) }
             }
             if (modeButtons) item(key = "modes", contentType = "modes") { QueueModeButtons(state) }
 

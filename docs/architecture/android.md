@@ -328,8 +328,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 - `ui/player/`: tapping `MiniPlayer` or pulling it up opens
   `FullscreenPlayer`, which `MainShell` draws over the pages and the floating
   bars. It follows a downward drag and a predictive back gesture, and closes
-  on back (from another tab, back first returns to Playing, except in two
-  columns) or on a tap on
+  on back (from another tab, back first returns to Playing, except on a
+  tablet's two columns) or on a tap on
   the handle at its top, which has no close button beside it. While it is
   open the content below is removed from the semantics tree. `PlayerMotion`
   is the single source of the movement between the two: one surface grows out of the mini player and shrinks back into it
@@ -352,7 +352,7 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `PlayerPages` (`PlayerFooter.kt`) lays the tabs out above one shared footer
   with `PlaybackControls` and the buttons for lyrics, devices and queue, so
   the footer stays in place between them. As on iOS only the lyrics hide it,
-  and only on an upright screen, through `PlayerFooterState`: a pan up of at
+  and not in a tablet's two columns, through `PlayerFooterState`: a pan up of at
   least 450dp/s, or once by itself when the lyrics move on with the song. A
   fast pan down, a tap, another song, another tab or a back gesture show it
   again. Lyrics at their top (unless the footer was hidden when the touch
@@ -362,20 +362,23 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   Phones are locked upright by `MainActivity` except while the full-screen
   player covers the pages (`PlayerSheetLink.coversPages`: from when it has
   opened until it is the mini player again); tablets always turn.
-  Landscape windows at least 600dp wide, phones on their side and tablets, get
-  two columns instead (`ColumnsPlayer`, laid out by `PlayerColumns.kt`): the
-  playback, and the lyrics or the queue in the right half. In a high window
-  the playback column moves from the middle to the left half when the panel
-  opens. In one lower than 480dp the cover fills the left half with everything
-  else on the right; for the panel it shrinks to the side of the song's name
-  and the controls move below them. The change follows the same seekable tab
-  transition (`PlayerTabMotion.away`). There is one cover and one song line
-  on every tab: the cover is measured at its full size and only drawn
-  smaller, `PlayerMotion` always finds it in Playing's slot and has no
-  `tabs`, and `LyricsView` and `QueueView` leave the current song out
-  (`showsSong = false`; the queue then rests at an 8dp spacer below its
-  history). The controls stay on every tab, and back closes the player at
-  once, so the panel is still open the next time. The
+  Landscape windows at least 600dp wide get two columns instead.
+  On one lower than 480dp, a phone on its side, `CoverBesidePlayer` follows
+  Apple Music: the cover stays on the left at the height of the screen and
+  the tabs change beside it. The lyrics and the queue take the place of the
+  controls, the lyrics hide the tab buttons like on an upright screen, and
+  the song's name (`MovingSongLine`) moves between the middle and the top.
+  A higher window, a tablet, has `ColumnsPlayer`, laid out by
+  `PlayerColumns.kt`: the playback column moves from the middle to the left
+  half when the lyrics or the queue open in the right one, on the seekable
+  tab transition (`PlayerTabMotion.away`). The controls stay on every tab,
+  `LyricsView` and `QueueView` leave the song out (`songRow = null`; the
+  queue then rests at an 8dp spacer below its history), and back closes the
+  player at once, so the panel is still open the next time.
+  In both there is one cover for all tabs, which `PlayerMotion` finds in
+  Playing's slot, without `tabs`. They are laid out over the whole window:
+  `contentSides` keeps only the cover, texts and buttons clear of a camera
+  or navigation bar at the sides. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
   `MainActivity` hands the request to the shell through `PlayerSheetLink`.
