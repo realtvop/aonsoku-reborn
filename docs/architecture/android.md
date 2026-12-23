@@ -328,8 +328,7 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 - `ui/player/`: tapping `MiniPlayer` or pulling it up opens
   `FullscreenPlayer`, which `MainShell` draws over the pages and the floating
   bars. It follows a downward drag and a predictive back gesture, closes on
-  back (from another tab, back first returns to Playing, which the gesture
-  fades in), and while it is open the content below is removed from the
+  back (from another tab, back first returns to Playing), and while it is open the content below is removed from the
   semantics tree. `PlayerMotion` is the single source of the movement between
   the two: one surface grows out of the mini player and shrinks back into it
   (corners, color and size on one expressive spring), the contents fade into
@@ -341,7 +340,14 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `hiddenInFlight`; without a cover on screen the contents only fade. While it
   moves, `MiniPlayer` draws nothing itself but records its content for the
   surface. Without a mini player (nothing loaded any more, keyboard open) the
-  player slides from below the screen instead. The
+  player slides from below the screen instead.
+  `PlayerTabMotion` moves between the tabs, driven by one seekable transition,
+  so that a back gesture previews it. The same cover flies between the large
+  artwork and the current song's row. The parts of a tab move by themselves:
+  mark them with `tabBody` (rises over Playing, slides sideways among the
+  other tabs in the order of their buttons; rows pass a `step` to follow each
+  other), `tabControls`, `tabSongRow` and the like. `PlaybackControls` is laid
+  out alike on Playing and Lyrics and stays in place between them. The
   playback notification and the system's media controls open it too:
   `PlaybackService` puts `EXTRA_OPEN_PLAYER` on their intent, and
   `MainActivity` hands the request to the shell through `PlayerSheetLink`.

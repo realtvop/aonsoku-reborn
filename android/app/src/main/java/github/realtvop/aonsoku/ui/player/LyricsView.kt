@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -126,13 +127,16 @@ fun LyricsView(
     val shown = lyrics.lyrics
     // False while the lyrics are scrolled by hand.
     var aligned by remember { mutableStateOf(true) }
+    val tabs = LocalPlayerTabPresence.current?.tabs
+    SideEffect { tabs?.lyricsHaveControls = aligned }
 
     Column(modifier = modifier.fillMaxSize()) {
         if (song != null) CurrentSongRow(state = state, song = song, onClick = onShowPlaying)
         Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .tabBody(),
         ) {
             when {
                 song == null -> LyricsMessage(t("player.noSongPlaying"))
@@ -153,15 +157,7 @@ fun LyricsView(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 4.dp),
-            ) {
-                PlayerProgress()
-                TransportControls(state, modifier = Modifier.padding(top = 4.dp))
-                VolumeBar(modifier = Modifier.padding(top = 8.dp))
-            }
+            PlaybackControls(state, modifier = Modifier.padding(horizontal = 24.dp))
         }
     }
 }

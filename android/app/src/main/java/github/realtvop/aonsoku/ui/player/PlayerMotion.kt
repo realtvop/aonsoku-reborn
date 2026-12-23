@@ -44,6 +44,7 @@ import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.ui.navigation.drawCropped
 import github.realtvop.aonsoku.ui.navigation.ramp
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -54,8 +55,12 @@ import kotlinx.coroutines.launch
 
 /** Where a tab of the player shows the cover of the current song. */
 class PlayerCoverSlot {
-    internal var coordinates: LayoutCoordinates? = null
+    // Observed: what waits for a tab to be laid out has to be drawn again then.
+    internal var coordinates: LayoutCoordinates? by mutableStateOf(null)
     internal var shape: Shape? = null
+
+    /** Where it last was, for a tab that is gone before the cover has landed. */
+    internal var last: Rect? = null
 }
 
 /**
@@ -111,6 +116,7 @@ class PlayerMotion(
 
     private val slots = PlayerTab.entries.associateWith { PlayerCoverSlot() }
     internal var tab = PlayerTab.Playing
+    internal var tabs: PlayerTabMotion? by mutableStateOf(null)
     internal var content: LayoutCoordinates? = null
     private val coverPath = Path()
 
@@ -189,29 +195,64 @@ class PlayerMotion(
     internal val coversTop: Boolean
         get() = with(Density(1f)) { !isDocked && surface().top <= size.height * TOP_FRACTION }
 
-    /** The cover's place within the open player, unless it has scrolled away. */
-    private fun coverInContent(): Rect? {
+    /** The place of the cover on [tab], within the open player, unless it has scrolled away. */
+    private fun coverOn(tab: PlayerTab): Rect? {
+        val slot = slots.getValue(tab)
         val content = content?.takeIf { it.isAttached } ?: return null
-        val slot = slots.getValue(tab).coordinates?.takeIf { it.isAttached } ?: return null
-        val whole = content.localBoundingBoxOf(slot, clipBounds = false)
-        val visible = content.localBoundingBoxOf(slot, clipBounds = true)
+        val place = slot.coordinates?.takeIf { it.isAttached }
+            ?: return slot.last.takeIf { tabs?.isMoving == true }
+        val whole = content.localBoundingBoxOf(place, clipBounds = false)
+        val visible = content.localBoundingBoxOf(place, clipBounds = true)
         return whole.takeIf { whole.height > 0f && visible.height >= whole.height / 2f }
+            .also { slot.last = it }
     }
 
-    /** Whether one cover flies between the two players, which then hide theirs. */
+    /** The cover's place within the open player, also between two tabs. */
+    private fun coverInContent(): Rect? {
+        val moving = tabs?.takeIf { it.isMoving } ?: return coverOn(tab)
+        return moving.cover(
+            slot = ::coverOn,
+            near = { one, other -> abs(one.top - other.top) < one.height / 8f },
+            mix = ::lerp,
+        )
+    }
+
+    /** How far the flying cover reaches past its place in the current song's row. */
+    internal val coverBesideRow: Float
+        get() {
+            val row = tabs?.row?.let(::coverOn) ?: return 0f
+            return max((coverInContent() ?: return 0f).right - row.right, 0f)
+        }
+
+    private fun Density.coverCorner(): Float {
+        val corner = { tab: PlayerTab ->
+            val slot = slots.getValue(tab)
+            coverOn(tab)?.let { slot.shape.corner(it.size, this) }
+        }
+        val moving = tabs?.takeIf { it.isMoving }
+        val value = if (moving != null) moving.cover(corner, { _, _ -> true }, ::lerp) else corner(tab)
+        return max(value ?: 0f, 0f)
+    }
+
+    /** Whether one cover flies between the two players or two tabs, which then hide theirs. */
     internal val coverFlies: Boolean
-        get() = !isDocked && !isSliding && flight.value != 0f &&
-            (cover ?: miniCover) != null && coverInContent() != null && boundsOf(miniCoverSlot) != null
+        get() {
+            if (isDocked || (cover ?: miniCover) == null) return false
+            val leaves = flight.value != 0f && !isSliding
+            if (!leaves && tabs?.isMoving != true) return false
+            return coverInContent() != null && (!leaves || boundsOf(miniCoverSlot) != null)
+        }
 
     /** The flying cover. */
     private fun Density.coverInFlight(): Rect? {
         val from = coverInContent() ?: return null
-        val to = boundsOf(miniCoverSlot) ?: return null
         // From where the cover is while the player is held, not from the
         // surface that moves away with the rest of the content.
-        val held = held()
+        val held = if (isSliding) surface() else held()
         val scale = contentScale(held)
         val open = Rect(contentOffset(held) + from.topLeft * scale, from.size * scale)
+        if (isSliding || flight.value == 0f) return open
+        val to = boundsOf(miniCoverSlot) ?: return null
         val landing = to.translate(0f, bounce(flight.value - 1f, to.top, LandingBounce.toPx()))
         return lerp(open, landing, closed)
     }
@@ -238,18 +279,17 @@ class PlayerMotion(
         val large = cover
         val small = miniCover
         val target = coverInFlight() ?: return
-        val from = coverInContent() ?: return
         val corner = lerp(
-            slots.getValue(tab).shape.corner(from.size, this) * contentScale(held()),
+            coverCorner() * contentScale(held()),
             miniCoverShape.corner(target.size, this),
-            closed,
+            if (isSliding) 0f else closed,
         )
         coverPath.rewind()
         coverPath.addRoundRect(RoundRect(target, CornerRadius(corner)))
         clipPath(coverPath) {
             (large ?: small)?.let { drawCropped(it, target, 1f) }
             // Ends on the very pixels of the mini player's smaller copy.
-            if (large != null && small != null) {
+            if (large != null && small != null && !isSliding) {
                 val landed = ramp(flight.value, 0.6f, 0.95f)
                 if (landed > 0f) drawCropped(small, target, landed)
             }

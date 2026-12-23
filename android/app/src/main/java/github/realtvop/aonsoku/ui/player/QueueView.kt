@@ -350,6 +350,8 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
     val showEmpty = userShown.isEmpty() && contextShown.isEmpty()
     val repeating = state.repeat != RepeatMode.Off
     val sourceName = state.sourceName?.takeIf { it.isNotBlank() }
+    // The rows follow each other as the tab opens.
+    val contextStep = if (userShown.isEmpty()) 1 else userShown.size + 2
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         var below = CurrentSongRowHeight + ModeButtonsHeight + QueueBottomPadding
@@ -391,6 +393,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
                         onClick = { playAndShow { player.playNow(song) } },
                         onLongClick = { showMenu(Overlay.SongMenu(song)) },
                         songId = song.id,
+                        modifier = Modifier.tabBody(),
                     )
                 }
             }
@@ -405,11 +408,13 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
                     QueueSectionHeader(
                         title = t("fullscreen.queue"),
                         onClear = player::clearUserQueue,
+                        step = 1,
                     )
                 }
                 items(userShown, key = { it.key }, contentType = { "row" }) { entry ->
                     ReorderableQueueRow(
                         entry = entry,
+                        step = 2 + entry.index - userOffset,
                         reorder = reorder,
                         movable = !state.isRemote,
                         onMoveUp = if (state.isRemote || entry.index <= userOffset) {
@@ -446,8 +451,8 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
 
             if (contextShown.isNotEmpty()) {
                 item(key = "context-header", contentType = "context-header") {
-                    Column {
-                        QueueSectionHeader(title = t("fullscreen.queueContinue"))
+                    Column(modifier = Modifier.tabBody(contextStep)) {
+                        QueueSectionHeader(title = t("fullscreen.queueContinue"), step = null)
                         if (sourceName != null) {
                             Text(
                                 text = t("fullscreen.queueFromSource", "source" to sourceName),
@@ -465,6 +470,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
                 items(contextShown, key = { it.key }, contentType = { "row" }) { entry ->
                     ReorderableQueueRow(
                         entry = entry,
+                        step = contextStep + 1 + entry.index - contextOffset,
                         reorder = reorder,
                         movable = !state.isRemote,
                         onMoveUp = if (state.isRemote || entry.index <= contextOffset) {
@@ -503,6 +509,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
                 item(key = "empty", contentType = "empty") {
                     Box(
                         modifier = Modifier
+                            .tabBody(1)
                             .fillMaxWidth()
                             .heightIn(min = EmptyMessageHeight),
                         contentAlignment = Alignment.Center,
@@ -543,6 +550,8 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
 @Composable
 private fun LazyItemScope.ReorderableQueueRow(
     entry: QueueEntry,
+    /** Its place among the rows that follow each other as the tab opens. */
+    step: Int,
     reorder: ReorderState,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -558,6 +567,7 @@ private fun LazyItemScope.ReorderableQueueRow(
         onLongClick = onLongClick,
         songId = entry.song.id,
         modifier = Modifier
+            .tabBody(step)
             .reorderItem(this, reorder, entry.key)
             .moveActions(t("generic.moveUp"), t("generic.moveDown"), onMoveUp, onMoveDown),
         lifted = reorder.isLifted(entry.key),
@@ -660,6 +670,7 @@ private fun QueueModeButtons(state: PlayerState) {
     val player = LocalAppGraph.current.player
     Row(
         modifier = Modifier
+            .tabBody()
             .fillMaxWidth()
             .heightIn(min = ModeButtonsHeight),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -686,10 +697,15 @@ private fun QueueModeButtons(state: PlayerState) {
 }
 
 @Composable
-private fun QueueSectionHeader(title: String, onClear: (() -> Unit)? = null) {
+private fun QueueSectionHeader(
+    title: String,
+    onClear: (() -> Unit)? = null,
+    /** As a row's; null inside something that moves already. */
+    step: Int? = 0,
+) {
     val palette = LocalPlayerPalette.current
     Row(
-        modifier = Modifier
+        modifier = (if (step != null) Modifier.tabBody(step) else Modifier)
             .fillMaxWidth()
             .heightIn(min = SectionHeaderHeight)
             .padding(start = RowInset + RowContentInset, end = RowInset),
@@ -724,6 +740,7 @@ private fun QueueIndicator(icon: ImageVector, label: String) {
     val tint = LocalPlayerPalette.current.content.copy(alpha = 0.3f)
     Row(
         modifier = Modifier
+            .tabBody()
             .fillMaxWidth()
             .heightIn(min = IndicatorHeight),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

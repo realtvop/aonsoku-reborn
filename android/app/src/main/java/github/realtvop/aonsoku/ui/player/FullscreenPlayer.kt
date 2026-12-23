@@ -4,18 +4,21 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Checklist
@@ -77,6 +81,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
@@ -172,8 +177,8 @@ fun rememberFullscreenPlayerState(): FullscreenPlayerState {
 private val ContentMaxWidth = 560.dp
 private val NoArtwork = CoverArt(emptyList())
 
-/** How far a back gesture alone fades from another tab to the playing view. */
-private const val TAB_PREVIEW_REACH = 0.6f
+/** How much of the time from another tab to the playing view a back gesture alone goes through. */
+private const val TAB_PREVIEW_REACH = 0.2f
 
 /** A drag released faster than this closes the player from anywhere. */
 private val CloseFlingSpeed = 600.dp
@@ -238,18 +243,17 @@ fun FullscreenPlayer(
     val previewSettle = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val closeFlingSpeed = with(LocalDensity.current) { CloseFlingSpeed.toPx() }
 
-    // Back returns to the playing view first, which the gesture fades in. From
+    // Back returns to the playing view first, on whose way the gesture sets out. From
     // there the gesture lifts the player off the screen before it closes.
     // Either settles again when the gesture is cancelled.
     PredictiveBackHandler(enabled = shown) { progress ->
         val closing = tab == PlayerTab.Playing
         try {
             progress.collect { event ->
-                val eased = BackGestureEasing.transform(event.progress)
                 if (closing) {
-                    motion.liftTo(eased)
+                    motion.liftTo(BackGestureEasing.transform(event.progress))
                 } else {
-                    tabState.seekTo(eased * TAB_PREVIEW_REACH, PlayerTab.Playing)
+                    tabState.seekTo(event.progress * TAB_PREVIEW_REACH, PlayerTab.Playing)
                 }
             }
             if (closing) sheet.close() else sheet.show(PlayerTab.Playing)
@@ -330,14 +334,21 @@ fun FullscreenPlayer(
                         state.remoteDevice?.let { name ->
                             RemoteDeviceChip(name = name, onClick = { overlays.show(Overlay.Devices) })
                         }
-                        val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-                        rememberTransition(tabState, label = "playerTab").AnimatedContent(
-                            transitionSpec = { fadeIn(effects) togetherWith fadeOut(effects) },
+                        val transition = rememberTransition(tabState, label = "playerTab")
+                        val tabs = rememberPlayerTabMotion(transition, motion)
+                        transition.AnimatedContent(
+                            // The parts of the tabs move by themselves.
+                            transitionSpec = {
+                                EnterTransition.None togetherWith ExitTransition.KeepUntilTransitionsFinished
+                            },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
                         ) { current ->
-                            CompositionLocalProvider(LocalPlayerCoverSlot provides motion.slot(current)) {
+                            CompositionLocalProvider(
+                                LocalPlayerCoverSlot provides motion.slot(current),
+                                LocalPlayerTabPresence provides rememberTabPresence(current, tabs),
+                            ) {
                                 when (current) {
                                     PlayerTab.Playing -> PlayingView(state)
                                     PlayerTab.Lyrics -> LyricsView(
@@ -528,16 +539,48 @@ private fun PlayerTabButton(
     enabled: Boolean = true,
 ) {
     val palette = LocalPlayerPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    // The selected button is wider and less round, and gives way under the finger.
+    val width by animateDpAsState(
+        targetValue = if (selected) SelectedTabWidth else TabButtonSize,
+        animationSpec = spatial,
+        label = "playerTabWidth",
+    )
+    val corner by animateDpAsState(
+        targetValue = when {
+            pressed -> PressedTabCorner
+            selected -> SelectedTabCorner
+            else -> TabButtonSize / 2
+        },
+        animationSpec = spatial,
+        label = "playerTabCorner",
+    )
+    val container by animateColorAsState(
+        targetValue = if (selected) palette.container else palette.container.copy(alpha = 0f),
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "playerTabContainer",
+    )
     IconButton(
         onClick = onClick,
-        modifier = Modifier.semantics { this.selected = selected },
+        modifier = Modifier
+            .width(width)
+            .semantics { this.selected = selected },
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (selected) palette.container else Color.Transparent,
+            containerColor = container,
             contentColor = if (selected) palette.content else palette.muted,
             disabledContentColor = palette.content.copy(alpha = 0.3f),
         ),
+        interactionSource = interaction,
+        shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
     ) {
         Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp))
     }
 }
+
+private val TabButtonSize = 40.dp
+private val SelectedTabWidth = 56.dp
+private val SelectedTabCorner = 14.dp
+private val PressedTabCorner = 8.dp

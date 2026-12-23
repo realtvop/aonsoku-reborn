@@ -69,6 +69,7 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
             color = palette.muted,
             maxLines = 1,
             modifier = Modifier
+                .tabFade()
                 .padding(top = 4.dp, bottom = 12.dp)
                 .basicMarquee(),
         )
@@ -86,8 +87,16 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
         SongLine(
             state = state,
             song = song,
-            modifier = Modifier.risesWithPlayer(1).padding(top = 24.dp, bottom = 12.dp),
+            modifier = Modifier.risesWithPlayer(1).tabSongLine().padding(top = 24.dp, bottom = 12.dp),
         )
+        PlaybackControls(state)
+    }
+}
+
+/** Seek bar, transport and volume, in the same place on every tab that has them. */
+@Composable
+fun PlaybackControls(state: PlayerState, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.tabControls()) {
         if (!state.isRadio) PlayerProgress(modifier = Modifier.risesWithPlayer(2))
         TransportControls(state, modifier = Modifier.risesWithPlayer(3).padding(top = 8.dp))
         VolumeBar(modifier = Modifier.risesWithPlayer(4).padding(top = 12.dp))
@@ -110,7 +119,7 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
                 .togetherWith(fadeOut(effects) + scaleOut(effects, targetScale = 1.05f))
                 .using(SizeTransform(clip = false))
         },
-        modifier = Modifier.size(side).playerCoverSlot(shape),
+        modifier = Modifier.size(side).playerCoverSlot(shape).tabArtwork(),
         label = "playerArtwork",
     ) { current ->
         if (current == null) {

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,7 +59,7 @@ fun CurrentSongRow(
     ) {
         val art = queueSongCoverArt(song)
         val shape = MaterialTheme.shapes.small
-        Box(modifier = Modifier.size(48.dp).playerCoverSlot(shape)) {
+        Box(modifier = Modifier.size(48.dp).playerCoverSlot(shape).tabArtwork()) {
             CoverImage(
                 art = art,
                 modifier = Modifier.fillMaxSize().hiddenInFlight(),
@@ -69,7 +70,7 @@ fun CurrentSongRow(
             if (song.isCompanionPreview) CompanionPreviewBadge(Modifier.matchParentSize())
         }
         Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).clipToBounds().tabSongRow(name = true)) {
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -85,7 +86,9 @@ fun CurrentSongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        LikeButton(state = state, song = song, iconSize = 22.dp)
-        SongOptionsButton(song = song, iconSize = 22.dp)
+        Row(modifier = Modifier.tabSongRow(name = false)) {
+            LikeButton(state = state, song = song, iconSize = 22.dp)
+            SongOptionsButton(song = song, iconSize = 22.dp)
+        }
     }
 }
