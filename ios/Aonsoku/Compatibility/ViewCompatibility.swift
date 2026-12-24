@@ -451,12 +451,12 @@ private struct AppNavigationSubtitle: ViewModifier {
 }
 
 extension View {
-    /// Include the offline capsule in the phone's soft edge without adding
+    /// Include the offline capsule in the soft edge without adding
     /// a material background on older systems.
     @ViewBuilder
     func appBannerInset<Banner: View>(@ViewBuilder banner: @escaping () -> Banner) -> some View {
         #if os(iOS)
-        if #available(iOS 26, macOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
+        if #available(iOS 26, macOS 26, *) {
             safeAreaBar(edge: .top, spacing: 0, content: banner)
         } else {
             safeAreaInset(edge: .top, spacing: 0, content: banner)

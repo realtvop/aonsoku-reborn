@@ -9,14 +9,14 @@ final class PadNavigationChromeState {
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
-    var phoneHomeTitleBand: ClosedRange<CGFloat>?
+    var compactHomeTitleBand: ClosedRange<CGFloat>?
     var sidebarTitleBand: ClosedRange<CGFloat>?
     private var pageTitles: [AppRoute: String] = [:]
 
     var isTopBarMode: Bool { isPadRegular && !isSidebarShown }
     var usesSoftTopEdge: Bool {
         if #available(iOS 26, macOS 26, *) {
-            return UIDevice.current.userInterfaceIdiom == .phone || isTopBarMode
+            return !isPadRegular || isTopBarMode
         }
         return false
     }
@@ -38,7 +38,7 @@ struct PadPageDestination {
 }
 
 extension EnvironmentValues {
-    @Entry var scrollsPhoneHeading = false
+    @Entry var isHomeRoot = false
     @Entry var padPageDestination: PadPageDestination?
 }
 
@@ -103,7 +103,7 @@ extension View {
         modifier(AppStatusBarBlurModifier(drawsBlur: true))
     }
 
-    /// The top scroll edge of a shell page: soft on iPhone and under the iPad's top bar,
+    /// The top scroll edge of a shell page: soft in compact windows and under the iPad's top bar,
     /// otherwise hidden beneath the stack's status bar blur.
     func appStatusBarScrollEdges() -> some View {
         modifier(AppStatusBarBlurModifier(drawsBlur: false))
@@ -167,14 +167,16 @@ private struct PadSidebarPageHeading: ViewModifier {
     @Environment(Router.self) private var router: Router?
     @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.scrollsPhoneHeading) private var scrollsPhoneHeading
+    @Environment(\.isHomeRoot) private var isHomeRoot
     @State private var scrollDistance: CGFloat = 0
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if scrollsPhoneHeading || (UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular) {
-                let showsHeading = scrollsPhoneHeading || chrome?.isSidebarShown == true
-                let band = scrollsPhoneHeading ? chrome?.phoneHomeTitleBand : chrome?.sidebarTitleBand
+            // Keep Home's scroll observer mounted while an iPad window resizes.
+            if isHomeRoot || (UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular) {
+                let compactHome = isHomeRoot && chrome?.isPadRegular == false
+                let showsHeading = compactHome || chrome?.isSidebarShown == true
+                let band = compactHome ? chrome?.compactHomeTitleBand : chrome?.sidebarTitleBand
                 content
                     .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
                         min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)

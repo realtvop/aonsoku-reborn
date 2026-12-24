@@ -77,13 +77,13 @@ final class RouteStackController: UINavigationController, UINavigationController
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // Home draws its scrolling title in the same row as the account button.
-        if appTab == .home, traitCollection.userInterfaceIdiom == .phone,
+        if appTab == .home, traitCollection.horizontalSizeClass == .compact,
            viewControllers.count == 1, let window = view.window, navigationBar.bounds.height > 0 {
             let bar = navigationBar.convert(navigationBar.bounds, to: window)
             let band = bar.minY...bar.maxY
-            if environment.padChrome.phoneHomeTitleBand != band {
+            if environment.padChrome.compactHomeTitleBand != band {
                 Task { @MainActor [weak self] in
-                    self?.environment.padChrome.phoneHomeTitleBand = band
+                    self?.environment.padChrome.compactHomeTitleBand = band
                 }
             }
         }

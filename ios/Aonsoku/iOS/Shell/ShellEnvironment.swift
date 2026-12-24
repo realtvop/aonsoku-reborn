@@ -87,7 +87,7 @@ private struct TabRoot: View {
             switch tab {
             case .home:
                 HomeView()
-                    .environment(\.scrollsPhoneHeading, UIDevice.current.userInterfaceIdiom == .phone)
+                    .environment(\.isHomeRoot, true)
             case .library: LibraryView()
             case .search: SearchView()
             default:

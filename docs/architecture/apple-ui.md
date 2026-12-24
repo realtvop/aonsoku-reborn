@@ -259,11 +259,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on earlier
   releases, while its pages hide their native top scroll edge
   (`appStatusBarScrollEdges`). Login draws the same blur itself
-  (`appStatusBarBlur`). On iOS 26+ on iPhone and in iPad top-bar mode,
+  (`appStatusBarBlur`). On iOS 26+ in compact windows and in iPad top-bar mode,
   `PadNavigationChromeState.usesSoftTopEdge` hides the stack blur and enables
   the page's native `.soft` top edge under the navigation controls.
   `appSafeAreaBar(edge: .top)` uses `safeAreaBar` so pinned controls extend
-  the blur. On iPhone the offline capsule uses it too (`appBannerInset`). The navigation controls
+  the blur. The offline capsule uses it too (`appBannerInset`). The navigation controls
   have a transparent bar background. On iPadOS 26+, Library lists and playlist
   details align their native navigation button row with the floating tab capsule
   in top-bar mode. This includes playlists opened as tabs and pushed pages.
@@ -286,9 +286,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   aligns on first open). Large headings align visually with the
   sidebar's top buttons. Each heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
-  On iPhone, `TabRoot` sets `scrollsPhoneHeading` only for Home. Its heading
-  follows the same scroll offset in the navigation bar frame measured by
-  `RouteStackController` (`phoneHomeTitleBand`). The account button stays
+  `TabRoot` marks Home with `isHomeRoot` so its scroll observer stays mounted
+  across iPad width changes. In compact windows (iPhone or narrow iPad), Home
+  uses the navigation bar frame measured by `RouteStackController`
+  (`compactHomeTitleBand`). The account button stays
   in the bar, as does the Library root's title.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
