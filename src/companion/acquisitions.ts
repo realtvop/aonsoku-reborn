@@ -12,6 +12,8 @@ import {
   companionApi,
   companionPreviewItem,
   companionPreviewPath,
+  findAddedSongsAsync,
+  isPendingAcquisition,
 } from "@aonsoku/core/companion-shared";
 import { toast } from "react-toastify";
 import { companionFetch } from "@/companion/client";
@@ -19,13 +21,15 @@ import { companionErrorMessage } from "@/companion/errors";
 import type { DiscoveryResult } from "@/companion/types";
 import i18n from "@/i18n";
 import { queryClient } from "@/lib/queryClient";
+import { library } from "@/service/library";
+import { search } from "@/service/search";
 import { useCompanionStore } from "@/store/companion.store";
 import type { ISong } from "@/types/responses/song";
 
 /**
- * "Add to library" requests. The
- * list of them is one query (`useCompanionAcquisitions`), which polls while
- * any is active; every answer goes straight into it.
+ * "Add to library" requests. The list of them is one query
+ * (`useCompanionAcquisitions`), which polls while any is active; every
+ * answer goes straight into it.
  */
 
 function companionKey(...parts: unknown[]) {
@@ -153,4 +157,48 @@ async function retryAcquisition(id: string) {
 export async function cancelAcquisition(id: string) {
   startedHere.delete(id);
   return send(companionApi.cancelAcquisition(id));
+}
+
+/** Acquisitions this device already asked Navidrome to scan for. */
+const scanned = new Set<string>();
+
+/**
+ * Finds the library songs of added files that the Companion Server cannot
+ * look up, with this device's own sign-in; the answers go into the list.
+ */
+export async function findAddedSongs(signal: AbortSignal) {
+  const key = listKey();
+  const list = await findAddedSongsAsync(
+    {
+      list: () => companionFetch(companionApi.acquisitions(), { signal }),
+      offer: (id, songs) =>
+        companionFetch(companionApi.offerSongs(id, songs), { signal }),
+      search: async (title) => {
+        const found = await search.get({
+          query: title,
+          artistCount: 0,
+          albumCount: 0,
+          songCount: 100,
+        });
+        return (found?.song ?? []).map((song) => ({
+          id: song.id,
+          title: song.title,
+          artist: song.artist ?? null,
+          album: song.album ?? null,
+          durationSec: song.duration ?? null,
+          sizeBytes: song.size ?? null,
+          suffix: song.suffix ?? null,
+        }));
+      },
+      startScan: library.startScan,
+      isScanning: async () =>
+        String((await library.getScanStatus())?.scanning) === "true",
+    },
+    scanned,
+    signal,
+  );
+  await queryClient.cancelQueries({ queryKey: key });
+  signal.throwIfAborted();
+  queryClient.setQueryData<CompanionAcquisitionList>(key, list);
+  return list.acquisitions.filter(isPendingAcquisition).length;
 }

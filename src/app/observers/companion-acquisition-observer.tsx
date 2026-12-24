@@ -1,11 +1,13 @@
 import {
   type CompanionAcquisition,
   isActiveAcquisition,
+  isPendingAcquisition,
 } from "@aonsoku/core/companion-shared";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { isStartedHere } from "@/companion/acquisitions";
+import { findAddedSongs, isStartedHere } from "@/companion/acquisitions";
 import { queryClient } from "@/lib/queryClient";
 import { useCompanionAcquisitions } from "@/queries/companion";
 import { router } from "@/routes/router";
@@ -37,6 +39,27 @@ async function refreshLibrary() {
   }
 }
 
+const FIND_AGAIN_MS = 5 * 60_000;
+
+const titlesLeft = (item: CompanionAcquisition) =>
+  item.pendingTitles?.length ?? 0;
+
+/** Finds the songs the server cannot, now and again until all are there. */
+function useFindAddedSongs(items: readonly CompanionAcquisition[]) {
+  const { url, token } = useCompanionConnection();
+  const pending = items
+    .filter(isPendingAcquisition)
+    .map((item) => `${item.id}:${titlesLeft(item)}`);
+  useQuery({
+    queryKey: ["companion", url, token, "added-songs", pending],
+    queryFn: ({ signal }) => findAddedSongs(signal),
+    enabled: pending.length > 0,
+    refetchInterval: FIND_AGAIN_MS,
+    staleTime: FIND_AGAIN_MS,
+    retry: false,
+  });
+}
+
 /**
  * Follows the items being added to the library. When one arrives it syncs
  * the library; when one started on this device needs a person, it says so.
@@ -47,24 +70,32 @@ export function CompanionAcquisitionObserver() {
   const { data } = useCompanionAcquisitions();
   const before = useRef<{
     url: string;
-    states: Map<string, CompanionAcquisition["state"]>;
+    items: Map<string, CompanionAcquisition>;
   } | null>(null);
+  useFindAddedSongs(data?.acquisitions ?? []);
 
   useEffect(() => {
     if (!data) return;
-    const known = before.current?.url === url ? before.current.states : null;
-    const states = new Map(
-      data.acquisitions.map((item) => [item.id, item.state]),
-    );
-    before.current = { url, states };
+    const known = before.current?.url === url ? before.current.items : null;
+    before.current = {
+      url,
+      items: new Map(data.acquisitions.map((item) => [item.id, item])),
+    };
     if (!known) return;
 
     let arrived = false;
     for (const item of data.acquisitions) {
       const last = known.get(item.id);
-      if (last === item.state || isActiveAcquisition(item.state)) continue;
-      // One that was never seen working had nothing to wait for.
-      if (item.state === "ready") arrived ||= last !== undefined;
+      // One that was never seen working had nothing to wait for, and one
+      // with songs to be found arrives with each that is.
+      if (item.state === "ready" && last) {
+        const left = titlesLeft(item);
+        arrived ||=
+          last.state === "ready" ? left < titlesLeft(last) : left === 0;
+      }
+      if (last?.state === item.state || isActiveAcquisition(item.state)) {
+        continue;
+      }
       if (!isStartedHere(item.id)) continue;
       const { runId } = item;
       if (item.state === "needs_attention" && runId) {
