@@ -5,6 +5,7 @@ LICENSE.txt
 # Ignore dependency and build folders
 dist/
 node_modules/
+**/node_modules/
 src-tauri/
 media/
 
