@@ -321,6 +321,18 @@ private struct OtherDevicesSection: View {
 
 // MARK: - Featured
 
+/// Whether the carousel moves, and when it last did. Not observed, so that the
+/// start of a drag does not rebuild the cards under the finger.
+private final class CarouselMotion {
+    var isScrolling = false {
+        didSet { changedAt = .now }
+    }
+    private var changedAt = Date.distantPast
+
+    /// How long it has been still.
+    var restTime: TimeInterval { isScrolling ? 0 : -changedAt.timeIntervalSinceNow }
+}
+
 /// Featured albums one at a time, like the web's Home header. It advances
 /// every ten seconds and wraps around, unless the user is scrolling it,
 /// pointing at it (macOS) or prefers less motion.
@@ -331,8 +343,10 @@ private struct FeaturedCarousel: View {
     /// The albums `selection` counts in. `onChange`'s initial action also runs
     /// each time Home reappears, which must not go back to the first album.
     @State private var pagedAlbumIDs: [String]?
-    @State private var isScrolling = false
+    @State private var motion = CarouselMotion()
     @State private var isHovered = false
+
+    private static let advanceInterval: TimeInterval = 10
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -346,14 +360,11 @@ private struct FeaturedCarousel: View {
             Group {
                 if #available(iOS 17, *) {
                     // The end copies let both swipes and autoplay cross the seam.
-                    AppCarousel(pageCount: pageCount, selection: $selection, margin: margin) { page in
+                    AppCarousel(
+                        pageCount: pageCount, selection: $selection, margin: margin,
+                        onScrollingChange: scrollingChanged
+                    ) { page in
                         FeaturedCard(album: albums[albumIndex(for: page)])
-                    }
-                    .appOnScrollPhaseChange { _, phase in
-                        isScrolling = phase != .idle
-                        if phase == .idle {
-                            recenterSelection()
-                        }
                     }
                 } else {
                     TabView(selection: $selection) {
@@ -367,14 +378,11 @@ private struct FeaturedCarousel: View {
                     }
                     .appPageTabViewStyle()
                     .frame(height: sizeClass == .regular ? 250 : 150)
-                    .appOnScrollPhaseChange { _, phase in
-                        isScrolling = phase != .idle
-                        if phase == .idle { recenterSelection() }
-                    }
+                    .appOnScrollPhaseChange { _, phase in scrollingChanged(phase != .idle) }
                     .task(id: selection) {
                         // A programmatic page change has no drag/deceleration callback.
                         try? await Task.sleep(for: .milliseconds(650))
-                        guard !Task.isCancelled, !isScrolling else { return }
+                        guard !Task.isCancelled, !motion.isScrolling else { return }
                         recenterSelection()
                     }
                 }
@@ -394,9 +402,14 @@ private struct FeaturedCarousel: View {
             }
             .task(id: canAutoAdvance ? albums.map(\.id) : []) {
                 guard canAutoAdvance else { return }
+                var wait = Self.advanceInterval
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(10))
+                    try? await Task.sleep(for: .seconds(wait))
                     guard !Task.isCancelled, canAutoAdvance else { return }
+                    // A card the user has just moved to stays as long.
+                    wait = Self.advanceInterval - motion.restTime
+                    guard wait <= 0 else { continue }
+                    wait = Self.advanceInterval
                     withAnimation(.smooth(duration: 0.6)) {
                         selection = min((selection ?? 1) + 1, albums.count + 1)
                     }
@@ -414,11 +427,16 @@ private struct FeaturedCarousel: View {
     }
 
     private var canAutoAdvance: Bool {
-        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isScrolling && !isHovered
+        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isHovered
     }
 
     private func albumIndex(for page: Int) -> Int {
         albums.count > 1 ? (page + albums.count - 1) % albums.count : page
+    }
+
+    private func scrollingChanged(_ isScrolling: Bool) {
+        motion.isScrolling = isScrolling
+        if !isScrolling { recenterSelection() }
     }
 
     private func recenterSelection() {

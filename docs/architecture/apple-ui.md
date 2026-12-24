@@ -41,6 +41,13 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   frame sampling uses CADisplayLink before iOS 18 and UIUpdateLink thereafter.
   iOS 16 Home pages its featured carousel with native page tabs; shelves retain
   ordinary horizontal scrolling before the iOS 17 aligned-scroll APIs.
+  From iOS 17 the carousel (`AppCarousel`) keeps its UIScrollView's own drag, and
+  `CarouselSnapper` springs it into place from the release on (response 0.35,
+  critically damped, at the finger's speed, one page at most); autoplay takes the
+  same spring. It moves the scroll view through `contentOffset`, so do not add
+  `scrollPosition` or a scroll target behavior to it on iOS. The selection is
+  written only once a page settles, and whether it moves is not observed state,
+  so that a drag rebuilds nothing.
   Screens keep native interaction but follow the web's visual language:
   every theme paints the `src/themes.css` palette (pages on
   `--background-foreground`), and bundled Poppins sets headings only.
