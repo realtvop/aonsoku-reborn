@@ -674,9 +674,13 @@ struct SongRow: View {
     var isListRow = true
     /// The row also moves within its list (`onMove`).
     var isMovable = false
+    /// What the row is on a source's page, which adds its actions there and
+    /// Add to Library.
+    var source: CompanionSong?
     let play: () -> Void
 
     @Environment(PlayerStore.self) private var player
+    @Environment(CompanionStore.self) private var companion
     @Environment(DownloadsStore.self) private var downloads
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
@@ -694,9 +698,13 @@ struct SongRow: View {
             ZStack(alignment: .trailing) {
                 activation
 
+                if let addItem {
+                    CompanionAddButton(item: addItem)
+                        .padding(.trailing, AppMetrics.iconButton)
+                }
                 let optionsLabel = t("playlist.buttons.options", ["name": song.title])
                 Menu {
-                    SongMenuItems(song: song, context: context)
+                    menuItems
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.subheadline.weight(.semibold))
@@ -755,10 +763,12 @@ struct SongRow: View {
             .compactRowInsets(vertical: 0, trailingInset: 8)
             #endif
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
-                SongMenuItems(song: song, context: context)
+                menuItems
             })
             .appSwipeActions(edge: .leading, allowsFullSwipe: true) {
-                EnqueueSwipeActions(songs: [song])
+                if source?.isPlayable != false {
+                    EnqueueSwipeActions(songs: [song])
+                }
             }
             .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if case let .playlist(id, index) = context {
@@ -774,13 +784,34 @@ struct SongRow: View {
                     }
                     .tint(.red)
                     SongDownloadSwipeAction(song: song, removeTint: .orange)
+                } else if let source, song.isCompanionPreview {
+                    CompanionAddSwipeAction(result: source.result)
                 } else {
                     SongDownloadSwipeAction(song: song)
                 }
             }
-            .appDraggableSongs(movesInList: isMovable) { [song] }
+            // Only a library song can go to a playlist.
+            .appDraggableSongs(movesInList: isMovable) { song.isCompanionPreview ? [] : [song] }
             .onHover { isHovered = $0 }
         }
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        if let source {
+            CompanionResultMenuItems(result: source.result, context: context)
+        } else {
+            SongMenuItems(song: song, context: context)
+        }
+    }
+
+    private var addItem: CompanionAddItem? {
+        source.flatMap { companion.addItem(for: $0.result) }
+    }
+
+    /// The room its buttons take at the end.
+    private var buttonsWidth: CGFloat {
+        AppMetrics.iconButton * (addItem == nil ? 1 : 2) + 4
     }
 
     /// Plays on a tap, unless the list selects its rows and plays them itself.
@@ -788,7 +819,7 @@ struct SongRow: View {
     private var activation: some View {
         if rowsSelectable {
             rowContent
-                .padding(.trailing, AppMetrics.iconButton + 4)
+                .padding(.trailing, buttonsWidth)
                 .frame(minHeight: AppMetrics.selectableSongArtwork)
                 .contentShape(.rect)
         } else {
@@ -804,7 +835,7 @@ struct SongRow: View {
                 let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 rowContent
                     .padding(.leading, leadingInset)
-                    .padding(.trailing, AppMetrics.iconButton + 4)
+                    .padding(.trailing, buttonsWidth)
                     .frame(minHeight: AppMetrics.rowHeight)
                     #if os(macOS)
                     .background { hoverHighlight }
@@ -821,8 +852,13 @@ struct SongRow: View {
         }
     }
 
-    @ViewBuilder
     private var rowContent: some View {
+        columns
+            .opacity(source?.isPlayable == false ? 0.5 : 1)
+    }
+
+    @ViewBuilder
+    private var columns: some View {
         switch layout {
         case .stacked:
             HStack(spacing: 12) {
@@ -959,7 +995,9 @@ struct SongRow: View {
     #endif
 
     private var isCurrent: Bool {
-        player.currentSong?.id == song.id
+        guard let id = player.currentSong?.id else { return false }
+        // It can still play from its source after the library got it.
+        return id == song.id || (source?.result.previewSong?.id == id)
     }
 
     private var usesSelectedForeground: Bool {
@@ -1294,8 +1332,6 @@ extension PlayerStore {
         position: QueueInsertPosition,
         announcingWith toasts: ToastCenter
     ) {
-        // Companion previews never enter the queue this way.
-        guard songs.contains(where: { !$0.isCompanionPreview }) else { return }
         enqueue(songs, position: position)
         switch position {
         case .next:
@@ -1629,6 +1665,7 @@ private struct OfflineBannerModifier: ViewModifier {
 /// `trailing` actions, such as the favorite heart. Only Play sits on Liquid
 /// Glass; the others are bare symbols in the accent color.
 struct PlayShuffleButtons<Trailing: View>: View {
+    var canPlay = true
     /// False for a single song, which has nothing to shuffle.
     var canShuffle = true
     /// Centered on a phone; leading beside an iPad header.
@@ -1645,6 +1682,7 @@ struct PlayShuffleButtons<Trailing: View>: View {
                 ActionIconButton(systemImage: "shuffle", label: t("shortcuts.playback.shuffle"), action: shuffle)
                     .disabled(!canShuffle)
                 PlayButton(label: t("options.play"), action: play)
+                    .disabled(!canPlay)
                 trailing
             }
             .frame(maxWidth: .infinity, alignment: alignment)

@@ -70,11 +70,11 @@ struct CompanionSectionView: View {
     /// The rows a list shows when its feed has the rest.
     static let listLimit = 6
 
+    @Environment(CompanionStore.self) private var companion
+
     var body: some View {
         WithPerceptionTracking {
-            let previews = CompanionPreviewList(
-                songs: section.items.compactMap(\.previewSong), sourceName: sourceName ?? section.title
-            )
+            let previews = companion.previews(section.items, sourceName: sourceName ?? section.title)
             let more = showsMore ? section.more : nil
             VStack(alignment: .leading, spacing: 12) {
                 if showsHeader {

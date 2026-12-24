@@ -116,7 +116,7 @@ struct CompanionDiscoverView: View {
     /// with the first as a card, then the songs, then a shelf per kind.
     @ViewBuilder
     private func resultRows(_ results: [CompanionDiscoveryResult]) -> some View {
-        let previews = CompanionPreviewList(songs: results.compactMap(\.previewSong), sourceName: query.text)
+        let previews = companion.previews(results, sourceName: query.text)
         let entries = results.entries
         let kinds = Self.kinds(of: results)
         let showsProvider = query.providers.count != 1 && searchable.count > 1

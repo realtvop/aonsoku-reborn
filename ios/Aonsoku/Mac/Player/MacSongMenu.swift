@@ -70,7 +70,7 @@ struct MacSongMenu {
                         player.remove(entries: [entry])
                     },
                 ])
-            } else if menuContext != .nowPlaying, !song.isCompanionPreview {
+            } else if menuContext != .nowPlaying {
                 sections.append(enqueueItems([song]))
             }
             if case let .playlist(id, index) = menuContext {
@@ -101,6 +101,13 @@ struct MacSongMenu {
                 sections.append(library)
                 sections.append([skipInShuffleItem(song)])
                 sections.append([downloadItem(song)])
+            } else if let add = CompanionAddAction.preview(song, context: context)?.menuItem {
+                let item = MacMenuItem(add.title, symbol: add.symbol, handler: add.perform)
+                if !add.isEnabled {
+                    item.action = nil
+                    item.isEnabled = false
+                }
+                sections.append([item])
             }
             return sections
         }

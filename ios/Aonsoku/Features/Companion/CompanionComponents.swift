@@ -107,7 +107,8 @@ struct CompanionArtwork: View {
 
 /// The previews a Companion page lists, which the main player plays as its
 /// queue: a search's results, a section's items, a run's staged tracks or a
-/// folder's audio files, as `CompanionPreviewSong` songs.
+/// folder's audio files, as `CompanionPreviewSong` songs, or the library's
+/// copies of those it has.
 struct CompanionPreviewList: Equatable {
     var songs: [Song] = []
     /// The queue's source name: the search, the section, the workflow or the
@@ -156,20 +157,27 @@ struct CompanionPreviewButton: View {
     }
 }
 
-/// Marks a Companion preview's cover wherever the player shows it: the icon
-/// of the source the song comes from, in a small circle at the bottom-right
+/// Marks the cover of a song, album, artist or playlist that is not the
+/// library's, on the Companion pages and wherever the player shows a preview:
+/// the icon of the source it comes from, in a small circle at the bottom-right
 /// corner. While it loads, and for a song without a source or a source
 /// without an icon, the Discovery symbol stands in. It scales with the
 /// cover, within limits that keep it legible on a queue row and small on the
 /// full player, so it looks the same at every size.
 struct CompanionPreviewBadge: View {
-    let songId: String
+    let provider: String?
 
     @Environment(\.themeContext) private var theme
     @Environment(Localizer.self) private var t
     @Environment(CompanionStore.self) private var companion
 
-    private var provider: String? { CompanionPreviewSong.provider(of: songId) }
+    init(provider: String?) {
+        self.provider = provider
+    }
+
+    init(songId: String) {
+        self.init(provider: CompanionPreviewSong.provider(of: songId))
+    }
 
     private var label: String {
         guard let provider else { return t("companion.preview.label") }

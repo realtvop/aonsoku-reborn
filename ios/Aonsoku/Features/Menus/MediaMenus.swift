@@ -18,7 +18,7 @@ enum SongMenuContext: Equatable {
 
 /// The actions for one song, for menus and context menus. A Companion
 /// preview is not a library song: it keeps only the queue and playback
-/// actions (no favorite, playlist, Play Next, album, artist, info or
+/// actions and Add to Library (no favorite, playlist, album, artist, info or
 /// download).
 struct SongMenuItems: View {
     let song: Song
@@ -28,6 +28,7 @@ struct SongMenuItems: View {
     @Environment(PlayerStore.self) private var player
     @Environment(DownloadsStore.self) private var downloads
     @Environment(ShuffleExclusionStore.self) private var shuffleExclusions
+    @Environment(CompanionStore.self) private var companion
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
@@ -60,7 +61,7 @@ struct SongMenuItems: View {
                     Label(t("options.removeFromQueue"), systemImage: "minus.circle")
                 }
             }
-        } else if context != .nowPlaying, !song.isCompanionPreview {
+        } else if context != .nowPlaying {
             Section {
                 Button {
                     player.enqueue([song], position: .next, announcingWith: toasts)
@@ -92,6 +93,10 @@ struct SongMenuItems: View {
         }
         if !song.isCompanionPreview {
             libraryActions
+        } else if companion.canAddToLibrary, let item = CompanionAddItem(preview: song) {
+            Section {
+                CompanionAddMenuItem(item: item)
+            }
         }
     }
 

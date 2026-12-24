@@ -791,17 +791,31 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   (`CompanionFileIcon`, a play button under the pointer on the Mac) or from
   a tap. There is no preview bar,
   and leaving the page keeps the music playing.
-- `CompanionItemView` (`AppRoute.companionItem`) is laid out as an album
-  page:
-  - a `DetailHeader` over the cover's color band (`detailBand`);
-  - the kind, the title, and the artist as a link when the provider has
-    artist pages;
-  - year, song count, quality and In library as metadata;
-  - Play (the track list's previews) and Download as glass capsules;
+- `CompanionItemView` (`AppRoute.companionItem`) is an ordinary detail page:
+  - an album uses `AlbumHeader`, the header `AlbumDetailView` has; an artist
+    or a playlist uses `DetailHeader`. Both sit over the cover's color band
+    (`detailBand`), with the source's icon on the cover;
+  - the artist is a link when the provider has artist pages; year, song
+    count, quality and In library are the details;
+  - `PlayShuffleButtons` with `CompanionAddButton` (Add to Library) in the
+    trailing place, and the page's "…" menu (`CompanionItemMenuItems`);
   - the note in an `AboutCard`;
-  - the tracks as rows: numbered without covers for an album, ranked for a
-    chart;
-  - its other sections, rendered as on the landing.
+  - the first track list as the library's `SongRow`s with a `source`
+    (`CompanionSong`), selectable as on an album page; its other sections
+    as on the landing.
+
+  A song the library has (`librarySongId`) is its library song and plays
+  its own file; the others are previews, in one queue
+  (`CompanionStore.songs(_:of:)`). One that cannot play is dimmed and says
+  so when tapped. The page loads again when something added arrives
+  (`CompanionStore.libraryArrivals`).
+- Add to Library (`CompanionSongs.swift`) shows one state everywhere, from
+  `CompanionStore.addState(of:)`: a plus, the progress, a check, a warning
+  that opens the run to review, or a retry. `CompanionAddAction` holds the
+  label and action the SwiftUI, UIKit and AppKit menus share. The player's
+  and queue's menus offer it for a preview, along with Play Next.
+- `CompanionPreviewBadge` puts the source's icon on the covers of results,
+  tiles and detail headers as well as in the player.
 
   `CompanionFeedView` (`AppRoute.companionFeed`, See all) shows tile grids
   for shelves and grids, and rows (charts ranked) for lists. It loads the

@@ -20,10 +20,18 @@ extension CompanionDiscoveryResult {
 
     /// The result as a preview song, when it can play at once.
     var previewSong: Song? {
-        guard supportsInstantPreview, let previewPath else { return nil }
+        supportsInstantPreview ? sourceSong() : nil
+    }
+
+    /// The result as a song that plays from its source. What it leaves out
+    /// comes from `parent`, the album whose page lists it.
+    func sourceSong(of parent: CompanionDiscoveryResult? = nil) -> Song {
+        let album = parent.flatMap { $0.type == .album ? $0 : nil }
         return CompanionPreviewSong.song(
-            mediaPath: previewPath, title: title, artist: artist, album: album,
-            duration: durationSec, artworkPath: artworkUrl
+            mediaPath: previewPath ?? "/v1/discovery/preview?provider=\(provider)&externalId="
+                + (externalId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? externalId),
+            title: title, artist: artist ?? album?.artist, album: self.album ?? album?.title,
+            duration: durationSec, artworkPath: artworkUrl ?? album?.artworkUrl
         )
     }
 
@@ -102,10 +110,10 @@ extension Array where Element == CompanionDiscoveryResult {
 struct CompanionDownloadAction: Equatable {
     /// The page's sheet, which stays the same across updates.
     let id: UUID
-    let open: (CompanionDiscoveryResult) -> Void
+    let request: Binding<CompanionTriggerRequest?>
 
     func callAsFunction(_ result: CompanionDiscoveryResult) {
-        open(result)
+        request.wrappedValue = CompanionTriggerRequest(discoveryResult: result)
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
@@ -128,28 +136,31 @@ private struct CompanionDownloads: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let request = $request
-            content
-                .environment(\.companionDownload, CompanionDownloadAction(id: id) {
-                    request.wrappedValue = CompanionTriggerRequest(discoveryResult: $0)
-                })
-                .sheet(item: request) { request in
-                    CompanionTriggerSheet(request: request)
-                }
+            content.companionDownloads($request, id: id)
         }
     }
 }
 
+extension View {
+    /// The same with the page's own state, for a page whose toolbar asks too.
+    func companionDownloads(_ request: Binding<CompanionTriggerRequest?>, id: UUID) -> some View {
+        environment(\.companionDownload, CompanionDownloadAction(id: id, request: request))
+            .sheet(item: request) { request in
+                CompanionTriggerSheet(request: request)
+            }
+    }
+}
+
 /// What a result does when it is tapped: it opens its page when its provider
-/// has one, otherwise it plays its preview.
+/// has one, otherwise it plays: the library's file or its preview.
 struct CompanionResultAction {
     let route: AppRoute?
     let song: Song?
 
     @MainActor
-    init(_ result: CompanionDiscoveryResult, capabilities: CompanionCapabilities?) {
-        route = capabilities?.route(for: result)
-        song = result.previewSong
+    init(_ result: CompanionDiscoveryResult, companion: CompanionStore) {
+        route = companion.capabilities?.route(for: result)
+        song = companion.song(for: result)
     }
 
     var isEnabled: Bool { route != nil || song != nil }
@@ -164,79 +175,31 @@ struct CompanionResultAction {
     }
 }
 
-/// The secondary actions of a result, in its menu and context menu: its
-/// preview, a download, its artist and where it comes from.
-struct CompanionResultMenuItems: View {
-    let result: CompanionDiscoveryResult
-    let previews: CompanionPreviewList
-
-    @Environment(CompanionStore.self) private var companion
-    @Environment(PlayerStore.self) private var player
-    @Environment(Router.self) private var router
-    @Environment(Localizer.self) private var t
-    @Environment(\.companionDownload) private var download
-
-    var body: some View {
-        WithPerceptionTracking {
-            if let song = result.previewSong {
-                let isPlaying = player.currentSong?.id == song.id && player.isPlaying
-                Button {
-                    previews.play(song, with: player)
-                } label: {
-                    Label(
-                        t(isPlaying ? "player.tooltips.pause" : "companion.discover.preview"),
-                        systemImage: isPlaying ? "pause.fill" : "play.fill"
-                    )
-                }
-            }
-            if let download, companion.capabilities?.canDownload(result) == true {
-                Button {
-                    download(result)
-                } label: {
-                    Label(t("companion.discover.download"), systemImage: "arrow.down.circle")
-                }
-            }
-            if let route = companion.capabilities?.artistRoute(for: result) {
-                Button {
-                    router.navigate(to: route)
-                } label: {
-                    Label(t("options.goto.artist"), systemImage: "music.mic")
-                }
-            }
-            if let link = result.sourceLink {
-                Link(destination: link) {
-                    Label(link.host() ?? link.absoluteString, systemImage: "safari")
-                }
-            }
-        }
-    }
-
-    /// Whether the menu has anything in it.
-    @MainActor
-    static func hasItems(_ result: CompanionDiscoveryResult, capabilities: CompanionCapabilities?) -> Bool {
-        result.previewSong != nil || result.sourceLink != nil
-            || capabilities?.canDownload(result) == true || capabilities?.artistRoute(for: result) != nil
-    }
-}
-
 // MARK: - Artwork
 
-/// A result's cover, round for artists, which shows the equalizer while its
-/// preview plays and a spinner while it buffers.
+/// A result's cover, round for artists, with the icon of its source in the
+/// corner unless the library has the song. It shows the equalizer while the
+/// song plays and a spinner while it buffers.
 struct CompanionResultArtwork: View {
     let result: CompanionDiscoveryResult
     var size: ArtworkSize = .medium
     var indicatorSize: CGFloat = 24
+    var artworkShadow: ArtworkShadow?
 
+    @Environment(CompanionStore.self) private var companion
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
         WithPerceptionTracking {
             let isRound = result.type == .artist
-            ArtworkImage(id: result.coverId, size: size, isCircular: isRound, placeholder: result.symbol)
+            let song = companion.song(for: result)
+            ArtworkImage(
+                id: result.coverId, size: size, isCircular: isRound, placeholder: result.symbol,
+                artworkShadow: artworkShadow
+            )
                 .overlay {
                     WithPerceptionTracking {
-                        if let song = result.previewSong, player.currentSong?.id == song.id {
+                        if let song, player.currentSong?.id == song.id {
                             ZStack {
                                 (isRound ? AnyShape(Circle()) : AnyShape(ArtworkShape()))
                                     .fill(.black.opacity(0.4))
@@ -246,6 +209,11 @@ struct CompanionResultArtwork: View {
                             }
                             .allowsHitTesting(false)
                         }
+                    }
+                }
+                .overlay {
+                    if companion.librarySong(for: result) == nil {
+                        CompanionPreviewBadge(provider: result.provider)
                     }
                 }
         }
@@ -298,8 +266,8 @@ enum CompanionRowLeading: Equatable {
 }
 
 /// A result as a row: one action for the whole row (its page, or its
-/// preview), and a menu at the end for the rest. In a list, a swipe
-/// downloads it.
+/// song), then Add to Library and a menu at the end for the rest. In a list,
+/// swipes queue it and add it.
 struct CompanionResultRow: View {
     let result: CompanionDiscoveryResult
     let previews: CompanionPreviewList
@@ -312,32 +280,36 @@ struct CompanionResultRow: View {
     @Environment(PlayerStore.self) private var player
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
-    @Environment(\.companionDownload) private var download
 
     var body: some View {
         WithPerceptionTracking {
-            let capabilities = companion.capabilities
-            let action = CompanionResultAction(result, capabilities: capabilities)
-            let hasMenu = CompanionResultMenuItems.hasItems(result, capabilities: capabilities)
+            let action = CompanionResultAction(result, companion: companion)
+            let hasMenu = CompanionItemMenuItems.hasItems(result, companion: companion)
+            let addItem = companion.addItem(for: result)
             ZStack(alignment: .trailing) {
-                primary(action, hasMenu: hasMenu)
-                if hasMenu {
-                    menuButton
+                primary(action, buttons: (hasMenu ? 1 : 0) + (addItem == nil ? 0 : 1))
+                HStack(spacing: 0) {
+                    if let addItem {
+                        CompanionAddButton(item: addItem)
+                    }
+                    if hasMenu {
+                        menuButton
+                    }
                 }
             }
             .contextMenu {
-                CompanionResultMenuItems(result: result, previews: previews)
+                CompanionResultMenuItems(result: result)
             }
-            .modifier(CompanionListRowStyle(isEnabled: isListRow, download: downloadAction))
+            .modifier(CompanionListRowStyle(isEnabled: isListRow, song: action.song, result: result))
         }
     }
 
     @ViewBuilder
-    private func primary(_ action: CompanionResultAction, hasMenu: Bool) -> some View {
+    private func primary(_ action: CompanionResultAction, buttons: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let label = content
             .padding(.leading, 8)
-            .padding(.trailing, hasMenu ? AppMetrics.iconButton + 4 : 8)
+            .padding(.trailing, buttons > 0 ? AppMetrics.iconButton * CGFloat(buttons) + 4 : 8)
             .frame(minHeight: AppMetrics.rowHeight)
             .contentShape(.interaction, shape)
             .contentShape(.hoverEffect, shape)
@@ -374,7 +346,7 @@ struct CompanionResultRow: View {
                 }
             }
             Spacer(minLength: 4)
-            if result.inLibrary {
+            if result.inLibrary, companion.addItem(for: result) == nil {
                 CompanionInLibraryMark()
             }
             if let duration = result.durationSec, duration > 0 {
@@ -425,7 +397,7 @@ struct CompanionResultRow: View {
     private var menuButton: some View {
         let label = t("playlist.buttons.options", ["name": result.title])
         return Menu {
-            CompanionResultMenuItems(result: result, previews: previews)
+            CompanionResultMenuItems(result: result)
         } label: {
             Image(systemName: "ellipsis")
                 .font(.subheadline.weight(.semibold))
@@ -449,14 +421,8 @@ struct CompanionResultRow: View {
     }
 
     private var isCurrent: Bool {
-        guard let song = result.previewSong else { return false }
+        guard let song = companion.song(for: result) else { return false }
         return player.currentSong?.id == song.id
-    }
-
-    private var downloadAction: (() -> Void)? {
-        guard let download, companion.capabilities?.canDownload(result) == true else { return nil }
-        let result = result
-        return { download(result) }
     }
 
     private var subtitle: String? {
@@ -471,12 +437,11 @@ struct CompanionResultRow: View {
     }
 }
 
-/// The insets, background and swipe action of a result row in a `List`.
+/// The insets, background and swipe actions of a result row in a `List`.
 private struct CompanionListRowStyle: ViewModifier {
     let isEnabled: Bool
-    let download: (() -> Void)?
-
-    @Environment(Localizer.self) private var t
+    let song: Song?
+    let result: CompanionDiscoveryResult
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
@@ -485,16 +450,42 @@ private struct CompanionListRowStyle: ViewModifier {
                     .listRowSeparator(.hidden)
                     .compactRowInsets(vertical: 2, trailingInset: 8)
                     .themedRow(plain: true)
+                    .appSwipeActions(edge: .leading, allowsFullSwipe: true) {
+                        if let song { EnqueueSwipeActions(songs: [song]) }
+                    }
                     .appSwipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        if let download {
-                            Button(action: download) {
-                                Label(t("companion.discover.download"), systemImage: "arrow.down.circle")
-                            }
-                            .tint(.accentColor)
-                        }
+                        CompanionAddSwipeAction(result: result)
                     }
             } else {
                 content
+            }
+        }
+    }
+}
+
+/// Add to Library for a row's trailing swipe, or the download form of a
+/// server that cannot add.
+struct CompanionAddSwipeAction: View {
+    let result: CompanionDiscoveryResult
+
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Localizer.self) private var t
+    @Environment(\.companionDownload) private var download
+
+    var body: some View {
+        WithPerceptionTracking {
+            if let item = companion.addItem(for: result) {
+                if companion.addState(of: item) != .ready {
+                    CompanionAddMenuItem(item: item)
+                        .tint(.accentColor)
+                }
+            } else if let download, companion.capabilities?.canDownload(result) == true {
+                Button {
+                    download(result)
+                } label: {
+                    Label(t("companion.discover.download"), systemImage: "arrow.down.circle")
+                }
+                .tint(.accentColor)
             }
         }
     }
@@ -517,7 +508,7 @@ struct CompanionTile: View {
 
     var body: some View {
         WithPerceptionTracking {
-            let action = CompanionResultAction(result, capabilities: companion.capabilities)
+            let action = CompanionResultAction(result, companion: companion)
             Group {
                 if action.isEnabled {
                     Button {
@@ -531,7 +522,7 @@ struct CompanionTile: View {
                 }
             }
             .contextMenu {
-                CompanionResultMenuItems(result: result, previews: previews)
+                CompanionResultMenuItems(result: result)
             }
         }
     }
@@ -566,7 +557,7 @@ struct CompanionTile: View {
     }
 
     private var isCurrent: Bool {
-        guard let song = result.previewSong else { return false }
+        guard let song = companion.song(for: result) else { return false }
         return player.currentSong?.id == song.id
     }
 
@@ -597,8 +588,7 @@ struct CompanionTopResultCard: View {
 
     var body: some View {
         WithPerceptionTracking {
-            let capabilities = companion.capabilities
-            let action = CompanionResultAction(result, capabilities: capabilities)
+            let action = CompanionResultAction(result, companion: companion)
             let side: CGFloat = sizeClass == .regular ? 120 : 96
             ZStack(alignment: .topTrailing) {
                 Button {
@@ -633,10 +623,10 @@ struct CompanionTopResultCard: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(!action.isEnabled)
-                if CompanionResultMenuItems.hasItems(result, capabilities: capabilities) {
+                if CompanionItemMenuItems.hasItems(result, companion: companion) {
                     let label = t("playlist.buttons.options", ["name": result.title])
                     Menu {
-                        CompanionResultMenuItems(result: result, previews: previews)
+                        CompanionResultMenuItems(result: result)
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.subheadline.weight(.semibold))
@@ -653,7 +643,7 @@ struct CompanionTopResultCard: View {
             }
             .frame(maxWidth: 560, alignment: .leading)
             .contextMenu {
-                CompanionResultMenuItems(result: result, previews: previews)
+                CompanionResultMenuItems(result: result)
             }
         }
     }

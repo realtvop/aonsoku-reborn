@@ -3,7 +3,8 @@ import UIKit
 
 /// The player's menus in UIKit, with the items and order of the SwiftUI
 /// `SongMenuItems` (in its `.nowPlaying` context) and `SleepTimerMenu`. A
-/// Companion preview keeps only its queue and playback items.
+/// Companion preview keeps only its queue and playback items and Add to
+/// Library.
 @MainActor
 enum PlayerMenus {
     enum SongPlace {
@@ -38,7 +39,18 @@ enum PlayerMenus {
         if !song.isCompanionPreview {
             sections += libraryItems(song, context: context)
         }
-        return sections
+        return sections + addToLibrary(song, context: context)
+    }
+
+    /// Add to Library, for a preview of a source's song.
+    private static func addToLibrary(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        guard let item = peek({ CompanionAddAction.preview(song, context: context)?.menuItem }) else { return [] }
+        return [UIMenu(options: .displayInline, children: [
+            UIAction(
+                title: item.title, image: UIImage(systemName: item.symbol),
+                attributes: item.isEnabled ? [] : .disabled
+            ) { _ in item.perform() },
+        ])]
     }
 
     /// The playing song's menu, or the sleep timer while a station plays.
@@ -51,10 +63,12 @@ enum PlayerMenus {
 
     /// The iPad bar's More menu: Like and Add to Playlist, the sleep timer
     /// and lyrics, the album, artist and details, and the download. A
-    /// preview has the sleep timer alone.
+    /// preview has the sleep timer and Add to Library.
     static func padMore(context: AppContext) -> [UIMenuElement] {
-        guard let song = peek({ context.player.currentSong }), !song.isCompanionPreview else {
+        let song = peek { context.player.currentSong }
+        guard let song, !song.isCompanionPreview else {
             return [UIMenu(options: .displayInline, children: [sleepTimer(context: context)])]
+                + (song.map { addToLibrary($0, context: context) } ?? [])
         }
         return [
             UIMenu(
