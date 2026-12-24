@@ -299,6 +299,11 @@ export class PluginProvider implements Provider {
   #pending = new Map<number, Pending>();
   #status: ProviderStatus = "degraded";
   #message: string | null = "Not started";
+  /**
+   * Whether the status comes from a failure the server saw, which the next
+   * answer ends, and not from the plugin, which alone takes its word back.
+   */
+  #failed = true;
   #failures = 0;
   #openUntil = 0;
   #disposed = false;
@@ -404,6 +409,7 @@ export class PluginProvider implements Provider {
       const status = result?.status;
       this.#status =
         status === "degraded" || status === "unavailable" ? status : "healthy";
+      this.#failed = false;
       this.#message =
         typeof result?.message === "string" ? result.message : null;
     } catch (error) {
@@ -437,6 +443,7 @@ export class PluginProvider implements Provider {
         this.#child = null;
         this.#message = `Plugin process exited with code ${code}`;
         this.#status = "degraded";
+        this.#failed = true;
         if (!this.#disposed) log.warn(`${this.id}: ${this.#message}`);
         // One error for every call the exit cut off, so it counts once.
         const exited = new PluginExitError(this.#message);
@@ -480,6 +487,7 @@ export class PluginProvider implements Provider {
     this.#openUntil = 0;
     this.#status = "degraded";
     this.#message = "Restarting";
+    this.#failed = true;
     const child = this.#child;
     // Detach first, so the exit handler treats this as expected.
     this.#child = null;
@@ -689,6 +697,7 @@ export class PluginProvider implements Provider {
           status === "unavailable"
         ) {
           this.#status = status;
+          this.#failed = false;
           this.#message =
             typeof params.message === "string"
               ? params.message.slice(0, 1000)
@@ -789,8 +798,10 @@ export class PluginProvider implements Provider {
       await this.#start();
       const result = await this.#request(method, params, options);
       this.#failures = 0;
-      if (this.#status !== "healthy" && method !== "health")
+      if (this.#failed && method !== "health") {
         this.#status = "healthy";
+        this.#failed = false;
+      }
       return result;
     } catch (error) {
       if (error instanceof PluginCallError) {
@@ -802,6 +813,7 @@ export class PluginProvider implements Provider {
       if (options.signal?.aborted) throw error;
       this.#status = "degraded";
       this.#message = errorMessage(error);
+      this.#failed = true;
       // An exit fails every call in flight, but it is one failure.
       const counted =
         error instanceof PluginExitError && error === this.#countedExit;

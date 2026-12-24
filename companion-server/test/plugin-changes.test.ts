@@ -394,3 +394,32 @@ await runPlugin({
     expect(await which("friend")).toBe("none");
   });
 });
+
+describe("health", () => {
+  test("a problem the plugin reports outlasts its working calls", async () => {
+    const dir = path.join(pluginsDir, "limping");
+    writePlugin(
+      dir,
+      { ...manifest("limping", "1.0.0"), capabilities: { search: true } },
+      "limping",
+    );
+    writeFileSync(
+      path.join(dir, "main.ts"),
+      `import { runPlugin } from "./protocol";
+await runPlugin({
+  health: () => ({ status: "degraded", message: "Signed out" }),
+  search: () => ({ items: [] }),
+});
+`,
+    );
+    await rescan();
+    const search = await call(
+      "/v1/discovery/search?q=anything&providers=limping",
+    );
+    expect(((await search.json()) as Json).providerErrors).toEqual([]);
+    expect(await plugin("limping")).toMatchObject({
+      status: "degraded",
+      message: "Signed out",
+    });
+  });
+});
