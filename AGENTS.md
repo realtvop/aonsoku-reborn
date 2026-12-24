@@ -54,7 +54,7 @@ Android and Apple, and is imported directly by Web and Electron.
   Durable Object, Node 22) — two interchangeable coordination servers.
 - `companion-server/` — optional Bun + Hono sidecar (discovery, workflows,
   library file manager, plugin admin); its own `bun.lock`, outside the pnpm
-  workspace. `plugins/` holds the bundled plugins (yt-dlp, `_template`).
+  workspace. `plugins/` holds the bundled plugins (yt-dlp, ytmusic, `_template`).
 - `capacitor-plugins/capacitor-native/` — shared TypeScript bridge type
   definitions only; no Capacitor runtime ships.
 - `docs/` — architecture documents (below), plus

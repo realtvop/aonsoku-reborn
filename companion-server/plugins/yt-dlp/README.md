@@ -73,6 +73,10 @@ point `$schema` at it and editors complete and check the fields:
   `recommendedWorkflowId` and `callTimeoutMs` in the schema.
 - `icon` names a square PNG in the folder (128 to 512 px, at most 256 KiB).
   The apps show it on the covers of the plugin's songs.
+- `mediaFrom` is for a plugin that only finds music: the id of the plugin
+  that plays and downloads its items, whose external ids and source URLs it
+  must use. The bundled `ytmusic` plugin names `yt-dlp` and has no
+  `preview` or `download` of its own.
 
 ## The protocol
 
@@ -91,6 +95,10 @@ log. Calls run concurrently.
 | `preview` | `{ externalId, services }` | `{ url, headers?, mimeType? }` or `{ path }` |
 | `artwork` | `{ externalId, services }` | `{ url }`, `{ path }` or `null` |
 | `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }` |
+| `feed` | `{ feed, cursor, limit, services }` | `{ title?, sections: [{ id, title, subtitle?, layout?, items, more? }], nextCursor? }` |
+| `lookup` | `{ kind, externalId, services }` | `{ item, sections }` |
+| `stations` | `{ services }` | `{ stations: [item] }` |
+| `stationNext` | `{ stationId, session, history, feedback, limit, services }` | `{ tracks: [item], session }` |
 | `action` | `{ action, services }` | `{ ok, message }` |
 
 - `cancel` is a notification (`{ "method": "cancel", "params": { "callId" } }`)
