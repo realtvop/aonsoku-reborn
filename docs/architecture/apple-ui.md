@@ -63,6 +63,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   animator transforms a view around the page, never the page's own view: a
   layout of the stack in the turn that starts a pop puts the page back at the
   stack's origin, which tore the cover from the artwork under UIKit's zoom.
+  A closing page measures the artwork again in its first frames and follows
+  it (`followArtwork`): in top-bar mode a pop to a tab's root moves the stack
+  to another container in the turn that starts the pop, and the list gets its
+  final safe area only in the layout after it.
   UIKit prefers a page's `preferredTransition` to the navigation delegate's
   animator, so `DetailZoomTransitions` (`DetailZoomTransition.swift`) sets
   `.zoom` only while the page rests (`pageDidSettle`), which also installs
