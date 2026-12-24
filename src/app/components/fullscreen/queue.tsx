@@ -42,6 +42,7 @@ import { useScrollEndListener } from "@/app/hooks/use-scroll-end-listener";
 import { playPreviewFromHistory } from "@/companion/preview-playback";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
+import { fullHistorySong } from "@/service/history-song";
 import { queueRowID } from "@/store/player/queue-rows";
 import {
   useContextQueue,
@@ -55,7 +56,6 @@ import {
   useUserQueue,
 } from "@/store/player.store";
 import {
-  fullHistorySong,
   playHistorySong,
   usePlayHistory,
   usePlayHistoryActions,

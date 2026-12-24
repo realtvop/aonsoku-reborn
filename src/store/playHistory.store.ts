@@ -19,7 +19,6 @@ import {
 import { persist } from "zustand/middleware";
 import { shallow } from "zustand/shallow";
 import { createWithEqualityFn } from "zustand/traditional";
-import { subsonic } from "@/service/subsonic";
 import type {
   IPlayHistoryContext,
   PlayHistoryEntry,
@@ -90,19 +89,6 @@ export function receivedHistorySong(sent: HistorySong): ISong {
     replayGain: {} as ISong["replayGain"],
     artists: sent.artists.map(({ id, name }) => ({ id: id ?? "", name })),
   };
-}
-
-/**
- * The library's song in the place of one that another device played, which
- * holds little more than its names; the song itself while offline.
- */
-export async function fullHistorySong(song: ISong): Promise<ISong> {
-  if (song.suffix) return song;
-  try {
-    return (await subsonic.songs.getSong(song.id)) ?? song;
-  } catch {
-    return song;
-  }
 }
 
 const shown = new WeakMap<HistoryEntry<ISong>, PlayHistoryEntry>();
