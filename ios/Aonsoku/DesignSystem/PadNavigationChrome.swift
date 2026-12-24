@@ -6,13 +6,10 @@ import UIKit
 @MainActor
 @Perceptible
 final class PadNavigationChromeState {
-    static let homeScrollCollapseDistance: CGFloat = 80
-
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
     var sidebarTitleBand: ClosedRange<CGFloat>?
-    var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
     var isTopBarMode: Bool { isPadRegular && !isSidebarShown }

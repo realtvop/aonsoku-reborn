@@ -386,12 +386,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   Album, artist and
   playlist detail bars show only navigation controls in both modes and keep a
   header-aware toolbar color scheme.
-  On iOS 26+ in top-bar mode, Home root tracks continuous scroll distance
-  (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
-  tab bar and Home navigation bar together (fading out over `64pt`) while
-  keeping the navigation bar in layout. Leaving Home root, opening the sidebar
-  or entering compact width animates both bars back, and coming back to a
-  scrolled Home root animates them away again.
+  In iPadOS 26+ top-bar mode, Home keeps the tab and navigation bars visible
+  while scrolling and uses the same native soft top edge as other pages.
   The player is UIKit (`ios/Aonsoku/iOS/Player/`). `MainShellController`
   keeps one `NowPlayingContainerController` above the shell for the
   scene's life. It owns the collapsed player (`MiniPlayerView` or

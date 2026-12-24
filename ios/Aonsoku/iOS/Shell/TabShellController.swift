@@ -9,7 +9,6 @@ struct TabShellConfiguration {
     let selectedTab: AppTab
     let currentPageTitle: String?
     let isCompact: Bool
-    let homeScrollOffset: CGFloat
     let usesPadBar: Bool
     /// The Library categories' order and visibility, which the sidebar's
     /// Edit changes.
@@ -76,10 +75,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     private var accessory: UITabAccessory?
     private var accessoryMarker: PlayerAccessoryDockMarker?
     private var sidebarBottomBarHost: UIViewController?
-    private var transformedChromeViews: [WeakViewBox] = []
-    private var appliedHomeScrollOffset: CGFloat = 0
-    /// When Home's root last came on screen in top-bar mode.
-    private var homeTopBarSince: CFTimeInterval?
     private var pendingSyncTask: Task<Void, Never>?
     private var pendingCurrentPageRestoreTask: Task<Void, Never>?
     private var isForcingCurrentPageRestore = false
@@ -108,10 +103,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     private var settlingToolbarTransition: ObjectIdentifier?
     private var pendingLibraryToolbarTask: Task<Void, Never>?
     private var sidebarToggleObserver: NSObjectProtocol?
-
-    private struct WeakViewBox {
-        weak var view: UIView?
-    }
 
     private struct WeakControllerBox {
         weak var controller: UIViewController?
@@ -236,7 +227,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         updateSidebarItems(languageChanged: languageChanged)
         refreshChangedPlaylistCovers(in: controller.sidebar, previous: previousPlaylists)
         updateAccessory(in: controller)
-        updateHomeChrome(in: controller)
         // A link or the router changed the stack: switching between the
         // tab and the page's title tab before the stack pushes or pops
         // moves it between containers while no transition runs, and the
@@ -532,104 +522,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         !isCompact(in: controller) && !controller.sidebar.isHidden
     }
 
-    private func updateHomeChrome(in controller: UITabBarController, animated: Bool = false) {
-        if controller.isTabBarHidden {
-            controller.setTabBarHidden(false, animated: false)
-        }
-
-        let isHomeTopBar = !isSidebarShown(in: controller) && !isCompact(in: controller)
-            && configuration.selectedTab == .home && router.selectedTab == .home
-            && router.currentPath.isEmpty
-        let offset: CGFloat = isHomeTopBar
-            ? min(max(configuration.homeScrollOffset, 0), PadNavigationChromeState.homeScrollCollapseDistance)
-            : 0
-        if !isHomeTopBar {
-            homeTopBarSince = nil
-        } else if homeTopBarSince == nil {
-            homeTopBarSince = CACurrentMediaTime()
-        }
-        let shouldAnimateRestore = animated || (!isHomeTopBar && appliedHomeScrollOffset > 0)
-        // Coming back to a scrolled Home root moves the bars away again
-        // rather than letting them vanish in one frame.
-        let returns = homeTopBarSince.map { CACurrentMediaTime() - $0 < 0.6 } ?? false
-        let shouldAnimateCollapse = animated || (returns && offset - appliedHomeScrollOffset > 24)
-
-        let targets = offset > 0 ? homeChromeViews(in: controller) : []
-        for box in transformedChromeViews {
-            guard let previous = box.view else { continue }
-            if offset == 0 || !targets.contains(where: { $0 === previous }) {
-                resetChromeView(previous, animated: shouldAnimateRestore)
-            }
-        }
-
-        if offset > 0 {
-            let progress = min(max(offset / 64, 0), 1)
-            let alpha = max(0, 1 - progress)
-            let transform = CGAffineTransform(translationX: 0, y: -offset)
-            for view in targets {
-                view.isUserInteractionEnabled = progress < 0.85
-            }
-            let collapse = {
-                for view in targets {
-                    view.transform = transform
-                    view.alpha = alpha
-                }
-            }
-            if shouldAnimateCollapse {
-                UIView.animate(
-                    withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction],
-                    animations: collapse
-                )
-            } else {
-                collapse()
-            }
-            transformedChromeViews = targets.map { WeakViewBox(view: $0) }
-        } else {
-            transformedChromeViews.removeAll()
-        }
-        appliedHomeScrollOffset = offset
-    }
-
-    private func homeChromeViews(in controller: UITabBarController) -> [UIView] {
-        var seen = Set<ObjectIdentifier>()
-        var result: [UIView] = []
-        func appendUnique(_ view: UIView?) {
-            guard let view, seen.insert(ObjectIdentifier(view)).inserted else { return }
-            result.append(view)
-        }
-
-        appendUnique(navigationBar(in: hosts[.home]?.content.viewIfLoaded))
-        if !controller.tabBar.isHidden, controller.tabBar.superview != nil {
-            appendUnique(controller.tabBar)
-        }
-
-        let childViews = Set(controller.children.compactMap { $0.viewIfLoaded }.map(ObjectIdentifier.init))
-        let accessoryViewId = accessory.map { ObjectIdentifier($0.contentView) }
-        for subview in controller.view.subviews {
-            let id = ObjectIdentifier(subview)
-            guard !childViews.contains(id), id != accessoryViewId,
-                  !subview.isHidden,
-                  subview.bounds.height > 0, subview.bounds.height <= 120,
-                  subview.center.y <= 140 else { continue }
-            appendUnique(subview)
-        }
-        return result
-    }
-
-    private func resetChromeView(_ view: UIView, animated: Bool) {
-        view.isUserInteractionEnabled = true
-        guard view.transform != .identity || view.alpha != 1 else { return }
-        if animated {
-            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                view.transform = .identity
-                view.alpha = 1
-            }
-        } else {
-            view.transform = .identity
-            view.alpha = 1
-        }
-    }
-
     private func navigationBar(in view: UIView?) -> UINavigationBar? {
         guard let view else { return nil }
         if let bar = view as? UINavigationBar { return bar }
@@ -786,7 +678,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     private func forceRestoreCurrentPage(in controller: UITabBarController) {
         isForcingCurrentPageRestore = true
         defer { isForcingCurrentPageRestore = false }
-        synchronizeFromUIKit(in: controller, animatedHomeChrome: false)
+        synchronizeFromUIKit(in: controller)
     }
 
     // MARK: Pops the stack makes itself
@@ -938,9 +830,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         let shown = isSidebarShown(in: controller)
         if padChrome.isSidebarShown != shown { padChrome.isSidebarShown = shown }
         if router.isSidebarShown != shown { router.isSidebarShown = shown }
-        if shown || !regular, padChrome.homeScrollOffset != 0 {
-            padChrome.homeScrollOffset = 0
-        }
     }
 
     private func publishSelection(from selection: AppTab, in controller: UITabBarController) {
@@ -954,7 +843,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     }
 
     func handleHorizontalSizeClassChange(in controller: UITabBarController) {
-        scheduleSynchronize(in: controller, animatedHomeChrome: true)
+        scheduleSynchronize(in: controller)
     }
 
     func handleContentColumnTransitionComplete(in controller: UITabBarController) {
@@ -1155,8 +1044,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     }
 
     private func positionLibraryBar(_ bar: UINavigationBar?, offset: CGFloat, replacing previous: UINavigationBar?) {
-        if let previous, previous !== bar,
-           !transformedChromeViews.contains(where: { $0.view === previous }) {
+        if let previous, previous !== bar {
             previous.transform = .identity
         }
         if let bar {
@@ -1259,16 +1147,16 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         }
     }
 
-    private func scheduleSynchronize(in controller: UITabBarController, animatedHomeChrome: Bool = false) {
+    private func scheduleSynchronize(in controller: UITabBarController) {
         pendingSyncTask?.cancel()
         pendingSyncTask = Task { @MainActor [weak self, weak controller] in
             guard let self, let controller, !Task.isCancelled else { return }
             self.pendingSyncTask = nil
-            self.synchronizeFromUIKit(in: controller, animatedHomeChrome: animatedHomeChrome)
+            self.synchronizeFromUIKit(in: controller)
         }
     }
 
-    private func synchronizeFromUIKit(in controller: UITabBarController, animatedHomeChrome: Bool) {
+    private func synchronizeFromUIKit(in controller: UITabBarController) {
         guard !isSynchronizing else { return }
         isSynchronizing = true
         defer { isSynchronizing = false }
@@ -1280,7 +1168,6 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         }
         let selection = router.selectedTab
         updateAccessory(in: controller)
-        updateHomeChrome(in: controller, animated: animatedHomeChrome)
         synchronizeSelection(in: controller, from: selection, currentPageTitle: currentPageTitle(for: selection))
         publishSidebarState(in: controller)
         updateLibraryToolbar(in: controller)
@@ -1312,8 +1199,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
             )
             isSynchronizing = false
         }
-        updateHomeChrome(in: tabBarController, animated: true)
-        scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
+        scheduleSynchronize(in: tabBarController)
     }
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
@@ -1339,7 +1225,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         guard !isSynchronizing else { return }
         if isAdaptingWidth(in: tabBarController) {
             // Not the user's choice: go back to the router's tab and pages.
-            scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
+            scheduleSynchronize(in: tabBarController)
             return
         }
         guard let page = selectedTab.userInfo as? AppTab else { return }

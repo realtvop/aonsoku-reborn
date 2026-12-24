@@ -197,10 +197,7 @@ struct MacSearchField: View {
 @MainActor
 @Perceptible
 final class PadNavigationChromeState {
-    static let homeScrollCollapseDistance: CGFloat = 80
-
     let isPadRegular = true
-    var homeScrollOffset: CGFloat = 0
     /// The section's page on top has scrolled under the toolbar.
     var isPageScrolled = false
     var isTopBarMode: Bool { false }

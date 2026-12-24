@@ -478,12 +478,6 @@ Synced lyrics use per-line position and scale springs, distance blur, a 35% view
   Album, artist and
   playlist detail bars show only navigation controls in both modes and keep the
   toolbar color scheme matched to the header.
-- **Home scroll on iPad.** On iOS 26+ at regular width in top-bar mode, the
-  Home root tracks continuous scroll distance (`homeScrollOffset`, clamped over
-  `0...80pt`) and translates and fades the top tab bar and Home navigation bar
-  together (fading out over `64pt`) while keeping the navigation bar in layout.
-  Leaving the Home root, opening the sidebar or entering compact width restores
-  both bars.
 - **Mini player**: the system bottom accessory contains only a
   layout marker; its native glass host is hidden. Its inline/expanded
   presentation-layer geometry, sampled by a passive `UIUpdateLink`

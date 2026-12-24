@@ -171,7 +171,6 @@ final class MainShellController: UIViewController {
         guard isPad else { return }
         let padChrome = environment.padChrome
         if sizeClass == .compact {
-            if padChrome.homeScrollOffset != 0 { padChrome.homeScrollOffset = 0 }
             // The tab bar before iOS 26 has no Discovery tab.
             let hasDiscoveryTab = if #available(iOS 26, *) { true } else { false }
             router.adaptSelectionForCompact(
@@ -296,7 +295,6 @@ final class MainShellController: UIViewController {
             selectedTab: router.selectedTab,
             currentPageTitle: currentPageTitle,
             isCompact: sizeClass == .compact,
-            homeScrollOffset: padChrome.homeScrollOffset,
             usesPadBar: usesPadBar,
             libraryLayout: context.settings.settings.content,
             playlists: sidebarPlaylists,
