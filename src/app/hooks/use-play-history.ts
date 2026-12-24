@@ -12,6 +12,8 @@ const MIN_PLAY_MS = 10_000;
 
 interface TrackedSong {
   song: ISong;
+  /** When it started, by the clock. */
+  startedAt: number;
   playStartMark: number;
   accumulatedPlayMs: number;
 }
@@ -33,7 +35,9 @@ function computePlayedMs(
 function tryAddToHistory(tracked: TrackedSong, pauseStart: number | null) {
   const totalPlayMs = computePlayedMs(tracked, performance.now(), pauseStart);
   if (totalPlayMs >= MIN_PLAY_MS) {
-    usePlayHistoryStore.getState().actions.addToHistory(tracked.song);
+    usePlayHistoryStore
+      .getState()
+      .actions.addToHistory(tracked.song, tracked.startedAt);
   }
 }
 
@@ -78,6 +82,7 @@ export function usePlayHistory() {
 
     trackedRef.current = {
       song: { ...currentSongObj },
+      startedAt: Date.now(),
       playStartMark: performance.now(),
       accumulatedPlayMs: 0,
     };

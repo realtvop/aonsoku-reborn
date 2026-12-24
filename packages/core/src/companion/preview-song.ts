@@ -15,9 +15,10 @@
  * Neither ever holds the Companion address or token: a player turns the path
  * into a URL with the device's own connection only when it loads it
  * (`companionMediaUrl`). Previews stay on the device that plays them: they are
- * never scrobbled, written to history, cached for offline use or handed off,
- * and a coordination snapshot leaves them out (see
- * `buildPlaybackSnapshotFromNativeFullState`).
+ * never scrobbled, cached for offline use or handed off, and a coordination
+ * snapshot leaves them out (see `buildPlaybackSnapshotFromNativeFullState`).
+ * A source's song (`companionPreviewItem`) stays in the device's own play
+ * history; a run's file and one of the music folder do not.
  */
 export const COMPANION_PREVIEW_ID_PREFIX = "companion-preview:";
 

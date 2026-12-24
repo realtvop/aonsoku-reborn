@@ -277,7 +277,8 @@ client is a thin
 wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs
-(no scrobble, history, cache or coordination snapshot; their source's
+(no scrobble, cache or coordination snapshot; only a source's song enters the
+local play history; their source's
 icon on the cover), Add to library, which takes the place of their heart, and
 the search page's More sources group are described in `docs/architecture/companion-server.md` §9.
 

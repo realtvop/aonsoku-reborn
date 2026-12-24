@@ -1,13 +1,19 @@
 import {
+  acquisitionKey,
   type CompanionAcquisition,
   isActiveAcquisition,
   isPendingAcquisition,
 } from "@aonsoku/core/companion-shared";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { findAddedSongs, isStartedHere } from "@/companion/acquisitions";
+import { useLibrarySongs } from "@/app/hooks/use-source-songs";
+import {
+  findAddedSongs,
+  isStartedHere,
+  previewAddItem,
+} from "@/companion/acquisitions";
 import { queryClient } from "@/lib/queryClient";
 import { useCompanionAcquisitions } from "@/queries/companion";
 import { router } from "@/routes/router";
@@ -15,6 +21,11 @@ import { ROUTES } from "@/routes/routesList";
 import { syncService } from "@/service/cache/sync-worker-adapter";
 import { useCacheStore } from "@/store/cache.store";
 import { useCompanionConnection } from "@/store/companion.store";
+import {
+  usePlayHistory,
+  usePlayHistoryActions,
+} from "@/store/playHistory.store";
+import type { ISong } from "@/types/responses/song";
 import { queryKeys } from "@/utils/queryKeys";
 
 /** The library changed: read it again, and ask the sources what is new. */
@@ -61,8 +72,47 @@ function useFindAddedSongs(items: readonly CompanionAcquisition[]) {
 }
 
 /**
+ * Puts the library's own copy in the place of a source's song in the play
+ * history, once the song was added and its copy is known. It is saved there,
+ * as the server lists only its latest requests.
+ */
+function useCopiesInHistory(items: readonly CompanionAcquisition[]) {
+  const history = usePlayHistory();
+  const { replaceInHistory } = usePlayHistoryActions();
+  const added = useMemo(() => {
+    const ready = new Map(
+      items
+        .filter((item) => item.type === "track" && item.state === "ready")
+        .map((item) => [acquisitionKey(item), item]),
+    );
+    if (ready.size === 0) return [];
+    return history.flatMap((entry) => {
+      const item = previewAddItem(entry);
+      const found = item && ready.get(acquisitionKey(item));
+      const librarySongId = found?.librarySongIds[0];
+      return librarySongId
+        ? [{ entryId: entry.id, librarySongId, title: found.title }]
+        : [];
+    });
+  }, [items, history]);
+  const songs = useLibrarySongs(added);
+
+  useEffect(() => {
+    const copies = new Map<string, ISong>();
+    for (const { entryId, librarySongId } of added) {
+      const copy = songs?.[librarySongId];
+      if (copy) copies.set(entryId, copy);
+    }
+    if (copies.size > 0) replaceInHistory(copies);
+  }, [added, songs, replaceInHistory]);
+}
+
+const NO_ITEMS: readonly CompanionAcquisition[] = [];
+
+/**
  * Follows the items being added to the library. When one arrives it syncs
- * the library; when one started on this device needs a person, it says so.
+ * the library and corrects the play history; when one started on this device
+ * needs a person, it says so.
  */
 export function CompanionAcquisitionObserver() {
   const { t } = useTranslation();
@@ -72,7 +122,9 @@ export function CompanionAcquisitionObserver() {
     url: string;
     items: Map<string, CompanionAcquisition>;
   } | null>(null);
-  useFindAddedSongs(data?.acquisitions ?? []);
+  const items = data?.acquisitions ?? NO_ITEMS;
+  useFindAddedSongs(items);
+  useCopiesInHistory(items);
 
   useEffect(() => {
     if (!data) return;

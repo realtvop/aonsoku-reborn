@@ -226,8 +226,9 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
 - Companion previews are queue songs whose IDs are `companion-preview:<path>`
   (`packages/core/src/companion/preview-song.ts`); the Companion token is
   added only when a player or cover loader loads them. They are never
-  scrobbled, written to history, cached or sent to another device: a device
-  whose queue holds one withdraws its coordination snapshot.
+  scrobbled, cached or sent to another device: a device whose queue holds one
+  withdraws its coordination snapshot. A source's song does enter the device's
+  own play history; run and music folder files do not.
 
 ### Web and Electron
 

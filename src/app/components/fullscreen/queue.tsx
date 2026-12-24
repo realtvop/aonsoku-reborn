@@ -39,6 +39,8 @@ import {
 import { useHaptic } from "@/app/hooks/use-haptic";
 import { useIsMobile } from "@/app/hooks/use-mobile";
 import { useScrollEndListener } from "@/app/hooks/use-scroll-end-listener";
+import { playPreviewFromHistory } from "@/companion/preview-playback";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { queueRowID } from "@/store/player/queue-rows";
 import {
@@ -53,6 +55,7 @@ import {
   useUserQueue,
 } from "@/store/player.store";
 import {
+  playHistorySong,
   usePlayHistory,
   usePlayHistoryActions,
 } from "@/store/playHistory.store";
@@ -256,8 +259,13 @@ function UnifiedQueueView({
     : isShuffleActive;
   const [activeItem, setActiveItem] = useState<ISong | null>(null);
 
-  const playHistorySong = useCallback(
-    (song: ISong) => {
+  const playFromHistory = useCallback(
+    (entry: ISong) => {
+      const song = playHistorySong(entry);
+      if (isCompanionPreviewId(song.id)) {
+        playPreviewFromHistory(song);
+        return;
+      }
       setNextOnQueue([song]);
       // A remote device queues the song next; move on to it.
       if (isRemoteQueue) playNextSong();
@@ -574,7 +582,7 @@ function UnifiedQueueView({
         onUpcomingDragStart={handleUpcomingDragStart}
         onUpcomingDragEnd={handleUpcomingDragEnd}
         onDragCancel={handleDragCancel}
-        playHistorySong={playHistorySong}
+        playFromHistory={playFromHistory}
         playFromQueue={playFromQueue}
         playFromUserQueue={playUserQueueSong}
         clearPlayHistory={clearPlayHistory}
@@ -633,7 +641,7 @@ function UnifiedQueueView({
                   key={`${displaySong.id}-${displayIdx}`}
                   song={displaySong}
                   isActive={isCurrent}
-                  onPlay={() => playHistorySong(displaySong)}
+                  onPlay={() => playFromHistory(displaySong)}
                   tier="context"
                   {...queueItemProps}
                 />
@@ -806,7 +814,7 @@ function VirtualizedQueueView({
   onUpcomingDragStart,
   onUpcomingDragEnd,
   onDragCancel,
-  playHistorySong,
+  playFromHistory,
   playFromQueue,
   playFromUserQueue,
   clearPlayHistory,
@@ -845,7 +853,7 @@ function VirtualizedQueueView({
   onUpcomingDragStart: (e: DragStartEvent) => void;
   onUpcomingDragEnd: (e: DragEndEvent) => void;
   onDragCancel: () => void;
-  playHistorySong: (song: ISong) => void;
+  playFromHistory: (song: ISong) => void;
   playFromQueue: (songs: ISong[], index: number) => void;
   playFromUserQueue: (index: number) => void;
   clearPlayHistory: () => void;
@@ -1133,7 +1141,7 @@ function VirtualizedQueueView({
                           <QueueItemRow
                             song={item.song}
                             isActive={currentSong?.id === item.song.id}
-                            onPlay={() => playHistorySong(item.song)}
+                            onPlay={() => playFromHistory(item.song)}
                             tier="context"
                             {...queueItemProps}
                           />

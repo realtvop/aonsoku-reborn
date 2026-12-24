@@ -1,14 +1,39 @@
-import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
+import {
+  companionPreviewItem,
+  companionPreviewPath,
+  isCompanionPreviewId,
+} from "@aonsoku/core/companion-shared";
 import merge from "lodash/merge";
 import { devtools, persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { shallow } from "zustand/shallow";
 import { createWithEqualityFn } from "zustand/traditional";
-import type { IPlayHistoryContext } from "@/types/playHistory";
+import type {
+  IPlayHistoryContext,
+  PlayHistoryEntry,
+} from "@/types/playHistory";
 import type { ISong } from "@/types/responses/song";
+import { randomUuid } from "@/utils/uuid";
 import { createNativeStorage } from "./native-storage";
 
 const IDB_KEY = "player_history";
+
+/**
+ * A source's song stays in the history like a library song. A run's files
+ * and those of the music folder do not: they are gone or renamed soon.
+ */
+const isRemembered = (songId: string) =>
+  !isCompanionPreviewId(songId) ||
+  companionPreviewItem(companionPreviewPath(songId)) !== null;
+
+/** The song of an entry, for the queue. */
+export function playHistorySong({
+  historyEventId: _id,
+  historyPlayedAt: _at,
+  ...song
+}: PlayHistoryEntry): ISong {
+  return song;
+}
 
 export const usePlayHistoryStore = createWithEqualityFn<IPlayHistoryContext>()(
   persist(
@@ -17,11 +42,14 @@ export const usePlayHistoryStore = createWithEqualityFn<IPlayHistoryContext>()(
         history: [],
         maxSize: 100,
         actions: {
-          addToHistory: (song: ISong) => {
-            // Companion previews never enter play history.
-            if (isCompanionPreviewId(song.id)) return;
+          addToHistory: (song: ISong, playedAt: number) => {
+            if (!isRemembered(song.id)) return;
             set((state) => {
-              state.history.unshift(song);
+              state.history.unshift({
+                ...song,
+                historyEventId: randomUuid(),
+                historyPlayedAt: playedAt,
+              });
               if (state.history.length > state.maxSize) {
                 state.history.splice(state.maxSize);
               }
@@ -32,6 +60,20 @@ export const usePlayHistoryStore = createWithEqualityFn<IPlayHistoryContext>()(
               if (index >= 0 && index < state.history.length) {
                 state.history.splice(index, 1);
               }
+            });
+          },
+          replaceInHistory: (copies: ReadonlyMap<string, ISong>) => {
+            set((state) => {
+              state.history.forEach((entry, index) => {
+                const copy = copies.get(entry.id);
+                if (!copy) return;
+                const { historyEventId, historyPlayedAt } = entry;
+                state.history[index] = {
+                  ...copy,
+                  historyEventId,
+                  historyPlayedAt,
+                };
+              });
             });
           },
           clearHistory: () => {

@@ -67,6 +67,14 @@ export function queueCompanionPreview(song: ISong, place: "next" | "last") {
   else actions.setLastOnQueue([song]);
 }
 
+/** Plays a preview of the play history now, keeping the queue. */
+export function playPreviewFromHistory(song: ISong) {
+  playHere();
+  const { actions, songlist } = usePlayerStore.getState();
+  actions.setNextOnQueue([song]);
+  actions.playFromUserQueue(songlist.isInUserQueue ? 1 : 0);
+}
+
 /** Whether the main player is playing this preview on this device. */
 export function useCompanionPreviewPlaying(songId: string): boolean {
   return usePlayerStore(
