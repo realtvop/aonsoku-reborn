@@ -586,7 +586,9 @@ and Add to Library; no runs, workflow form, files or admin pages.
   already under way), lets Explore load again and raises `arrivals`, on
   which the open provider page reloads. It also looks up the library's own
   copies of results with a `librarySongId`; `song(result)` is that copy or
-  the preview, and `list(results, title)` the queue a page plays.
+  the preview, and `list(results, title)` the queue a page plays. While the
+  server has files whose songs it cannot find, it calls
+  `Companion.findAddedSongs` at once and every five minutes.
   `CompanionAddButton` and `CompanionAddAction` (`CompanionAdd.kt`) show
   one state: a plus, the progress (a press stops it), a check, a warning
   (it needs a review, which has no page here, so a press says so), a retry.

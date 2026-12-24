@@ -16,6 +16,7 @@ import github.realtvop.aonsoku.sdk.generated.CompanionRetryAcquisitionPayload
 import github.realtvop.aonsoku.ui.components.Toaster
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -112,6 +113,10 @@ private val CompanionAcquireSuccessState.isActive: Boolean
         else -> false
     }
 
+/** Songs of a finished one that are still to be found in the library. */
+private val CompanionAcquireSuccess.titlesLeft: Int
+    get() = if (state == CompanionAcquireSuccessState.Ready) pendingTitles.orEmpty().size else 0
+
 /** What of the sources is in the library or on its way there. */
 data class CompanionLibraryState(
     /** Whether the server can add to the library; older ones cannot. */
@@ -126,6 +131,10 @@ data class CompanionLibraryState(
     val arrivals: Int = 0,
 ) {
     internal val isWorking: Boolean get() = acquisitions.orEmpty().any { it.state.isActive }
+
+    /** Added files whose library songs the server cannot look up, with how many are left. */
+    internal val pending: Map<String, Int>
+        get() = acquisitions.orEmpty().filter { it.titlesLeft > 0 }.associate { it.id to it.titlesLeft }
 
     internal fun acquisition(item: CompanionAddItem): CompanionAcquireSuccess? =
         acquisitions?.firstOrNull(item::matches)
@@ -210,7 +219,12 @@ class CompanionLibrary(
                         _state.value = CompanionLibraryState(arrivals = _state.value.arrivals)
                     }
                     _state.update { it.copy(canAdd = canAdd) }
-                    if (canAdd) follow()
+                    if (canAdd) {
+                        coroutineScope {
+                            launch { findAddedSongs() }
+                            follow()
+                        }
+                    }
                 }
         }
     }
@@ -226,6 +240,25 @@ class CompanionLibrary(
                 .onSuccess { if (before == edits) show(it.acquisitions) }
             _state.first { it.isWorking }
             delay(POLL_MS)
+        }
+    }
+
+    /**
+     * A server without a Navidrome account leaves finding the songs it added
+     * to the clients: the core looks with this device's sign-in, now and
+     * every few minutes until all are there.
+     */
+    private suspend fun findAddedSongs() {
+        _state.map { it.pending }.distinctUntilChanged().collectLatest { pending ->
+            if (pending.isEmpty()) return@collectLatest
+            while (true) {
+                runSuspendCatching { companion.call { it.findAddedSongs() } }
+                    .onSuccess {
+                        edits++
+                        show(it.acquisitions)
+                    }
+                delay(FIND_AGAIN_MS)
+            }
         }
     }
 
@@ -299,15 +332,20 @@ class CompanionLibrary(
     }
 
     private fun show(list: List<CompanionAcquireSuccess>) {
-        val known = _state.value.acquisitions?.associate { it.id to it.state }
+        val known = _state.value.acquisitions?.associateBy { it.id }
         _state.update { it.copy(acquisitions = list) }
         // The first list of a connection is where it starts from.
         if (known == null) return
         val arrived = mutableListOf<CompanionAcquireSuccess>()
         for (item in list) {
-            if (item.state.isActive || known[item.id] == item.state) continue
-            // One that was never seen working had nothing to wait for.
-            if (item.state == CompanionAcquireSuccessState.Ready && item.id in known) arrived += item
+            val last = known[item.id]
+            // One that was never seen working had nothing to wait for, and one
+            // with songs to be found arrives with each that is.
+            if (item.state == CompanionAcquireSuccessState.Ready && last != null) {
+                val isNew = if (last.state == item.state) item.titlesLeft < last.titlesLeft else item.titlesLeft == 0
+                if (isNew) arrived += item
+            }
+            if (item.state.isActive || last?.state == item.state) continue
             if (item.id !in startedHere) continue
             if (item.state == CompanionAcquireSuccessState.NeedsAttention) {
                 toaster.info(strings().t("companion.add.needsAttention", "title" to item.title))
@@ -351,6 +389,7 @@ class CompanionLibrary(
 
     private companion object {
         const val POLL_MS = 2_000L
+        const val FIND_AGAIN_MS = 5 * 60_000L
     }
 }
 
