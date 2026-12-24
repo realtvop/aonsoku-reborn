@@ -47,7 +47,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   same spring. It moves the scroll view through `contentOffset`, so do not add
   `scrollPosition` or a scroll target behavior to it on iOS. The selection is
   written only once a page settles, and whether it moves is not observed state,
-  so that a drag rebuilds nothing. The spring asks for 80–120 frames a second;
+  so that a drag rebuilds nothing. While the page resizes, as the sidebar opens
+  or closes, it holds its page in every frame, and measures the pages by the
+  width of their stack, which must stay a plain `HStack`: a lazy one estimates
+  its width. The spring asks for 80–120 frames a second;
   `CADisableMinimumFrameDurationOnPhone` lets an iPhone go above 60. Other frame
   links ask for no rate, which leaves it to the system: ask only for short
   motions that follow a finger.

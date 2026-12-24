@@ -35,6 +35,10 @@ struct CarouselSpring {
 /// ones. It leaves them for those at rest and before a drag, so that a drag
 /// always has a page on either side.
 ///
+/// While the page resizes, as when an iPad's sidebar opens, it holds its page
+/// in every frame. It measures the pages by its own width, the background of
+/// their stack, so that stack must not be lazy: one estimates its width.
+///
 /// `selection` changes only once a page has settled, so nothing is rebuilt
 /// under the finger. Setting it with an animation springs to the page.
 struct CarouselSnapper: UIViewRepresentable {
@@ -63,6 +67,8 @@ struct CarouselSnapper: UIViewRepresentable {
 
         /// Slower releases go to the nearest page, in points per second.
         private static let flickVelocity: CGFloat = 250
+        /// How long after a resize an offset it did not set is part of it.
+        private static let resizeGrace: CFTimeInterval = 0.3
 
         private weak var scroll: UIScrollView?
         private var observations: [NSKeyValueObservation] = []
@@ -77,7 +83,9 @@ struct CarouselSnapper: UIViewRepresentable {
         private var dragStartPage = 0
         private var isScrolling = false
         private var isMovingScroll = false
+        private var isPanning = false
         private var alignedLayout: Layout?
+        private var layoutChangedAt: CFTimeInterval = 0
         private var strayScroll: DispatchWorkItem?
 
         private struct Layout: Equatable {
@@ -105,6 +113,8 @@ struct CarouselSnapper: UIViewRepresentable {
             var ancestor = superview
             while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
             if let found = ancestor as? UIScrollView, found !== scroll { attach(found) }
+            // It may have been resized while it was away.
+            alignedLayout = nil
             alignToLayout()
         }
 
@@ -119,9 +129,6 @@ struct CarouselSnapper: UIViewRepresentable {
             stopCoasting()
             scroll.panGestureRecognizer.addTarget(self, action: #selector(panChanged))
             observations = [
-                scroll.observe(\.contentSize) { [weak self] _, _ in
-                    MainActor.assumeIsolated { self?.alignToLayout() }
-                },
                 scroll.observe(\.adjustedContentInset) { [weak self] _, _ in
                     MainActor.assumeIsolated { self?.alignToLayout() }
                 },
@@ -137,6 +144,7 @@ struct CarouselSnapper: UIViewRepresentable {
             scroll = nil
             strayScroll?.cancel()
             stopSpring()
+            isPanning = false
             alignedLayout = nil
         }
 
@@ -148,9 +156,9 @@ struct CarouselSnapper: UIViewRepresentable {
         // MARK: Pages
 
         private var layout: Layout? {
-            guard let scroll, pageCount > 0, scroll.contentSize.width > 0 else { return nil }
+            guard let scroll, pageCount > 0, bounds.width > 0 else { return nil }
             return Layout(
-                step: (scroll.contentSize.width + spacing) / CGFloat(pageCount),
+                step: (bounds.width + spacing) / CGFloat(pageCount),
                 origin: -scroll.adjustedContentInset.left
             )
         }
@@ -174,7 +182,10 @@ struct CarouselSnapper: UIViewRepresentable {
         private func move(to x: CGFloat) {
             guard let scroll, scroll.contentOffset.x != x else { return }
             isMovingScroll = true
-            scroll.setContentOffset(CGPoint(x: x, y: scroll.contentOffset.y), animated: false)
+            // The sidebar's animation block must not take the move in.
+            UIView.performWithoutAnimation {
+                scroll.setContentOffset(CGPoint(x: x, y: scroll.contentOffset.y), animated: false)
+            }
             isMovingScroll = false
         }
 
@@ -191,13 +202,18 @@ struct CarouselSnapper: UIViewRepresentable {
             }
         }
 
-        /// Keeps the page in place when the window or its margins resize.
+        private var isHeld: Bool { isPanning || scroll?.isTracking == true }
+
+        /// Keeps the page in place when the window or its margins resize. A
+        /// spring towards it ends: its distance no longer holds.
         private func alignToLayout() {
-            guard let layout, layout != alignedLayout, scroll?.isTracking == false else { return }
+            guard let layout, layout != alignedLayout, !isHeld else { return }
             alignedLayout = layout
+            layoutChangedAt = CACurrentMediaTime()
+            strayScroll?.cancel()
             page = clamped(page)
             if spring != nil {
-                settle(on: page, velocity: 0)
+                finish()
             } else {
                 move(to: offset(of: page, in: layout))
             }
@@ -206,6 +222,7 @@ struct CarouselSnapper: UIViewRepresentable {
         // MARK: Dragging
 
         @objc private func panChanged(_ pan: UIPanGestureRecognizer) {
+            isPanning = pan.state == .began || pan.state == .changed
             guard pageCount > 1, let layout else { return }
             switch pan.state {
             case .began:
@@ -240,13 +257,22 @@ struct CarouselSnapper: UIViewRepresentable {
             settle(on: clamped(min(max(target, dragStartPage - 1), dragStartPage + 1)), velocity: velocity)
         }
 
-        /// VoiceOver and mouse wheels scroll without a drag, and stop anywhere.
+        /// UIKit moves the content too when its insets change, which must not
+        /// change the page. VoiceOver and mouse wheels scroll without a drag,
+        /// and stop anywhere.
         private func offsetChanged() {
-            guard !isMovingScroll, spring == nil, pageCount > 1, let scroll, !scroll.isTracking else { return }
+            guard !isMovingScroll, spring == nil, pageCount > 1, let layout, !isHeld else { return }
+            if layout != alignedLayout {
+                alignToLayout()
+                return
+            }
+            if CACurrentMediaTime() - layoutChangedAt < Self.resizeGrace {
+                move(to: offset(of: page, in: layout))
+                return
+            }
             strayScroll?.cancel()
             let work = DispatchWorkItem { [weak self] in
-                guard let self, self.spring == nil, let layout = self.layout,
-                      self.scroll?.isTracking == false else { return }
+                guard let self, self.spring == nil, let layout = self.layout, !self.isHeld else { return }
                 self.settle(on: self.clamped(Int(self.position(in: layout).rounded())), velocity: 0)
             }
             strayScroll = work
@@ -303,7 +329,7 @@ struct CarouselSnapper: UIViewRepresentable {
             if let layout { move(to: offset(of: page, in: layout)) }
             // Not from inside an update, when a page covers Home.
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.spring == nil, self.scroll?.isDragging != true else { return }
+                guard let self, self.spring == nil, !self.isPanning else { return }
                 if self.selection != self.page {
                     self.selection = self.page
                     self.onSettle(self.page)

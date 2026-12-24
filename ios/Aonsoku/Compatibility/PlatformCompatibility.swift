@@ -358,24 +358,18 @@ struct AppCarousel<Card: View>: View {
 
     private func pages(spacing: CGFloat, cardPadding: CGFloat) -> some View {
         ScrollView(.horizontal) {
-            LazyHStack(spacing: spacing) {
-                ForEach(0..<pageCount, id: \.self) { page in
-                    WithPerceptionTracking {
-                        card(page)
-                            .padding(.horizontal, cardPadding)
-                            .appContainerRelativeFrame(.horizontal)
-                    }
-                }
-            }
             #if os(macOS)
-            .appScrollTargetLayout()
+            LazyHStack(spacing: spacing) { cards(padding: cardPadding) }
+                .appScrollTargetLayout()
             #else
-            .background {
-                CarouselSnapper(
-                    pageCount: pageCount, selection: $selection, spacing: spacing,
-                    onScrollingChange: onScrollingChange
-                )
-            }
+            // Not lazy: `CarouselSnapper` measures the pages by its width.
+            HStack(spacing: spacing) { cards(padding: cardPadding) }
+                .background {
+                    CarouselSnapper(
+                        pageCount: pageCount, selection: $selection, spacing: spacing,
+                        onScrollingChange: onScrollingChange
+                    )
+                }
             #endif
         }
         #if os(macOS)
@@ -384,6 +378,16 @@ struct AppCarousel<Card: View>: View {
         #endif
         .scrollIndicators(.hidden)
         .appScrollClipDisabled()
+    }
+
+    private func cards(padding: CGFloat) -> some View {
+        ForEach(0..<pageCount, id: \.self) { page in
+            WithPerceptionTracking {
+                card(page)
+                    .padding(.horizontal, padding)
+                    .appContainerRelativeFrame(.horizontal)
+            }
+        }
     }
 }
 
