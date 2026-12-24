@@ -27,6 +27,8 @@ const AUDIO_FORMATS = new Set([
   "alac",
 ]);
 const PREVIEW_CACHE_MS = 10 * 60_000;
+/** Longest wait for a stream to become available; YouTube asks about 5 s. */
+const MAX_AVAILABLE_WAIT_MS = 15_000;
 /**
  * YouTube changes its player often, and an older yt-dlp can no longer solve
  * its JS challenges; yt-dlp itself warns past this age.
@@ -65,6 +67,8 @@ let settings: Settings = {
 };
 const thumbnails = new Map<string, string>();
 const previews = new Map<string, { location: unknown; expires: number }>();
+/** Previews being resolved; a player asks for one song several times. */
+const resolving = new Map<string, Promise<unknown>>();
 
 function splitArgs(value: unknown): string[] {
   return typeof value === "string" && value.trim()
@@ -335,12 +339,13 @@ interface Entry {
   thumbnails?: { url?: string; height?: number }[];
   http_headers?: Record<string, string>;
   ext?: string;
-  requested_downloads?: {
-    url?: string;
-    http_headers?: Record<string, string>;
-  }[];
-  requested_formats?: { url?: string; http_headers?: Record<string, string> }[];
+  /** Unix seconds from which the site serves the stream; 403 before it. */
+  available_at?: number;
+  requested_downloads?: Stream[];
+  requested_formats?: Stream[];
 }
+
+type Stream = Pick<Entry, "url" | "http_headers" | "available_at">;
 
 function toItem(entry: Entry) {
   const isYoutube =
@@ -523,6 +528,26 @@ async function preview(params: Record<string, unknown>, context: CallContext) {
   const externalId = String(params.externalId ?? "");
   const cached = previews.get(externalId);
   if (cached && cached.expires > Date.now()) return cached.location;
+  // Shared, so a caller that goes away does not end it for the others.
+  let pending = resolving.get(externalId);
+  if (!pending) {
+    pending = resolvePreview(externalId).finally(() =>
+      resolving.delete(externalId),
+    );
+    resolving.set(externalId, pending);
+  }
+  const { signal } = context;
+  return Promise.race([
+    pending,
+    new Promise<never>((_, reject) => {
+      const cancel = () => reject(new PluginError("CANCELLED", "Cancelled"));
+      if (signal.aborted) cancel();
+      else signal.addEventListener("abort", cancel, { once: true });
+    }),
+  ]);
+}
+
+async function resolvePreview(externalId: string) {
   const result = await ytDlp(
     [
       "-J",
@@ -533,7 +558,7 @@ async function preview(params: Record<string, unknown>, context: CallContext) {
       "--",
       target(externalId),
     ],
-    { signal: context.signal, timeoutMs: 45_000 },
+    { timeoutMs: 45_000 },
   );
   if (result.exitCode !== 0) {
     throw new PluginError(
@@ -552,6 +577,9 @@ async function preview(params: Record<string, unknown>, context: CallContext) {
     headers: format.http_headers ?? info.http_headers ?? {},
     mimeType: mimeForExt(info.ext),
   };
+  const wait =
+    (format.available_at ?? info.available_at ?? 0) * 1000 - Date.now();
+  if (wait > 0) await Bun.sleep(Math.min(wait, MAX_AVAILABLE_WAIT_MS));
   previews.set(externalId, {
     location,
     expires: Date.now() + PREVIEW_CACHE_MS,
