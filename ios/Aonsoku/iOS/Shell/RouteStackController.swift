@@ -17,7 +17,8 @@ protocol RouteStackShell: AnyObject {
 /// One tab's navigation stack. It follows the router's path for its tab
 /// (`follow(_:animated:)`, which the shell calls) and tells the router of
 /// the pops it makes itself: the Back button, its menu, a key or the swipe
-/// back. Its root and pages are hosted SwiftUI until they are rewritten.
+/// back, as soon as the pop is certain. Its root and pages are hosted
+/// SwiftUI until they are rewritten.
 final class RouteStackController: UINavigationController, UINavigationControllerDelegate {
     /// The tab whose path the stack follows.
     let appTab: AppTab
@@ -30,7 +31,13 @@ final class RouteStackController: UINavigationController, UINavigationController
     private var needsFollow = false
     /// The stack is popping for the router, not for its own Back button.
     private var isFollowing = false
-    /// How many pages the stack showed when it last settled.
+    /// `pushViewController` is running.
+    private var isPushing = false
+    /// A swipe back let its page go and UIKit animates the rest, which a
+    /// push may interrupt.
+    private var isSwipeFinishing = false
+    /// How many pages the stack showed when it last settled, or started a
+    /// pop that is certain to finish.
     private var settledCount = 1
     /// Whether UIKit sees the delegate's animator method; see `offerAnimator(_:)`.
     private nonisolated(unsafe) var offersAnimator = false
@@ -112,23 +119,28 @@ final class RouteStackController: UINavigationController, UINavigationController
 
     /// Shows `path` above the root: one push or pop where it can, otherwise
     /// the pages that differ replaced at once. A transition under way
-    /// finishes first.
+    /// finishes first, but a page opened from the one a pop uncovers does
+    /// not wait: it interrupts UIKit's swipe back once the finger let go,
+    /// and ends `DetailZoomAnimator`'s pop at once.
     func follow(_ path: [AppRoute], animated: Bool) {
         let current = routes
         guard current != path else {
             needsFollow = false
             return
         }
-        if let coordinator = transitionCoordinator {
-            guard !needsFollow else { return }
-            needsFollow = true
-            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, needsFollow else { return }
-                    needsFollow = false
-                    shell?.stackDidSettle(self)
+        let opensPage = path.count == current.count + 1 && path.starts(with: current)
+        if let coordinator = transitionCoordinator, !(opensPage && isSwipeFinishing) {
+            if !needsFollow {
+                needsFollow = true
+                coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, needsFollow else { return }
+                        needsFollow = false
+                        shell?.stackDidSettle(self)
+                    }
                 }
             }
+            if opensPage, #available(iOS 18, *) { DetailZoomTransitions.shared.finishClosing(in: self) }
             return
         }
         needsFollow = false
@@ -169,7 +181,10 @@ final class RouteStackController: UINavigationController, UINavigationController
                 DetailZoomTransitions.shared.prepareZoom(for: page, pushedOnto: self, animated: animated)
             })
         }
+        isSwipeFinishing = false
+        isPushing = true
         NavigationSignposts.measure("Push call") { super.pushViewController(page, animated: animated) }
+        isPushing = false
     }
 
     /// An album or playlist opened from its artwork closes back into it.
@@ -256,11 +271,54 @@ final class RouteStackController: UINavigationController, UINavigationController
         NavigationSignposts.event("Transition begins")
         NavigationSignposts.markNextFrame("First frame")
         guard let coordinator = transitionCoordinator else { return }
-        // A cancelled swipe back shows no page, and the stack stays.
+        let isPop = viewControllers.count < settledCount
+        /// The router's path before it learned of the swipe back.
+        var swipedPath: [AppRoute]?
+        if isPop, !coordinator.isInteractive {
+            reportPop()
+        } else if isPop {
+            coordinator.notifyWhenInteractionChanges { [weak self] context in
+                guard let self else { return }
+                guard !context.isInteractive, !context.isCancelled else {
+                    isSwipeFinishing = false
+                    return
+                }
+                isSwipeFinishing = canInterruptSwipe(of: context.viewController(forKey: .from))
+                guard swipedPath == nil else { return }
+                swipedPath = environment.router.path(for: appTab)
+                reportPop()
+                environment.router.followPathsNow()
+            }
+        }
         coordinator.animate(alongsideTransition: nil) { [weak self] context in
-            guard context.isCancelled, let self else { return }
+            guard let self else { return }
+            if isPop { isSwipeFinishing = false }
+            // A cancelled swipe back shows no page, and the stack stays.
+            guard context.isCancelled else { return }
             settledCount = viewControllers.count
+            if let swipedPath { environment.router.restorePath(of: appTab, to: swipedPath) }
             shell?.stackDidSettle(self)
+        }
+    }
+
+    /// Whether UIKit takes a push while its swipe back of `page` finishes:
+    /// its zoom does from iOS 18, its plain pop from iOS 26.
+    private func canInterruptSwipe(of page: UIViewController?) -> Bool {
+        if #available(iOS 26, *) { return true }
+        guard #available(iOS 18, *), let page else { return false }
+        return DetailZoomTransitions.shared.isZoomed(page)
+    }
+
+    /// The router goes back with a pop the stack made itself, before a link
+    /// on the uncovered page adds to its path: told only once the pop is
+    /// done, it would drop the page that link opened.
+    private func reportPop() {
+        guard viewControllers.count < settledCount else { return }
+        settledCount = viewControllers.count
+        let path = environment.router.path(for: appTab)
+        let current = routes
+        if current.count < path.count, path.starts(with: current) {
+            environment.router.popPath(of: appTab, toDepth: current.count)
         }
     }
 
@@ -269,18 +327,17 @@ final class RouteStackController: UINavigationController, UINavigationController
     ) {
         NavigationSignposts.endTransition()
         if #available(iOS 18, *) { DetailZoomTransitions.shared.pageDidSettle(viewController) }
-        offerAnimator(false)
-        let didPop = viewControllers.count < settledCount
-        settledCount = viewControllers.count
-        let shown = Set(viewControllers.map(ObjectIdentifier.init))
-        pageRoutes = pageRoutes.filter { shown.contains($0.key) }
-        // A pop the stack made itself: the router goes back with it. (A
-        // path that grew while a push ran is followed next, not undone.)
-        let path = environment.router.path(for: appTab)
-        let current = routes
-        if didPop, current.count < path.count, path.starts(with: current) {
-            environment.router.popPath(of: appTab, toDepth: current.count)
+        // The end of a pop that a push interrupts must not take the new
+        // page's animator and route.
+        if !isPushing {
+            if viewController === topViewController { offerAnimator(false) }
+            let shown = Set(viewControllers.map(ObjectIdentifier.init))
+            pageRoutes = pageRoutes.filter { shown.contains($0.key) }
         }
+        // A pop without a transition has yet to reach the router. (A path
+        // that grew while a push ran is followed next, not undone.)
+        reportPop()
+        settledCount = viewControllers.count
         shell?.stackDidSettle(self)
     }
 

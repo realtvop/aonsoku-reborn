@@ -96,10 +96,16 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   old frame when a list recreated it. During a swipe back, playlist sources
   hide the artwork in front of the anchor until the pop ends or the swipe is
   cancelled. Only horizontal interactive dismissal (the swipe back) may begin;
-  vertical drags still scroll and pull to refresh. A pop no gesture drives
-  (the Back button, the router) runs to its end, and `AppWindow.hitTest`
-  sends touches that land on the stack meanwhile to the page it uncovers,
-  where a link opens its page once the pop ends. Menu and other
+  vertical drags still scroll and pull to refresh. While a page closes with
+  no finger on it (the Back button, the router, or a swipe back once let
+  go), `AppWindow.hitTest` sends touches that land on the stack to the page
+  it uncovers. A link there opens its page without waiting for the pop: the
+  push interrupts UIKit's swipe back (its zoom from iOS 18, its plain pop
+  from iOS 26; `isSwipeFinishing`) and ends `DetailZoomAnimator`'s pop at
+  once (`finishClosing(in:)`). For that the stack reports a pop of its own to
+  the router as soon as it is certain (`reportPop`): at its start, or when
+  the finger lets go of a swipe back. Reported at the end, it would also drop
+  the page the link had added to the path. Menu and other
   programmatic navigation pushes normally, as does iOS 16/17.
   A link's push and the album page's Back button pop start in the tap's
   turn: `Router.navigate(to:)` and that button call `followPathsNow()`,
@@ -188,12 +194,12 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   pop, so the stack moves while no transition runs and the bar changes
   along with the page. The Back button, its menu and keys work the same
   way, although a stack reports a pop it makes itself to the router only
-  once done: the stack's pop overrides first ask the shell
+  once it has started: the stack's pop overrides first ask the shell
   (`RouteStackShell.stack(_:shouldTakeOverPopTo:)`), which turns such a pop
   into `Router.popPath(of:toDepth:)`, so the router goes back first, the
   stack moves at once and pops there, as for a tap on the tab. A pop a
-  gesture drives goes ahead in UIKit, and the stack tells the router once it
-  is done. Only an active gesture in the page that goes, or a pan or pinch
+  gesture drives goes ahead in UIKit, and the stack tells the router once the
+  finger lets go. Only an active gesture in the page that goes, or a pan or pinch
   elsewhere in the stack's view (its bar aside) or around it, counts: the
   Back button's own touch, which its glass, the page's host and the window
   follow too, never does. An update that arrives in the middle of a switch

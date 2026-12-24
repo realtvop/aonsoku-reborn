@@ -32,6 +32,8 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
     private var artworkLink: PlayerFrameLink?
     /// Counts the animations: only the last one ends the transition.
     private var animationID = 0
+    /// Ends the transition under way.
+    private var finish: (() -> Void)?
 
     /// `measure` runs once both pages are in the container and laid out, and
     /// again in the first frames of a close (`followArtwork`);
@@ -83,7 +85,8 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
         let open = Placement(card: bounds, scale: 1, page: bounds, cornerRadius: 0, alpha: 1)
         let closed = closedPlacement(geometry, bounds: bounds)
         (isOpening ? closed : open).apply(clip: clip, stage: stage)
-        let finish = { [self] in
+        finish = { [self] in
+            finish = nil
             artworkLink?.invalidate()
             artworkLink = nil
             let finished = !context.transitionWasCancelled
@@ -102,7 +105,7 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
             UIView.animatePlayer(Self.spring) {
                 placement.apply(clip: clip, stage: stage)
             } completion: { _ in
-                if id == self.animationID { finish() }
+                if id == self.animationID { self.finish?() }
             }
         }
         animate(isOpening ? open : closed)
@@ -111,6 +114,11 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
                 closedPlacement(measure(context), bounds: bounds)
             } move: { animate($0) }
         }
+    }
+
+    /// Ends the transition where it is, for a page opened meanwhile.
+    func finishNow() {
+        finish?()
     }
 
     /// Sends a closing page after artwork that moves once the pop is under

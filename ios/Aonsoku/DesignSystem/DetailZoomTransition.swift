@@ -241,8 +241,8 @@ final class DetailZoomTransitions {
         var next: Move?
         /// When UIKit let a swipe back begin.
         var swipeBegan: CFTimeInterval = -.infinity
-        /// The page is zooming back without a finger on it: no touch
-        /// catches it on the way.
+        /// The page is zooming back without a finger on it, also once a
+        /// swipe back let it go: no touch catches it on the way.
         var isPoppingOnItsOwn = false
 
         enum Move {
@@ -281,8 +281,10 @@ final class DetailZoomTransitions {
     /// Pages that opened with the zoom and keep it until they are popped.
     private let zoomedPages = NSMapTable<UIViewController, Zoom>.weakToStrongObjects()
     private var pendingPush: (key: DetailZoomKey, time: CFTimeInterval)?
-    /// The pop under way that no gesture drives, and the page it uncovers.
+    /// The pop under way that no finger holds, and the page it uncovers.
     private var runningPop: RunningPop?
+    /// Closes the page of the last pop that UIKit's zoom did not run.
+    private weak var closingAnimator: DetailZoomAnimator?
 
     private struct RunningPop {
         weak var navigation: UINavigationController?
@@ -314,6 +316,8 @@ final class DetailZoomTransitions {
     func prepareZoom(
         for page: UIViewController, pushedOnto navigationController: UINavigationController, animated: Bool
     ) -> Bool {
+        // The touches go to the new page, also when it opens during a pop.
+        if runningPop?.navigation === navigationController { runningPop = nil }
         guard let pending = pendingPush else { return false }
         pendingPush = nil
         guard animated, CACurrentMediaTime() - pending.time < 1,
@@ -381,7 +385,7 @@ final class DetailZoomTransitions {
     ) -> DetailZoomAnimator? {
         guard let zoom = zoomedPages.object(forKey: page), zoom.next == .closing else { return nil }
         zoom.next = nil
-        return DetailZoomAnimator(isOpening: false) { [weak self, weak navigationController] context in
+        let animator = DetailZoomAnimator(isOpening: false) { [weak self, weak navigationController] context in
             guard let self, let list = context.view(forKey: .to) else { return .init() }
             runningPop = RunningPop(navigation: navigationController, destination: list)
             let source = NavigationSignposts.measure("Zoom source lookup") {
@@ -396,6 +400,20 @@ final class DetailZoomTransitions {
             if runningPop?.navigation === navigationController { runningPop = nil }
             if finished { zoom.returnArtwork(to: zoom.source) }
         }
+        closingAnimator = animator
+        return animator
+    }
+
+    /// A link opened a page while another closes in `navigationController`:
+    /// the closing page is gone at once, so that the new one need not wait.
+    func finishClosing(in navigationController: UINavigationController) {
+        guard runningPop?.navigation === navigationController else { return }
+        closingAnimator?.finishNow()
+    }
+
+    /// Whether `page` opened with the zoom, which its swipe back runs too.
+    func isZoomed(_ page: UIViewController) -> Bool {
+        zoomedPages.object(forKey: page) != nil
     }
 
     private static func isSwipingBack(in navigationController: UINavigationController) -> Bool {
@@ -452,12 +470,22 @@ final class DetailZoomTransitions {
         else {
             return zoom.source.flatMap { $0.isDescendant(of: container) ? $0 : nil }
         }
-        if !coordinator.isInteractive, let navigation = context.sourceViewController.navigationController {
-            zoom.isPoppingOnItsOwn = true
-            runningPop = RunningPop(navigation: navigation, destination: container)
-            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+        if let navigation = context.sourceViewController.navigationController {
+            let letGo = { [weak self, weak navigation, weak container] in
+                zoom.isPoppingOnItsOwn = true
+                self?.runningPop = RunningPop(navigation: navigation, destination: container)
+            }
+            if coordinator.isInteractive {
+                // Once the finger lets the page go, the list takes the touches.
+                coordinator.notifyWhenInteractionChanges { context in
+                    if !context.isInteractive, !context.isCancelled { letGo() }
+                }
+            } else {
+                letGo()
+            }
+            coordinator.animate(alongsideTransition: nil) { [weak self, weak navigation] _ in
                 zoom.isPoppingOnItsOwn = false
-                if self?.runningPop?.navigation === navigation { self?.runningPop = nil }
+                if let self, runningPop?.navigation === navigation { runningPop = nil }
             }
         }
         let returning = NavigationSignposts.measure("Zoom source lookup") { returningSource(for: zoom, in: container) }
@@ -473,10 +501,11 @@ final class DetailZoomTransitions {
         return source
     }
 
-    /// Where a touch that lands while the Back button zooms a page back
-    /// goes: on the shrinking page or the transition's own views it would
-    /// catch the page on its way (UIKit's zoom is interruptible), so it
-    /// goes to the page being uncovered, as after the pop. While an
+    /// Where a touch that lands while a page zooms back with no finger on
+    /// it (the Back button's pop, or a swipe back once let go) goes: on the
+    /// shrinking page or the transition's own views it would catch the page
+    /// on its way (UIKit's zoom is interruptible), so it goes to the page
+    /// being uncovered, as after the pop. While an
     /// animator runs, UIKit takes no touches in the stack at all, and the
     /// hit is a view around it. `AppWindow` asks for every hit test.
     func hit(_ hit: UIView?, at point: CGPoint, in window: UIWindow, with event: UIEvent?) -> UIView? {

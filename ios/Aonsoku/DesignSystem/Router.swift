@@ -346,6 +346,14 @@ final class Router {
         paths[tab] = Array(previous.prefix(max(depth, 0)))
     }
 
+    /// Puts back the pages `popPath(of:toDepth:)` took off `tab`'s stack for
+    /// a swipe back that was cancelled after all.
+    func restorePath(of tab: AppTab, to path: [AppRoute]) {
+        let current = self.path(for: tab)
+        guard current.count < path.count, path.starts(with: current) else { return }
+        paths[tab] = path
+    }
+
     var currentPath: [AppRoute] { path(for: selectedTab) }
 
     /// Native shells whose stacks follow the paths at once, each kept while

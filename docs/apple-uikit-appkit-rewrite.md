@@ -188,8 +188,9 @@ Phases 2–4 are compiled, not run. Try on a device or simulator:
   history, moves and swipe deletion, the cover following the row and
   clipped to the list, the wide queue's pinned header and magnetic row.
 - Album zoom from Home: the push and the Back button's pop start with the
-  tap; a tap on Home while the album shrinks back reaches Home (another
-  album opens once the pop ends) and never lands on the old album. To time
+  tap; a tap on Home while the album shrinks back, after the Back button or
+  once a swipe back lets go, reaches Home (another album opens at once) and
+  never lands on the old album. To time
   them, profile a Debug build with Time Profiler and read the Points of
   Interest track (Push, Pop and their steps). Back on Home, nothing
   reloads until a second after the album has gone.

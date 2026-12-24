@@ -85,8 +85,8 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     /// The newest configuration while a switch was under way, applied
     /// once the switch is done.
     private var deferredConfiguration: TabShellConfiguration?
-    /// A swipe back past the point where it finishes, which the router
-    /// learns of only once it is done: where the stack goes back to.
+    /// A swipe back past the point where it finishes, which the router is
+    /// about to learn of: where the stack goes back to.
     private var stackPop: StackPop?
     private var sidebarTitleBand: ClosedRange<CGFloat>?
     private weak var observedNavigationBar: UINavigationBar?
@@ -694,7 +694,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
     }
 
     /// The Back button, its menu or a key is about to pop the stack, which
-    /// would tell the router only once the pop is done. The router goes
+    /// would tell the router only once the pop has started. The router goes
     /// back instead, as with a tap on the stack's own tab: the update moves
     /// the stack to its tab at once, and the stack pops there. Returns
     /// whether the router took the pop over.
