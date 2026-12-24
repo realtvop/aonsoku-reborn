@@ -1,9 +1,10 @@
 /**
- * YouTube Music for the Aonsoku Companion Server, without an account: its
- * home page, new releases, charts, search, pages and radios. It only finds
- * music; the manifest's `mediaFrom` hands playing and downloading to the
+ * YouTube Music for the Aonsoku Companion Server: its home page, new
+ * releases, charts, search, pages and radios, without an account or, with
+ * uploaded cookies, as the listener's. It only finds music; the manifest's `mediaFrom` hands playing and downloading to the
  * yt-dlp plugin, whose ids for YouTube are the same.
  */
+import { AccountFile } from "./account";
 import { Client } from "./client";
 import {
   artistRadio,
@@ -39,7 +40,13 @@ const FILTERS: Record<string, string> = {
 };
 
 let region = "US";
-let client = new Client({ region, language: "en", proxy: null });
+let account = new AccountFile(null);
+let client = new Client({
+  region,
+  language: "en",
+  proxy: null,
+  account,
+});
 
 const radios = new Radios({
   start: (stationId, signal) => startRadio(stationId, signal),
@@ -94,6 +101,8 @@ async function cover(params: Record<string, unknown>, context: CallContext) {
 function pageId(externalId: string): string | null {
   if (/^(MPREb_|UC)[\w-]+$/.test(externalId)) return externalId;
   if (/^(PL|OLAK5uy_|RD)[\w-]+$/.test(externalId)) return `VL${externalId}`;
+  // The account's liked songs.
+  if (externalId === "LM") return "VLLM";
   return null;
 }
 
@@ -473,6 +482,40 @@ function httpProxy(value: unknown): string | null {
   return null;
 }
 
+const NO_SIGN_IN =
+  "The cookies.txt holds no valid YouTube sign-in; export it again from music.youtube.com while signed in";
+const REFUSED =
+  "YouTube no longer accepts the cookies, so recommendations are the public ones; export them again";
+
+async function health() {
+  const signIn = await account.get();
+  const problem =
+    client.lastError ??
+    (account.isSet && !signIn ? NO_SIGN_IN : null) ??
+    (client.signedIn === false ? REFUSED : null);
+  if (problem) return { status: "degraded" as const, message: problem };
+  const state = !signIn
+    ? "Not signed in"
+    : client.signedIn
+      ? "Signed in"
+      : "Sign-in not used yet";
+  return { status: "healthy" as const, message: `${state} · ${region}` };
+}
+
+async function checkSignIn(signal: AbortSignal) {
+  if (!account.isSet) {
+    return { ok: false, message: "No cookies.txt uploaded yet." };
+  }
+  if (!(await account.get())) return { ok: false, message: `${NO_SIGN_IN}.` };
+  const menu = await client.accountMenu(signal);
+  if (!client.signedIn) return { ok: false, message: `${REFUSED}.` };
+  const name = find(menu, "accountName") as
+    | { runs?: { text?: string }[] }
+    | undefined;
+  const text = name?.runs?.map((run) => run.text ?? "").join("");
+  return { ok: true, message: text ? `Signed in as ${text}.` : "Signed in." };
+}
+
 const setting = (value: unknown, pattern: RegExp, fallback: string) =>
   typeof value === "string" && pattern.test(value.trim())
     ? value.trim()
@@ -480,6 +523,9 @@ const setting = (value: unknown, pattern: RegExp, fallback: string) =>
 
 await runPlugin({
   initialize: ({ settings }) => {
+    account = new AccountFile(
+      typeof settings.cookies === "string" ? settings.cookies : null,
+    );
     region = setting(settings.region, /^[a-z]{2}$/i, "US").toUpperCase();
     client = new Client({
       region,
@@ -489,13 +535,11 @@ await runPlugin({
         "en",
       ),
       proxy: httpProxy(settings.proxy),
+      account,
     });
   },
   // The last call's outcome, so checking health asks YouTube nothing.
-  health: () =>
-    client.lastError
-      ? { status: "degraded", message: client.lastError }
-      : { status: "healthy", message: `Not signed in · ${region}` },
+  health,
   feed,
   search,
   lookup,
@@ -503,6 +547,7 @@ await runPlugin({
   stationNext,
   artwork: cover,
   action: async (params, context) => {
+    if (params.action === "check_sign_in") return checkSignIn(context.signal);
     if (params.action !== "check") {
       throw new PluginError(
         "NOT_FOUND",

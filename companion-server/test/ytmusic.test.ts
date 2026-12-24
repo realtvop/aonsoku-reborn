@@ -1,4 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  AccountFile,
+  accountHeaders,
+  readAccount,
+} from "../plugins/ytmusic/src/account";
+import { Client } from "../plugins/ytmusic/src/client";
 import {
   type Item,
   item,
@@ -247,5 +256,118 @@ describe("YouTube Music radios", () => {
     const offered = new Set(first.tracks.map((t) => t.externalId));
     expect(second.tracks.some((t) => offered.has(t.externalId))).toBe(false);
     expect(second.tracks.length).toBeGreaterThan(0);
+  });
+});
+
+describe("YouTube Music sign-in", () => {
+  const line = (domain: string, name: string, value: string, expires = 0) =>
+    [domain, "TRUE", "/", "TRUE", expires, name, value].join("\t");
+  const file = [
+    "# Netscape HTTP Cookie File",
+    line("#HttpOnly_.youtube.com", "SID", "sid"),
+    line(".youtube.com", "SAPISID", "secret"),
+    line(".youtube.com", "OLD", "gone", 1),
+    line(".google.com", "NID", "other-site"),
+    line(".notyoutube.com", "BAD", "other-site"),
+  ].join("\r\n");
+  const account = readAccount(file);
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** Answers like YouTube; `accepts` is what it makes of the account. */
+  function client(accepts: "yes" | "ignored" | "refused") {
+    const calls: { path: string; cookie: string | null }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      const cookie = new Headers(init.headers).get("cookie");
+      calls.push({ path: new URL(url).pathname.split("/v1/")[1], cookie });
+      if (cookie && accepts === "refused") {
+        return new Response("{}", { status: 401 });
+      }
+      const value = cookie && accepts === "yes" ? "1" : "0";
+      return Response.json({
+        responseContext: {
+          serviceTrackingParams: [{ params: [{ key: "logged_in", value }] }],
+        },
+      });
+    }) as unknown as typeof fetch;
+    const subject = new Client({
+      region: "US",
+      language: "en",
+      proxy: null,
+      account: { get: async () => account } as AccountFile,
+    });
+    return { calls, subject };
+  }
+
+  test("takes only YouTube's cookies that are still valid", () => {
+    expect(account).toEqual({
+      secret: "secret",
+      cookie: "SID=sid; SAPISID=secret",
+    });
+    expect(readAccount(line(".youtube.com", "SID", "sid"))).toBeNull();
+    expect(readAccount("not a cookie file")).toBeNull();
+  });
+
+  test("reads the file again when it changes, not while it is written", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "ytmusic-"));
+    const cookies = path.join(dir, "cookies");
+    const secret = async () => (await subject.get())?.secret;
+    writeFileSync(cookies, line(".youtube.com", "SAPISID", "one"));
+    const subject = new AccountFile(cookies);
+    expect(await secret()).toBe("one");
+    writeFileSync(cookies, "");
+    expect(await secret()).toBe("one");
+    writeFileSync(cookies, line(".youtube.com", "SAPISID", "second"));
+    expect(await secret()).toBe("second");
+    rmSync(dir, { recursive: true });
+  });
+
+  test("signs requests like YouTube's own pages", () => {
+    const headers = accountHeaders(
+      { secret: "secret", cookie: "SAPISID=secret" },
+      "https://music.youtube.com",
+      1_700_000_000_999,
+    );
+    const hash = new Bun.CryptoHasher("sha1")
+      .update("1700000000 secret https://music.youtube.com")
+      .digest("hex");
+    expect(headers.authorization).toBe(`SAPISIDHASH 1700000000_${hash}`);
+  });
+
+  test("asks for pages as the account, but never searches as it", async () => {
+    const { calls, subject } = client("yes");
+    await subject.browse("FEmusic_home", null);
+    expect(subject.signedIn).toBe(true);
+    await subject.search("q", "p");
+    await subject.charts();
+    await subject.queue(["aaaaaaaaaaa"]);
+    expect(calls.map(({ cookie }) => cookie !== null)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    // Calls without the account say nothing about it.
+    expect(subject.signedIn).toBe(true);
+  });
+
+  test("notices cookies that YouTube silently ignores", async () => {
+    const { subject } = client("ignored");
+    await subject.browse("FEmusic_home", null);
+    expect(subject.signedIn).toBe(false);
+  });
+
+  test("goes on without an account that is refused", async () => {
+    const { calls, subject } = client("refused");
+    await subject.browse("FEmusic_home", null);
+    await subject.browse("FEmusic_explore", null);
+    expect(subject.signedIn).toBe(false);
+    expect(calls.map(({ cookie }) => cookie !== null)).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });
