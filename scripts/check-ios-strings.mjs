@@ -63,6 +63,11 @@ const namespaces = new Set(
 
 // String literals that name SF Symbols rather than translations.
 const symbolContext = /(systemImage|systemName|placeholder):\s*$/;
+// A property that answers with SF Symbols, up to its closing brace.
+const symbolProperty =
+  /^(\s*).*\bvar (symbol|\w+Symbol|systemImage): String\??\s*\{\s*$/;
+// A constant that names a UserDefaults key.
+const storageConstant = /\bstatic let \w+Key(: String)?\s*=\s*$/;
 // The first argument of @AppStorage is a UserDefaults key, even across lines.
 const appStorageKey =
   /(@(?:SwiftUI\.)?AppStorage\s*\(\s*)"(?:[^"\\\r\n]|\\.)*"/g;
@@ -89,11 +94,24 @@ for (const sourceRoot of sourceRoots) {
     const lines = readFileSync(file, "utf8")
       .replaceAll(appStorageKey, '$1""')
       .split("\n");
+    let symbolEnd = null;
     lines.forEach((line, index) => {
+      if (symbolEnd !== null) {
+        if (line === symbolEnd) symbolEnd = null;
+        return;
+      }
+      const symbols = line.match(symbolProperty);
+      if (symbols) {
+        symbolEnd = `${symbols[1]}}`;
+        return;
+      }
       if (line.trim().startsWith("//")) return;
       for (const match of line.matchAll(literal)) {
         const value = match[1];
-        if (symbolContext.test(line.slice(0, match.index))) continue;
+        const before = line.slice(0, match.index);
+        if (symbolContext.test(before) || storageConstant.test(before)) {
+          continue;
+        }
         const location = `${relative(root, file)}:${index + 1}`;
         if (value.includes("\\(")) {
           const head = value.split("\\(")[0];
