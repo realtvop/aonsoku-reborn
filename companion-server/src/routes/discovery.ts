@@ -369,7 +369,19 @@ export function discoveryRoutes(ctx: AppContext) {
             )
           : [],
       ),
-      providerErrors: answers.flatMap(({ error }) => (error ? [error] : [])),
+      // Feeds of one provider often fail for the same reason: say it once.
+      providerErrors: answers.flatMap(({ error }, index) =>
+        error &&
+        !answers
+          .slice(0, index)
+          .some(
+            (other) =>
+              other.error?.provider === error.provider &&
+              other.error.message === error.message,
+          )
+          ? [error]
+          : [],
+      ),
     });
   });
 

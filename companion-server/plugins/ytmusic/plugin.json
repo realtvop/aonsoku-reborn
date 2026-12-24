@@ -3,7 +3,7 @@
   "id": "ytmusic",
   "name": "YouTube Music",
   "version": "0.2.0",
-  "description": "Recommendations, new releases, search and radio from YouTube Music, with or without your account. Playing and downloading go through the yt-dlp plugin.",
+  "description": "Search and radio from YouTube Music and, with your account, recommendations, new releases and stations in Explore. Playing and downloading go through the yt-dlp plugin.",
   "homepage": "https://music.youtube.com",
   "icon": "icon.png",
   "engines": { "companion": ">=0.2.0" },
@@ -23,7 +23,7 @@
       "key": "cookies",
       "type": "file",
       "label": "YouTube Music sign-in (cookies.txt)",
-      "description": "For your own recommendations, mixes and playlists. Empty: the file uploaded to the yt-dlp plugin (YouTube / Universal); without one, YouTube Music's public recommendations. To make a file, sign in to music.youtube.com in a private window, export its cookies in Netscape cookies.txt format, and close the window without signing out. Everyone who uses this server sees this account's recommendations.",
+      "description": "For your own recommendations, mixes and playlists. Empty: the file uploaded to the yt-dlp plugin (YouTube / Universal); without one, Explore shows nothing from YouTube Music. To make a file, sign in to music.youtube.com in a private window, export its cookies in Netscape cookies.txt format, and close the window without signing out. Everyone who uses this server sees this account's recommendations.",
       "maxBytes": 1048576
     },
     {

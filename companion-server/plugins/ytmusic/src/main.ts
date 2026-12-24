@@ -1,7 +1,8 @@
 /**
- * YouTube Music for the Aonsoku Companion Server: its home page, new
- * releases, search, pages and radios, without an account or, with uploaded
- * cookies, as the listener's. It only finds music; the manifest's
+ * YouTube Music for the Aonsoku Companion Server: search, pages and radios,
+ * without an account or, with uploaded cookies, as the listener's; and, only
+ * for a signed-in listener, what Explore shows: the home page, new releases
+ * and stations. It only finds music; the manifest's
  * `mediaFrom` hands playing and downloading to the yt-dlp plugin, whose ids
  * for YouTube are the same.
  */
@@ -201,6 +202,30 @@ async function home(signal: AbortSignal): Promise<Shelf[]> {
     ({ link }) =>
       link?.browseId !== NEW_ALBUMS && link?.browseId !== NEW_VIDEOS,
   );
+}
+
+/**
+ * What Explore shows is for the account: without one that works, YouTube's
+ * public pages would take its place, so there is an error instead.
+ */
+async function asListener<T>(
+  signal: AbortSignal,
+  load: () => Promise<T>,
+): Promise<T> {
+  if (!(await account.get())) {
+    throw new PluginError(
+      "UNAUTHORIZED",
+      account.isSet ? NO_SIGN_IN : SIGN_IN_FIRST,
+    );
+  }
+  // Not asked yet, or refused before: the cookies may have been renewed.
+  if (!client.signedIn) await client.accountMenu(signal);
+  const loaded = client.signedIn ? await load() : null;
+  // The sign-in may also have ended with this very page.
+  if (loaded === null || !client.signedIn) {
+    throw new PluginError("UNAUTHORIZED", REFUSED);
+  }
+  return loaded;
 }
 
 async function feed(params: Record<string, unknown>, context: CallContext) {
@@ -406,7 +431,9 @@ async function artist(id: string, signal: AbortSignal) {
 
 /** The radios of the artists on the charts. */
 async function stations(_: unknown, context: CallContext) {
-  const page = await client.charts(context.signal);
+  const page = await asListener(context.signal, () =>
+    client.charts(context.signal),
+  );
   const artists = parseShelves(page)
     .flatMap((shelf) => shelf.items)
     .filter(({ type }) => type === "artist")
@@ -480,7 +507,9 @@ function httpProxy(value: unknown): string | null {
 const NO_SIGN_IN =
   "The cookies.txt holds no valid YouTube sign-in; export it again from music.youtube.com while signed in";
 const REFUSED =
-  "YouTube no longer accepts the cookies, so recommendations are the public ones; export them again";
+  "YouTube no longer accepts the cookies, so there are no recommendations; export them again";
+const SIGN_IN_FIRST =
+  "Sign in with a cookies.txt in the plugin's settings to see recommendations";
 
 async function health() {
   const signIn = await account.get();
@@ -540,7 +569,8 @@ await runPlugin({
   },
   // The last call's outcome, so checking health asks YouTube nothing.
   health,
-  feed,
+  feed: (params, context) =>
+    asListener(context.signal, () => feed(params, context)),
   search,
   lookup,
   stations,
