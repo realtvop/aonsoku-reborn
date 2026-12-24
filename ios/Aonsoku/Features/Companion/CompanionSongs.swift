@@ -230,11 +230,13 @@ struct CompanionAddMenuItem: View {
 // MARK: - Menus
 
 /// The actions of a source's item: Play Next and Last for `songs`, Add to
-/// Library, its form with options, its artist and its page at the source.
+/// Library, its form with options, its album, its artist and its page at the
+/// source.
 struct CompanionItemMenuItems: View {
     let result: CompanionDiscoveryResult
     /// What it plays; none for one whose songs are not known here.
     var songs: [Song] = []
+    var context: SongMenuContext = .standard
 
     @Environment(CompanionStore.self) private var companion
     @Environment(PlayerStore.self) private var player
@@ -275,6 +277,13 @@ struct CompanionItemMenuItems: View {
                 }
             }
             Section {
+                if context != .album, let route = capabilities?.albumRoute(for: result) {
+                    Button {
+                        router.navigate(to: route)
+                    } label: {
+                        Label(t("options.goto.album"), systemImage: "square.stack")
+                    }
+                }
                 if let route = capabilities?.artistRoute(for: result) {
                     Button {
                         router.navigate(to: route)
@@ -282,7 +291,7 @@ struct CompanionItemMenuItems: View {
                         Label(t("options.goto.artist"), systemImage: "music.mic")
                     }
                 }
-                CompanionSourceLink(result: result)
+                CompanionSourceLink(provider: result.provider, page: result.sourceLink)
             }
         }
     }
@@ -297,17 +306,18 @@ struct CompanionItemMenuItems: View {
 }
 
 /// "Open in <source>".
-private struct CompanionSourceLink: View {
-    let result: CompanionDiscoveryResult
+struct CompanionSourceLink: View {
+    let provider: String
+    let page: URL?
 
     @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            if let link = result.sourceLink {
-                let name = companion.capabilities?.providerName(result.provider) ?? result.provider
-                Link(destination: link) {
+            if let page {
+                let name = companion.capabilities?.providerName(provider) ?? provider
+                Link(destination: page) {
                     Label(t("companion.explore.openIn", ["name": name]), systemImage: "safari")
                 }
             }
@@ -327,10 +337,10 @@ struct CompanionResultMenuItems: View {
             if let song = companion.librarySong(for: result) {
                 SongMenuItems(song: song, context: context)
                 Section {
-                    CompanionSourceLink(result: result)
+                    CompanionSourceLink(provider: result.provider, page: result.sourceLink)
                 }
             } else {
-                CompanionItemMenuItems(result: result, songs: result.previewSong.map { [$0] } ?? [])
+                CompanionItemMenuItems(result: result, songs: result.previewSong.map { [$0] } ?? [], context: context)
             }
         }
     }

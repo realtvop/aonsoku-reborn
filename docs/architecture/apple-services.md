@@ -330,7 +330,11 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   `CompanionPreviewSong` (`Companion/CompanionPreviewSong.swift`) mirrors the
   core's preview-song scheme: song ID `companion-preview:<media path>`, cover
   art ID `companion-preview:<artwork path or provider URL>`, neither ever
-  holding the address or token, and `Song.isCompanionPreview`.
+  holding the address or token, and `Song.isCompanionPreview`. Album and
+  artist IDs (`itemId`, read by `itemPage(of:)`) lead to the source's pages;
+  `SongCoverPolicy` and the Siri donation leave them out. `webPage(of:)` is
+  the item's page at the source. `LyricsStore` loads a preview's lyrics like
+  any song's; the core leaves out the lookup by ID.
   `PlayerStore.playCompanionPreviews` replaces the queue with a page's list
   through the standard replacement confirmation, toggles the song
   already current, and first stops controlling another device

@@ -30,7 +30,14 @@ extension CompanionDiscoveryResult {
         return CompanionPreviewSong.song(
             mediaPath: previewPath ?? "/v1/discovery/preview?provider=\(provider)&externalId="
                 + (externalId.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? externalId),
-            title: title, artist: artist ?? album?.artist, album: self.album ?? album?.title,
+            title: title, artist: artist ?? album?.artist,
+            artistId: CompanionPreviewSong.itemId(
+                provider: provider, kind: .artist, externalId: artistId ?? (artist == nil ? album?.artistId : nil)
+            ),
+            album: self.album ?? album?.title,
+            albumId: CompanionPreviewSong.itemId(
+                provider: provider, kind: .album, externalId: albumId ?? album?.externalId
+            ),
             duration: durationSec, artworkPath: artworkUrl ?? album?.artworkUrl
         )
     }
@@ -61,6 +68,12 @@ extension CompanionCapabilities {
     func artistRoute(for result: CompanionDiscoveryResult) -> AppRoute? {
         guard let id = result.artistId else { return nil }
         return route(provider: result.provider, kind: .artist, externalId: id)
+    }
+
+    /// The album page of a track, when there is one.
+    func albumRoute(for result: CompanionDiscoveryResult) -> AppRoute? {
+        guard let id = result.albumId else { return nil }
+        return route(provider: result.provider, kind: .album, externalId: id)
     }
 
     func canDownload(_ result: CompanionDiscoveryResult) -> Bool {

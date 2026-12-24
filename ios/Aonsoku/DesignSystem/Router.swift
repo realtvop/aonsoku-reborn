@@ -368,8 +368,9 @@ final class Router {
     }
 
     /// Opens `route` on the selected tab or section, closing what is presented
-    /// over it.
+    /// over it. The album or artist of a Companion preview opens at its source.
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
+        let route = route.atSource
         // A sheet is not Equatable: writing nil again would wake its observers.
         if sheet != nil { sheet = nil }
         isAccountPresented = false
@@ -743,6 +744,20 @@ extension SongListQuery {
         case .favorites: t("favorites.headline")
         case let .artist(_, name): t("songs.list.byArtist", ["artist": name])
         case let .genre(genre): genre
+        }
+    }
+}
+
+extension AppRoute {
+    /// The source's own page for the album or artist ID of a Companion
+    /// preview; any other route as it is.
+    var atSource: AppRoute {
+        switch self {
+        case let .album(id, _), let .artist(id, _):
+            guard let page = CompanionPreviewSong.itemPage(of: id) else { return self }
+            return .companionItem(provider: page.provider, kind: page.kind, externalId: page.externalId)
+        default:
+            return self
         }
     }
 }

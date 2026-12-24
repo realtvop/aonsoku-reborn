@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 
 /// Companion previews (Discovery search results, staged run artifacts and
@@ -7,7 +8,11 @@ import Foundation
 ///
 /// - song ID: `companion-preview:<media path>`, e.g.
 ///   `companion-preview:/v1/discovery/preview?provider=yt-dlp&externalId=abc`;
-/// - cover art ID: `companion-preview:<artwork path or provider URL>`, or none.
+/// - cover art ID: `companion-preview:<artwork path or provider URL>`, or none;
+/// - album and artist IDs: `companion-preview:<item path>`, e.g.
+///   `companion-preview:/v1/discovery/items/example/album/abc`, where the
+///   source has a page for them, or none. The router opens that page; such an
+///   ID is never a cover and never reaches the library or the server.
 ///
 /// Neither ever holds the Companion address or token: the core adds them when
 /// it hands the player a URL, and `CompanionStore` when it loads artwork.
@@ -66,6 +71,43 @@ public enum CompanionPreviewSong {
         return (provider, externalId)
     }
 
+    /// The web page of the item a Discovery preview plays, read from its media
+    /// path; nil when the source gave none.
+    public static func webPage(of id: String?) -> URL? {
+        guard let query = path(of: id)?.split(separator: "?", maxSplits: 1).dropFirst().first,
+              let pair = query.split(separator: "&").first(where: { $0.hasPrefix("page=") }),
+              let page = pair.dropFirst("page=".count).replacingOccurrences(of: "+", with: " ").removingPercentEncoding,
+              let url = URL(string: page), ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
+        return url
+    }
+
+    /// The album or artist ID of a preview song, which leads to the source's
+    /// own page; nil when the source names none.
+    public static func itemId(provider: String, kind: CompanionLookupKind, externalId: String?) -> String? {
+        guard let externalId, !externalId.isEmpty,
+              let provider = provider.addingPercentEncoding(withAllowedCharacters: unreserved),
+              let item = externalId.addingPercentEncoding(withAllowedCharacters: unreserved) else { return nil }
+        return "\(idPrefix)/v1/discovery/items/\(provider)/\(kind.rawValue)/\(item)"
+    }
+
+    /// The source's page an album or artist ID leads to; nil for a library ID.
+    public static func itemPage(
+        of id: String?
+    ) -> (provider: String, kind: CompanionLookupKind, externalId: String)? {
+        let prefix = "/v1/discovery/items/"
+        guard let path = path(of: id), path.hasPrefix(prefix) else { return nil }
+        let parts = path.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 3, let kind = CompanionLookupKind(rawValue: String(parts[1])),
+              let provider = String(parts[0]).removingPercentEncoding, !provider.isEmpty,
+              let externalId = String(parts[2]).removingPercentEncoding, !externalId.isEmpty else { return nil }
+        return (provider, kind, externalId)
+    }
+
+    /// What `encodeURIComponent` leaves as it is.
+    private static let unreserved = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
+    )
+
     /// The cover art ID of a source's icon, loaded like a preview's cover.
     /// Without one the server answers 404 and the badge shows the Discovery
     /// symbol.
@@ -80,7 +122,9 @@ public enum CompanionPreviewSong {
         mediaPath: String,
         title: String,
         artist: String? = nil,
+        artistId: String? = nil,
         album: String? = nil,
+        albumId: String? = nil,
         duration: Double? = nil,
         artworkPath: String? = nil
     ) -> Song {
@@ -88,7 +132,9 @@ public enum CompanionPreviewSong {
             id: songId(mediaPath: mediaPath),
             title: title,
             album: album ?? "",
+            albumId: albumId,
             artist: artist ?? "",
+            artistId: artistId,
             coverArt: coverArtId(artworkPath: artworkPath),
             duration: duration.flatMap { $0.isFinite && $0 > 0 ? Int($0.rounded()) : nil } ?? 0
         )
@@ -97,7 +143,8 @@ public enum CompanionPreviewSong {
 
 public extension Song {
     /// A Companion preview rather than a song of the library: it has no
-    /// album, artist, favorite, lyrics or download, and stays on this device.
+    /// favorite or download, its album and artist are the source's
+    /// (`CompanionPreviewSong.itemPage`), and it stays on this device.
     var isCompanionPreview: Bool { CompanionPreviewSong.isPreviewId(id) }
 }
 

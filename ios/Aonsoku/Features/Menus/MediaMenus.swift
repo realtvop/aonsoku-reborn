@@ -17,9 +17,9 @@ enum SongMenuContext: Equatable {
 }
 
 /// The actions for one song, for menus and context menus. A Companion
-/// preview is not a library song: it keeps only the queue and playback
-/// actions and Add to Library (no favorite, playlist, album, artist, info or
-/// download).
+/// preview is not a library song: it has the queue and playback actions, Add
+/// to Library, and its album, artist and page at the source (no favorite,
+/// playlist, info or download).
 struct SongMenuItems: View {
     let song: Song
     var context: SongMenuContext = .standard
@@ -92,9 +92,36 @@ struct SongMenuItems: View {
         }
         if !song.isCompanionPreview {
             libraryActions
-        } else if let item = CompanionAddItem(preview: song) {
+        } else {
+            if let item = CompanionAddItem(preview: song) {
+                Section {
+                    CompanionAddMenuItem(item: item)
+                }
+            }
             Section {
-                CompanionAddMenuItem(item: item)
+                pageLinks
+                if let provider = CompanionPreviewSong.provider(of: song.id) {
+                    CompanionSourceLink(provider: provider, page: CompanionPreviewSong.webPage(of: song.id))
+                }
+            }
+        }
+    }
+
+    /// To the song's album and artist: a preview's are at its source.
+    @ViewBuilder
+    private var pageLinks: some View {
+        if context != .album, let albumId = song.albumId {
+            Button {
+                router.navigate(to: .album(id: albumId, preview: nil))
+            } label: {
+                Label(t("options.goto.album"), systemImage: "square.stack")
+            }
+        }
+        if let artistId = song.artistId {
+            Button {
+                router.navigate(to: .artist(id: artistId, name: song.artist))
+            } label: {
+                Label(t("options.goto.artist"), systemImage: "music.mic")
             }
         }
     }
@@ -102,20 +129,7 @@ struct SongMenuItems: View {
     @ViewBuilder
     private var libraryActions: some View {
         Section {
-            if context != .album, let albumId = song.albumId {
-                Button {
-                    router.navigate(to: .album(id: albumId, preview: nil))
-                } label: {
-                    Label(t("options.goto.album"), systemImage: "square.stack")
-                }
-            }
-            if let artistId = song.artistId {
-                Button {
-                    router.navigate(to: .artist(id: artistId, name: song.artist))
-                } label: {
-                    Label(t("options.goto.artist"), systemImage: "music.mic")
-                }
-            }
+            pageLinks
             Button {
                 router.present(.songInfo(song))
             } label: {
@@ -288,8 +302,7 @@ private struct PlaybackMenuItems: View {
             SleepTimerMenu {
                 Label(t("player.sleepTimer.title"), systemImage: "moon.zzz")
             }
-            // A Companion preview has no lyrics to choose.
-            if let song = player.currentSong, !song.isCompanionPreview {
+            if player.currentSong != nil {
                 Button {
                     router.present(.lyricsSettings)
                 } label: {

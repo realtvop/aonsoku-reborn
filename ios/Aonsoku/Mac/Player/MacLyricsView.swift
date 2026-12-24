@@ -76,12 +76,10 @@ final class MacLyricsPanel: NSView {
         wantsLayer = true
         let lyrics = context.lyrics
         let settings = context.settings
-        let player = context.player
         observe { [weak self] in
             let state = lyrics.state
             let showsTranslation = settings.settings.lyrics.showTranslation
-            let isPreview = player.currentSong?.isCompanionPreview == true
-            self?.show(state, showsTranslation: showsTranslation, isPreview: isPreview)
+            self?.show(state, showsTranslation: showsTranslation)
         }
     }
 
@@ -92,7 +90,7 @@ final class MacLyricsPanel: NSView {
 
     override var isFlipped: Bool { true }
 
-    private func show(_ state: LyricsLoadState, showsTranslation: Bool, isPreview: Bool) {
+    private func show(_ state: LyricsLoadState, showsTranslation: Bool) {
         if state == shownState, let synced = content as? MacSyncedLyricsView {
             synced.showsTranslation = showsTranslation
             self.showsTranslation = showsTranslation
@@ -110,8 +108,7 @@ final class MacLyricsPanel: NSView {
         case .unavailable:
             view = MacLyricsMessage(
                 text: t("fullscreen.noLyrics"), symbol: "quote.bubble", showsProgress: false,
-                // A Companion preview has no lyrics to choose.
-                button: isPreview ? nil : selectButton()
+                button: selectButton()
             )
         case .disabled:
             view = MacLyricsMessage(

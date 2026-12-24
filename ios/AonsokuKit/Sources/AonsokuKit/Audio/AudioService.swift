@@ -1755,7 +1755,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     @MainActor
     func donateSiriAlbum(for song: QueueSong) {
         guard SiriAlbumSuggestions.isAvailable else { return }
-        guard let albumID = song.albumId, !albumID.isEmpty else {
+        guard let albumID = song.albumId, !albumID.isEmpty, !CompanionPreviewSong.isPreviewId(albumID) else {
             lastSuggestedAlbum = nil
             return
         }

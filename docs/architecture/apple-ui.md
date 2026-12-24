@@ -776,7 +776,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   - The other actions are `CompanionResultMenuItems`: Preview (or Pause),
     Download (`CompanionTriggerSheet`, through the page's
     `companionDownloads()` and the `companionDownload` environment action),
-    Go to artist and the source link. Both a trailing "…" menu
+    Go to album, Go to artist and the source link. A preview's own menus (the
+    player, the queue) have the same links. Both a trailing "…" menu
     (`AppMetrics.iconButton`; on the Mac only under the pointer) and the
     context menu show them.
   - `CompanionResultRow` in a `List` adds a trailing swipe to download on

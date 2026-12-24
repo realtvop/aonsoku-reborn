@@ -36,10 +36,44 @@ enum PlayerMenus {
         case .nowPlaying:
             sections.append(UIMenu(options: .displayInline, children: playbackItems(context: context)))
         }
-        if !song.isCompanionPreview {
+        if song.isCompanionPreview {
+            sections += sourceItems(song, context: context)
+        } else {
             sections += libraryItems(song, context: context)
         }
-        return sections + addToLibrary(song, context: context)
+        return sections
+    }
+
+    /// What a preview of a source's song has in the place of the library's
+    /// items: Add to Library, and its album, artist and page at the source.
+    private static func sourceItems(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        var links = pageLinks(song, context: context)
+        if let page = CompanionPreviewSong.webPage(of: song.id),
+           let provider = CompanionPreviewSong.provider(of: song.id) {
+            let name = peek { context.companion.capabilities?.providerName(provider) } ?? provider
+            links.append(UIAction(
+                title: context.t("companion.explore.openIn", ["name": name]), image: UIImage(systemName: "safari")
+            ) { _ in UIApplication.shared.open(page) })
+        }
+        return addToLibrary(song, context: context) + [UIMenu(options: .displayInline, children: links)]
+    }
+
+    /// To the song's album and artist: a preview's are at its source.
+    private static func pageLinks(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        let t = context.t
+        let router = context.router
+        var links: [UIMenuElement] = []
+        if let albumId = song.albumId {
+            links.append(UIAction(title: t("options.goto.album"), image: UIImage(systemName: "square.stack")) { _ in
+                router.navigate(to: .album(id: albumId, preview: nil))
+            })
+        }
+        if let artistId = song.artistId {
+            links.append(UIAction(title: t("options.goto.artist"), image: UIImage(systemName: "music.mic")) { _ in
+                router.navigate(to: .artist(id: artistId, name: song.artist))
+            })
+        }
+        return links
     }
 
     /// Add to Library, for a preview of a source's song.
@@ -63,12 +97,12 @@ enum PlayerMenus {
 
     /// The iPad bar's More menu: Like and Add to Playlist, the sleep timer
     /// and lyrics, the album, artist and details, and the download. A
-    /// preview has the sleep timer and Add to Library.
+    /// preview has the sleep timer and lyrics, and what its source offers.
     static func padMore(context: AppContext) -> [UIMenuElement] {
         let song = peek { context.player.currentSong }
         guard let song, !song.isCompanionPreview else {
-            return [UIMenu(options: .displayInline, children: [sleepTimer(context: context)])]
-                + (song.map { addToLibrary($0, context: context) } ?? [])
+            return [UIMenu(options: .displayInline, children: playbackItems(context: context))]
+                + (song.map { sourceItems($0, context: context) } ?? [])
         }
         return [
             UIMenu(
@@ -136,7 +170,7 @@ enum PlayerMenus {
 
     private static func playbackItems(context: AppContext) -> [UIMenuElement] {
         var items: [UIMenuElement] = [sleepTimer(context: context)]
-        if let song = peek({ context.player.currentSong }), !song.isCompanionPreview {
+        if let song = peek({ context.player.currentSong }) {
             let router = context.router
             items.append(UIAction(
                 title: context.t("fullscreen.selectLyrics"),
@@ -168,17 +202,7 @@ enum PlayerMenus {
     private static func libraryItems(_ song: Song, context: AppContext) -> [UIMenuElement] {
         let t = context.t
         let router = context.router
-        var details: [UIMenuElement] = []
-        if let albumId = song.albumId {
-            details.append(UIAction(title: t("options.goto.album"), image: UIImage(systemName: "square.stack")) { _ in
-                router.navigate(to: .album(id: albumId, preview: nil))
-            })
-        }
-        if let artistId = song.artistId {
-            details.append(UIAction(title: t("options.goto.artist"), image: UIImage(systemName: "music.mic")) { _ in
-                router.navigate(to: .artist(id: artistId, name: song.artist))
-            })
-        }
+        var details = pageLinks(song, context: context)
         details.append(UIAction(title: t("options.info"), image: UIImage(systemName: "info.circle")) { _ in
             router.present(.songInfo(song))
         })
