@@ -4,19 +4,22 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: "Optional CFBundleVersion override (defaults to GitHub run_number)"
+        description: "Optional CFBundleVersion override (defaults to the UTC time, YYYYMMDDHHMM)"
         required: false
         type: string
   workflow_call:
     inputs:
       build_number:
-        description: "Optional CFBundleVersion override (defaults to GitHub run_number)"
+        description: "Optional CFBundleVersion override (defaults to the UTC time, YYYYMMDDHHMM)"
         required: false
         type: string
-  # 如需打正式 tag 时自动上传，取消下面三行注释：
-  # push:
-  #   tags:
-  #     - "v*"
+    secrets:
+      ASC_KEY_ID:
+        required: true
+      ASC_ISSUER_ID:
+        required: true
+      ASC_KEY_P8_B64:
+        required: true
 
 permissions:
   contents: read
@@ -80,13 +83,18 @@ jobs:
       - name: Prepare embedded Tailscale runtime
         run: bash scripts/build-ios-tailscale.sh
 
+      # Not run_number: in a called workflow it is the caller's, so nightly,
+      # release and manual runs would collide. The time only ever goes up.
       - name: Resolve build metadata
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
-          echo "AONSOKU_BUILD_HASH=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-          BUILD_NUMBER="${{ inputs.build_number }}"
-          if [[ -z "$BUILD_NUMBER" ]]; then
-            BUILD_NUMBER="${{ github.run_number }}"
+          BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}"
+          if [[ ! "$BUILD_NUMBER" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "::error::Invalid build number: $BUILD_NUMBER"
+            exit 1
           fi
+          echo "AONSOKU_BUILD_HASH=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
           echo "AONSOKU_BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
 
       - name: Prepare App Store Connect API key and ExportOptions
@@ -142,6 +150,27 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -skipPackagePluginValidation \
             -skipMacroValidation
+
+      # The export takes the entitlements to sign with from the archived
+      # signatures; an unsigned archive would lose the app group, CarPlay and
+      # Siri. Nested code is signed before the app that contains it.
+      - name: Ad-hoc sign the archive with its entitlements
+        env:
+          APP: ${{ runner.temp }}/Aonsoku.xcarchive/Products/Applications/Aonsoku.app
+        run: |
+          if [[ -d "$APP/Frameworks" ]]; then
+            find "$APP/Frameworks" -mindepth 1 -maxdepth 1 \
+              -exec codesign --force --sign - {} +
+          fi
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements ios/AonsokuWidget/AonsokuWidget.entitlements \
+            "$APP/PlugIns/AonsokuWidget.appex"
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements ios/Aonsoku/Resources/CarPlay.entitlements \
+            "$APP"
+          codesign --verify --deep --strict "$APP"
+          codesign -d --entitlements - --xml "$APP" \
+            | grep -q com.apple.developer.carplay-audio
 
       - name: Sign and upload directly to TestFlight (Internal Only)
         env:
