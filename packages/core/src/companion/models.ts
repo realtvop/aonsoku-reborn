@@ -59,6 +59,8 @@ export const CompanionProvider = Schema.Struct({
   feeds: optional(list(Str)),
   /** It has stations; servers before P2 leave it out. */
   stations: optional(Bool),
+  /** It can complete the library's pages (`companionApi.libraryPage`). */
+  identify: optional(Bool),
 });
 export type CompanionProvider = typeof CompanionProvider.Type;
 
@@ -169,6 +171,10 @@ export const CompanionDiscoveryResult = Schema.Struct({
   inLibrary: Bool,
   /** The library song it is; null when unknown, absent on older servers. */
   librarySongId: optional(NullStr),
+  /** The library's own artist or album it is, by its Navidrome ID. */
+  libraryId: optional(NullStr),
+  /** How many songs that album of the library has. */
+  librarySongCount: optional(NullInt),
   /** The artist's own external id, when the provider has artist pages. */
   artistId: optional(NullStr),
   /** A track's album, by its own external id, when there are album pages. */
@@ -177,6 +183,7 @@ export const CompanionDiscoveryResult = Schema.Struct({
   trackCount: optional(NullInt),
   /** Its number on its album, in an album's track list. */
   trackNumber: optional(NullInt),
+  discNumber: optional(NullInt),
   description: optional(NullStr),
 });
 export type CompanionDiscoveryResult = typeof CompanionDiscoveryResult.Type;
@@ -219,6 +226,8 @@ export const CompanionSection = Schema.Struct({
   title: Str,
   subtitle: NullStr,
   layout: CompanionSectionLayout,
+  /** What it holds on an artist's page: top-songs, albums, singles or live. */
+  role: optional(NullStr),
   items: list(CompanionDiscoveryResult),
   more: Schema.NullOr(CompanionSectionMore),
 });
@@ -248,6 +257,12 @@ export const CompanionItemPage = Schema.Struct({
   sections: list(CompanionSection),
 });
 export type CompanionItemPage = typeof CompanionItemPage.Type;
+
+/** A source's page of an artist or album of the library, when one has it. */
+export const CompanionLibraryPage = Schema.Struct({
+  page: Schema.NullOr(CompanionItemPage),
+});
+export type CompanionLibraryPage = typeof CompanionLibraryPage.Type;
 
 /** Every provider's stations. */
 export const CompanionStations = Schema.Struct({

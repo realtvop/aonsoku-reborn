@@ -596,6 +596,8 @@ data class CompanionProvider(
     val feeds: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("id")
     val id: kotlin.String,
+    @SerialName("identify")
+    val identify: kotlin.Boolean? = null,
     @SerialName("kind")
     val kind: github.realtvop.aonsoku.sdk.generated.CompanionProviderKind? = null,
     @SerialName("lookup")
@@ -702,6 +704,8 @@ data class CompanionDiscoveryResult(
     val artworkUrl: kotlin.String?,
     @SerialName("description")
     val rpcDescription: kotlin.String? = null,
+    @SerialName("discNumber")
+    val discNumber: kotlin.Long? = null,
     @SerialName("downloadWorkflowIds")
     val downloadWorkflowIds: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("durationSec")
@@ -710,6 +714,10 @@ data class CompanionDiscoveryResult(
     val externalId: kotlin.String,
     @SerialName("inLibrary")
     val inLibrary: kotlin.Boolean,
+    @SerialName("libraryId")
+    val libraryId: kotlin.String? = null,
+    @SerialName("librarySongCount")
+    val librarySongCount: kotlin.Long? = null,
     @SerialName("librarySongId")
     val librarySongId: kotlin.String? = null,
     @SerialName("previewPath")
@@ -802,6 +810,8 @@ data class CompanionSection(
     val more: github.realtvop.aonsoku.sdk.generated.CompanionSectionMore?,
     @SerialName("provider")
     val provider: kotlin.String,
+    @SerialName("role")
+    val role: kotlin.String? = null,
     @SerialName("subtitle")
     val subtitle: kotlin.String?,
     @SerialName("title")
