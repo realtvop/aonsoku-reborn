@@ -8,8 +8,11 @@ import { cn } from "@/lib/utils";
 import { useCompanionReady, useDiscoverySearch } from "@/queries/companion";
 import { useIsOnline } from "@/store/cache.store";
 import type { ISong } from "@/types/responses/song";
+import { byteLength } from "@/utils/byteLength";
 
 const LIMIT = 8;
+// Two letters are initials that only the library's own search knows.
+const MIN_BYTES = 3;
 const TRACKS = { providers: [], type: "track" as const, limit: LIMIT };
 
 /**
@@ -22,6 +25,7 @@ export function useOutsideSongs(query: string, enabled: boolean) {
   const isOnline = useIsOnline();
   const active = Boolean(
     enabled &&
+      byteLength(query.trim()) >= MIN_BYTES &&
       isOnline &&
       ready &&
       capabilities?.modules.discovery.enabled &&
