@@ -114,6 +114,8 @@ export interface ArtifactSource {
   provider?: string;
   externalId?: string;
   sourceUrl?: string;
+  /** The recording's code, when the provider knows it. */
+  isrc?: string;
 }
 
 export interface RunArtifact {

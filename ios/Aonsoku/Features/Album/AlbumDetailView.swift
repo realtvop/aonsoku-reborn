@@ -173,49 +173,16 @@ struct AlbumDetailView: View {
 
     // MARK: - Header
 
-    @ViewBuilder
     private func header(_ album: Album) -> some View {
-        #if os(macOS)
-        MacArtworkDetailHeader {
+        AlbumHeader(title: album.name) {
             cover(album)
+        } artist: {
+            artistLink(album)
         } details: {
-            VStack(alignment: .leading, spacing: 4) {
-                titles(album, font: .title.bold())
-            }
+            details(album)
         } actions: {
             playButtons(album)
         }
-        #else
-        if sizeClass == .regular {
-            HStack(alignment: .bottom, spacing: 28) {
-                cover(album)
-                    .frame(width: 220, height: 220)
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        titles(album, font: .title.bold())
-                    }
-                    playButtons(album)
-                }
-                .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
-            }
-            .pageMargins()
-            .padding(.top, 12)
-        } else {
-            VStack(spacing: 0) {
-                cover(album)
-                    .frame(width: 200, height: 200)
-                    .padding(.horizontal, 24)
-                VStack(spacing: 4) {
-                    titles(album, font: .title2.bold())
-                }
-                .multilineTextAlignment(.center)
-                .padding(.top, 18)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-        }
-        #endif
     }
 
     private func cover(_ album: Album) -> some View {
@@ -226,20 +193,6 @@ struct AlbumDetailView: View {
                      artworkShadow: ArtworkShadow(opacity: 0.22, radius: 20, y: 10))
             .detailZoomDestination(.album(albumId))
         #endif
-    }
-
-    @ViewBuilder
-    private func titles(_ album: Album, font: Font) -> some View {
-        Text(album.name)
-            .font(font)
-            .foregroundStyle(Color.primary)
-            .lineLimit(3)
-            .accessibilityAddTraits(.isHeader)
-        artistLink(album)
-            .font(.title3)
-            .lineLimit(2)
-        details(album)
-            .padding(.top, 2)
     }
 
     /// Explicit buttons keep List from adding a disclosure accessory to
@@ -303,9 +256,6 @@ struct AlbumDetailView: View {
             }
             AlbumCacheBadge(albumId: album.id, style: AnyShapeStyle(Color.primary.opacity(0.8)))
         }
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(Color.primary.opacity(0.8))
-        .lineLimit(1)
     }
 
     private func playButtons(_ album: Album) -> some View {

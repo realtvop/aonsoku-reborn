@@ -346,6 +346,14 @@ final class Router {
         paths[tab] = Array(previous.prefix(max(depth, 0)))
     }
 
+    /// Puts back the pages `popPath(of:toDepth:)` took off `tab`'s stack for
+    /// a swipe back that was cancelled after all.
+    func restorePath(of tab: AppTab, to path: [AppRoute]) {
+        let current = self.path(for: tab)
+        guard current.count < path.count, path.starts(with: current) else { return }
+        paths[tab] = path
+    }
+
     var currentPath: [AppRoute] { path(for: selectedTab) }
 
     /// Native shells whose stacks follow the paths at once, each kept while
@@ -368,8 +376,9 @@ final class Router {
     }
 
     /// Opens `route` on the selected tab or section, closing what is presented
-    /// over it.
+    /// over it. The album or artist of a Companion preview opens at its source.
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
+        let route = route.atSource
         // A sheet is not Equatable: writing nil again would wake its observers.
         if sheet != nil { sheet = nil }
         isAccountPresented = false
@@ -677,9 +686,11 @@ final class Router {
     }
 
     /// Keep the sidebar destination and its detail pages visible in compact Library.
-    func adaptSelectionForCompact(preferences: PreferencesService) {
+    /// `hasDiscoveryTab`: the compact tab bar lists Discovery, which then stays.
+    func adaptSelectionForCompact(preferences: PreferencesService, hasDiscoveryTab: Bool) {
         if !sidebarReturnOrigins.isEmpty { sidebarReturnOrigins.removeAll() }
         let oldTab = selectedTab
+        if hasDiscoveryTab, oldTab == .discovery { return }
         guard let route = oldTab.sidebarRoute(preferences: preferences) else { return }
         paths[.library] = [route] + path(for: oldTab)
         paths.removeValue(forKey: oldTab)
@@ -741,6 +752,20 @@ extension SongListQuery {
         case .favorites: t("favorites.headline")
         case let .artist(_, name): t("songs.list.byArtist", ["artist": name])
         case let .genre(genre): genre
+        }
+    }
+}
+
+extension AppRoute {
+    /// The source's own page for the album or artist ID of a Companion
+    /// preview; any other route as it is.
+    var atSource: AppRoute {
+        switch self {
+        case let .album(id, _), let .artist(id, _):
+            guard let page = CompanionPreviewSong.itemPage(of: id) else { return self }
+            return .companionItem(provider: page.provider, kind: page.kind, externalId: page.externalId)
+        default:
+            return self
         }
     }
 }

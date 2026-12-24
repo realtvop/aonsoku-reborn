@@ -34,7 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -64,6 +63,7 @@ import github.realtvop.aonsoku.data.coordination.HandoffState
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
+import github.realtvop.aonsoku.ui.components.AppBottomSheet
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
@@ -105,7 +105,7 @@ fun DevicesSheet(controller: OverlayController) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
+    AppBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

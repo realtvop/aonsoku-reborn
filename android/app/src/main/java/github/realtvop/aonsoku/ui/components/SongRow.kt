@@ -41,10 +41,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -112,6 +117,7 @@ fun SongRow(
                     )
                 }
             }
+            if (song.isCompanionPreview) CompanionPreviewBadge(song.id, Modifier.matchParentSize())
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -185,7 +191,9 @@ fun NowPlayingBars(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val phase = if (animate) {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // A page covered by another one stays composed, but need not move.
+    val phase = if (animate && lifecycle.isAtLeast(Lifecycle.State.STARTED)) {
         val transition = rememberInfiniteTransition(label = "nowPlayingBars")
         val value by transition.animateFloat(
             initialValue = 0f,

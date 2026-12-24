@@ -521,6 +521,14 @@ data class CompanionCapabilitiesAuth(
 )
 
 @Serializable
+data class CompanionCapabilitiesModulesAcquisition(
+    @SerialName("enabled")
+    val enabled: kotlin.Boolean,
+    @SerialName("reason")
+    val reason: kotlin.String? = null,
+)
+
+@Serializable
 data class CompanionCapabilitiesModulesDiscovery(
     @SerialName("enabled")
     val enabled: kotlin.Boolean,
@@ -546,6 +554,8 @@ data class CompanionCapabilitiesModulesWorkflow(
 
 @Serializable
 data class CompanionCapabilitiesModules(
+    @SerialName("acquisition")
+    val acquisition: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesAcquisition? = null,
     @SerialName("discovery")
     val discovery: github.realtvop.aonsoku.sdk.generated.CompanionCapabilitiesModulesDiscovery,
     @SerialName("library")
@@ -682,6 +692,8 @@ enum class CompanionItemType {
 data class CompanionDiscoveryResult(
     @SerialName("album")
     val album: kotlin.String?,
+    @SerialName("albumId")
+    val albumId: kotlin.String? = null,
     @SerialName("artist")
     val artist: kotlin.String?,
     @SerialName("artistId")
@@ -698,6 +710,8 @@ data class CompanionDiscoveryResult(
     val externalId: kotlin.String,
     @SerialName("inLibrary")
     val inLibrary: kotlin.Boolean,
+    @SerialName("librarySongId")
+    val librarySongId: kotlin.String? = null,
     @SerialName("previewPath")
     val previewPath: kotlin.String?,
     @SerialName("provider")
@@ -2133,6 +2147,50 @@ sealed interface CoordinationEvent {
 }
 
 @Serializable
+data class CoordinationHistoryEntry(
+    @SerialName("eventId")
+    val eventId: kotlin.String,
+    @SerialName("playedAt")
+    val playedAt: kotlin.Long,
+    @SerialName("song")
+    val song: kotlin.String,
+)
+
+@Serializable
+data class CoordinationHistory(
+    @SerialName("entries")
+    val rpcEntries: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationHistoryEntry>,
+    @SerialName("limit")
+    val limit: kotlin.Long,
+)
+
+@Serializable
+data class CoordinationHistoryImportEntriesItem(
+    @SerialName("eventId")
+    val eventId: kotlin.String?,
+    @SerialName("playedAt")
+    val playedAt: kotlin.Long?,
+    @SerialName("song")
+    val song: kotlin.String,
+)
+
+@Serializable
+data class CoordinationHistoryImport(
+    @SerialName("entries")
+    val rpcEntries: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationHistoryImportEntriesItem>,
+    @SerialName("limit")
+    val limit: kotlin.Long,
+)
+
+@Serializable
+data class CoordinationHistorySong(
+    @SerialName("eventId")
+    val eventId: kotlin.String,
+    @SerialName("song")
+    val song: kotlin.String,
+)
+
+@Serializable
 data class CoordinationProjection(
     @SerialName("deviceId")
     val deviceId: kotlin.String,
@@ -2518,6 +2576,8 @@ data class LyricsDataStructuredItem(
 data class LyricsDataText(
     @SerialName("romaji")
     val romaji: kotlin.String?,
+    @SerialName("title")
+    val title: kotlin.String? = null,
     @SerialName("value")
     val value: kotlin.String,
 )
@@ -2554,12 +2614,16 @@ sealed interface LyricsResult {
         val hasRoman: kotlin.Boolean,
         @SerialName("lines")
         val lines: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LyricsResultSyncedLinesItem>,
+        @SerialName("provider")
+        val provider: kotlin.String? = null,
     ) : LyricsResult
     @Serializable
     @SerialName("plain")
     data class Plain(
         @SerialName("lines")
         val lines: kotlin.collections.List<kotlin.String>,
+        @SerialName("provider")
+        val provider: kotlin.String? = null,
         @SerialName("translations")
         val translations: kotlin.collections.List<kotlin.String>,
     ) : LyricsResult
@@ -2666,8 +2730,12 @@ data class OfflinePolicy(
     val allowMeteredExplicitDownloads: kotlin.Boolean,
     @SerialName("allowMeteredSmartDownloads")
     val allowMeteredSmartDownloads: kotlin.Boolean,
+    @SerialName("allowMeteredStreamFill")
+    val allowMeteredStreamFill: kotlin.Boolean? = null,
     @SerialName("maxCacheBytes")
     val maxCacheBytes: kotlin.String,
+    @SerialName("maxConcurrentDownloads")
+    val maxConcurrentDownloads: kotlin.Long? = null,
 )
 
 @Serializable
@@ -3403,6 +3471,126 @@ data class SyncProgress(
 )
 
 @Serializable
+data class CompanionAcquirePayload(
+    @SerialName("album")
+    val album: kotlin.String?,
+    @SerialName("artist")
+    val artist: kotlin.String?,
+    @SerialName("durationSec")
+    val durationSec: kotlin.Double?,
+    @SerialName("externalId")
+    val externalId: kotlin.String,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("title")
+    val title: kotlin.String,
+    @SerialName("type")
+    val type: github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType,
+)
+
+@Serializable
+data class CompanionAcquireSuccessError(
+    @SerialName("code")
+    val code: kotlin.String,
+    @SerialName("message")
+    val message: kotlin.String,
+)
+
+@Serializable
+enum class CompanionAcquireSuccessState {
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("downloading")
+    Downloading,
+    @SerialName("failed")
+    Failed,
+    @SerialName("importing")
+    Importing,
+    @SerialName("indexing")
+    Indexing,
+    @SerialName("needs_attention")
+    NeedsAttention,
+    @SerialName("queued")
+    Queued,
+    @SerialName("ready")
+    Ready,
+}
+
+@Serializable
+data class CompanionAcquireSuccess(
+    @SerialName("album")
+    val album: kotlin.String?,
+    @SerialName("artist")
+    val artist: kotlin.String?,
+    @SerialName("createdAt")
+    val createdAt: kotlin.String,
+    @SerialName("error")
+    val error: github.realtvop.aonsoku.sdk.generated.CompanionAcquireSuccessError?,
+    @SerialName("externalId")
+    val externalId: kotlin.String,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("librarySongIds")
+    val librarySongIds: kotlin.collections.List<kotlin.String>,
+    @SerialName("pendingTitles")
+    val pendingTitles: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName("progress")
+    val progress: kotlin.Double?,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("runId")
+    val runId: kotlin.String?,
+    @SerialName("state")
+    val state: github.realtvop.aonsoku.sdk.generated.CompanionAcquireSuccessState,
+    @SerialName("title")
+    val title: kotlin.String,
+    @SerialName("type")
+    val type: github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType,
+    @SerialName("updatedAt")
+    val updatedAt: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionAcquireError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionAcquireError
+}
+
+@Serializable
+data class CompanionAcquisitionsSuccess(
+    @SerialName("acquisitions")
+    val acquisitions: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionAcquireSuccess>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionAcquisitionsError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionAcquisitionsError
+}
+
+@Serializable
 @JsonClassDiscriminator("_tag")
 sealed interface CompanionAdminSettingsError {
     @Serializable
@@ -3459,6 +3647,29 @@ sealed interface CompanionAdminWorkflowsError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionAdminWorkflowsError
+}
+
+@Serializable
+data class CompanionCancelAcquisitionPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionCancelAcquisitionError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionCancelAcquisitionError
 }
 
 @Serializable
@@ -3683,6 +3894,23 @@ sealed interface CompanionFileMetadataError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionFileMetadataError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionFindAddedSongsError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionFindAddedSongsError
 }
 
 @Serializable
@@ -4004,6 +4232,29 @@ sealed interface CompanionRestartPluginError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionRestartPluginError
+}
+
+@Serializable
+data class CompanionRetryAcquisitionPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionRetryAcquisitionError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionRetryAcquisitionError
 }
 
 @Serializable
@@ -4641,6 +4892,17 @@ sealed interface CoordinationAcknowledgeCommandError {
 }
 
 @Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationAddHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationAddHistoryError
+}
+
+@Serializable
 data class CoordinationCancelHandoffPayload(
     @SerialName("transactionId")
     val transactionId: kotlin.String?,
@@ -4655,6 +4917,17 @@ sealed interface CoordinationCancelHandoffError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationCancelHandoffError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationClearHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationClearHistoryError
 }
 
 @Serializable
@@ -4753,6 +5026,17 @@ sealed interface CoordinationGetStateError {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface CoordinationImportHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationImportHistoryError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface CoordinationPublishSnapshotError {
     @Serializable
     @SerialName("CoordinationError")
@@ -4793,6 +5077,23 @@ sealed interface CoordinationRelinquishError {
 }
 
 @Serializable
+data class CoordinationRemoveHistoryPayload(
+    @SerialName("eventIds")
+    val eventIds: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationRemoveHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationRemoveHistoryError
+}
+
+@Serializable
 data class CoordinationRenameDevicePayload(
     @SerialName("deviceId")
     val deviceId: kotlin.String,
@@ -4809,6 +5110,23 @@ sealed interface CoordinationRenameDeviceError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationRenameDeviceError
+}
+
+@Serializable
+data class CoordinationReplaceHistorySongsPayload(
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationHistorySong>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationReplaceHistorySongsError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationReplaceHistorySongsError
 }
 
 @Serializable
@@ -4890,6 +5208,23 @@ sealed interface CoordinationSetAlbumTrackCoverError {
 }
 
 @Serializable
+data class CoordinationSetHistoryLimitPayload(
+    @SerialName("limit")
+    val limit: kotlin.Long,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationSetHistoryLimitError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationSetHistoryLimitError
+}
+
+@Serializable
 data class CoordinationSetShuffleExclusionsPayload(
     @SerialName("enabled")
     val enabled: kotlin.Boolean,
@@ -4949,6 +5284,17 @@ sealed interface CoordinationWatchEventsError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationWatchEventsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWatchHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWatchHistoryError
 }
 
 @Serializable
@@ -7281,6 +7627,30 @@ sealed interface SyncRunError {
 }
 
 
+@Serializable(with = CompanionAcquireErrorException.Serializer::class)
+class CompanionAcquireErrorException(val error: CompanionAcquireError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionAcquireErrorException> {
+        private val delegate = CompanionAcquireError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionAcquireErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionAcquireErrorException =
+            CompanionAcquireErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionAcquisitionsErrorException.Serializer::class)
+class CompanionAcquisitionsErrorException(val error: CompanionAcquisitionsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionAcquisitionsErrorException> {
+        private val delegate = CompanionAcquisitionsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionAcquisitionsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionAcquisitionsErrorException =
+            CompanionAcquisitionsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CompanionAdminSettingsErrorException.Serializer::class)
 class CompanionAdminSettingsErrorException(val error: CompanionAdminSettingsError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CompanionAdminSettingsErrorException> {
@@ -7314,6 +7684,18 @@ class CompanionAdminWorkflowsErrorException(val error: CompanionAdminWorkflowsEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionAdminWorkflowsErrorException =
             CompanionAdminWorkflowsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionCancelAcquisitionErrorException.Serializer::class)
+class CompanionCancelAcquisitionErrorException(val error: CompanionCancelAcquisitionError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionCancelAcquisitionErrorException> {
+        private val delegate = CompanionCancelAcquisitionError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionCancelAcquisitionErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionCancelAcquisitionErrorException =
+            CompanionCancelAcquisitionErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -7434,6 +7816,18 @@ class CompanionFileMetadataErrorException(val error: CompanionFileMetadataError)
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionFileMetadataErrorException =
             CompanionFileMetadataErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionFindAddedSongsErrorException.Serializer::class)
+class CompanionFindAddedSongsErrorException(val error: CompanionFindAddedSongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionFindAddedSongsErrorException> {
+        private val delegate = CompanionFindAddedSongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionFindAddedSongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionFindAddedSongsErrorException =
+            CompanionFindAddedSongsErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -7590,6 +7984,18 @@ class CompanionRestartPluginErrorException(val error: CompanionRestartPluginErro
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionRestartPluginErrorException =
             CompanionRestartPluginErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionRetryAcquisitionErrorException.Serializer::class)
+class CompanionRetryAcquisitionErrorException(val error: CompanionRetryAcquisitionError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionRetryAcquisitionErrorException> {
+        private val delegate = CompanionRetryAcquisitionError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionRetryAcquisitionErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionRetryAcquisitionErrorException =
+            CompanionRetryAcquisitionErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -7905,6 +8311,18 @@ class CoordinationAcknowledgeCommandErrorException(val error: CoordinationAcknow
     }
 }
 
+@Serializable(with = CoordinationAddHistoryErrorException.Serializer::class)
+class CoordinationAddHistoryErrorException(val error: CoordinationAddHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationAddHistoryErrorException> {
+        private val delegate = CoordinationAddHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationAddHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationAddHistoryErrorException =
+            CoordinationAddHistoryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationCancelHandoffErrorException.Serializer::class)
 class CoordinationCancelHandoffErrorException(val error: CoordinationCancelHandoffError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationCancelHandoffErrorException> {
@@ -7914,6 +8332,18 @@ class CoordinationCancelHandoffErrorException(val error: CoordinationCancelHando
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationCancelHandoffErrorException =
             CoordinationCancelHandoffErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationClearHistoryErrorException.Serializer::class)
+class CoordinationClearHistoryErrorException(val error: CoordinationClearHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationClearHistoryErrorException> {
+        private val delegate = CoordinationClearHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationClearHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationClearHistoryErrorException =
+            CoordinationClearHistoryErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -8013,6 +8443,18 @@ class CoordinationGetStateErrorException(val error: CoordinationGetStateError) :
     }
 }
 
+@Serializable(with = CoordinationImportHistoryErrorException.Serializer::class)
+class CoordinationImportHistoryErrorException(val error: CoordinationImportHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationImportHistoryErrorException> {
+        private val delegate = CoordinationImportHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationImportHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationImportHistoryErrorException =
+            CoordinationImportHistoryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationPublishSnapshotErrorException.Serializer::class)
 class CoordinationPublishSnapshotErrorException(val error: CoordinationPublishSnapshotError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationPublishSnapshotErrorException> {
@@ -8049,6 +8491,18 @@ class CoordinationRelinquishErrorException(val error: CoordinationRelinquishErro
     }
 }
 
+@Serializable(with = CoordinationRemoveHistoryErrorException.Serializer::class)
+class CoordinationRemoveHistoryErrorException(val error: CoordinationRemoveHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationRemoveHistoryErrorException> {
+        private val delegate = CoordinationRemoveHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationRemoveHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationRemoveHistoryErrorException =
+            CoordinationRemoveHistoryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationRenameDeviceErrorException.Serializer::class)
 class CoordinationRenameDeviceErrorException(val error: CoordinationRenameDeviceError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationRenameDeviceErrorException> {
@@ -8058,6 +8512,18 @@ class CoordinationRenameDeviceErrorException(val error: CoordinationRenameDevice
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationRenameDeviceErrorException =
             CoordinationRenameDeviceErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationReplaceHistorySongsErrorException.Serializer::class)
+class CoordinationReplaceHistorySongsErrorException(val error: CoordinationReplaceHistorySongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationReplaceHistorySongsErrorException> {
+        private val delegate = CoordinationReplaceHistorySongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationReplaceHistorySongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationReplaceHistorySongsErrorException =
+            CoordinationReplaceHistorySongsErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -8109,6 +8575,18 @@ class CoordinationSetAlbumTrackCoverErrorException(val error: CoordinationSetAlb
     }
 }
 
+@Serializable(with = CoordinationSetHistoryLimitErrorException.Serializer::class)
+class CoordinationSetHistoryLimitErrorException(val error: CoordinationSetHistoryLimitError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationSetHistoryLimitErrorException> {
+        private val delegate = CoordinationSetHistoryLimitError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationSetHistoryLimitErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationSetHistoryLimitErrorException =
+            CoordinationSetHistoryLimitErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationSetShuffleExclusionsErrorException.Serializer::class)
 class CoordinationSetShuffleExclusionsErrorException(val error: CoordinationSetShuffleExclusionsError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationSetShuffleExclusionsErrorException> {
@@ -8154,6 +8632,18 @@ class CoordinationWatchEventsErrorException(val error: CoordinationWatchEventsEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationWatchEventsErrorException =
             CoordinationWatchEventsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWatchHistoryErrorException.Serializer::class)
+class CoordinationWatchHistoryErrorException(val error: CoordinationWatchHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWatchHistoryErrorException> {
+        private val delegate = CoordinationWatchHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWatchHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWatchHistoryErrorException =
+            CoordinationWatchHistoryErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

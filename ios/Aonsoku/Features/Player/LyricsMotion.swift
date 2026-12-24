@@ -138,6 +138,12 @@ nonisolated enum LyricsMetrics {
         isCompact ? 31.2 : 40
     }
 
+    /// The low player layout's: the compact size, smaller in a window with
+    /// room for only a few lines.
+    static func lowBaseSize(windowHeight: Double) -> Double {
+        min(max(windowHeight * 0.062, 24), baseSize(isCompact: true))
+    }
+
     #if os(macOS)
     /// AMLL's web rules measured on the lyrics view, not the window: 8% of its
     /// width up to 768pt, `max(5vh, 2.5vw)` beyond. Both stop at the wide

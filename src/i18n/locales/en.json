@@ -1284,7 +1284,7 @@
     },
     "notConfigured": {
       "title": "Companion server not connected",
-      "description": "Connect a Companion Server to search other sources, download through workflows and manage your music folder.",
+      "description": "Connect a Companion Server to search other sources, add songs to your library and manage your music folder.",
       "action": "Open settings"
     },
     "unauthorized": "The Companion Server rejected this device's token.",
@@ -1292,7 +1292,7 @@
     "moduleDisabled": "This part of the Companion Server is turned off.",
     "settings": {
       "title": "Companion Server",
-      "description": "An optional server beside Navidrome for discovery, download workflows and file management. Aonsoku works the same without it.",
+      "description": "An optional server beside Navidrome for discovering music, adding it to your library and managing files. Aonsoku works the same without it.",
       "url": "Server address",
       "urlInfo": "For example http://192.168.1.10:4545",
       "token": "Access token",
@@ -1342,7 +1342,6 @@
       "noResults": "No results. Try other words, another type, or all providers.",
       "inLibrary": "In library",
       "preview": "Preview",
-      "download": "Download",
       "providerError": "{{provider}}: {{message}}",
       "type": {
         "track": "Tracks",
@@ -1450,8 +1449,28 @@
       "readOnly": "The music folder is read-only.",
       "noMatches": "No files match “{{query}}”"
     },
+    "add": {
+      "add": "Add to library",
+      "working": "Adding to library…",
+      "cancel": "Stop adding",
+      "attention": "Needs your review",
+      "retry": "Try again",
+      "more": "More options",
+      "options": "Add with options…",
+      "needsAttention": "“{{title}}” needs your review before it can be added.",
+      "failed": "Couldn't add “{{title}}”: {{message}}",
+      "unavailable": "Your Companion server can't add to the library yet. Set its music folder and Navidrome account. ({{reason}})",
+      "unsupported": "Your Companion server is too old to add to the library. Update it first."
+    },
+    "search": {
+      "title": "More sources",
+      "searching": "Searching other sources…",
+      "failed": "Couldn't search other sources.",
+      "retry": "Retry"
+    },
     "preview": {
       "label": "Preview",
+      "from": "From {{name}}",
       "close": "Stop preview",
       "notice": "Previews don't enter your queue or history.",
       "error": "Couldn't play this preview"
@@ -1742,7 +1761,6 @@
     "explore": {
       "seeAll": "See All",
       "loadMore": "Load more",
-      "back": "Back",
       "play": "Play",
       "songs_one": "{{count}} song",
       "songs_other": "{{count}} songs",
@@ -1750,13 +1768,14 @@
       "nothing": "Nothing here yet.",
       "feeds": {
         "for-you": "For You",
-        "new-releases": "New Releases",
-        "charts": "Charts"
+        "new-releases": "New Releases"
       },
       "_station": "Stations",
       "stations": "Stations",
       "stationEmpty": "The station has nothing to play right now.",
-      "stationFailed": "The station could not start: {{message}}"
+      "stationFailed": "The station could not start: {{message}}",
+      "openIn": "Open in {{name}}",
+      "notPlayable": "This song can't be played until it is in your library."
     }
   },
   "appMenu": {

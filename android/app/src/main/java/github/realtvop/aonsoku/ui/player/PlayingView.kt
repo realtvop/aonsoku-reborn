@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.ui.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -29,49 +31,47 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.theme.LikedColor
+import github.realtvop.aonsoku.ui.companion.CompanionAddButton
 import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
+import github.realtvop.aonsoku.ui.overlays.rememberStarred
 
-private val ArtworkMaxSize = 480.dp
+internal val ArtworkMaxSize = 480.dp
 
-/** The "now playing" tab: album name, artwork, the song line, and the controls. */
+/** The "now playing" tab: album name, artwork, and the song line above the controls. */
 @Composable
 fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
-    val palette = LocalPlayerPalette.current
     val song = state.current?.takeIf { !state.isRadio }
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = PlayerInset),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = song?.album.orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = palette.muted,
-            maxLines = 1,
-            modifier = Modifier
-                .padding(top = 4.dp, bottom = 12.dp)
-                .basicMarquee(),
-        )
+        AlbumName(song, modifier = Modifier.tabFade().padding(top = 4.dp, bottom = 12.dp))
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -79,30 +79,48 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             PlayerArtwork(
-                artwork = song?.let { Artwork(queueSongCoverArt(it), it.isCompanionPreview) },
-                side = minOf(maxWidth, maxHeight, ArtworkMaxSize),
+                song = song,
+                paused = !state.isPlaying,
+                modifier = Modifier.size(minOf(maxWidth, maxHeight, ArtworkMaxSize)),
             )
         }
         SongLine(
             state = state,
             song = song,
-            modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
+            modifier = Modifier.risesWithPlayer(1).tabSongLine().padding(top = 20.dp, bottom = 10.dp),
         )
-        if (!state.isRadio) PlayerProgress()
-        TransportControls(state, modifier = Modifier.padding(top = 8.dp))
-        VolumeBar(modifier = Modifier.padding(top = 12.dp))
     }
 }
 
-/** The current song's cover, and whether it is a Companion preview's, which carries a badge. */
-private data class Artwork(val art: CoverArt, val preview: Boolean)
-
-/** Square artwork that swaps with a short scale and fade; a radio shows an icon instead. */
 @Composable
-private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
+internal fun AlbumName(song: QueueSong?, modifier: Modifier = Modifier) {
+    Text(
+        text = song?.album.orEmpty(),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalPlayerPalette.current.muted,
+        maxLines = 1,
+        modifier = modifier.basicMarquee(),
+    )
+}
+
+/** The current song's cover, and its ID when it is a Companion preview, whose cover carries a badge. */
+private data class Artwork(val art: CoverArt, val previewId: String?)
+
+/**
+ * Square artwork that swaps with a short scale and fade and is smaller while
+ * [paused]; a radio, without a [song], shows an icon instead.
+ */
+@Composable
+internal fun PlayerArtwork(song: QueueSong?, paused: Boolean, modifier: Modifier = Modifier) {
+    val artwork = song?.let { Artwork(queueSongCoverArt(it), it.id.takeIf { _ -> it.isCompanionPreview }) }
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val shape = MaterialTheme.shapes.large
+    val scale by animateFloatAsState(
+        targetValue = if (paused) PAUSED_SCALE else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "playerArtworkScale",
+    )
     AnimatedContent(
         targetState = artwork,
         transitionSpec = {
@@ -110,7 +128,13 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
                 .togetherWith(fadeOut(effects) + scaleOut(effects, targetScale = 1.05f))
                 .using(SizeTransform(clip = false))
         },
-        modifier = Modifier.size(side),
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .playerCoverSlot(shape)
+            .tabArtwork(),
         label = "playerArtwork",
     ) { current ->
         if (current == null) {
@@ -132,19 +156,28 @@ private fun PlayerArtwork(artwork: Artwork?, side: Dp) {
             Box(modifier = Modifier.fillMaxSize()) {
                 CoverImage(
                     art = current.art,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().hiddenInFlight(),
                     kind = CoverKind.Song,
                     shape = shape,
+                    placeholder = LocalPlayerMotion.current.coverOf(current.art),
                 )
-                if (current.preview) CompanionPreviewBadge(Modifier.matchParentSize())
+                current.previewId?.let { CompanionPreviewBadge(it, Modifier.matchParentSize()) }
             }
         }
     }
 }
 
-/** Title and artist with the like and options buttons of the current song. */
+private const val PAUSED_SCALE = 0.8f
+
+/** Title and artist with the like and options buttons of the current song, in smaller type when [compact]. */
 @Composable
-private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = Modifier) {
+internal fun SongLine(
+    state: PlayerState,
+    song: QueueSong?,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    val typography = MaterialTheme.typography
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val title = state.radio?.name?.takeIf { state.isRadio } ?: song?.title.orEmpty()
@@ -163,14 +196,14 @@ private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = 
             Column {
                 Text(
                     text = currentTitle,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = if (compact) typography.titleLarge else typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),
                 )
                 Text(
                     text = currentSubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (compact) typography.bodyMedium else typography.bodyLarge,
                     color = palette.muted,
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),
@@ -178,13 +211,20 @@ private fun SongLine(state: PlayerState, song: QueueSong?, modifier: Modifier = 
             }
         }
         if (song != null) {
-            LikeButton(state = state, song = song)
-            SongOptionsButton(song = song)
+            // The last icon, not its button, ends where the bars below do.
+            Row(modifier = Modifier.offset(x = 12.dp)) {
+                LikeButton(state = state, song = song)
+                SongOptionsButton(song = song)
+            }
         }
     }
 }
 
-/** Heart for the current song; filled red once it is liked. */
+/**
+ * Heart for the current song; filled red once it is liked. Only a song of the
+ * library can be liked: a source's song has Add to Library here, and the
+ * heart of the library's own copy once that has arrived.
+ */
 @Composable
 fun LikeButton(
     state: PlayerState,
@@ -192,14 +232,37 @@ fun LikeButton(
     modifier: Modifier = Modifier,
     iconSize: Dp = 26.dp,
 ) {
-    // A Companion preview cannot be liked.
-    if (song.isCompanionPreview) return
-    val player = LocalAppGraph.current.player
+    val graph = LocalAppGraph.current
+    val player = graph.player
+    if (!song.isCompanionPreview) {
+        HeartButton(song.title, song.artist, state.isCurrentStarred, player::toggleCurrentLike, modifier, iconSize)
+        return
+    }
+    // Null for a file of a run or of the music folder.
+    val item = remember(song) { CompanionAddItem.of(player.songFor(song)) } ?: return
+    val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
+    val copy = library.librarySong(item)
+    if (copy == null) {
+        CompanionAddButton(item, modifier, iconSize, tint = LocalPlayerPalette.current.content)
+    } else {
+        val starred = rememberStarred(copy.id, copy.isStarred)
+        HeartButton(song.title, song.artist, starred, { player.setSongStarred(copy, !starred) }, modifier, iconSize)
+    }
+}
+
+@Composable
+private fun HeartButton(
+    title: String,
+    artist: String,
+    starred: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier,
+    iconSize: Dp,
+) {
     val palette = LocalPlayerPalette.current
-    val starred = state.isCurrentStarred
     IconToggleButton(
         checked = starred,
-        onCheckedChange = { player.toggleCurrentLike() },
+        onCheckedChange = { onToggle() },
         modifier = modifier,
         colors = IconButtonDefaults.iconToggleButtonColors(
             contentColor = palette.content,
@@ -211,8 +274,8 @@ fun LikeButton(
             imageVector = if (starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             contentDescription = t(
                 if (starred) "player.tooltips.dislike" else "player.tooltips.like",
-                "song" to song.title,
-                "artist" to song.artist,
+                "song" to title,
+                "artist" to artist,
             ),
             modifier = Modifier.size(iconSize),
         )

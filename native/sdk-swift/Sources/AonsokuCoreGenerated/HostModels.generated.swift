@@ -1214,10 +1214,13 @@ public enum HostCancelDownloadError: Error, Codable, Sendable, Equatable {
 
 public enum HostDownloadToFileError: Error, Codable, Sendable, Equatable {
     case hostError(kind: HostErrorKind)
+    case hostDownloadRejected(retryAfterSeconds: Int64? = nil, status: Int64)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
         case field0 = "kind"
+        case field1 = "retryAfterSeconds"
+        case field2 = "status"
     }
 
     public init(from decoder: Decoder) throws {
@@ -1227,6 +1230,11 @@ public enum HostDownloadToFileError: Error, Codable, Sendable, Equatable {
         case "HostError":
             self = .hostError(
                 kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        case "HostDownloadRejected":
+            self = .hostDownloadRejected(
+                retryAfterSeconds: try container.decodeIfPresent(Int64.self, forKey: .field1),
+                status: try container.decode(Int64.self, forKey: .field2)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -1241,6 +1249,10 @@ public enum HostDownloadToFileError: Error, Codable, Sendable, Equatable {
         case let .hostError(value0):
             try container.encode("HostError", forKey: .tag)
             try container.encode(value0, forKey: .field0)
+        case let .hostDownloadRejected(value0, value1):
+            try container.encode("HostDownloadRejected", forKey: .tag)
+            try container.encodeIfPresent(value0, forKey: .field1)
+            try container.encode(value1, forKey: .field2)
         }
     }
 }
@@ -2344,28 +2356,33 @@ public struct HostLyricsGetCachedTextPayload: Codable, Sendable, Equatable {
 
 public struct HostLyricsGetCachedTextSuccess: Codable, Sendable, Equatable {
     public let romaji: String?
+    public let title: String?
     public let value: String
 
-    public init(romaji: String?, value: String) {
+    public init(romaji: String?, title: String? = nil, value: String) {
         self.romaji = romaji
+        self.title = title
         self.value = value
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "romaji"
-        case field1 = "value"
+        case field1 = "title"
+        case field2 = "value"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.romaji = try container.decode(String?.self, forKey: .field0)
-        self.value = try container.decode(String.self, forKey: .field1)
+        self.title = try container.decodeIfPresent(String.self, forKey: .field1)
+        self.value = try container.decode(String.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.romaji, forKey: .field0)
-        try container.encode(self.value, forKey: .field1)
+        try container.encodeIfPresent(self.title, forKey: .field1)
+        try container.encode(self.value, forKey: .field2)
     }
 }
 

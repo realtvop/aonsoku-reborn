@@ -14,9 +14,44 @@ export function subsonicToken(password: string, salt: string): string {
     .digest("hex");
 }
 
+/** One Subsonic call with the server's own account; throws unless it is ok. */
+export async function subsonicRequest(
+  navidrome: { url: string; username: string; password: string },
+  method: string,
+  params: Record<string, string> = {},
+): Promise<Record<string, unknown>> {
+  const salt = randomToken(9);
+  const url = new URL(`${navidrome.url}/rest/${method}`);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  url.searchParams.set("u", navidrome.username);
+  url.searchParams.set("t", subsonicToken(navidrome.password, salt));
+  url.searchParams.set("s", salt);
+  url.searchParams.set("v", API_VERSION);
+  url.searchParams.set("c", CLIENT);
+  url.searchParams.set("f", "json");
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const body = (await response.json()) as {
+    "subsonic-response"?: Record<string, unknown> & {
+      status?: string;
+      error?: { message?: string };
+    };
+  };
+  const root = body["subsonic-response"];
+  if (root?.status !== "ok") {
+    throw new Error(
+      root?.error?.message ?? `Navidrome answered HTTP ${response.status}`,
+    );
+  }
+  return root;
+}
+
 /** Triggers Navidrome library scans, coalescing bursts into one request. */
 export class NavidromeScanner {
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** Called after Navidrome accepted a scan. */
+  onScan: (() => void) | null = null;
 
   constructor(private readonly config: Config) {}
 
@@ -41,25 +76,9 @@ export class NavidromeScanner {
   async scanNow(): Promise<boolean> {
     const navidrome = this.config.navidrome;
     if (!navidrome) return false;
-    const salt = randomToken(9);
-    const url = new URL(`${navidrome.url}/rest/startScan`);
-    url.searchParams.set("u", navidrome.username);
-    url.searchParams.set("t", subsonicToken(navidrome.password, salt));
-    url.searchParams.set("s", salt);
-    url.searchParams.set("v", API_VERSION);
-    url.searchParams.set("c", CLIENT);
-    url.searchParams.set("f", "json");
-    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
-    const body = (await response.json()) as {
-      "subsonic-response"?: { status?: string; error?: { message?: string } };
-    };
-    const status = body["subsonic-response"]?.status;
-    if (status !== "ok") {
-      throw new Error(
-        body["subsonic-response"]?.error?.message ?? `HTTP ${response.status}`,
-      );
-    }
+    await subsonicRequest(navidrome, "startScan");
     log.info("Navidrome scan started");
+    this.onScan?.();
     return true;
   }
 

@@ -10,36 +10,40 @@ import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.PlayHistory
 import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.api.ApiException
+import github.realtvop.aonsoku.data.companion.CompanionLibrary
 import github.realtvop.aonsoku.data.companion.CompanionRepository
 import github.realtvop.aonsoku.data.companion.CompanionStationPlayer
-import github.realtvop.aonsoku.data.runSuspendCatching
+import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
-import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.image.ArtworkStore
 import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsStore
 import github.realtvop.aonsoku.data.offline.OfflineManager
+import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.I18n
 import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.coordination.LegacyCoordinationRegistration
-import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
-import github.realtvop.aonsoku.sdk.generated.AccountScope
-import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
-import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
-import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
-import org.json.JSONObject
+import github.realtvop.aonsoku.plugins.core.StreamCache
+import github.realtvop.aonsoku.sdk.generated.AccountScope
+import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
+import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.settings.SettingsRepository
 import github.realtvop.aonsoku.ui.components.Toaster
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -47,12 +51,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.io.File
-import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
 /**
  * Application-scoped object graph of the native app. It sits on top of the
@@ -88,7 +95,11 @@ class AppGraph(
         }
     }
 
-    private fun accountBridge() = session.admittedBridge ?: throw ApiException.NotSignedIn()
+    /** The admitted account's runtime; at launch, once the core has admitted it. */
+    private suspend fun accountBridge(): CoreRuntimeBridge {
+        session.awaitAdmission()
+        return session.admittedBridge ?: throw ApiException.NotSignedIn()
+    }
 
     internal suspend fun accountClient(): CoreRpcClient = accountBridge().client
 
@@ -137,6 +148,12 @@ class AppGraph(
 
     /** Songs and albums of the account left out of shuffles. */
     val shuffleExclusions = ShuffleExclusions(client = ::accountClient, scope = scope)
+    val playHistory = PlayHistory(
+        client = ::accountClient,
+        preferences = services.preferences,
+        settings = settings,
+        scope = scope,
+    )
     val library = LibraryRepository(
         core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
@@ -166,6 +183,7 @@ class AppGraph(
         strings = ::strings,
         scope = scope,
         offline = { accountClient().offline },
+        clearStreams = { StreamCache.clear(application) },
     )
     val sync = LibrarySyncCoordinator(
         core = { accountClient().sync },
@@ -176,6 +194,16 @@ class AppGraph(
             library.notifyChanged(LibraryChange.Library)
             offline.onLibrarySynced()
         },
+    )
+
+    /** Adds the Companion sources' songs to the library and finds the library's own copies. */
+    val companionLibrary = CompanionLibrary(
+        companion = companion,
+        loadSongs = { library.songsByIds(it).values },
+        toaster = toaster,
+        strings = ::strings,
+        onArrived = sync::syncArrivals,
+        scope = scope,
     )
     val player = PlayerController(
         context = application,
@@ -188,6 +216,7 @@ class AppGraph(
         client = ::accountClient,
         trackCoverAlbumIds = trackCovers.albumIds,
         shuffleExclusions = shuffleExclusions,
+        history = playHistory,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -227,18 +256,56 @@ class AppGraph(
         // The notification and media session load preview covers with the
         // device's Companion connection, never from the Subsonic server.
         services.companionPreviewArtwork = companion::previewArtwork
+        keepCopiesInHistory()
+    }
+
+    /**
+     * Puts the library's own copy in the place of a source's song in the play
+     * history, once the song was added and its copy is known. It is saved
+     * there, as the server lists only its latest requests.
+     */
+    private fun keepCopiesInHistory() {
+        scope.launch {
+            combine(
+                companionLibrary.state.distinctUntilChangedBy { it.acquisitions to it.songs },
+                playHistory.songs,
+                player.local.map { it.current?.id }.distinctUntilChanged(),
+            ) { library, songs, currentId -> Triple(library, songs, currentId) }.collectLatest { (library, songs, currentId) ->
+                if (library.acquisitions.isNullOrEmpty()) return@collectLatest
+                // The queue hides the playing song's entry by its ID.
+                val past = if (songs.firstOrNull()?.id == currentId) songs.drop(1) else songs
+                playHistory.replace(companionLibrary.libraryCopies(past) - setOfNotNull(currentId))
+            }
+        }
     }
 
     private val _initialized = MutableStateFlow(false)
     val initialized = _initialized.asStateFlow()
 
-    /** Holds the splash for settings, the account and its local Home and playback state. */
+    /**
+     * Holds the splash only for what the device has at hand: settings, the
+     * account the native mirror remembers, and its cached Home and player.
+     * The core starts behind the first frame, as on iOS; account calls wait
+     * for it to admit the account.
+     */
     fun initialize() {
         scope.launch {
             try {
                 settings.load()
+                session.restoreLocal()
+                homeAccountKey()?.let {
+                    homeCache.prime(it)
+                    player.restoreDisplay(it)
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w("AppGraph", "Local session restore failed", error)
+            } finally {
+                _initialized.value = true
+            }
+            try {
                 session.restore()
-                homeAccountKey()?.let { homeCache.prime(it) }
                 if (session.state.value is SessionState.SignedIn) {
                     player.primePlayback()
                     startSession()
@@ -247,14 +314,13 @@ class AppGraph(
                 throw error
             } catch (error: Exception) {
                 android.util.Log.w("AppGraph", "Core session restore failed", error)
-            } finally {
-                _initialized.value = true
             }
         }
     }
 
+    /** The shown account's Home cache key, also before the core admits it. */
     internal fun homeAccountKey(): String? {
-        val credentials = session.credentials ?: return null
+        val credentials = (session.state.value as? SessionState.SignedIn)?.credentials ?: return null
         val server = settings.current.server.primaryUrl.ifEmpty { credentials.serverUrl }
         return "${server.length}:$server${credentials.username}"
     }
@@ -267,6 +333,7 @@ class AppGraph(
         sync.onSessionStarted()
         trackCovers.start()
         shuffleExclusions.start()
+        playHistory.start()
         offline.start()
         player.connect()
         coordination.start()
@@ -282,7 +349,8 @@ class AppGraph(
 
     /** The app came back to the foreground. */
     fun onForeground() {
-        if (session.state.value !is SessionState.SignedIn) return
+        // Before the admission at launch, startSession starts these itself.
+        if (session.credentials == null) return
         network.onForeground()
         sync.onForeground()
         coordination.onForeground()
@@ -290,6 +358,7 @@ class AppGraph(
 
     fun onBackground() {
         settings.flush()
+        homeAccountKey()?.let(player::saveDisplay)
     }
 
     /** Ends the session and drops everything tied to the signed-in account. */
@@ -380,19 +449,21 @@ class AppGraph(
         companionStation.stop()
         companion.reset()
         player.shutdown()
+        playHistory.stop()
     }
 
     private suspend fun clearAccountData() {
         needsServerRestart = true
         network.clearReachability()
         clearLegacyCoordination()
-        player.clearPlayHistory()
+        playHistory.erase()
         library.resetAccount()
         artwork.reset()
         offline.end()
         homeCache.clear()
         services.library.clearLibraryData()
         lyrics.clearAccount()
+        runSuspendCatching { StreamCache.clear(application) }
         settings.updateAndPersist {
             it.copy(pinnedHome = emptyList(), cache = it.cache.copy(lastSyncedAt = null))
         }

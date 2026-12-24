@@ -3,8 +3,16 @@ import path from "node:path";
 import { GitHubClient } from "./admin/github";
 import { PluginManager, recoverPluginChanges } from "./admin/plugins";
 import type { AppContext } from "./app";
+import {
+  AcquisitionManager,
+  type AcquisitionTimings,
+} from "./catalog/acquisitions";
+import { Holdings } from "./catalog/holdings";
+import { ItemStore } from "./catalog/items";
+import { LibraryIndex } from "./catalog/library-index";
 import type { Config } from "./config";
 import { openDatabase } from "./db";
+import { errorMessage } from "./http/errors";
 import { logger } from "./log";
 import { TagService } from "./media/tags";
 import { NavidromeIdentityVerifier, NavidromeScanner } from "./navidrome";
@@ -49,6 +57,8 @@ export interface ContextOptions {
   busyWaitMs?: number;
   /** Called between the steps of a plugin swap (tests fail or stop one). */
   pluginStep?: (step: string) => void | Promise<void>;
+  /** Shorter waits for tests. */
+  acquisitions?: AcquisitionTimings;
 }
 
 export type Context = AppContext & {
@@ -76,6 +86,8 @@ export async function createContext(
     busyWaitMs: options.busyWaitMs,
   });
   await providers.load();
+  const items = new ItemStore(db);
+  items.sweep();
   const artifacts = new ArtifactManager(config, store, tags, scanner);
   const runs = new RunManager(
     config,
@@ -84,9 +96,26 @@ export async function createContext(
     providers,
     services,
     tags,
+    items,
   );
   await runs.load();
   runs.recoverInterrupted();
+  const library = new LibraryIndex(config, db);
+  scanner.onScan = () => library.scanStarted();
+  const holdings = new Holdings(config, store, providers, library, items);
+  const acquisitions = new AcquisitionManager(
+    config,
+    db,
+    store,
+    runs,
+    artifacts,
+    providers,
+    scanner,
+    library,
+    items,
+    holdings,
+    options.acquisitions,
+  );
   const github = new GitHubClient(config.providers.githubToken, options.fetch);
   providers.downloadsFor = (id) => runs.usingProvider(id);
   const plugins = new PluginManager(config, providers, github, {
@@ -101,12 +130,20 @@ export async function createContext(
     plugins.startBackground();
     runs.startSweeper();
     runs.sweepExpired();
+    library.start();
+    acquisitions
+      .resume()
+      .catch((error) =>
+        log.warn(`could not resume additions: ${errorMessage(error)}`),
+      );
     tags.available();
   }
 
   const dispose = () => {
     store.closeStreams();
     plugins.dispose();
+    acquisitions.dispose();
+    library.dispose();
     runs.dispose();
     providers.dispose();
     services.dispose();
@@ -124,11 +161,17 @@ export async function createContext(
     tags,
     scanner,
     identity,
+    library,
+    holdings,
+    items,
+    acquisitions,
     plugins,
     reload: options.reload,
     dispose,
     shutdown: async (timeoutMs = 5000) => {
       plugins.dispose();
+      // Before the runs stop, or their cancelling would look like a person's.
+      acquisitions.dispose();
       // A plugin change in progress stops at its next step and undoes
       // itself; the next context must not find it half-way.
       await providers.settle(30_000);

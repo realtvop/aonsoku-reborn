@@ -98,6 +98,10 @@ const makePlayback = Effect.gen(function* () {
       type CacheLease = NonNullable<Effect.Success<ReturnType<typeof offline.acquireCacheLease>>>;
       let activeLease: CacheLease | null = null;
       let preloaded: HostAudioSource | null | undefined = null;
+      // Automatic reloads of a broken stream since it last played on, and where
+      // the latest one started.
+      let streamRetries = 0;
+      let streamRetryPositionSec = 0;
       const retainedLeases = new Set<CacheLease>();
 
       const locked = <A, E>(effect: Effect.Effect<A, E>) =>
@@ -342,7 +346,10 @@ const makePlayback = Effect.gen(function* () {
           const resolved = yield* resolve(selection, forceRemote);
           const lease = resolved?.lease ?? null;
           if (lease) retainedLeases.add(lease);
-          if (!keepEpisode) yield* startEpisode(song.id, tracking);
+          if (!keepEpisode) {
+            streamRetries = 0;
+            yield* startEpisode(song.id, tracking);
+          }
           wantsPlay = autoplay;
           playingBeforeBuffering = false;
           const durationSec = keepEpisode ? current.durationSec : selection.duration;
@@ -388,6 +395,23 @@ const makePlayback = Effect.gen(function* () {
         });
       }
 
+      // A host refuses to resume or seek a stream it can no longer place in the
+      // song: a transcoded response cannot be continued from the middle once its
+      // connection is gone. Load the song again at that position, which prefers
+      // a copy cached since then.
+      function reloadStream(positionSec: number) {
+        return Effect.suspend((): Effect.Effect<void, PlaybackError> => {
+          const song = current.currentSong;
+          return song && current.sourceMode === "remoteStream"
+            ? load(song, positionSec, wantsPlay, undefined, true)
+            : Effect.fail(playerError);
+        });
+      }
+
+      const resumePlayer = Effect.suspend(() => player.play().pipe(
+        Effect.catch(() => reloadStream(current.positionSec)),
+      ));
+
       const play = (songId?: string) => Effect.gen(function* () {
         if (episode?.ownership === "preparing" || episode?.ownership === "relinquishing")
           return yield* invalidInput;
@@ -412,7 +436,7 @@ const makePlayback = Effect.gen(function* () {
           return yield* load(song, current.positionSec, true, undefined, true);
         }
         wantsPlay = true;
-        if (canPlay()) yield* player.play().pipe(Effect.mapError(() => playerError));
+        if (canPlay()) yield* resumePlayer;
         yield* publishMedia();
       });
 
@@ -427,7 +451,10 @@ const makePlayback = Effect.gen(function* () {
         return Effect.gen(function* () {
           if (!current.currentSong || !Number.isFinite(seconds)) return yield* invalidInput;
           const positionSec = positionWithin(seconds, current.durationSec);
-          if (loadGeneration !== null) yield* player.seek({ positionSec }).pipe(Effect.mapError(() => playerError));
+          if (loadGeneration !== null) {
+            const sought = yield* Effect.result(player.seek({ positionSec }));
+            if (sought._tag === "Failure") return yield* reloadStream(positionSec);
+          }
           yield* change({ positionSec, clockAnchor: null });
         });
       }
@@ -536,6 +563,15 @@ const makePlayback = Effect.gen(function* () {
 
       const ended = Effect.gen(function* () {
         const positionSec = current.durationSec || current.positionSec;
+        // A streamed song played to its end is kept for later. The player has
+        // read all of it by then, so a host that keeps what it streamed fills
+        // the cache without a second transfer. Previews are never kept.
+        const song = current.currentSong;
+        if (song && current.sourceMode === "remoteStream" && !isCompanionPreviewId(song.id) &&
+            loadGeneration !== null && cacheFillGeneration !== loadGeneration) {
+          cacheFillGeneration = loadGeneration;
+          yield* Queue.offer(cacheFills, song.id);
+        }
         if (current.sleepTimer._tag === "endOfTrack") {
           wantsPlay = false;
           yield* finishEpisode();
@@ -571,6 +607,9 @@ const makePlayback = Effect.gen(function* () {
             case "clockAnchor":
               if (!isPlaybackTimestamp(event.anchor.anchorMonotonicMs) ||
                   (event.anchor.isPlaying && !canPlay())) return;
+              if (event.anchor.isPlaying && event.anchor.baseTimeSec > streamRetryPositionSec + 10) {
+                streamRetries = 0;
+              }
               yield* change({
                 clockAnchor: event.anchor,
                 positionSec: positionWithin(event.anchor.baseTimeSec, current.durationSec),
@@ -602,12 +641,6 @@ const makePlayback = Effect.gen(function* () {
                 ...(status !== "playing" && { clockAnchor: null }),
                 ...(status === "playing" && { errorMessage: null }),
               });
-              // Previews are never cached for offline use.
-              if (status === "playing" && current.sourceMode === "remoteStream" &&
-                  !isCompanionPreviewId(song.id) && cacheFillGeneration !== event.loadGeneration) {
-                cacheFillGeneration = event.loadGeneration;
-                yield* Queue.offer(cacheFills, song.id);
-              }
               break;
             }
             case "buffering": {
@@ -648,6 +681,11 @@ const makePlayback = Effect.gen(function* () {
               return yield* load(song, positionSec, wantsPlay, undefined, true, true);
             }
           }
+          if (song && current.sourceMode === "remoteStream" && canPlay() && streamRetries < 2) {
+            streamRetries += 1;
+            streamRetryPositionSec = positionSec;
+            return yield* load(song, positionSec, true, undefined, true);
+          }
           yield* change({ status: "failed", positionSec, clockAnchor: null, errorMessage: "Audio playback failed." });
         });
       }
@@ -670,7 +708,7 @@ const makePlayback = Effect.gen(function* () {
           if (reload) {
             yield* load(current.currentSong, yield* position, true, undefined, true);
           } else {
-            yield* player.play().pipe(Effect.mapError(() => playerError));
+            yield* resumePlayer;
           }
         });
       }

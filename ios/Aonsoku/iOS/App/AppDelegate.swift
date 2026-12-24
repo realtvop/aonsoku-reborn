@@ -71,6 +71,17 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         }
     }
 
+    /// An iPhone stays upright, except while the full player covers its
+    /// window. This answer replaces the target's orientations, which stay
+    /// portrait so that the app also launches upright.
+    func application(
+        _ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return .all }
+        let scene = window?.windowScene?.delegate as? SceneDelegate
+        return scene?.allowsLandscape == true ? .allButUpsideDown : .portrait
+    }
+
     func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
         app.didReceiveMemoryWarning()
     }

@@ -58,11 +58,16 @@ const companionMenuItem = {
 
 /**
  * Whether a sidebar row is the current page. Companion stays selected on
- * all of its pages (every tab, a run, a feed, an item), as one section.
+ * its own pages (runs, files, settings, a feed), but not on a source's album,
+ * artist or playlist, which is a detail page as the library's are.
  */
 export function isSidebarRouteActive(route: string, pathname: string) {
   if (route === ROUTES.COMPANION.DISCOVER) {
-    return pathname === route || pathname.startsWith(`${route}/`);
+    return (
+      pathname === route ||
+      (pathname.startsWith(`${route}/`) &&
+        !pathname.startsWith(ROUTES.COMPANION.ITEM.PREFIX))
+    );
   }
   return pathname === route;
 }

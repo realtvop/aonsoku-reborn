@@ -57,6 +57,8 @@ final class MainShellController: UIViewController {
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private var sizeClass: UIUserInterfaceSizeClass {
+        // A large iPhone on its side is regular width, but keeps its shell.
+        if !isPad, traitCollection.verticalSizeClass == .compact { return .compact }
         let sizeClass = traitCollection.horizontalSizeClass
         return sizeClass == .unspecified ? (view.bounds.width >= 700 ? .regular : .compact) : sizeClass
     }
@@ -99,6 +101,18 @@ final class MainShellController: UIViewController {
         followStores()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard #available(iOS 26, macOS 26, *), isPad, let window = view.window else { return }
+        // Read the window-wide region, before the tab shell adds its sidebar inset.
+        let insets = view.edgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
+        let region = view.convert(view.bounds.inset(by: insets), to: window)
+        let edges = region.minX...region.maxX
+        if environment.padChrome.titleSafeEdges != edges {
+            environment.padChrome.titleSafeEdges = edges
+        }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // The window's phase so far; the scene reports its changes.
@@ -108,6 +122,39 @@ final class MainShellController: UIViewController {
         default: .inactive
         }
         sceneDidChange(to: phase)
+    }
+
+    /// The shell under the open player stays the iPhone's while the phone is
+    /// on its side, where large ones report a regular width.
+    override func willTransition(
+        to newCollection: UITraitCollection, with coordinator: UIViewControllerTransitionCoordinator
+    ) {
+        if !isPad {
+            if newCollection.verticalSizeClass == .compact {
+                setShellIsCompact(true)
+            } else {
+                coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                    guard let self, self.traitCollection.verticalSizeClass != .compact else { return }
+                    self.setShellIsCompact(false)
+                }
+            }
+        }
+        super.willTransition(to: newCollection, with: coordinator)
+    }
+
+    private func setShellIsCompact(_ isCompact: Bool) {
+        guard let shell else { return }
+        if #available(iOS 17, *) {
+            if isCompact {
+                shell.traitOverrides.horizontalSizeClass = .compact
+            } else {
+                shell.traitOverrides.remove(UITraitHorizontalSizeClass.self)
+            }
+        } else {
+            setOverrideTraitCollection(
+                isCompact ? UITraitCollection(horizontalSizeClass: .compact) : nil, forChild: shell
+            )
+        }
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -136,8 +183,11 @@ final class MainShellController: UIViewController {
         guard isPad else { return }
         let padChrome = environment.padChrome
         if sizeClass == .compact {
-            if padChrome.homeScrollOffset != 0 { padChrome.homeScrollOffset = 0 }
-            router.adaptSelectionForCompact(preferences: context.services.preferences)
+            // The tab bar before iOS 26 has no Discovery tab.
+            let hasDiscoveryTab = if #available(iOS 26, *) { true } else { false }
+            router.adaptSelectionForCompact(
+                preferences: context.services.preferences, hasDiscoveryTab: hasDiscoveryTab
+            )
         }
         // The tab shell publishes its own layout on iOS 26.
         if #available(iOS 26, *) { return }
@@ -257,7 +307,6 @@ final class MainShellController: UIViewController {
             selectedTab: router.selectedTab,
             currentPageTitle: currentPageTitle,
             isCompact: sizeClass == .compact,
-            homeScrollOffset: padChrome.homeScrollOffset,
             usesPadBar: usesPadBar,
             libraryLayout: context.settings.settings.content,
             playlists: sidebarPlaylists,

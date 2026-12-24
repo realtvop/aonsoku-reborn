@@ -1,5 +1,4 @@
 import merge from "lodash/merge";
-import { markAccountReset } from "@/lib/account-reset";
 import omit from "lodash/omit";
 import { devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
@@ -7,6 +6,7 @@ import { shallow } from "zustand/shallow";
 import { createWithEqualityFn } from "zustand/traditional";
 import { pingServer } from "@/api/pingServer";
 import { queryServerInfo } from "@/api/queryServerInfo";
+import { markAccountReset } from "@/lib/account-reset";
 import {
   getNativeBridge,
   isNativeBridgeAvailable,

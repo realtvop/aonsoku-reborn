@@ -14,9 +14,9 @@ final class LyricsPanelView: UIView {
     private var shown: LyricsLoadState?
     private var shownTranslation: Bool?
 
-    /// 31.2pt lines in the compact layout, 40pt in the wide one.
-    var isCompact = true {
-        didSet { if isCompact != oldValue { (content as? SyncedLyricsView)?.isCompact = isCompact } }
+    /// The lines' size in the player's layout (`LyricsMetrics`).
+    var baseSize = LyricsMetrics.baseSize(isCompact: true) {
+        didSet { if baseSize != oldValue { (content as? SyncedLyricsView)?.baseSize = baseSize } }
     }
 
     /// The page shows: synced lyrics follow the song.
@@ -69,7 +69,6 @@ final class LyricsPanelView: UIView {
     private func follow() {
         let state = context.lyrics.state
         let translation = context.settings.settings.lyrics.showTranslation
-        let isPreview = context.player.currentSong?.isCompanionPreview == true
         guard state != shown || translation != shownTranslation else { return }
         shown = state
         shownTranslation = translation
@@ -80,8 +79,7 @@ final class LyricsPanelView: UIView {
             next = LyricsMessageView(text: t("fullscreen.loadingLyrics"), systemImage: nil, showsSpinner: true)
         case .unavailable:
             next = LyricsMessageView(
-                text: t("fullscreen.noLyrics"), systemImage: "quote.bubble",
-                action: isPreview ? nil : settingsAction()
+                text: t("fullscreen.noLyrics"), systemImage: "quote.bubble", action: settingsAction()
             )
         case .disabled:
             next = LyricsMessageView(
@@ -90,7 +88,7 @@ final class LyricsPanelView: UIView {
         case let .loaded(lyrics):
             if lyrics.isSynced {
                 let view = SyncedLyricsView(context: context, lyrics: lyrics, showsTranslation: translation)
-                view.isCompact = isCompact
+                view.baseSize = baseSize
                 view.scroll.panGestureRecognizer.addTarget(self, action: #selector(lyricsPanned(_:)))
                 view.follower.onPlaybackScroll = { [weak self] in self?.onPlaybackScroll?() }
                 view.isActive = isActive
@@ -266,7 +264,7 @@ private final class PlainLyricsView: UIView {
                 ]))
             }
         }
-        let credit = LyricsCreditText.text(lyrics, t: t)
+        let credit = PlayerTitles.lyricsSource(lyrics, t)
         if !credit.isEmpty {
             let style = NSMutableParagraphStyle()
             style.paragraphSpacingBefore = 12
@@ -282,15 +280,6 @@ private final class PlainLyricsView: UIView {
         super.layoutSubviews()
         textView.frame = bounds
         fade.update(bounds: bounds)
-    }
-}
-
-/// Who wrote the lyrics, when known, and where they came from.
-enum LyricsCreditText {
-    @MainActor
-    static func text(_ lyrics: SongLyrics, t: Localizer) -> String {
-        let source = t("settings.audio.lyrics.source.\(lyrics.source.rawValue)")
-        return [lyrics.credit, source].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -318,8 +307,8 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
     /// The line under the pointer or the Apple Pencil, which shows the box.
     private weak var hoveredLine: LyricLineView?
 
-    var isCompact = true {
-        didSet { if isCompact != oldValue { remeasure() } }
+    var baseSize = LyricsMetrics.baseSize(isCompact: true) {
+        didSet { if baseSize != oldValue { remeasure() } }
     }
 
     var isActive = false {
@@ -362,7 +351,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
             lines.append(view)
         }
         canvas.addSubview(dots)
-        credit.text = LyricsCreditText.text(lyrics, t: context.t)
+        credit.text = PlayerTitles.lyricsSource(lyrics, context.t)
         credit.font = PlatformFont.text(.footnote, weight: .medium)
         credit.textColor = UIColor.white.withAlphaComponent(0.45)
         credit.numberOfLines = 0
@@ -464,7 +453,7 @@ private final class SyncedLyricsView: UIView, UIScrollViewDelegate, LyricsScroll
         measuredWidth = width
         let typeScale = UIFontMetrics(forTextStyle: .title1).scaledValue(for: 1)
         let metrics = LyricsLineMetrics(
-            size: bounds.size, base: LyricsMetrics.baseSize(isCompact: isCompact) * Double(typeScale)
+            size: bounds.size, base: baseSize * Double(typeScale)
         )
         self.metrics = metrics
         for (index, line) in lines.enumerated() {

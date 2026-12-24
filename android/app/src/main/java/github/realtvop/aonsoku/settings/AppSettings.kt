@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.settings
 
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -136,6 +137,15 @@ data class AlbumListPreferences(
     val favoritesOnly: Boolean = false,
 )
 
+/** What Discover's landing showed last. */
+@Serializable
+data class DiscoverPreferences(
+    /** A tab's feed id, or "stations". */
+    val tab: String = "for-you",
+    /** The provider shown alone; null for all of them. */
+    val provider: String? = null,
+)
+
 /** Every user preference of the native app. Persisted as one JSON document. */
 @Serializable
 data class AppSettings(
@@ -146,8 +156,6 @@ data class AppSettings(
     /** Language code such as "en-US"; empty follows the system locale. */
     val language: String = "",
     val useAlbumCoverForSongs: Boolean = false,
-    /** Blend strength of the artwork color in the full-screen player (0..1). */
-    val songColorIntensity: Float = 0.65f,
     val hapticFeedback: Boolean = true,
     val replayGain: ReplayGainSettings = ReplayGainSettings(),
     /** Playlist shuffles also leave out the songs marked "skip when shuffling". */
@@ -161,6 +169,7 @@ data class AppSettings(
     val server: ServerUrlSettings = ServerUrlSettings(),
     val albumList: AlbumListPreferences = AlbumListPreferences(),
     val songSort: String = "lastAdded",
+    val discover: DiscoverPreferences = DiscoverPreferences(),
 )
 
 /**
@@ -169,4 +178,5 @@ data class AppSettings(
  * account's [trackCoverAlbumIds] ("always use track covers").
  */
 fun AppSettings.usesAlbumCover(albumId: String?, trackCoverAlbumIds: Set<String>): Boolean =
-    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && albumId !in trackCoverAlbumIds
+    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && !CompanionPreviewIds.isPreviewId(albumId) &&
+        albumId !in trackCoverAlbumIds

@@ -30,6 +30,20 @@ struct CoreHostFailure: Error {
     }
 }
 
+/// The server answered a download with an HTTP error or with no audio.
+private struct CoreDownloadRejected: Error {
+    let status: Int
+    let retryAfterSeconds: Int64?
+
+    init(_ response: HTTPURLResponse) {
+        status = response.statusCode
+        // The header's other form, a date, is ignored.
+        retryAfterSeconds = response.value(forHTTPHeaderField: "Retry-After")
+            .flatMap { Int64($0.trimmingCharacters(in: .whitespaces)) }
+            .flatMap { $0 >= 0 ? min($0, 86_400) : nil }
+    }
+}
+
 public struct HostHttpAdapter: Sendable {
     private let network: NetworkService
     private let downloads = CoreDownloads()
@@ -102,6 +116,11 @@ public struct HostHttpAdapter: Sendable {
                 await delegate.waitUntilFinished()
                 throw error
             }
+        } catch let rejected as CoreDownloadRejected {
+            NativeLogger.shared.warn("Download rejected status=\(rejected.status)", source: "CoreHTTP")
+            throw HostDownloadToFileError.hostDownloadRejected(
+                retryAfterSeconds: rejected.retryAfterSeconds, status: Int64(rejected.status)
+            )
         } catch {
             let kind = CoreHostFailure.kind(for: NetworkService.coreRouteError(error))
             if kind != .cancelled {
@@ -297,14 +316,19 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
     func urlSession(
         _ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL
     ) {
-        guard let response = downloadTask.response as? HTTPURLResponse,
-              (200..<300).contains(response.statusCode) else {
+        guard let response = downloadTask.response as? HTTPURLResponse else {
             events.finish(throwing: CoreHostFailure(.network))
+            return
+        }
+        guard (200..<300).contains(response.statusCode) else {
+            events.finish(throwing: CoreDownloadRejected(response))
             return
         }
         do {
             let source = try CoreFileDescriptor(open(location.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW))
-            let mime = try Self.mediaType(response.mimeType, file: source)
+            guard let mime = Self.mediaType(response.mimeType, file: source) else {
+                throw CoreDownloadRejected(response)
+            }
             if lock.withLock({ cancelled }) { throw CancellationError() }
             try destination.copy(from: source, replacing: true) { publish in
                 try lock.withLock {
@@ -330,20 +354,21 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
         finish()
     }
 
-    private static func mediaType(_ contentType: String?, file: CoreFileDescriptor) throws -> String {
+    /// The file's type, or nil when it is not audio.
+    private static func mediaType(_ contentType: String?, file: CoreFileDescriptor) -> String? {
         var bytes = [UInt8](repeating: 0, count: 64 * 1024)
         let count = bytes.withUnsafeMutableBytes { pread(file.fd, $0.baseAddress, $0.count, 0) }
-        guard count > 0 else { throw CoreHostFailure(.network) }
+        guard count > 0 else { return nil }
         let prefix = bytes.prefix(count)
         let mime = contentType?.lowercased()
         let declared = mime?.range(of: "^(audio/[a-z0-9.+-]+|application/ogg)$", options: .regularExpression) != nil
         let declaredMp4 = ["audio/mp4", "audio/m4a", "audio/x-m4a", "video/mp4", "application/mp4"].contains(mime ?? "")
         guard declared || declaredMp4 || mime == nil || mime == "application/octet-stream" else {
-            throw CoreHostFailure(.network)
+            return nil
         }
         let isMp4 = prefix.dropFirst(4).starts(with: "ftyp".utf8)
         if declaredMp4 || isMp4 {
-            guard isMp4, hasMp4AudioTrack(prefix) else { throw CoreHostFailure(.network) }
+            guard isMp4, hasMp4AudioTrack(prefix) else { return nil }
             return "audio/mp4"
         }
         if let detected = sniffMedia(prefix) { return mime.flatMap { declared ? $0 : nil } ?? detected }
@@ -356,7 +381,7 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.init(charactersIn: "\u{feff}")))
         guard !isText, !["<", "{", "["].contains(where: { leading.hasPrefix($0) }),
               !prefix.starts(with: [0xff, 0xfe]), !prefix.starts(with: [0xfe, 0xff]),
-              let mime, declared else { throw CoreHostFailure(.network) }
+              let mime, declared else { return nil }
         return mime
     }
 

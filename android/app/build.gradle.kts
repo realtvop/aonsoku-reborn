@@ -132,6 +132,13 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        // The release build signed with the debug key: it installs over a
+        // debug build and keeps its data, for measuring startup and speed.
+        create("profile") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 
     compileOptions {

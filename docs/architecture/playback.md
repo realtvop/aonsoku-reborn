@@ -69,6 +69,34 @@ projects such a remote as buffering, which keeps Pause up to Android 12 and
 shows the system's loading spinner from Android 13; Electron passes `waiting`
 for it as for its own playback.
 
+A server cannot serve byte ranges of a song it is still transcoding: it sends
+it from the start, without a length, and a player may take a dropped
+connection for the end of the song. So a stream that "ends" more than 5s
+before its metadata's duration (`endedEarly`) counts as interrupted, and is
+loaded again where it stopped, not skipped. `StreamInterruptions` (both in
+`@aonsoku/core/playback-shared`) allows two reloads at one place, then lets it
+count as finished: a song can be shorter than its metadata says. The core does
+the same for Android and Apple (see `unified-core.md`).
+On Electron `LibMpvAudioEngine` loads songs with `force-seekable=yes`: libmpv
+otherwise refuses to seek in such a stream, and `start` plays from 0. Forced,
+it reads on to the position, buffering until `playback-restart`. It also
+keeps the metadata's duration while libmpv reports only what has arrived, and
+emits `interrupted`, on which `NativeAudioService` resolves the source again
+(the cache may hold the song by then) and reloads it within the same playback
+generation, so the queue and the scrobble go on.
+
+On Web, Chromium and WebKit seek in a stream without a length by waiting for
+the audio there, so stream URLs never ask for an estimated length. WebKit
+never fires `ended` for such a stream, neither at the end of the song nor when
+the connection drops: `StreamStallMonitor` finds both from the clock and the
+arriving audio (its `readyState` stays high in any wait), and `AudioPlayer`
+ends the song or loads it again. A reload of the same URL gets a `_r` query
+mark in `WebAudioPlaybackBackend`, because WebKit answers a repeated address
+with the part it kept. `PlaybackSession` retries a failed load up to five
+times, at the position it stopped, and starts the count over only after 10s of
+playback. Once it gives up, the shown progress stays, and Play loads the song
+there again, as `NativeAudioService` does on Electron.
+
 Key files:
 
 - `src/player/playback/types.ts` — unified `PlaybackBackend` interface.

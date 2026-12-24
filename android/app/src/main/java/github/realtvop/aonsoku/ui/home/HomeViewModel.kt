@@ -128,14 +128,17 @@ class HomeViewModel(
         }.toMap()
 
     private suspend fun fetch(refreshRandom: Boolean) = coroutineScope {
+        // At launch the cached page shows while the core admits the account.
+        graph.session.awaitAdmission()
         val owner = accountKey() ?: return@coroutineScope
         val revision = graph.session.accountRevision() ?: return@coroutineScope
         fun isCurrent() = accountKey() == owner && graph.session.accountRevision() == revision
-        if (cacheOwner != owner || cacheRevision != revision) {
-            cacheRevision = revision
-            cacheOwner = owner
+        // A page cached before the admission belongs to the account admitted now.
+        if (cacheOwner != owner || cacheRevision != null && cacheRevision != revision) {
             _state.value = HomeState()
         }
+        cacheRevision = revision
+        cacheOwner = owner
         val online = graph.network.online
         val previous = graph.homeCache.initial(owner)
         val snapshot = runSuspendCatching { graph.homeCache.refresh(owner, refreshRandom, offline = !online) }
@@ -183,6 +186,7 @@ class HomeViewModel(
     private suspend fun reloadPinnedNow(
         owner: String, refreshFromServer: Boolean = true, localOnly: Boolean = false,
     ) {
+        graph.session.awaitAdmission()
         val revision = graph.session.accountRevision() ?: return
         val pins = runSuspendCatching {
             graph.library.pinnedItems(graph.settings.current.pinnedHome, localOnly, refreshFromServer)

@@ -54,7 +54,7 @@ Android and Apple, and is imported directly by Web and Electron.
   Durable Object, Node 22) — two interchangeable coordination servers.
 - `companion-server/` — optional Bun + Hono sidecar (discovery, workflows,
   library file manager, plugin admin); its own `bun.lock`, outside the pnpm
-  workspace. `plugins/` holds the bundled plugins (yt-dlp, `_template`).
+  workspace. `plugins/` holds the bundled plugins (yt-dlp, ytmusic, `_template`).
 - `capacitor-plugins/capacitor-native/` — shared TypeScript bridge type
   definitions only; no Capacitor runtime ships.
 - `docs/` — architecture documents (below), plus
@@ -226,8 +226,9 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
 - Companion previews are queue songs whose IDs are `companion-preview:<path>`
   (`packages/core/src/companion/preview-song.ts`); the Companion token is
   added only when a player or cover loader loads them. They are never
-  scrobbled, written to history, cached or sent to another device: a device
-  whose queue holds one withdraws its coordination snapshot.
+  scrobbled, cached or queued on another device: a device whose queue holds
+  one withdraws its coordination snapshot. A source's song does enter the
+  account's play history, which syncs; run and music folder files do not.
 
 ### Web and Electron
 

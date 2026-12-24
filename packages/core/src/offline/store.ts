@@ -18,6 +18,8 @@ const policyRow = Schema.Struct({
   maxCacheBytes: Schema.String,
   allowMeteredSmartDownloads: Schema.Int,
   allowMeteredExplicitDownloads: Schema.Int,
+  maxConcurrentDownloads: Schema.NullOr(Schema.Int),
+  allowMeteredStreamFill: Schema.NullOr(Schema.Int),
 });
 const queueRow = Schema.Struct({ entryJson: Schema.String });
 const stagingRow = Schema.Struct({
@@ -69,7 +71,8 @@ export function offlineStore(sql: CoreSqlClient["Service"], account: AccountScop
     policy: storage(sql.query(
       statement(
         `SELECT CAST(maxCacheBytes AS TEXT) AS maxCacheBytes, allowMeteredSmartDownloads,
-          allowMeteredExplicitDownloads FROM offline_policy WHERE ${accountKey}`,
+          allowMeteredExplicitDownloads, maxConcurrentDownloads, allowMeteredStreamFill
+          FROM offline_policy WHERE ${accountKey}`,
         ...key,
       ),
       policyRow,
@@ -80,6 +83,8 @@ export function offlineStore(sql: CoreSqlClient["Service"], account: AccountScop
         maxCacheBytes: row.maxCacheBytes,
         allowMeteredSmartDownloads: row.allowMeteredSmartDownloads !== 0,
         allowMeteredExplicitDownloads: row.allowMeteredExplicitDownloads !== 0,
+        ...(row.maxConcurrentDownloads === null ? {} : { maxConcurrentDownloads: row.maxConcurrentDownloads }),
+        ...(row.allowMeteredStreamFill === null ? {} : { allowMeteredStreamFill: row.allowMeteredStreamFill !== 0 }),
       };
     })))),
     saveQueue: (entry: OfflineDownloadEntry) => {
@@ -105,13 +110,16 @@ export function offlineStore(sql: CoreSqlClient["Service"], account: AccountScop
     },
     savePolicy: (policy: OfflinePolicy) => {
       const values = [BigInt(policy.maxCacheBytes), policy.allowMeteredSmartDownloads,
-        policy.allowMeteredExplicitDownloads] as const;
+        policy.allowMeteredExplicitDownloads, policy.maxConcurrentDownloads ?? null,
+        policy.allowMeteredStreamFill ?? null] as const;
       return [
         statement(`INSERT OR IGNORE INTO offline_policy (primaryServerUrl, username, maxCacheBytes,
-          allowMeteredSmartDownloads, allowMeteredExplicitDownloads) VALUES (?, ?, ?, ?, ?)`,
+          allowMeteredSmartDownloads, allowMeteredExplicitDownloads, maxConcurrentDownloads,
+          allowMeteredStreamFill) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           ...key, ...values),
         statement(`UPDATE offline_policy SET maxCacheBytes = ?, allowMeteredSmartDownloads = ?,
-          allowMeteredExplicitDownloads = ? WHERE ${accountKey}`, ...values, ...key),
+          allowMeteredExplicitDownloads = ?, maxConcurrentDownloads = ?, allowMeteredStreamFill = ?
+          WHERE ${accountKey}`, ...values, ...key),
       ];
     },
     deleteFile: (songId: string) =>

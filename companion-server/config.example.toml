@@ -39,7 +39,8 @@ scan_debounce_ms = 10000
 # sign-in cookies from the app. It downloads and updates its own yt-dlp
 # (channel and automatic updates are plugin settings); YTDLP_BIN pins another
 # one instead (`yt-dlp` for the one on PATH), and extra arguments come only
-# from YTDLP_ARGS.
+# from YTDLP_ARGS. ytmusic, also bundled, finds music and plays it through
+# yt-dlp.
 [providers.plugins]
 call_timeout_ms = 20000
 download_timeout_ms = 1800000

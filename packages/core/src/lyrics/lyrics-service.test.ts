@@ -444,6 +444,30 @@ describe("LyricsService", () => {
     );
   });
 
+  it("asks for a Companion preview by title and artist only", async () => {
+    const host = mockHost(() => missing);
+    await run(
+      host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        const preview = {
+          ...song,
+          id: "companion-preview:/v1/discovery/preview?provider=a&externalId=b",
+          path: "",
+        };
+        yield* lyrics.load({ song: preview, settings, subsonic });
+        expect(host.requests.map(({ url }) => new URL(url).pathname)).toEqual([
+          "/library/rest/getLyrics",
+          "/api/get",
+          "/api",
+        ]);
+        expect(host.requests.map(({ url }) => url).join()).not.toContain(
+          "companion",
+        );
+      }),
+    );
+  });
+
   it("searches custom arrays, single JSON objects, and plain text", async () => {
     const host = mockHost(({ url }) => {
       switch (new URL(url).searchParams.get("title")) {
@@ -508,6 +532,84 @@ describe("LyricsService", () => {
           title: "Array",
           artist: "歌手",
         });
+      }),
+    );
+  });
+
+  it("keeps the provider a custom title names and drops credits-only answers", async () => {
+    const credits = {
+      id: 1,
+      title: song.title,
+      artist: song.artist,
+      lyrics: `[00:00]${song.title}\n[00:01]${song.artist}`,
+    };
+    const named = {
+      id: 2,
+      title: `${song.title} (酷狗音乐)`,
+      artist: "Other",
+      lyrics: "[00:01]月",
+    };
+    const host = mockHost(() => json([credits, named]));
+    await run(host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        const custom = {
+          song,
+          settings: { ...settings, sourcePriority: ["custom"] as const },
+        };
+        const found = yield* lyrics.searchCustom({
+          settings,
+          artist: song.artist,
+          title: song.title,
+        });
+        expect(found.map(({ id }) => id)).toEqual(["2"]);
+
+        for (let round = 0; round < 2; round++) {
+          expect(yield* lyrics.load(custom)).toMatchObject({
+            result: { _tag: "synced", provider: "酷狗音乐" },
+          });
+        }
+        expect(host.requests).toHaveLength(2);
+      }),
+    );
+  });
+
+  it("asks again for custom answers cached without a title", async () => {
+    let answer: HostHttpResponse = missing;
+    const host = mockHost(() => answer);
+    const custom = {
+      song,
+      settings: { ...settings, sourcePriority: ["custom"] as const },
+    };
+    const store = (value: string) => {
+      const cacheKey = JSON.stringify([
+        "custom",
+        song.id,
+        song.artist,
+        "62",
+        settings.customServerUrl,
+      ]);
+      host.text.set(
+        songKey(song),
+        new Map([[cacheKey, { value, romaji: null }]]),
+      );
+    };
+    await run(host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        store("[00:01]Old");
+        expect(yield* lyrics.load(custom)).toMatchObject({
+          result: { lines: [{ text: "Old" }] },
+        });
+        store(`${song.title}\n${song.artist}`);
+        expect(yield* lyrics.load(custom)).toMatchObject({
+          result: { _tag: "none" },
+        });
+        yield* lyrics.clearNegativeCache;
+        answer = json([{ title: "Song (Remix)", lyrics: "[00:01]New" }]);
+        const { result } = yield* lyrics.load(custom);
+        expect(result).toMatchObject({ lines: [{ text: "New" }] });
+        expect(result).not.toHaveProperty("provider");
       }),
     );
   });

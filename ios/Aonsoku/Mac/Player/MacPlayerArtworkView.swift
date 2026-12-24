@@ -24,6 +24,10 @@ final class MacPlayerArtworkView: NSView {
     private let badge = CALayer()
     private let badgeSymbol = CALayer()
     private let badgeMask = CALayer()
+    /// The source's icon, over the Discovery symbol once it has loaded.
+    private let badgeIcon = CALayer()
+    private var badgeRequest: ArtworkRequest?
+    private var badgeIconId: String?
     private let hoverShade = CALayer()
     private let hoverSymbol = CALayer()
     private let hoverMask = CALayer()
@@ -35,7 +39,8 @@ final class MacPlayerArtworkView: NSView {
     private var hover: PlayerBarHoverTarget = .none
 
     private enum Content: Equatable {
-        case song(coverId: String?, isPreview: Bool)
+        /// `previewId` is the song's ID when it is a Companion preview.
+        case song(coverId: String?, previewId: String?)
         case radio(name: String)
         case placeholder
     }
@@ -75,6 +80,14 @@ final class MacPlayerArtworkView: NSView {
         badgeSymbol.mask = badgeMask
         badgeMask.contentsGravity = .resizeAspect
         badge.addSublayer(badgeSymbol)
+        badgeIcon.backgroundColor = NSColor.white.cgColor
+        badgeIcon.contentsGravity = .resizeAspectFill
+        badgeIcon.minificationFilter = .trilinear
+        badgeIcon.masksToBounds = true
+        badgeIcon.borderWidth = 1
+        badgeIcon.borderColor = NSColor.white.withAlphaComponent(0.7).cgColor
+        badgeIcon.isHidden = true
+        badge.addSublayer(badgeIcon)
         hoverShade.backgroundColor = NSColor.black.withAlphaComponent(0.3).cgColor
         hoverShade.opacity = 0
         hoverSymbol.backgroundColor = NSColor.white.cgColor
@@ -90,7 +103,10 @@ final class MacPlayerArtworkView: NSView {
         observe { [weak self] in
             let content: Content
             if let song = player.currentSong {
-                content = .song(coverId: song.coverArtId(trackCovers.policy), isPreview: song.isCompanionPreview)
+                content = .song(
+                    coverId: song.coverArtId(trackCovers.policy),
+                    previewId: song.isCompanionPreview ? song.id : nil
+                )
             } else if player.isRadio {
                 content = .radio(name: player.radio?.current?.name ?? "")
             } else {
@@ -190,6 +206,8 @@ final class MacPlayerArtworkView: NSView {
         badge.shadowOffset = CGSize(width: 0, height: down * diameter * 0.04)
         badgeSymbol.frame = badge.bounds
         badgeMask.frame = Self.centered(diameter * 0.52, in: badge.bounds)
+        badgeIcon.frame = badge.bounds
+        badgeIcon.cornerRadius = diameter / 2
     }
 
     /// A square of `side` centered in `bounds`; the symbol in it keeps its
@@ -216,9 +234,9 @@ final class MacPlayerArtworkView: NSView {
             radio.isHidden = true
             badge.isHidden = true
             switch content {
-            case let .song(_, isPreview):
+            case let .song(_, previewId):
                 placeholder.isHidden = false
-                badge.isHidden = !isPreview
+                badge.isHidden = previewId == nil
             case let .radio(name):
                 radio.isHidden = false
                 let hue = GenreTile.hue(for: name)
@@ -233,6 +251,7 @@ final class MacPlayerArtworkView: NSView {
                 placeholder.isHidden = false
             }
         }
+        loadBadgeIcon()
         guard case let .song(coverId, _) = content else {
             request?.cancel()
             request = nil
@@ -249,6 +268,26 @@ final class MacPlayerArtworkView: NSView {
         request = loader.load(id: coverId, size: .large) { [weak self] image in
             self?.setImage(image, animated: !isFirst)
             isFirst = false
+        }
+    }
+
+    private func loadBadgeIcon() {
+        var iconId: String?
+        if case let .song(_, previewId) = content {
+            iconId = CompanionPreviewSong.provider(of: previewId).map(CompanionPreviewSong.providerIconId)
+        }
+        guard iconId != badgeIconId else { return }
+        badgeIconId = iconId
+        badgeRequest?.cancel()
+        badgeRequest = ArtworkLoader(artwork: context.artwork).load(id: iconId, size: .small) { [weak self] icon in
+            guard let self else { return }
+            let scale = window?.backingScaleFactor ?? 2
+            CALayer.performWithoutAnimation {
+                self.badgeIcon.isHidden = icon == nil
+                self.badgeIcon.contents = icon.map {
+                    $0.layerContents(forContentsScale: $0.recommendedLayerContentsScale(scale))
+                }
+            }
         }
     }
 

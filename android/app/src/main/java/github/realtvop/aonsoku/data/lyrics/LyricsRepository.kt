@@ -1,7 +1,6 @@
 package github.realtvop.aonsoku.data.lyrics
 
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
-import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.api.ApiException
@@ -87,7 +86,7 @@ class LyricsRepository(
 
     /** Queue entries may lack the file path used in the song's choice key. */
     suspend fun identify(song: Song): LyricsSong {
-        // A Companion preview is no library song: nothing to look up.
+        // A Companion preview is no library song and has no path.
         val full = if (song.path != null || song.isCompanionPreview) song else runSuspendCatching { songs.localSong(song.id) }.getOrNull() ?: song
         return LyricsSong(
             id = song.id,
@@ -111,11 +110,8 @@ class LyricsRepository(
         else -> null
     }
 
-    private suspend fun loadFromCore(song: LyricsSong): LyricsLoadSuccess? {
-        // Companion previews stay on the device: no lyrics source is asked, so they show no lyrics.
-        if (CompanionPreviewIds.isPreviewId(song.id)) return null
-        return runSuspendCatching { withAccount { loadWithCore(song) } }.getOrNull()
-    }
+    private suspend fun loadFromCore(song: LyricsSong): LyricsLoadSuccess? =
+        runSuspendCatching { withAccount { loadWithCore(song) } }.getOrNull()
 
     /** The structured lyrics the library keeps for offline playback. */
     suspend fun structured(songId: String): List<StructuredLyrics> = runSuspendCatching {
@@ -154,7 +150,7 @@ class LyricsRepository(
             choice?.key?.takeIf { it.isNotEmpty() } ?: "auto",
         ).joinToString(":")
         val legacy = host.legacyCachedText(song, variant) ?: return loaded
-        val data = CoreLyricsData(emptyList(), LyricsDataText(legacy.romaji, legacy.value))
+        val data = CoreLyricsData(emptyList(), LyricsDataText(romaji = legacy.romaji, value = legacy.value))
         val result = client.parse(LyricsParsePayload(data, song.durationMs, request.settings.showTranslation))
         return LyricsLoadSuccess(data, loaded?.offsetMs ?: 0, result)
     }
@@ -189,7 +185,7 @@ class LyricsRepository(
         val lyrics = candidate.lyrics?.trim().orEmpty()
         if (lyrics.isEmpty()) return@withAccount
         val offset = settings.current.lyrics.selected[song.key]?.offset ?: 0.0
-        val body = LyricsDataText(candidate.romaji?.trim()?.takeIf { it.isNotEmpty() }, lyrics)
+        val body = LyricsDataText(candidate.romaji?.trim()?.takeIf { it.isNotEmpty() }, candidate.title, lyrics)
         val key = candidate.key(index)
         client().setChoice(LyricsSetChoicePayload(
             LyricsSetChoicePayloadChoice(body, key, false, (offset * 1_000).roundToLong()),
@@ -222,7 +218,7 @@ class LyricsRepository(
         val existing = host.getChoice(HostLyricsGetChoicePayload(song.key))
         val choice = if (offsetMs == 0L && existing?.customKey == null && existing?.disabled != true) null
         else LyricsSetChoicePayloadChoice(
-            existing?.customBody?.let { LyricsDataText(it.romaji, it.value) },
+            existing?.customBody?.let { LyricsDataText(it.romaji, it.title, it.value) },
             existing?.customKey,
             existing?.disabled == true,
             offsetMs,
@@ -273,7 +269,7 @@ class LyricsRepository(
         structured = this?.structured.orEmpty().map { track ->
             StructuredLyrics(track.lang, track.synced, track.line.map { StructuredLine(it.start, it.value) })
         },
-        text = this?.text?.let { LyricsText(it.value, it.romaji) },
+        text = this?.text?.let { LyricsText(it.value, it.romaji, it.title) },
     )
 
     companion object {

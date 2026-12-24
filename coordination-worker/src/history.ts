@@ -1,177 +1,181 @@
-import type { HistoryOperationInput } from "./protocol";
-import { fail, integer, object, string, uuid } from "./security";
-import {
-  type Entry,
-  type Meta,
-  type Operation,
-  Store,
-  type Tombstone,
-} from "./store";
+import type {
+  HistoryPullResponse,
+  HistoryPushRequest,
+  HistoryPushResponse,
+  HistoryPushResult,
+  HistorySong,
+} from "./protocol";
+import { fail, integer, object } from "./security";
+import type { Listen, Meta, Store, Timed } from "./store";
 
+// The account's play history: its latest listens, one record each, up to
+// `meta.historyLimit`. Every write that changes it takes the next
+// `meta.historyRevision`. A listen that was removed leaves a tombstone, so
+// that a device that missed it cannot add it again; ones up to
+// `meta.historyClearedAt` cannot be added either.
+
+const PREFIX = "listen:";
+/** Swept by the alarm once it expires. */
+const REMOVED_PREFIX = "tombstone:";
 const RETENTION = 30 * 86400_000;
-export function operationInput(value: unknown): HistoryOperationInput {
-  const op = object(value);
-  uuid(op.operationId);
-  if (!["add", "delete_one", "clear", "set_limit"].includes(string(op.kind)))
-    fail("bad_message", "unknown history operation");
-  if (op.eventId !== undefined) uuid(op.eventId);
-  if (op.logicalPlaybackSessionId !== undefined)
-    uuid(op.logicalPlaybackSessionId);
-  if (op.kind === "add") string(op.songId);
-  if (op.kind === "delete_one") uuid(op.eventId);
-  for (const field of ["songTitle", "songArtist", "songAlbum"]) {
-    if (op[field] !== undefined && typeof op[field] !== "string")
-      fail("bad_message", "invalid history metadata");
-  }
-  if (
-    op.songDuration !== undefined &&
-    (typeof op.songDuration !== "number" ||
-      !Number.isFinite(op.songDuration) ||
-      op.songDuration < 0)
-  )
-    fail("bad_message", "invalid duration");
-  if (
-    op.clientEnteredAt !== undefined &&
-    (typeof op.clientEnteredAt !== "string" ||
-      !Number.isFinite(Date.parse(op.clientEnteredAt)))
-  )
-    fail("bad_message", "invalid timestamp");
-  if (
-    op.serverClockOffset !== undefined &&
-    (typeof op.serverClockOffset !== "number" ||
-      !Number.isSafeInteger(op.serverClockOffset))
-  )
-    fail("bad_message", "invalid clock offset");
-  if (op.historyLimit !== undefined) integer(op.historyLimit);
-  return op as unknown as HistoryOperationInput;
+const MAX_ITEMS = 1000;
+const MAX_LIMIT = 1000;
+const MAX_SONG_BYTES = 16 * 1024;
+const EVENT_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const encoder = new TextEncoder();
+
+/** `song` is null for one that cannot be stored. */
+type Push = Omit<HistoryPushRequest, "added"> & {
+  added: {
+    eventId: string;
+    playedAt: number;
+    song: HistorySong | null;
+    replaces: boolean;
+  }[];
+};
+
+function eventId(value: unknown): string {
+  if (typeof value !== "string" || !EVENT_ID.test(value))
+    fail("bad_message", "invalid history event ID");
+  return value;
 }
 
-function remove(store: Store, meta: Meta, entry: Entry) {
-  store.delete(`history:${entry.eventId}`);
-  store.set(`tombstone:${entry.eventId}`, {
-    eventId: entry.eventId,
-    revision: ++meta.historyRevision,
-    createdAt: new Date().toISOString(),
-    expires: Date.now() + RETENTION,
-  } satisfies Tombstone);
+function positive(value: unknown): number | null {
+  return value === null || value === undefined ? null : integer(value, 1);
 }
-export function prune(store: Store, meta: Meta) {
-  const entries = store
-    .list<Entry>("history:")
-    .sort((a, b) => b.revision - a.revision);
-  for (const entry of entries.slice(meta.historyLimit))
-    remove(store, meta, entry);
+
+function items(value: unknown): unknown[] {
+  if (!Array.isArray(value) || value.length > MAX_ITEMS)
+    fail("bad_message", "invalid history list");
+  return value;
 }
-export function applyOperation(store: Store, op: HistoryOperationInput) {
-  return store.transaction(() => {
-    const prior = store.get<Operation>(`operation:${op.operationId}`);
-    if (prior)
+
+function songInput(value: unknown): HistorySong | null {
+  const song = value as HistorySong | null | undefined;
+  return typeof song?.id === "string" &&
+    song.id &&
+    encoder.encode(JSON.stringify(song)).byteLength <= MAX_SONG_BYTES
+    ? song
+    : null;
+}
+
+/** Validates a whole push; only a song that cannot be stored gets through. */
+export function historyPush(input: Record<string, unknown>): Push {
+  return {
+    limit: positive(input.limit),
+    limitAtLeast: positive(input.limitAtLeast),
+    clearedAt: positive(input.clearedAt),
+    removed: items(input.removed).map(eventId),
+    added: items(input.added).map((value) => {
+      const item = object(value);
       return {
-        operationId: op.operationId,
-        revision: prior.revision,
-        accepted: true,
-        error: null,
+        eventId: eventId(item.eventId),
+        playedAt: integer(item.playedAt, 1),
+        song: songInput(item.song),
+        replaces: item.replaces === true,
       };
+    }),
+  };
+}
+
+/** Applies a validated push in one transaction. */
+export function applyHistory(
+  store: Store,
+  push: Push,
+): HistoryPushResponse & { changed: boolean } {
+  return store.transaction(() => {
     const meta = store.get<Meta>("meta");
     if (!meta) fail("not_found", "account not found", 404);
-    if (op.kind === "add") {
-      const eventId = op.eventId ?? crypto.randomUUID();
-      const existing = store.get<Entry>(`history:${eventId}`);
-      // A tombstone prevents delayed retries from resurrecting a deleted play.
-      if (!existing && !store.get(`tombstone:${eventId}`)) {
-        store.set(`history:${eventId}`, {
-          eventId,
-          revision: ++meta.historyRevision,
-          logicalPlaybackSessionId:
-            op.logicalPlaybackSessionId ?? crypto.randomUUID(),
-          songId: op.songId ?? "",
-          songTitle: op.songTitle ?? null,
-          songArtist: op.songArtist ?? null,
-          songAlbum: op.songAlbum ?? null,
-          songDuration: op.songDuration ?? null,
-          clientEnteredAt: op.clientEnteredAt ?? new Date().toISOString(),
-          serverClockOffset: op.serverClockOffset ?? null,
-          serverReceivedAt: new Date().toISOString(),
-          deleted: false,
-        } satisfies Entry);
-      }
-    } else if (op.kind === "delete_one") {
-      const eventId = op.eventId ?? "";
-      const entry = store.get<Entry>(`history:${eventId}`);
-      if (entry) remove(store, meta, entry);
-      else if (!store.get(`tombstone:${eventId}`)) {
-        store.set(`tombstone:${eventId}`, {
-          eventId,
-          revision: ++meta.historyRevision,
-          createdAt: new Date().toISOString(),
-          expires: Date.now() + RETENTION,
-        });
-      }
-    } else if (op.kind === "clear") {
-      for (const entry of store.list<Entry>("history:"))
-        remove(store, meta, entry);
-      meta.historyGeneration++;
-      meta.historyRevision++;
-    } else {
-      meta.historyLimit = Math.max(
-        1,
-        Math.min(1000, op.historyLimit ?? meta.historyLimit),
-      );
+    const now = Date.now();
+    // Everything written here takes the same revision.
+    const revision = meta.historyRevision + 1;
+    let changed = false;
+
+    const limit = Math.min(
+      MAX_LIMIT,
+      Math.max(push.limit ?? meta.historyLimit, push.limitAtLeast ?? 0),
+    );
+    if (limit !== meta.historyLimit) changed = true;
+
+    let clearedAt = meta.historyClearedAt ?? 0;
+    const until = Math.min(push.clearedAt ?? 0, now);
+    if (until > clearedAt) {
+      clearedAt = until;
+      changed = true;
+      for (const listen of store.list<Listen>(PREFIX))
+        if (listen.playedAt <= until) store.delete(PREFIX + listen.eventId);
     }
-    prune(store, meta);
-    store.set("meta", meta);
-    const revision = meta.historyRevision;
-    store.set(`operation:${op.operationId}`, {
-      revision,
-      expires: Date.now() + RETENTION,
-    } satisfies Operation);
-    return {
-      operationId: op.operationId,
-      revision,
-      accepted: true,
-      error: null,
-    };
+
+    for (const id of push.removed) {
+      if (store.get(PREFIX + id)) {
+        store.delete(PREFIX + id);
+        changed = true;
+      }
+      if (!store.get(REMOVED_PREFIX + id))
+        store.set(REMOVED_PREFIX + id, {
+          expires: now + RETENTION,
+        } satisfies Timed);
+    }
+
+    const added = push.added.map((item): HistoryPushResult => {
+      const { eventId, song } = item;
+      // A clock that is ahead must not keep its listens on top.
+      const playedAt = Math.min(item.playedAt, now);
+      if (!song) return { eventId, status: "refused", playedAt };
+      const key = PREFIX + eventId;
+      const stored = store.get<Listen>(key);
+      if (stored) {
+        if (
+          item.replaces &&
+          JSON.stringify(stored.song) !== JSON.stringify(song)
+        ) {
+          store.set(key, { ...stored, song, revision } satisfies Listen);
+          changed = true;
+        }
+        return { eventId, status: "stored", playedAt: stored.playedAt };
+      }
+      if (playedAt <= clearedAt || store.get(REMOVED_PREFIX + eventId))
+        return { eventId, status: "removed", playedAt };
+      store.set(key, { eventId, playedAt, song, revision } satisfies Listen);
+      changed = true;
+      return { eventId, status: "stored", playedAt };
+    });
+
+    if (changed) {
+      for (const { eventId } of listens(store).slice(limit))
+        store.delete(PREFIX + eventId);
+      meta.historyRevision = revision;
+      meta.historyLimit = limit;
+      meta.historyClearedAt = clearedAt;
+      store.set("meta", meta);
+    }
+    return { added, limit, latestRevision: meta.historyRevision, changed };
   });
 }
 
-// Port of Rust's LCS/shortest-common-supersequence legacy merge (newest first).
-export function mergeLegacy(server: string[], device: string[]) {
-  if (!server.length) return device;
-  if (!device.length) return server;
-  const dp = Array.from(
-    { length: server.length + 1 },
-    () => new Uint16Array(device.length + 1),
-  );
-  for (let i = 1; i <= server.length; i++) {
-    for (let j = 1; j <= device.length; j++) {
-      dp[i][j] =
-        server[i - 1] === device[j - 1]
-          ? dp[i - 1][j - 1] + 1
-          : Math.max(dp[i - 1][j], dp[i][j - 1]);
-    }
-  }
-  let i = server.length;
-  let j = device.length;
-  const lcs: string[] = [];
-  while (i && j) {
-    if (server[i - 1] === device[j - 1]) {
-      lcs.push(server[--i]);
-      j--;
-    } else if (dp[i - 1][j] >= dp[i][j - 1]) i--;
-    else j--;
-  }
-  lcs.reverse();
-  const merged: string[] = [];
-  i = 0;
-  j = 0;
-  for (const anchor of lcs) {
-    const pending: string[] = [];
-    while (i < server.length && server[i] !== anchor) pending.push(server[i++]);
-    while (j < device.length && device[j] !== anchor) merged.push(device[j++]);
-    merged.push(...pending, anchor);
-    i++;
-    j++;
-  }
-  merged.push(...device.slice(j), ...server.slice(i));
-  return merged.filter((id, index) => index === 0 || id !== merged[index - 1]);
+/** `GET /v1/history?after_revision=` */
+export function pullHistory(
+  store: Store,
+  meta: Meta,
+  params: URLSearchParams,
+): HistoryPullResponse {
+  const after = integer(Number(params.get("after_revision") ?? 0));
+  const all = listens(store);
+  return {
+    entries: all
+      .filter(({ revision }) => revision > after)
+      .map(({ eventId, playedAt, song }) => ({ eventId, playedAt, song })),
+    eventIds: all.map(({ eventId }) => eventId),
+    limit: meta.historyLimit,
+    latestRevision: meta.historyRevision,
+  };
+}
+
+/** Newest first. */
+function listens(store: Store): Listen[] {
+  return store
+    .list<Listen>(PREFIX)
+    .sort(
+      (a, b) => b.playedAt - a.playedAt || (a.eventId < b.eventId ? 1 : -1),
+    );
 }

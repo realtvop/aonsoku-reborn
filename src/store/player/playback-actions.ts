@@ -1,13 +1,13 @@
 import type { Draft } from "immer";
 import clamp from "lodash/clamp";
+import { getNativeQueueController } from "@/player/queue-controller";
+import { shuffleSkipPredicate } from "@/player/shuffle-skip";
 import { LanControlMessageType } from "@/types/lanControl";
 import type { IPlayerActions, IPlayerContext } from "@/types/playerContext";
 import type { ISong } from "@/types/responses/song";
 import { getPlaybackCapabilities } from "@/utils/capabilities";
 import { logger } from "@/utils/logger";
 import { setSystemVolume } from "@/utils/system-volume";
-import { getNativeQueueController } from "@/player/queue-controller";
-import { shuffleSkipPredicate } from "@/player/shuffle-skip";
 import { rebuildContextQueueForLoopState } from "./queue-utils";
 
 interface SharedDeps {

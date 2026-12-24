@@ -2,6 +2,10 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { MAX_ARCHIVE_BYTES, type PluginManager } from "./admin/plugins";
+import type { AcquisitionManager } from "./catalog/acquisitions";
+import type { Holdings } from "./catalog/holdings";
+import type { ItemStore } from "./catalog/items";
+import type { LibraryIndex } from "./catalog/library-index";
 import type { Config } from "./config";
 import { type AuthGuard, requireAuth } from "./http/auth";
 import { ApiError } from "./http/errors";
@@ -10,6 +14,7 @@ import { logger, redactUrl } from "./log";
 import type { TagService } from "./media/tags";
 import type { NavidromeIdentityVerifier, NavidromeScanner } from "./navidrome";
 import type { ProviderRegistry } from "./providers/registry";
+import { acquisitionRoutes } from "./routes/acquisitions";
 import { adminRoutes } from "./routes/admin";
 import { capabilityRoutes } from "./routes/capabilities";
 import { discoveryRoutes } from "./routes/discovery";
@@ -34,6 +39,10 @@ export interface AppContext {
   tags: TagService;
   scanner: NavidromeScanner;
   identity: NavidromeIdentityVerifier;
+  library: LibraryIndex;
+  holdings: Holdings;
+  items: ItemStore;
+  acquisitions: AcquisitionManager;
   plugins: PluginManager;
   /** Rebuilds the server from the saved settings (absent in tests). */
   reload?: () => Promise<void>;
@@ -143,6 +152,7 @@ export function createApp(ctx: AppContext) {
   protectedApi.use("*", requireAuth(guard));
   protectedApi.route("/", serviceRoutes(ctx));
   protectedApi.route("/discovery", discoveryRoutes(ctx));
+  protectedApi.route("/", acquisitionRoutes(ctx));
   protectedApi.route("/", runRoutes(ctx));
   protectedApi.route("/library", libraryRoutes(ctx));
   protectedApi.route("/admin", adminRoutes(ctx));

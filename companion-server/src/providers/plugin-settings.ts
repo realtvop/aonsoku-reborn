@@ -24,6 +24,11 @@ export interface PluginSettingSpec {
   placeholder: string | null;
   /** For `file`: the largest accepted file, in bytes (default 1 MiB). */
   maxBytes: number;
+  /**
+   * Other plugins that get this value for their own setting of the same key
+   * and type while that one is empty. Only the owner can offer it.
+   */
+  sharedWith: string[];
 }
 
 /**
@@ -105,6 +110,9 @@ export function parseSettingSpecs(raw: unknown): PluginSettingSpec[] {
         typeof value.maxBytes === "number" && value.maxBytes > 0
           ? Math.min(value.maxBytes, 8 * 1024 * 1024)
           : 1024 * 1024,
+      sharedWith: Array.isArray(value.sharedWith)
+        ? value.sharedWith.filter((id): id is string => typeof id === "string")
+        : [],
     };
   });
 }
@@ -217,10 +225,10 @@ export function checkInputs(
       out[spec.key] = spec.default;
       continue;
     }
-    out[spec.key] = checkValue({ ...spec, maxBytes: 0 }, value) as
-      | string
-      | number
-      | boolean;
+    out[spec.key] = checkValue(
+      { ...spec, maxBytes: 0, sharedWith: [] },
+      value,
+    ) as string | number | boolean;
   }
   return out;
 }

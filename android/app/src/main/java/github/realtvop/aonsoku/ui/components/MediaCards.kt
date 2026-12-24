@@ -31,11 +31,19 @@ import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Album
 import github.realtvop.aonsoku.data.model.Artist
+import github.realtvop.aonsoku.ui.navigation.AlbumRoute
+import github.realtvop.aonsoku.ui.navigation.LocalNavigator
+import github.realtvop.aonsoku.ui.navigation.rememberZoomSource
+import github.realtvop.aonsoku.ui.navigation.zoomSource
 
 /** Width of a card in a horizontally scrolling section. */
 val PreviewCardWidth = 132.dp
 
-/** Square artwork with a title and a secondary line, as used in grids and rows. */
+/**
+ * Square artwork with a title and a secondary line, as used in grids and rows.
+ * With [opens], the album or playlist route that [onClick] opens, the page
+ * zooms out of the artwork and back into it. [mark] follows the secondary line.
+ */
 @Composable
 fun MediaCard(
     art: CoverArt,
@@ -46,13 +54,18 @@ fun MediaCard(
     kind: CoverKind = CoverKind.Album,
     centered: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    opens: Any? = null,
+    mark: (@Composable () -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
+    val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium
+    val zoom = rememberZoomSource(opens, art, kind, shape)
+    val navigator = if (zoom != null) LocalNavigator.current else null
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(
-                onClick = onClick,
+                onClick = { navigator?.openFrom(zoom, onClick) ?: onClick() },
                 onLongClick = onLongClick?.let { action ->
                     {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -64,9 +77,11 @@ fun MediaCard(
     ) {
         SquareCover(
             art = art,
+            modifier = Modifier.zoomSource(zoom),
             kind = kind,
-            shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium,
+            shape = shape,
             contentDescription = title,
+            onCover = { zoom?.cover = it },
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -77,16 +92,25 @@ fun MediaCard(
             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
-        if (!subtitle.isNullOrEmpty()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+        if (!subtitle.isNullOrEmpty() || mark != null) {
+            Row(
                 modifier = Modifier.padding(horizontal = 2.dp),
-            )
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!subtitle.isNullOrEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                mark?.invoke()
+            }
         }
         Spacer(Modifier.height(4.dp))
     }
@@ -106,6 +130,7 @@ fun AlbumCard(
         onClick = onClick,
         modifier = modifier,
         onLongClick = onLongClick,
+        opens = AlbumRoute(album.id),
     )
 }
 

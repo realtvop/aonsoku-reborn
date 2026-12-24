@@ -6,6 +6,19 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var toasts: ToastWindowController?
 
+    /// The full player covers the window: an iPhone may turn. Taken back, a
+    /// turned iPhone's window returns upright.
+    var allowsLandscape = false {
+        didSet {
+            guard allowsLandscape != oldValue else { return }
+            var controller = window?.rootViewController
+            while let current = controller {
+                current.setNeedsUpdateOfSupportedInterfaceOrientations()
+                controller = current.presentedViewController
+            }
+        }
+    }
+
     func scene(
         _ scene: UIScene,
         willConnectTo session: UISceneSession,

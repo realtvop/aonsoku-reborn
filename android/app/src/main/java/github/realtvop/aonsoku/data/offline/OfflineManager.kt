@@ -66,6 +66,8 @@ class OfflineManager(
     private val strings: () -> Translations,
     private val scope: CoroutineScope,
     private val offline: suspend () -> OfflineClient,
+    /** Empties the player's cache of streamed bytes. */
+    private val clearStreams: suspend () -> Unit,
 ) {
     private var session: Job? = null
     private var coverSyncJob: Job? = null
@@ -115,26 +117,18 @@ class OfflineManager(
                 cache.cached.collect { project(coreState) }
             }
             launch {
-                var appliedQuota: Long? = null
-                var appliedBudget: Long? = null
-                combine(
-                    settings.state.map { it.cache.lruQuota }.distinctUntilChanged(),
-                    cache.cached.map { files ->
-                        files.values.filter { it.source == AudioCacheSource.Lru }.sumOf { it.sizeBytes }
-                    }.distinctUntilChanged(),
-                ) { quota, _ -> quota }.collect { quota ->
+                settings.state.map { it.cache.lruQuota }.distinctUntilChanged().collect { quota ->
                     runSuspendCatching {
-                        if (quota != appliedQuota) {
-                            cache.setLruQuota(quota)
-                            appliedQuota = quota
-                        }
-                        val legacyBytes = cache.cached.value.values
-                            .filter { it.source == AudioCacheSource.Lru }.sumOf { it.sizeBytes }
-                        val budget = if (quota == 0L) Long.MAX_VALUE else (quota - legacyBytes).coerceAtLeast(0)
-                        if (budget != appliedBudget) {
-                            client.setPolicy(OfflinePolicy(true, false, budget.toString()))
-                            appliedBudget = budget
-                        }
+                        val budget = if (quota == 0L) Long.MAX_VALUE else quota
+                        client.setPolicy(
+                            OfflinePolicy(
+                                allowMeteredExplicitDownloads = true,
+                                allowMeteredSmartDownloads = false,
+                                // The player's stream cache holds a played song, so keeping it costs no data.
+                                allowMeteredStreamFill = true,
+                                maxCacheBytes = budget.toString(),
+                            ),
+                        )
                     }
                 }
             }
@@ -532,6 +526,7 @@ class OfflineManager(
                 project(client.getState())
             }
         }
+        if (source == AudioCacheSource.Lru) runSuspendCatching { clearStreams() }
     }
 
     suspend fun clearCovers() {
@@ -554,6 +549,7 @@ class OfflineManager(
         runSuspendCatching { library.clearCoverImages() }
         runSuspendCatching { library.clearLyrics() }
         runSuspendCatching { lyrics.clearCache() }
+        runSuspendCatching { clearStreams() }
         refreshCoverStats()
     }
 

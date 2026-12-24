@@ -70,11 +70,11 @@ struct CompanionSectionView: View {
     /// The rows a list shows when its feed has the rest.
     static let listLimit = 6
 
+    @Environment(CompanionStore.self) private var companion
+
     var body: some View {
         WithPerceptionTracking {
-            let previews = CompanionPreviewList(
-                songs: section.items.compactMap(\.previewSong), sourceName: sourceName ?? section.title
-            )
+            let previews = companion.previews(section.items, sourceName: sourceName ?? section.title)
             let more = showsMore ? section.more : nil
             VStack(alignment: .leading, spacing: 12) {
                 if showsHeader {
@@ -218,20 +218,15 @@ struct CompanionRowGrid: View {
 
 // MARK: - Stations
 
-/// The providers' stations as a shelf of large cards; a card starts its
-/// station, and the one on air shows the equalizer.
-struct CompanionStationsSection: View {
+/// A provider's stations as a grid of cards; a card starts its station, and
+/// the one on air shows the equalizer.
+struct CompanionStationGrid: View {
     let stations: [CompanionDiscoveryResult]
-
-    @Environment(Localizer.self) private var t
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         WithPerceptionTracking {
-            VStack(alignment: .leading, spacing: 12) {
-                CompanionSectionHeader(title: t("companion.explore.stations"))
-                    .pageMargins()
-                Shelf(items: stations.entries, tileWidth: Layout.shelfTileWidth(sizeClass) * 1.6) { entry in
+            TileGrid {
+                ForEach(stations.entries) { entry in
                     WithPerceptionTracking {
                         CompanionStationCard(station: entry.result)
                     }

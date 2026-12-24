@@ -41,6 +41,12 @@ export type DesktopAudioEngineEvent =
       reason?: NativeAudioEvents["ended"]["reason"];
     }
   | {
+      /** A song's stream stopped before the song did. */
+      type: "interrupted";
+      position: number;
+      error?: string;
+    }
+  | {
       type: "error";
       code?: string;
       message: string;

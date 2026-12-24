@@ -139,7 +139,10 @@ public final class AppModel {
         favorites = FavoritesStore(repository: repository)
         playlists = PlaylistsStore(repository: repository)
         radios = RadioStore(repository: repository)
-        history = ListeningHistoryStore(preferences: services.preferences)
+        history = ListeningHistoryStore(
+            preferences: services.preferences,
+            coreCoordination: session.afterCoreStartup(services.coreCoordination)
+        )
         player = PlayerStore(
             audio: services.audio,
             repository: repository,
@@ -169,6 +172,8 @@ public final class AppModel {
             toasts: toasts
         )
         companionStation = CompanionStationStore(companion: companion, player: player)
+        companion.loadLibrarySongs = { [repository] ids in try await repository.songs(ids: ids) }
+        companion.libraryArrived = { [weak sync] in sync?.syncArrivals() }
         // Preview covers load with the device's own Companion connection.
         CompanionPreviewArtwork.shared.register { [weak companion] path in
             await companion?.artworkData(path)
@@ -213,6 +218,9 @@ public final class AppModel {
         settings.onChange { [weak self] old, new in
             self?.settingsChanged(from: old, to: new)
         }
+        history.onLimitChange = { [settings] limit in
+            settings.update { $0.history.maxSize = limit }
+        }
         shuffleExclusions.onChange = { [weak self] in
             self?.applyShuffleSkip()
         }
@@ -241,7 +249,7 @@ public final class AppModel {
         let current = settings.settings
         localizer.setLanguage(code: current.languageCode)
         favoritesTitleBox.value = localizer.t("native.favorites.playlistTitle")
-        history.maxSize = current.history.maxSize
+        history.setLimit(current.history.maxSize)
         applyReplayGain(current.replayGain)
         network.start()
         observeConnectionChanges()
@@ -496,10 +504,11 @@ public final class AppModel {
         pinned.load()
         trackCovers.start()
         shuffleExclusions.start()
-        history.load()
+        history.start()
         player.start()
         applyShuffleSkip()
         observePlayback()
+        keepCopiesInHistory()
         sync.start()
         coordination.start()
         companion.start()
@@ -740,7 +749,7 @@ public final class AppModel {
         services.preferences.remove("pinned.v1")
         services.preferences.remove(HomeStore.cacheKey)
         services.preferences.remove(LyricsStore.selectionsKey)
-        history.clear()
+        history.erase()
     }
 
     private func resetAccountStores() {
@@ -774,14 +783,32 @@ public final class AppModel {
 
     private func playbackChanged() {
         guard isActive else { return }
-        // A Companion preview is never written to the history.
-        let song = player.currentSong.flatMap { $0.isCompanionPreview ? nil : $0 }
+        // A source's song is remembered like the library's; a run's file and
+        // one of the music folder are not, as they are gone or renamed soon.
+        let song = player.currentSong.flatMap { song in
+            !song.isCompanionPreview || CompanionPreviewSong.item(of: song.id) != nil ? song : nil
+        }
         history.trackPlayback(
             song: song,
             isPlaying: player.isPlaying,
             isRemote: player.target.isRemote
         )
         observePlayback()
+    }
+
+    /// Puts the library's own copy in the place of a source's song in the
+    /// play history, once the song was added and its copy is known. It is
+    /// saved there, as the server lists only its latest requests.
+    private func keepCopiesInHistory() {
+        guard isActive else { return }
+        let copies = withPerceptionTracking {
+            companion.libraryCopies(of: history.songs)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.keepCopiesInHistory()
+            }
+        }
+        history.replace(with: copies)
     }
 
     private func settingsChanged(from old: AppSettings, to new: AppSettings) {
@@ -793,7 +820,7 @@ public final class AppModel {
             applyReplayGain(new.replayGain)
         }
         if old.history.maxSize != new.history.maxSize {
-            history.maxSize = new.history.maxSize
+            history.setLimit(new.history.maxSize)
         }
         guard isActive else { return }
         if old.playback.shuffleSkipInPlaylists != new.playback.shuffleSkipInPlaylists {
@@ -801,6 +828,8 @@ public final class AppModel {
         }
         if old.cache.assetsQuota != new.cache.assetsQuota || old.cache.lruQuota != new.cache.lruQuota {
             Task { await downloads.enforceQuotas() }
+        } else if old.cache.downloadConcurrency != new.cache.downloadConcurrency {
+            Task { await downloads.applyPolicy() }
         }
         if old.cache.smartRules != new.cache.smartRules {
             applySmartDownloadsIfReady()

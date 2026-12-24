@@ -117,8 +117,9 @@ export const QueueItemRow = forwardRef<
       {...dragAttributes}
     >
 
+      {/* Isolated, so the source badge stays below the queue's sticky headers. */}
       <div
-        className="group/cover relative w-10 h-10 flex-shrink-0 cursor-pointer"
+        className="group/cover relative isolate w-10 h-10 flex-shrink-0 cursor-pointer"
         onClick={(e) => {
           e.stopPropagation();
           onPlay();

@@ -137,6 +137,82 @@ struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
 }
 #endif
 
+/// The top of an album page, the library's or a source's: the cover, the
+/// name, the artist and a line of details, with the play buttons beside the
+/// cover on an iPad and a Mac. A phone's page puts them under the header.
+struct AlbumHeader<Cover: View, Artist: View, Details: View, Actions: View>: View {
+    let title: String
+    @ViewBuilder let cover: Cover
+    @ViewBuilder let artist: Artist
+    @ViewBuilder let details: Details
+    @ViewBuilder let actions: Actions
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        WithPerceptionTracking {
+            #if os(macOS)
+            MacArtworkDetailHeader {
+                cover
+            } details: {
+                VStack(alignment: .leading, spacing: 4) {
+                    titles(font: .title.bold())
+                }
+            } actions: {
+                actions
+            }
+            #else
+            if sizeClass == .regular {
+                HStack(alignment: .bottom, spacing: 28) {
+                    cover
+                        .frame(width: 220, height: 220)
+                    VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            titles(font: .title.bold())
+                        }
+                        actions
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
+                }
+                .pageMargins()
+                .padding(.top, 12)
+            } else {
+                VStack(spacing: 0) {
+                    cover
+                        .frame(width: 200, height: 200)
+                        .padding(.horizontal, 24)
+                    VStack(spacing: 4) {
+                        titles(font: .title2.bold())
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 18)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+            }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private func titles(font: Font) -> some View {
+        Text(title)
+            .font(font)
+            .foregroundStyle(Color.primary)
+            .lineLimit(3)
+            .accessibilityAddTraits(.isHeader)
+        artist
+            .font(.title3)
+            .lineLimit(2)
+        details
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.primary.opacity(0.8))
+            .lineLimit(1)
+            .padding(.top, 2)
+    }
+}
+
 extension DetailHeader where Actions == EmptyView {
     init(
         kind: String,

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { applyOperation, mergeLegacy, operationInput } from "./history";
+import { applyHistory, historyPush, pullHistory } from "./history";
 import {
   applyPreferences,
   preferenceOperations,
@@ -7,7 +7,7 @@ import {
 } from "./preferences";
 import type {
   Envelope,
-  LegacyImportRequest,
+  HistoryPushResponse,
   PreferencePushResponse,
 } from "./protocol";
 import { type Attachment, GRACE, OFFLINE_TTL, Realtime } from "./realtime";
@@ -25,7 +25,6 @@ import {
   integer,
   integerSetting,
   json,
-  object,
   sign,
   string,
   uuid,
@@ -34,13 +33,11 @@ import {
 } from "./security";
 import {
   type Device,
-  type Entry,
   type Handoff,
   type Meta,
   type Session,
   Store,
   type Timed,
-  type Tombstone,
 } from "./store";
 import { envelope } from "./validation";
 
@@ -362,77 +359,16 @@ export class AccountCoordinator extends DurableObject<Env, unknown> {
         headers: { "Access-Control-Allow-Origin": "*" },
       });
     }
-    if (request.method === "GET" && path === "/v1/history") {
-      const after = integer(
-        Number(url.searchParams.get("after_revision") ?? 0),
-      );
-      const limit = Math.min(
-        1000,
-        integer(Number(url.searchParams.get("limit") ?? 100), 1),
-      );
-      const meta = this.meta();
-      const entries = this.store
-        .list<Entry>("history:")
-        .filter((e) => e.revision > after)
-        .sort((a, b) => a.revision - b.revision)
-        .slice(0, limit);
-      const tombstones = this.store
-        .list<Tombstone>("tombstone:")
-        .filter((e) => e.revision > after)
-        .sort((a, b) => a.revision - b.revision)
-        .slice(0, limit)
-        .map(({ expires: _expires, ...t }) => t);
-      return json({
-        entries,
-        tombstones,
-        historyGeneration: meta.historyGeneration,
-        latestRevision: meta.historyRevision,
-        historyLimit: meta.historyLimit,
-      });
-    }
+    if (request.method === "GET" && path === "/v1/history")
+      return json(pullHistory(this.store, this.meta(), url.searchParams));
     if (request.method === "POST" && path === "/v1/history") {
-      const input = await body(request);
-      if (!Array.isArray(input.operations) || input.operations.length > 1000)
-        fail("bad_message", "invalid operations list");
-      const operations = input.operations.map(operationInput);
-      const results = operations.map((op) => applyOperation(this.store, op));
-      await this.scheduleAlarm();
-      return json({ results });
-    }
-    if (request.method === "POST" && path === "/v1/history/legacy-import") {
-      const input = await body(request);
-      if (!Array.isArray(input.entries) || input.entries.length > 1000)
-        fail("bad_message", "invalid legacy entries");
-      const entries = input.entries as LegacyImportRequest["entries"];
-      for (const entry of entries)
-        operationInput({
-          ...object(entry),
-          kind: "add",
-          operationId: crypto.randomUUID(),
-        });
-      if (device.legacyHistoryImported)
-        fail("bad_message", "legacy import already performed");
-      const current = this.store
-        .list<Entry>("history:")
-        .sort((a, b) => b.revision - a.revision)
-        .map((e) => e.songId);
-      const mergedSongIds = mergeLegacy(
-        current,
-        entries.map((e) => e.songId),
-      );
-      this.store.transaction(() => {
-        for (const entry of entries)
-          if (!current.includes(entry.songId))
-            applyOperation(this.store, {
-              ...entry,
-              kind: "add",
-              operationId: crypto.randomUUID(),
-            });
-        device.legacyHistoryImported = true;
-        this.store.set(`device:${device.id}`, device);
-      });
-      await this.scheduleAlarm();
-      return json({ mergedSongIds, isFirstDevice: current.length === 0 });
+      const push = historyPush(await body(request));
+      const { changed, ...response } = applyHistory(this.store, push);
+      if (changed)
+        this.realtime.broadcastHistory(device.id, response.latestRevision);
+      // Tombstones expire.
+      if (push.removed.length) await this.scheduleAlarm();
+      return json(response satisfies HistoryPushResponse);
     }
     if (request.method === "GET" && path === "/v1/preferences")
       return json(pullPreferences(this.store, this.meta(), url.searchParams));
@@ -533,7 +469,6 @@ export class AccountCoordinator extends DurableObject<Env, unknown> {
       "challenge:",
       "ticket:",
       "ack:",
-      "operation:",
       "tombstone:",
       "grant:",
       "superseded:",
@@ -571,7 +506,6 @@ export class AccountCoordinator extends DurableObject<Env, unknown> {
       "challenge:",
       "ticket:",
       "ack:",
-      "operation:",
       "tombstone:",
       "grant:",
       "superseded:",

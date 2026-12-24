@@ -153,7 +153,7 @@ export function adminRoutes(ctx: AppContext) {
       capabilities: manifest.capabilities,
       requiresServices: manifest.requiresServices,
       engines: manifest.engines,
-      settings: manifest.settings,
+      settings: manifest.settings.map(({ sharedWith: _, ...spec }) => spec),
       values: await providers.settings.view(id, manifest.settings),
       actions: manifest.actions,
       update: plugins.updateFor(id),

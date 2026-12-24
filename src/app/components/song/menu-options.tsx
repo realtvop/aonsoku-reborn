@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { SourceSongMenuOptions } from "@/app/components/companion/source-track";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
 import { useOptions } from "@/app/hooks/use-options";
 import { useSongStarMutation } from "@/app/hooks/use-song-star-mutation";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ROUTES } from "@/routes/routesList";
-import { audioKey, cacheManager } from "@/service/cache";
 import { useLibraryCaching } from "@/store/cache.store";
-import { useIsAudioCached } from "@/store/cache-index.store";
 import {
   usePlayerCurrentSong,
   usePlayerSongStarred,
@@ -16,6 +16,7 @@ import {
 } from "@/store/player.store";
 import { ISong } from "@/types/responses/song";
 import { AddToPlaylistSubMenu } from "./add-to-playlist";
+import { SongDownloadMenuItem } from "./download-menu-item";
 
 interface MenuLikeButtonProps {
   variant: "context" | "dropdown";
@@ -61,7 +62,14 @@ interface SongMenuOptionsProps {
   showLikeOption?: boolean;
 }
 
-export function SongMenuOptions({
+export function SongMenuOptions(props: SongMenuOptionsProps) {
+  if (isCompanionPreviewId(props.song.id)) {
+    return <SourceSongMenuOptions variant={props.variant} song={props.song} />;
+  }
+  return <LibrarySongMenuOptions {...props} />;
+}
+
+function LibrarySongMenuOptions({
   variant,
   song,
   index,
@@ -77,7 +85,6 @@ export function SongMenuOptions({
     openSongInfo,
     canRemoveFromPlaylist,
   } = useOptions();
-  const isCached = useIsAudioCached(song.id);
   const libraryCaching = useLibraryCaching();
   const isUserQueueEmpty = usePlayerStore(
     (state) => state.songlist.userQueue.songs.length === 0,
@@ -142,24 +149,9 @@ export function SongMenuOptions({
           <ContextMenuSeparator />
         </>
       )}
-      {libraryCaching &&
-        (isCached ? (
-          <OptionsButtons.RemoveDownload
-            variant={variant}
-            onClick={(e) => {
-              e.stopPropagation();
-              cacheManager.evictItem(audioKey(song.id));
-            }}
-          />
-        ) : (
-          <OptionsButtons.DownloadSong
-            variant={variant}
-            onClick={(e) => {
-              e.stopPropagation();
-              cacheManager.cacheSong(song.id);
-            }}
-          />
-        ))}
+      {libraryCaching && (
+        <SongDownloadMenuItem variant={variant} songId={song.id} />
+      )}
       {libraryCaching && <ContextMenuSeparator />}
       <SkipInShuffleItem variant={variant} songs={[song]} />
       <ContextMenuSeparator />

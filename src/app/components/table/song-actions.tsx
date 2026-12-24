@@ -1,9 +1,11 @@
 import { Row } from "@tanstack/react-table";
+import { SourceSongTableActions } from "@/app/components/companion/source-track";
 import { SongMenuOptions } from "@/app/components/song/menu-options";
 import { TableActionButton } from "@/app/components/table/action-button";
 import { CachedIndicator } from "@/app/components/table/cached-indicator";
 import { TableLikeButton } from "@/app/components/table/like-button";
 import { useHasHover } from "@/app/hooks/use-input-mode";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ISong } from "@/types/responses/song";
 
 interface SongTableActionsProps {
@@ -11,8 +13,6 @@ interface SongTableActionsProps {
 }
 
 export function SongTableActions({ row }: SongTableActionsProps) {
-  const hasHover = useHasHover();
-
   return (
     <div
       className="flex gap-1 items-center"
@@ -21,6 +21,20 @@ export function SongTableActions({ row }: SongTableActionsProps) {
       onTouchMove={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
     >
+      {isCompanionPreviewId(row.original.id) ? (
+        <SourceSongTableActions song={row.original} />
+      ) : (
+        <LibrarySongActions row={row} />
+      )}
+    </div>
+  );
+}
+
+function LibrarySongActions({ row }: SongTableActionsProps) {
+  const hasHover = useHasHover();
+
+  return (
+    <>
       <TableActionButton
         optionsMenuItems={
           <SongMenuOptions
@@ -43,6 +57,6 @@ export function SongTableActions({ row }: SongTableActionsProps) {
           />
         </>
       )}
-    </div>
+    </>
   );
 }

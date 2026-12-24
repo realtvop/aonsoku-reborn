@@ -44,6 +44,8 @@ data class LyricsText(
     val value: String,
     /** A romanization track in LRC, matched to [value] by timestamp. */
     val romaji: String? = null,
+    /** The title a custom server gave the lyrics; it may name their provider. */
+    val title: String? = null,
 )
 
 /** What the sources know about a song, before it is turned into [Lyrics]. */

@@ -1,9 +1,9 @@
 import AonsokuKit
 import UIKit
 
-/// The player's menus in UIKit, with the items and order of the SwiftUI
-/// `SongMenuItems` (in its `.nowPlaying` context) and `SleepTimerMenu`. A
-/// Companion preview keeps only its queue and playback items.
+/// The player's menus in UIKit: a queue row's has the items and order of the
+/// SwiftUI `SongMenuItems`, the current song's its own order. A Companion
+/// preview keeps only its queue and playback items and Add to Library.
 @MainActor
 enum PlayerMenus {
     enum SongPlace {
@@ -15,30 +15,100 @@ enum PlayerMenus {
 
     /// The actions for `song`.
     static func song(_ song: Song, place: SongPlace, context: AppContext) -> [UIMenuElement] {
-        let t = context.t
+        switch place {
+        case .nowPlaying: currentSong(song, context: context)
+        case let .queue(entry): queued(entry, song: song, context: context)
+        }
+    }
+
+    /// Like, Download and Add to Playlist, then the playback items, then the
+    /// details, album and artist. The system puts the first section nearest
+    /// the button, so a menu that opens upward shows all of this reversed.
+    private static func currentSong(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        let playback = UIMenu(options: .displayInline, children: playbackItems(context: context))
+        guard !song.isCompanionPreview else {
+            return [playback] + sourceItems(song, context: context)
+        }
+        return [
+            UIMenu(options: .displayInline, preferredElementSize: .medium, children: [
+                favorite(song, context: context),
+                download(song, context: context),
+                addToPlaylist(song, context: context),
+            ]),
+            playback,
+            UIMenu(options: .displayInline, children: [info(song, context: context)] + pageLinks(song, context: context)),
+        ]
+    }
+
+    private static func queued(_ entry: QueueEntry, song: Song, context: AppContext) -> [UIMenuElement] {
         let player = context.player
-        var sections: [UIMenuElement] = []
-        if !song.isCompanionPreview {
-            sections.append(UIMenu(
+        let remove = UIMenu(options: .displayInline, children: [
+            UIAction(
+                title: context.t("options.removeFromQueue"), image: UIImage(systemName: "minus.circle"),
+                attributes: .destructive
+            ) { _ in player.remove(entries: [entry]) },
+        ])
+        guard !song.isCompanionPreview else {
+            return [remove] + sourceItems(song, context: context)
+        }
+        return [
+            UIMenu(
                 options: .displayInline, preferredElementSize: .medium,
                 children: [favorite(song, context: context), addToPlaylist(song, context: context)]
-            ))
+            ),
+            remove,
+            UIMenu(options: .displayInline, children: pageLinks(song, context: context) + [info(song, context: context)]),
+            UIMenu(options: .displayInline, children: [skipInShuffle(song, context: context)]),
+            UIMenu(options: .displayInline, children: [download(song, context: context)]),
+        ]
+    }
+
+    /// What a preview of a source's song has in the place of the library's
+    /// items: Add to Library, and its album, artist and page at the source.
+    private static func sourceItems(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        var links = pageLinks(song, context: context)
+        if let page = CompanionPreviewSong.webPage(of: song.id),
+           let provider = CompanionPreviewSong.provider(of: song.id) {
+            let name = peek { context.companion.capabilities?.providerName(provider) } ?? provider
+            links.append(UIAction(
+                title: context.t("companion.explore.openIn", ["name": name]), image: UIImage(systemName: "safari")
+            ) { _ in UIApplication.shared.open(page) })
         }
-        switch place {
-        case let .queue(entry):
-            sections.append(UIMenu(options: .displayInline, children: [
-                UIAction(
-                    title: t("options.removeFromQueue"), image: UIImage(systemName: "minus.circle"),
-                    attributes: .destructive
-                ) { _ in player.remove(entries: [entry]) },
-            ]))
-        case .nowPlaying:
-            sections.append(UIMenu(options: .displayInline, children: playbackItems(context: context)))
+        return addToLibrary(song, context: context) + [UIMenu(options: .displayInline, children: links)]
+    }
+
+    /// To the song's album and artist, each with its name as the subtitle: a
+    /// preview's are at its source.
+    private static func pageLinks(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        let t = context.t
+        let router = context.router
+        var links: [UIMenuElement] = []
+        if let albumId = song.albumId {
+            links.append(UIAction(
+                title: t("options.goto.album"), subtitle: song.album, image: UIImage(systemName: "square.stack")
+            ) { _ in
+                router.navigate(to: .album(id: albumId, preview: nil))
+            })
         }
-        if !song.isCompanionPreview {
-            sections += libraryItems(song, context: context)
+        if let artistId = song.artistId {
+            links.append(UIAction(
+                title: t("options.goto.artist"), subtitle: song.artist, image: UIImage(systemName: "music.mic")
+            ) { _ in
+                router.navigate(to: .artist(id: artistId, name: song.artist))
+            })
         }
-        return sections
+        return links
+    }
+
+    /// Add to Library, for a preview of a source's song.
+    private static func addToLibrary(_ song: Song, context: AppContext) -> [UIMenuElement] {
+        guard let item = peek({ CompanionAddAction.preview(song, context: context)?.menuItem }) else { return [] }
+        return [UIMenu(options: .displayInline, children: [
+            UIAction(
+                title: item.title, image: UIImage(systemName: item.symbol),
+                attributes: item.isEnabled ? [] : .disabled
+            ) { _ in item.perform() },
+        ])]
     }
 
     /// The playing song's menu, or the sleep timer while a station plays.
@@ -47,22 +117,6 @@ enum PlayerMenus {
             return [UIMenu(options: .displayInline, children: playbackItems(context: context))]
         }
         return Self.song(song, place: .nowPlaying, context: context)
-    }
-
-    /// The iPad bar's More menu: Like and Add to Playlist, the sleep timer
-    /// and lyrics, the album, artist and details, and the download. A
-    /// preview has the sleep timer alone.
-    static func padMore(context: AppContext) -> [UIMenuElement] {
-        guard let song = peek({ context.player.currentSong }), !song.isCompanionPreview else {
-            return [UIMenu(options: .displayInline, children: [sleepTimer(context: context)])]
-        }
-        return [
-            UIMenu(
-                options: .displayInline, preferredElementSize: .medium,
-                children: [favorite(song, context: context), addToPlaylist(song, context: context)]
-            ),
-            UIMenu(options: .displayInline, children: playbackItems(context: context)),
-        ] + libraryItems(song, context: context)
     }
 
     /// The artist line's menu: to the artist or the album.
@@ -120,12 +174,19 @@ enum PlayerMenus {
 
     // MARK: Pieces
 
+    /// The sleep timer and, while a song plays, whether shuffle skips it
+    /// (library songs only) and its lyrics settings.
     private static func playbackItems(context: AppContext) -> [UIMenuElement] {
         var items: [UIMenuElement] = [sleepTimer(context: context)]
-        if let song = peek({ context.player.currentSong }), !song.isCompanionPreview {
+        if let song = peek({ context.player.currentSong }) {
             let router = context.router
+            if !song.isCompanionPreview {
+                items.append(skipInShuffle(song, context: context))
+            }
             items.append(UIAction(
-                title: context.t("fullscreen.selectLyrics"), image: UIImage(systemName: "quote.bubble")
+                title: context.t("fullscreen.selectLyrics"),
+                subtitle: peek { PlayerTitles.lyricsSource(of: song, context.lyrics, context.t) },
+                image: UIImage(systemName: "quote.bubble")
             ) { _ in router.present(.lyricsSettings) })
         }
         return items
@@ -149,42 +210,28 @@ enum PlayerMenus {
         ) { _ in router.present(.addToPlaylist([song])) }
     }
 
-    private static func libraryItems(_ song: Song, context: AppContext) -> [UIMenuElement] {
-        let t = context.t
+    private static func info(_ song: Song, context: AppContext) -> UIAction {
         let router = context.router
-        var details: [UIMenuElement] = []
-        if let albumId = song.albumId {
-            details.append(UIAction(title: t("options.goto.album"), image: UIImage(systemName: "square.stack")) { _ in
-                router.navigate(to: .album(id: albumId, preview: nil))
-            })
-        }
-        if let artistId = song.artistId {
-            details.append(UIAction(title: t("options.goto.artist"), image: UIImage(systemName: "music.mic")) { _ in
-                router.navigate(to: .artist(id: artistId, name: song.artist))
-            })
-        }
-        details.append(UIAction(title: t("options.info"), image: UIImage(systemName: "info.circle")) { _ in
+        return UIAction(title: context.t("options.info"), image: UIImage(systemName: "info.circle")) { _ in
             router.present(.songInfo(song))
-        })
+        }
+    }
+
+    private static func download(_ song: Song, context: AppContext) -> UIAction {
+        let t = context.t
         let downloads = context.downloads
-        let download: UIAction
         switch peek({ downloads.state(ofSong: song.id) }) {
         case .cached(.explicit, _), .downloading:
-            download = UIAction(
+            return UIAction(
                 title: t("options.removeDownload"), image: UIImage(systemName: "trash"), attributes: .destructive
             ) { _ in
                 Task { await downloads.remove(songIds: [song.id]) }
             }
         default:
-            download = UIAction(title: t("options.download"), image: UIImage(systemName: "arrow.down.circle")) { _ in
+            return UIAction(title: t("options.download"), image: UIImage(systemName: "arrow.down.circle")) { _ in
                 Task { await downloads.download(songs: [song]) }
             }
         }
-        return [
-            UIMenu(options: .displayInline, children: details),
-            UIMenu(options: .displayInline, children: [skipInShuffle(song, context: context)]),
-            UIMenu(options: .displayInline, children: [download]),
-        ]
     }
 
     /// Checked when the song is marked; a song of a marked album shows it
@@ -276,7 +323,7 @@ extension PlayerCoverContent {
     static func current(context: AppContext) -> PlayerCoverContent {
         let player = context.player
         if let song = player.currentSong {
-            return .song(coverArtId: song.coverArtId(context.trackCovers.policy), isPreview: song.isCompanionPreview)
+            return .song(coverArtId: song.coverArtId(context.trackCovers.policy), previewId: song.isCompanionPreview ? song.id : nil)
         }
         if player.isRadio {
             return .radio(name: player.radio?.current?.name ?? "")
@@ -287,6 +334,6 @@ extension PlayerCoverContent {
     /// A queue row's song.
     @MainActor
     static func song(_ song: Song, context: AppContext) -> PlayerCoverContent {
-        .song(coverArtId: song.coverArtId(context.trackCovers.policy), isPreview: song.isCompanionPreview)
+        .song(coverArtId: song.coverArtId(context.trackCovers.policy), previewId: song.isCompanionPreview ? song.id : nil)
     }
 }

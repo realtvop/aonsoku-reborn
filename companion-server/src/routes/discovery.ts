@@ -16,6 +16,7 @@ import {
   type FeedSection,
   LOOKUP_KINDS,
   type LookupKind,
+  type LookupPage,
   type MediaLocation,
   type Provider,
   type SearchItem,
@@ -54,7 +55,7 @@ async function serveLocation(request: Request, location: MediaLocation) {
 /** Items on Explore's landing page, per section. */
 const EXPLORE_LIMIT = 12;
 const FEED_CACHE_ENTRIES = 200;
-/** For You follows the listener; charts and the rest change slowly. */
+/** For You follows the listener; the rest changes slowly. */
 const feedTtlMs = (feed: string) =>
   feed === "for-you" ? 15 * 60_000 : 30 * 60_000;
 /**
@@ -112,6 +113,14 @@ async function isolated<T>(
   }
 }
 
+/** A page's songs, or null when it does not say that it lists them all. */
+function wholeTrackList({ item, sections }: LookupPage): SearchItem[] | null {
+  const list = sections.find(({ items }) => items[0]?.type === "track");
+  if (!list || list.more || item.trackCount === null) return null;
+  const tracks = list.items.filter(({ type }) => type === "track");
+  return tracks.length >= item.trackCount ? tracks : null;
+}
+
 export function discoveryRoutes(ctx: AppContext) {
   const app = new Hono();
   app.use("*", async (_c, next) => {
@@ -124,39 +133,53 @@ export function discoveryRoutes(ctx: AppContext) {
     if (items.length === 0 || !ctx.providers.has(provider)) return [];
     const source = ctx.providers.get(provider);
     const info = source.info();
-    const imported = ctx.store.importedIds(
+    const songs = ctx.holdings.songs(
       provider,
-      items.map((item) => item.externalId),
+      items.filter((item) => item.type === "track"),
     );
+    const isHeld = (item: SearchItem) =>
+      (item.type === "album" || item.type === "playlist") &&
+      (ctx.acquisitions.holds(provider, item.externalId, item.type) ||
+        ctx.holdings.hasAll(provider, item));
+    ctx.items.remember(provider, items);
     const recommended = source.recommendedWorkflowId;
     const workflows = ctx.config.modules.workflow
       ? ctx.runs.discoveryWorkflows(provider, recommended)
       : () => [];
-    return items.map((item) => ({
-      provider,
-      externalId: item.externalId,
-      type: item.type,
-      title: item.title,
-      artist: item.artist,
-      album: item.album,
-      durationSec: item.durationSec,
-      artworkUrl: item.artworkUrl
-        ? `/v1/discovery/artwork?provider=${encodeURIComponent(provider)}&id=${encodeURIComponent(item.externalId)}`
-        : null,
-      sourceUrl: item.sourceUrl,
-      qualityHint: item.qualityHint,
-      supportsInstantPreview:
-        item.supportsInstantPreview && info.supportsInstantPreview,
-      recommendedWorkflowId: recommended,
-      downloadWorkflowIds: workflows(item),
-      inLibrary: imported.has(item.externalId),
-      artistId:
-        item.artistId && info.lookup.includes("artist") ? item.artistId : null,
-      releaseDate: item.releaseDate,
-      trackCount: item.trackCount,
-      trackNumber: item.trackNumber,
-      description: item.description,
-    }));
+    return items.map((item) => {
+      const song =
+        item.type === "track" ? songs.get(item.externalId) : undefined;
+      return {
+        provider,
+        externalId: item.externalId,
+        type: item.type,
+        title: item.title,
+        artist: item.artist,
+        album: item.album,
+        durationSec: item.durationSec,
+        artworkUrl: item.artworkUrl
+          ? `/v1/discovery/artwork?provider=${encodeURIComponent(provider)}&id=${encodeURIComponent(item.externalId)}`
+          : null,
+        sourceUrl: item.sourceUrl,
+        qualityHint: item.qualityHint,
+        supportsInstantPreview:
+          item.supportsInstantPreview && info.supportsInstantPreview,
+        recommendedWorkflowId: recommended,
+        downloadWorkflowIds: workflows(item),
+        inLibrary: song?.inLibrary ?? isHeld(item),
+        librarySongId: song?.songId ?? null,
+        artistId:
+          item.artistId && info.lookup.includes("artist")
+            ? item.artistId
+            : null,
+        albumId:
+          item.albumId && info.lookup.includes("album") ? item.albumId : null,
+        releaseDate: item.releaseDate,
+        trackCount: item.trackCount,
+        trackNumber: item.trackNumber,
+        description: item.description,
+      };
+    });
   };
 
   const shapeSections = (
@@ -272,6 +295,18 @@ export function discoveryRoutes(ctx: AppContext) {
       }),
     );
 
+    // A provider and the one it plays from share ids: each item once, as
+    // the provider that only finds music describes it.
+    for (const { provider, items } of settled) {
+      const media = ctx.providers.has(provider)
+        ? ctx.providers.get(provider).mediaFrom
+        : null;
+      const other = settled.find((entry) => entry.provider === media);
+      if (!other) continue;
+      const ids = new Set(items.map((item) => item.externalId));
+      other.items = other.items.filter((item) => !ids.has(item.externalId));
+    }
+
     // Shaped per provider, then merged by how well each matches the query.
     const results = rankResults(
       query,
@@ -336,7 +371,19 @@ export function discoveryRoutes(ctx: AppContext) {
             )
           : [],
       ),
-      providerErrors: answers.flatMap(({ error }) => (error ? [error] : [])),
+      // Feeds of one provider often fail for the same reason: say it once.
+      providerErrors: answers.flatMap(({ error }, index) =>
+        error &&
+        !answers
+          .slice(0, index)
+          .some(
+            (other) =>
+              other.error?.provider === error.provider &&
+              other.error.message === error.message,
+          )
+          ? [error]
+          : [],
+      ),
     });
   });
 
@@ -481,6 +528,8 @@ export function discoveryRoutes(ctx: AppContext) {
       externalId,
       c.req.raw.signal,
     );
+    const tracks = wholeTrackList(page);
+    if (tracks) ctx.items.rememberTracks(provider, page.item, tracks);
     const [item] = shape(provider, [page.item]);
     return c.json({
       provider,
@@ -505,10 +554,28 @@ export function discoveryRoutes(ctx: AppContext) {
       );
     }
     const location = await provider.preview(externalId, c.req.raw.signal);
+    ctx.items.markPlayed(providerId, externalId);
     return serveLocation(c.req.raw, location);
   };
   app.get("/preview", (c) => previewHandler(c));
   app.on("HEAD", "/preview", (c) => previewHandler(c));
+
+  /** A source's icon, which the apps show on the covers of its songs. */
+  app.get("/providers/:id/icon", async (c) => {
+    const icon = await ctx.providers.get(c.req.param("id")).icon?.();
+    if (!icon) throw new ApiError(404, "NOT_FOUND", "No icon");
+    const etag = `"${Bun.hash(icon).toString(16)}"`;
+    const headers = {
+      "cache-control": "private, max-age=86400",
+      "x-content-type-options": "nosniff",
+      etag,
+    };
+    if (c.req.header("if-none-match") === etag)
+      return new Response(null, { status: 304, headers });
+    return new Response(icon as Uint8Array<ArrayBuffer>, {
+      headers: { ...headers, "content-type": "image/png" },
+    });
+  });
 
   app.get("/artwork", async (c) => {
     const providerId = c.req.query("provider");
@@ -516,7 +583,18 @@ export function discoveryRoutes(ctx: AppContext) {
     if (!providerId || !externalId)
       throw invalidInput("provider and id are required");
     const provider = ctx.providers.get(providerId);
-    const location = await provider.artwork(externalId, c.req.raw.signal);
+    // A plugin may know covers only of what it listed since it started; a
+    // client's history asks for older ones.
+    const remembered = () => {
+      const url = ctx.items.artworkUrl(providerId, externalId);
+      return url ? { url } : null;
+    };
+    const location =
+      (await provider.artwork(externalId, c.req.raw.signal).catch((error) => {
+        const known = remembered();
+        if (known) return known;
+        throw error;
+      })) ?? remembered();
     if (!location) throw new ApiError(404, "NOT_FOUND", "No artwork");
     const response = await serveLocation(c.req.raw, location);
     const headers = new Headers(response.headers);

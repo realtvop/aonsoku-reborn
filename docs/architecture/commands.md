@@ -110,6 +110,12 @@ cd android && ./gradlew :core:compileDebugKotlin     # Native services module
 cd android && ./gradlew :core:testDebugUnitTest      # Service unit tests
 cd android && ./gradlew :app:testDebugUnitTest       # App unit tests
 cd android && ./gradlew :app:assembleDebug           # Debug APK
+# Release optimizations (R8, not debuggable) signed with the debug key: it
+# installs over a debug build and keeps its data. Measure startup with it,
+# never with a debug build. CI uploads both APKs for every push, signed with
+# the debug key in the ANDROID_DEBUG_KEYSTORE_B64 secret (the maintainer's own),
+# so they install over each other and over the maintainer's local builds.
+cd android && ./gradlew :app:assembleProfile         # Profile APK
 node scripts/android/generate-theme-palettes.mjs     # Regenerate ThemePalettes.kt from src/themes.css
 
 # Android release signing

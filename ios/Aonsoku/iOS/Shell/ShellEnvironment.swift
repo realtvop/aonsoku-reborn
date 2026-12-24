@@ -28,8 +28,12 @@ final class ShellEnvironment {
     var router: Router { context.router }
 
     /// The root page of `tab`'s stack.
-    func makeRoot(for tab: AppTab) -> UIViewController {
-        hostedPage(ShellPage(environment: self) { TabRoot(tab: tab) }, context: context)
+    func makeRoot(for tab: AppTab, header: ScrollingRootHeader?) -> UIViewController {
+        hostedPage(
+            ShellPage(environment: self) { TabRoot(tab: tab) }
+                .environment(\.scrollingRootHeader, header),
+            context: context
+        )
     }
 
     /// The page `route` opens on `tab`'s stack.

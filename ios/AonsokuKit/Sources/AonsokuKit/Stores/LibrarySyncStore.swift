@@ -52,6 +52,8 @@ public final class LibrarySyncStore {
     /// A sync was running when the connection changed (see
     /// `resumeAfterConnectionChange()`): if it fails, it is run once more.
     @PerceptionIgnored private var retriesAfterFailure = false
+    /// Songs arrived on the server while a sync was under way.
+    @PerceptionIgnored private var syncsArrivals = false
     @PerceptionIgnored private var syncCompleted: (@MainActor () -> Void)?
     @PerceptionIgnored private let coreSync: @Sendable () async throws -> SyncClient
     @PerceptionIgnored private let coreSyncDate: @Sendable () async throws -> Date?
@@ -98,6 +100,7 @@ public final class LibrarySyncStore {
     public func stop() {
         started = false
         retriesAfterFailure = false
+        syncsArrivals = false
         coreTask?.cancel()
         coreTask = nil
         lastSyncedAt = nil
@@ -120,7 +123,14 @@ public final class LibrarySyncStore {
         runCoreSync(.incremental)
     }
 
+    /// Incremental sync for songs the server just got. A sync under way may
+    /// have passed them already, so another one follows it.
+    func syncArrivals() {
+        if isSyncing { syncsArrivals = true } else { syncIncremental() }
+    }
+
     public func cancel() {
+        syncsArrivals = false
         coreTask?.cancel()
         coreTask = nil
         retriesAfterFailure = false
@@ -303,6 +313,11 @@ public final class LibrarySyncStore {
             lastForegroundSyncAt = lastSyncedAt
             revision += 1
             syncCompleted?()
+            if syncsArrivals {
+                syncsArrivals = false
+                // The finished run's stream is still being read.
+                Task { [weak self] in self?.syncIncremental() }
+            }
         case .cancelled:
             phase = .cancelled
             retriesAfterFailure = false

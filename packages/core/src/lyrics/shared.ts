@@ -1,12 +1,15 @@
 import type { CustomLyricsCandidate, LyricsText } from "./models.ts";
+import { isCreditsOnlyLyrics } from "./parser.ts";
 
 export {
   LyricsParser,
   LRC_METADATA_REGEX,
   LRC_TIMESTAMP_REGEX,
   buildTranslationMap,
+  isCreditsOnlyLyrics,
   parseLrcLines,
   parseStructuredLyrics,
+  splitLyricsProvider,
 } from "./parser.ts";
 
 export function formatLyrics(text: string): string {
@@ -66,7 +69,11 @@ export function readLyricsCandidates(value: unknown): LyricsCandidate[] {
       candidate !== null &&
       typeof candidate === "object" &&
       typeof candidate.lyrics === "string" &&
-      candidate.lyrics.trim().length > 0,
+      candidate.lyrics.trim().length > 0 &&
+      !isCreditsOnlyLyrics(candidate.lyrics, {
+        title: typeof candidate.title === "string" ? candidate.title : "",
+        artist: typeof candidate.artist === "string" ? candidate.artist : "",
+      }),
   );
 }
 
@@ -81,6 +88,7 @@ export function normalizeLyricsCandidates(
     if (!text) return [];
     const artist = nonemptyLyricsText(candidate.artist) ?? "";
     const title = nonemptyLyricsText(candidate.title) ?? "";
+    if (isCreditsOnlyLyrics(text.value, { title, artist })) return [];
     const id = Number.isSafeInteger(candidate.id)
       ? String(candidate.id)
       : (nonemptyLyricsText(candidate.id) ?? undefined);

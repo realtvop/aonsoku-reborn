@@ -66,6 +66,9 @@ internal class CoreSessionPlayer(
 
     override fun handleStop(): ListenableFuture<*> = send(HostSystemMediaCommand.Stop)
 
+    // Releases only this projection; the core or remote playback goes on.
+    override fun handleRelease(): ListenableFuture<*> = Futures.immediateVoidFuture()
+
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> =
         send(when (seekCommand) {
             COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> HostSystemMediaCommand.Next

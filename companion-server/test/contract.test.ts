@@ -46,6 +46,11 @@ const dataDir = path.join(root, "data");
 const musicDir = path.join(root, "music");
 mkdirSync(path.join(dataDir, "plugins"), { recursive: true });
 mkdirSync(path.join(dataDir, "workflows"), { recursive: true });
+// The plugin that asks a real service stays off: tests use no network.
+writeFileSync(
+  path.join(dataDir, "plugin-state.json"),
+  JSON.stringify({ disabled: ["ytmusic"] }),
+);
 mkdirSync(path.join(musicDir, "Tester", "Album"), { recursive: true });
 writeFileSync(path.join(musicDir, "Tester", "Album", "Song.mp3"), "x");
 cpSync(
@@ -356,7 +361,7 @@ describe("client contract fixtures", () => {
     check("explore", await call("/v1/discovery/explore"));
     check(
       "feed",
-      await call("/v1/discovery/feeds/fake/charts?cursor=12&limit=3"),
+      await call("/v1/discovery/feeds/fake/new-releases?cursor=12&limit=3"),
     );
     check("item", await call("/v1/discovery/items/fake/album/al-1"));
     check("stations", await call("/v1/discovery/stations"));

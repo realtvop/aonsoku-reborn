@@ -13,7 +13,7 @@ import { ROUTES } from "@/routes/routesList";
 import { syncService } from "@/service/cache/sync-worker-adapter";
 import { useAppStore } from "@/store/app.store";
 import { useCacheStore } from "@/store/cache.store";
-import { usePlayerStore } from "@/store/player.store";
+import { usePlayerSongStarred, usePlayerStore } from "@/store/player.store";
 import { usePlaylistsStore } from "@/store/playlists.store";
 import { useSleepTimerStore } from "@/store/sleep-timer.store";
 import { useUiStore } from "@/store/ui.store";
@@ -58,7 +58,7 @@ function AppMenuBridge() {
   const duration = usePlayerStore((s) => s.playerState.currentDuration);
   const isShuffleActive = usePlayerStore((s) => s.songlist.isShuffleActive);
   const repeatMode = usePlayerStore((s) => s.playerState.loopState);
-  const isSongStarred = usePlayerStore((s) => s.playerState.isSongStarred);
+  const isSongStarred = usePlayerSongStarred();
   const currentSong = usePlayerStore((s) => s.songlist.currentSong);
   const isNowPlayingOpen = usePlayerStore(
     (s) => s.playerState.fullscreenPlayerOpen,

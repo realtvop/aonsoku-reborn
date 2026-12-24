@@ -76,12 +76,10 @@ final class MacLyricsPanel: NSView {
         wantsLayer = true
         let lyrics = context.lyrics
         let settings = context.settings
-        let player = context.player
         observe { [weak self] in
             let state = lyrics.state
             let showsTranslation = settings.settings.lyrics.showTranslation
-            let isPreview = player.currentSong?.isCompanionPreview == true
-            self?.show(state, showsTranslation: showsTranslation, isPreview: isPreview)
+            self?.show(state, showsTranslation: showsTranslation)
         }
     }
 
@@ -92,7 +90,7 @@ final class MacLyricsPanel: NSView {
 
     override var isFlipped: Bool { true }
 
-    private func show(_ state: LyricsLoadState, showsTranslation: Bool, isPreview: Bool) {
+    private func show(_ state: LyricsLoadState, showsTranslation: Bool) {
         if state == shownState, let synced = content as? MacSyncedLyricsView {
             synced.showsTranslation = showsTranslation
             self.showsTranslation = showsTranslation
@@ -110,8 +108,7 @@ final class MacLyricsPanel: NSView {
         case .unavailable:
             view = MacLyricsMessage(
                 text: t("fullscreen.noLyrics"), symbol: "quote.bubble", showsProgress: false,
-                // A Companion preview has no lyrics to choose.
-                button: isPreview ? nil : selectButton()
+                button: selectButton()
             )
         case .disabled:
             view = MacLyricsMessage(
@@ -571,8 +568,7 @@ final class MacSyncedLyricsView: NSView {
 
     private func renderCredit(metrics: LyricsLineMetrics, width: CGFloat) {
         let t = context.t
-        let source = t("settings.audio.lyrics.source.\(lyrics.source.rawValue)")
-        let text = [lyrics.credit, source].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let text = PlayerTitles.lyricsSource(lyrics, t)
         let layout = MacLyricsText(
             text: text, font: PlatformFont.text(.footnote, weight: .medium),
             width: max(width - metrics.horizontal * 2, 1), color: .white.withAlphaComponent(0.45)
@@ -1023,8 +1019,7 @@ final class MacPlainLyricsView: NSView {
                 ]))
             }
         }
-        let source = t("settings.audio.lyrics.source.\(lyrics.source.rawValue)")
-        let credit = [lyrics.credit, source].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        let credit = PlayerTitles.lyricsSource(lyrics, t)
         result.append(NSAttributedString(string: credit, attributes: [
             .font: PlatformFont.text(.footnote, weight: .medium),
             .foregroundColor: NSColor.white.withAlphaComponent(0.45),

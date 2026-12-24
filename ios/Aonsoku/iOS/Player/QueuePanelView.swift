@@ -88,11 +88,27 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
     var showsCurrentTrack = true {
         didSet {
             guard showsCurrentTrack != oldValue else { return }
-            fade.top = showsCurrentTrack ? 24 : 0
-            fade.update(bounds: bounds)
+            updateTopFade()
             updateRowPresentation()
             rebuild()
         }
+    }
+
+    /// The playing song's row keeps a place for the cover before its
+    /// metadata; the low layout has the cover beside the queue instead.
+    var keepsCurrentArtworkSlot = true {
+        didSet {
+            guard keepsCurrentArtworkSlot != oldValue else { return }
+            updateTopFade()
+            tableView.reloadData()
+        }
+    }
+
+    /// Without the cover in it the row looks the same at rest as the title
+    /// row that takes its place on the other pages, so it stays unfaded.
+    private func updateTopFade() {
+        fade.top = showsCurrentTrack ? (keepsCurrentArtworkSlot ? 24 : 8) : 0
+        fade.update(bounds: bounds)
     }
 
     /// The queue page shows: snapping and row reveals run.
@@ -573,6 +589,7 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
                 cell.compensateForTableOffset(rowsPresentation.offset)
                 cell.configure(
                     metadata: currentMetadata, height: currentHeaderHeight,
+                    keepsArtworkSlot: keepsCurrentArtworkSlot,
                     label: context.t("fullscreen.playing")
                 ) { [weak self] in self?.onShowCover?() }
             }
@@ -1050,6 +1067,7 @@ private final class QueueCurrentCell: UITableViewCell {
     private let coverButton = UIButton()
     private var action: (() -> Void)?
     private var height: CGFloat = 64
+    private var keepsArtworkSlot = true
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -1063,9 +1081,13 @@ private final class QueueCurrentCell: UITableViewCell {
         fatalError("init(coder:) is not supported")
     }
 
-    func configure(metadata: UIView?, height: CGFloat, label: String, action: @escaping () -> Void) {
+    func configure(
+        metadata: UIView?, height: CGFloat, keepsArtworkSlot: Bool, label: String, action: @escaping () -> Void
+    ) {
         self.action = action
         self.height = height
+        self.keepsArtworkSlot = keepsArtworkSlot
+        coverButton.isHidden = !keepsArtworkSlot
         coverButton.accessibilityLabel = label
         if let metadata, metadata.superview !== contentView {
             contentView.addSubview(metadata)
@@ -1089,7 +1111,7 @@ private final class QueueCurrentCell: UITableViewCell {
         coverButton.frame = CGRect(x: 0, y: top + (height - 64) / 2, width: 64, height: 64)
         for view in contentView.subviews where view !== coverButton {
             // Bounds and center only: the metadata's reveal owns its transform.
-            let x = coverButton.frame.maxX + 14
+            let x = keepsArtworkSlot ? coverButton.frame.maxX + 14 : 0
             let frame = CGRect(x: x, y: top, width: max(bounds.width - x, 0), height: height)
             view.bounds = CGRect(origin: .zero, size: frame.size)
             view.center = CGPoint(x: frame.midX, y: frame.midY)

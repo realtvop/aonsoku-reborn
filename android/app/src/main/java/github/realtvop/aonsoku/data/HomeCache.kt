@@ -30,10 +30,12 @@ class HomeCache(
 
     fun initial(accountKey: String?): HomeSnapshot? = cached?.takeIf { it.accountKey == accountKey }
 
+    /**
+     * Reads the native mirror for the first frame. It never waits for the
+     * core: without a mirror, Home loads the core snapshot itself.
+     */
     suspend fun prime(accountKey: String) {
-        cached = read(accountKey) ?: runSuspendCatching {
-            refresh(accountKey, manual = false, offline = true)
-        }.getOrNull()
+        cached = read(accountKey)
     }
 
     /** The core owns carousel age and writes each independently refreshed section. */

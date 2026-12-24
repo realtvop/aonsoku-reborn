@@ -1,39 +1,36 @@
 package github.realtvop.aonsoku.ui.player
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+import androidx.compose.material.icons.automirrored.rounded.VolumeMute
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Pause
@@ -46,295 +43,53 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
+import github.realtvop.aonsoku.data.model.Song
+import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.player.RepeatMode
+import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.ui.components.formatClock
+import java.util.Locale
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
-/** Horizontal room the slider keeps at both ends for its thumb. */
-val PlayerSliderInset = 10.dp
-
-private val PlayerSliderHeight = 36.dp
 private const val DISABLED_ALPHA = 0.38f
-
-// The buffering stripes every player shares: bands 6dp across at 45°, a
-// light and a dark one, moving toward the end of the track by one period
-// every 0.6s, shown after 800ms of waiting and faded in and out over 0.25s.
-private val BufferingBand = 6.dp
-private val BufferingLight = Color.White.copy(alpha = 0.26f)
-private val BufferingDark = Color.Black.copy(alpha = 0.3f)
-private const val BUFFERING_CYCLE_MS = 600
-private const val BUFFERING_FADE_MS = 250
 private const val BUFFERING_DELAY_MS = 800L
-
-/**
- * Slider in the player palette: a thin track with an optional secondary
- * (buffered) range, set by tapping or dragging anywhere along it.
- * [onValueChange] follows the finger; [onValueChangeFinished] commits.
- * While [waiting], moving stripes cover the part of the track after the
- * value, except while it is dragged.
- */
-@Composable
-fun PlayerSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: (Float) -> Unit,
-    label: String,
-    modifier: Modifier = Modifier,
-    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    secondaryValue: Float? = null,
-    enabled: Boolean = true,
-    valueText: ((Float) -> String)? = null,
-    waiting: Boolean = false,
-) {
-    val palette = LocalPlayerPalette.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    var dragValue by remember { mutableStateOf<Float?>(null) }
-    val shown = (dragValue ?: value).coerceIn(valueRange)
-    val dragging = dragValue != null
-    val stripesAlpha by animateFloatAsState(
-        targetValue = if (waiting && !dragging) 1f else 0f,
-        animationSpec = tween(BUFFERING_FADE_MS, easing = EaseInOut),
-        label = "sliderStripes",
-    )
-    // The stripes only move while they are shown.
-    val stripesShift = if (stripesAlpha > 0f) rememberBufferingShift() else null
-    val stripesClip = remember { Path() }
-    val range by rememberUpdatedState(valueRange)
-    val change by rememberUpdatedState(onValueChange)
-    val finish by rememberUpdatedState(onValueChangeFinished)
-    val trackHeight by animateDpAsState(if (dragging) 8.dp else 4.dp, label = "sliderTrack")
-    val thumbRadius by animateDpAsState(if (dragging) 9.dp else 6.dp, label = "sliderThumb")
-
-    fun valueAt(x: Float, width: Int, insetPx: Float): Float {
-        val span = (width - insetPx * 2).coerceAtLeast(1f)
-        val along = ((x - insetPx) / span).coerceIn(0f, 1f)
-        val fraction = if (rtl) 1f - along else along
-        return range.start + fraction * (range.endInclusive - range.start)
-    }
-
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(PlayerSliderHeight)
-            .semantics(mergeDescendants = true) {
-                contentDescription = label
-                progressBarRangeInfo = ProgressBarRangeInfo(shown, valueRange)
-                if (valueText != null) stateDescription = valueText(shown)
-                if (!enabled) disabled()
-                setProgress { target ->
-                    if (!enabled) return@setProgress false
-                    val coerced = target.coerceIn(valueRange)
-                    onValueChange(coerced)
-                    onValueChangeFinished(coerced)
-                    true
-                }
-            }
-            .pointerInput(enabled, rtl) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { position ->
-                    val target = valueAt(position.x, size.width, PlayerSliderInset.toPx())
-                    change(target)
-                    finish(target)
-                }
-            }
-            .pointerInput(enabled, rtl) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { position ->
-                        val target = valueAt(position.x, size.width, PlayerSliderInset.toPx())
-                        dragValue = target
-                        change(target)
-                    },
-                    onDragEnd = {
-                        dragValue?.let { finish(it) }
-                        dragValue = null
-                    },
-                    onDragCancel = { dragValue = null },
-                ) { pointer, _ ->
-                    pointer.consume()
-                    val target = valueAt(pointer.position.x, size.width, PlayerSliderInset.toPx())
-                    dragValue = target
-                    change(target)
-                }
-            },
-    ) {
-        val inset = PlayerSliderInset.toPx()
-        val start = inset
-        val end = size.width - inset
-        val centerY = size.height / 2f
-        val span = valueRange.endInclusive - valueRange.start
-        val alpha = if (enabled) 1f else DISABLED_ALPHA
-
-        fun x(target: Float): Float {
-            val fraction = if (span > 0f) ((target - valueRange.start) / span).coerceIn(0f, 1f) else 0f
-            return if (rtl) end - fraction * (end - start) else start + fraction * (end - start)
-        }
-
-        val stroke = trackHeight.toPx()
-        val origin = Offset(x(valueRange.start), centerY)
-        drawLine(
-            color = palette.sliderTrack,
-            start = Offset(start, centerY),
-            end = Offset(end, centerY),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-            alpha = alpha,
-        )
-        if (secondaryValue != null && secondaryValue > valueRange.start) {
-            drawLine(
-                color = palette.sliderTrack,
-                start = origin,
-                end = Offset(x(secondaryValue), centerY),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-                alpha = alpha,
-            )
-        }
-        if (stripesShift != null) {
-            drawBufferingStripes(
-                shift = stripesShift.value,
-                alpha = stripesAlpha * alpha,
-                from = x(shown),
-                trackStart = start,
-                trackEnd = end,
-                centerY = centerY,
-                thickness = stroke,
-                rtl = rtl,
-                clip = stripesClip,
-            )
-        }
-        if (enabled) {
-            val thumb = Offset(x(shown), centerY)
-            drawLine(
-                color = palette.sliderRange,
-                start = origin,
-                end = thumb,
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawCircle(color = palette.sliderRange, radius = thumbRadius.toPx(), center = thumb)
-        }
-    }
-}
-
-/**
- * How far the buffering stripes have moved along their period, from 0 to 1,
- * once every 0.6s. With animations removed in the system settings, Compose
- * finishes an infinite transition at once, so the stripes stand still.
- */
-@Composable
-private fun rememberBufferingShift(): State<Float> =
-    rememberInfiniteTransition(label = "bufferingStripes").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(BUFFERING_CYCLE_MS, easing = LinearEasing)),
-        label = "bufferingShift",
-    )
-
-/**
- * Draws the buffering stripes over the track from [from], where the played
- * part ends, to the track's rounded end: bands leaning forward like "/" that
- * move toward the end of the track, mirrored in right-to-left layouts.
- * [clip] is reused from frame to frame.
- */
-private fun DrawScope.drawBufferingStripes(
-    shift: Float,
-    alpha: Float,
-    from: Float,
-    trackStart: Float,
-    trackEnd: Float,
-    centerY: Float,
-    thickness: Float,
-    rtl: Boolean,
-    clip: Path,
-) {
-    val band = BufferingBand.toPx()
-    // A light and a dark band, measured along the track.
-    val period = band * 2f * sqrt(2f)
-    val half = thickness / 2f
-    val left = trackStart - half
-    val right = trackEnd + half
-    clip.reset()
-    clip.addRoundRect(RoundRect(left, centerY - half, right, centerY + half, half, half))
-    clipPath(clip) {
-        clipRect(
-            left = if (rtl) left else from,
-            top = centerY - half,
-            right = if (rtl) from else right,
-            bottom = centerY + half,
-        ) {
-            val middleOfTrack = Offset((left + right) / 2f, centerY)
-            scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f, pivot = middleOfTrack) {
-                // Each band is a line through the middle of the track at 45°,
-                // long enough to reach past its edges.
-                val reach = half + band
-                fun stripe(middle: Float, color: Color) = drawLine(
-                    color = color,
-                    start = Offset(middle - reach, centerY + reach),
-                    end = Offset(middle + reach, centerY - reach),
-                    strokeWidth = band,
-                    alpha = alpha,
-                )
-                var x = left - period + shift * period
-                while (x < right + reach + period) {
-                    stripe(x, BufferingLight)
-                    stripe(x + period / 2f, BufferingDark)
-                    x += period
-                }
-            }
-        }
-    }
-}
 
 /**
  * Whether this device has waited 800ms for audio while [isWaiting], as the
@@ -353,13 +108,14 @@ private fun rememberHasWaited(isWaiting: Boolean): Boolean {
     return hasWaited && isWaiting
 }
 
-/** Seek bar with the elapsed time and the duration below it. */
+/** Seek bar with the time played, the audio quality and the time left below it. */
 @Composable
 fun PlayerProgress(modifier: Modifier = Modifier) {
     val player = LocalAppGraph.current.player
     val palette = LocalPlayerPalette.current
     val progress by player.progress.collectAsStateWithLifecycle()
     val state by player.state.collectAsStateWithLifecycle()
+    val slider = remember { PlayerSliderState() }
     var seeking by remember { mutableStateOf<Float?>(null) }
     // This device's song waits for audio it means to play.
     val waiting = rememberHasWaited(
@@ -367,83 +123,331 @@ fun PlayerProgress(modifier: Modifier = Modifier) {
     )
     val duration = progress.duration.toFloat()
     val hasDuration = duration > 0f
-    val position = seeking
-        ?: progress.position.toFloat().coerceIn(0f, if (hasDuration) duration else 0f)
+    val played = seeking ?: if (hasDuration) (progress.position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val position = played * duration
 
     Column(modifier = modifier.fillMaxWidth()) {
         PlayerSlider(
-            value = position,
+            value = played,
             onValueChange = { seeking = it },
             onValueChangeFinished = {
-                player.seek(it.toDouble())
+                player.seek(it.toDouble() * player.progress.value.duration)
                 seeking = null
             },
             label = t("player.tooltips.progress"),
-            valueRange = 0f..(if (hasDuration) duration else 1f),
-            secondaryValue = progress.buffered.toFloat().takeIf { hasDuration },
+            state = slider,
+            secondaryValue = (progress.buffered.toFloat() / duration).takeIf { hasDuration },
             enabled = hasDuration,
-            valueText = { formatClock(it.toInt()) },
+            valueText = { formatClock((it * duration).toInt()) },
             waiting = waiting,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PlayerSliderInset),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            val style = MaterialTheme.typography.labelSmall.merge(
-                TextStyle(fontFeatureSettings = "tnum"),
+        Box(modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
+            val scale by animateFloatAsState(
+                targetValue = if (slider.isHeld) HELD_LABEL_SCALE else 1f,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "progressLabels",
             )
-            Text(text = formatClock(position.toInt()), style = style, color = palette.faint)
-            Text(text = formatClock(duration.toInt()), style = style, color = palette.faint)
+            val left = (duration.toInt() - position.toInt()).coerceAtLeast(0)
+            ProgressLabel(formatClock(position.toInt()), Alignment.CenterStart) { scale }
+            QualityBadge(state.current?.takeIf { !state.isRadio }, Modifier.align(Alignment.Center))
+            ProgressLabel("-" + formatClock(left), Alignment.CenterEnd) { scale }
         }
     }
 }
 
-/** Shuffle, previous, play/pause, next, and repeat. */
+/** A time at one side of the seek bar, which grows away from that side while the bar is held. */
 @Composable
-fun TransportControls(state: PlayerState, modifier: Modifier = Modifier) {
+private fun BoxScope.ProgressLabel(text: String, side: Alignment, scale: () -> Float) {
+    val atStart = (side == Alignment.CenterStart) == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.merge(TextStyle(fontFeatureSettings = "tnum")),
+        color = LocalPlayerPalette.current.faint,
+        modifier = Modifier
+            .align(side)
+            .graphicsLayer {
+                transformOrigin = TransformOrigin(if (atStart) 0f else 1f, 0.5f)
+                scaleX = scale()
+                scaleY = scale()
+            },
+    )
+}
+
+/** Format and resolution of the song's file, such as "FLAC · 24-bit/96 kHz". */
+@Composable
+private fun QualityBadge(song: QueueSong?, modifier: Modifier = Modifier) {
+    val graph = LocalAppGraph.current
+    val palette = LocalPlayerPalette.current
+    val quality by produceState<String?>(null, song?.id) {
+        value = song?.let { audioQuality(graph.player.songFor(it)) }
+        // A restored queue does not know the file; the library does.
+        if (value == null && song != null && !song.isCompanionPreview) {
+            value = runSuspendCatching { graph.library.knownSong(song.id) }.getOrNull()?.let(::audioQuality)
+        }
+    }
+    val text = quality ?: return
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = palette.muted,
+        maxLines = 1,
+        modifier = modifier
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(palette.content.copy(alpha = 0.12f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+private fun audioQuality(song: Song): String? {
+    val depth = song.bitDepth ?: 0
+    val rate = song.samplingRate ?: 0
+    val bitRate = song.bitRate ?: 0
+    return listOfNotNull(
+        song.suffix?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT),
+        when {
+            depth > 0 && rate > 0 -> {
+                val kilohertz = if (rate % 1000 == 0) "${rate / 1000}" else String.format(Locale.US, "%.1f", rate / 1000.0)
+                "$depth-bit/$kilohertz kHz"
+            }
+            bitRate > 0 -> "$bitRate kbps"
+            else -> null
+        },
+    ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+/** Takes the seek bar's place for a radio stream, which has no position. */
+@Composable
+fun LiveProgress(modifier: Modifier = Modifier) {
+    val palette = LocalPlayerPalette.current
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.fillMaxWidth().height(32.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .background(palette.sliderRange.copy(alpha = 0.28f), CircleShape),
+            )
+        }
+        Row(
+            modifier = Modifier.heightIn(min = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.size(7.dp).background(LiveColor, CircleShape))
+            Text(
+                text = t("radios.label").uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.muted,
+            )
+        }
+    }
+}
+
+private val LiveColor = Color(0xFFFF453A)
+private const val HELD_LABEL_SCALE = 1.1f
+
+/**
+ * Previous, play/pause, and next between shuffle and repeat, as one group:
+ * the pressed button widens at the expense of its neighbors and gets squarer.
+ * The less a button matters the lower it is, less so when they all are.
+ * Play/pause is round while paused; shuffle and repeat are filled and squarer
+ * while on.
+ */
+@Composable
+fun TransportControls(state: PlayerState, modifier: Modifier = Modifier, playHeight: Dp = 72.dp) {
     val player = LocalAppGraph.current.player
+    val palette = LocalPlayerPalette.current
+    val skipHeight = (playHeight - 16.dp).coerceAtLeast(ModeHeight)
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ModeToggle(
+        ModeButton(
             icon = Icons.Rounded.Shuffle,
-            active = state.shuffle,
             description = t(shuffleActionKey(state.shuffle)),
+            on = state.shuffle,
             enabled = !state.isPlayingOneSong && state.hasNext,
             onClick = player::toggleShuffle,
         )
-        PlayerIconButton(
+        TransportButton(
             icon = Icons.Rounded.SkipPrevious,
             description = t("player.tooltips.previous"),
             onClick = player::previous,
             enabled = state.current != null && !state.isRadio,
-            iconSize = 34.dp,
+            share = 1f,
+            height = skipHeight,
+            corner = skipHeight / 2,
+            container = palette.container,
+            content = palette.content,
         )
-        PlayPauseButton(state = state, onClick = player::togglePlayPause)
-        PlayerIconButton(
+        // While a song waits for audio, Pause stays: the seek bar shows the
+        // wait, as on the other players.
+        TransportButton(
+            icon = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            description = t(if (state.isPlaying) "player.tooltips.pause" else "player.tooltips.play"),
+            onClick = player::togglePlayPause,
+            enabled = state.hasMedia,
+            share = 1.5f,
+            height = playHeight,
+            corner = if (state.isPlaying) playHeight / 3 else playHeight / 2,
+            container = palette.playContainer,
+            content = palette.playContent,
+            iconSize = 40.dp,
+        )
+        TransportButton(
             icon = Icons.Rounded.SkipNext,
             description = t("player.tooltips.next"),
             onClick = player::next,
             enabled = state.hasNext,
-            iconSize = 34.dp,
+            share = 1f,
+            height = skipHeight,
+            corner = skipHeight / 2,
+            container = palette.container,
+            content = palette.content,
         )
-        ModeToggle(
-            icon = if (state.repeat == RepeatMode.One) {
-                Icons.Rounded.RepeatOne
-            } else {
-                Icons.Rounded.Repeat
-            },
-            active = state.repeat != RepeatMode.Off,
+        ModeButton(
+            icon = if (state.repeat == RepeatMode.One) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
             description = t(repeatActionKey(state.repeat)),
+            on = state.repeat != RepeatMode.Off,
             enabled = !state.isRadio,
             onClick = player::cycleRepeat,
         )
     }
 }
+
+/** Shuffle or repeat at an end of the group. */
+@Composable
+private fun RowScope.ModeButton(
+    icon: ImageVector,
+    description: String,
+    on: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPlayerPalette.current
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val container by animateColorAsState(
+        targetValue = if (on) palette.container else palette.container.copy(alpha = 0f),
+        animationSpec = effects,
+        label = "modeContainer",
+    )
+    val content by animateColorAsState(
+        targetValue = if (on) palette.active else palette.muted,
+        animationSpec = effects,
+        label = "modeContent",
+    )
+    TransportButton(
+        icon = icon,
+        description = description,
+        onClick = onClick,
+        enabled = enabled,
+        share = 0.7f,
+        height = ModeHeight,
+        corner = if (on) ModeHeight * 0.3f else ModeHeight / 2,
+        container = container,
+        content = content,
+        iconSize = 24.dp,
+        checked = on,
+    )
+}
+
+/**
+ * One button of the group, which has [share] of its width at rest. [checked]
+ * makes it one that is on or off.
+ */
+@Composable
+private fun RowScope.TransportButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    share: Float,
+    height: Dp,
+    corner: Dp,
+    container: Color,
+    content: Color,
+    iconSize: Dp = 34.dp,
+    checked: Boolean? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed = rememberHeldPress(interaction)
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val width by animateFloatAsState(
+        targetValue = if (pressed) share + PRESSED_SHARE else share,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "transportWidth",
+    )
+    val radius by animateDpAsState(
+        targetValue = if (pressed) height * PRESSED_CORNER else corner,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "transportCorner",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else DISABLED_ALPHA,
+        animationSpec = effects,
+        label = "transportAlpha",
+    )
+    Box(
+        modifier = Modifier
+            .weight(width)
+            .height(height)
+            .graphicsLayer {
+                this.alpha = alpha
+                shape = RoundedCornerShape(radius.coerceAtLeast(0.dp))
+                clip = true
+            }
+            .background(container)
+            .then(
+                if (checked == null) {
+                    Modifier.clickable(interaction, ripple(color = content), enabled, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.toggleable(checked, interaction, ripple(color = content), enabled) { onClick() }
+                },
+            )
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = icon,
+            transitionSpec = {
+                (fadeIn(effects) + scaleIn(effects, initialScale = 0.8f)) togetherWith
+                    (fadeOut(effects) + scaleOut(effects, targetScale = 0.8f))
+            },
+            label = "transportIcon",
+        ) { current ->
+            Icon(current, contentDescription = null, tint = content, modifier = Modifier.size(iconSize))
+        }
+    }
+}
+
+private const val PRESSED_SHARE = 0.3f
+
+/** Of a pressed button, as a share of its height. */
+private const val PRESSED_CORNER = 0.22f
+
+private val ModeHeight = 40.dp
+
+/** Whether it is pressed, for at least as long as it takes to see it after a quick tap. */
+@Composable
+private fun rememberHeldPress(interaction: MutableInteractionSource): Boolean {
+    var pressed by remember { mutableStateOf(false) }
+    LaunchedEffect(interaction) {
+        interaction.interactions.collectLatest {
+            when (it) {
+                is PressInteraction.Press -> pressed = true
+                is PressInteraction.Release, is PressInteraction.Cancel -> {
+                    delay(PRESS_LINGER_MS)
+                    pressed = false
+                }
+            }
+        }
+    }
+    return pressed
+}
+
+private const val PRESS_LINGER_MS = 100L
 
 /** What tapping the shuffle control does next. */
 fun shuffleActionKey(shuffle: Boolean): String =
@@ -455,67 +459,6 @@ fun repeatActionKey(repeat: RepeatMode): String = when (repeat) {
     RepeatMode.All -> "player.tooltips.repeat.enableOne"
     RepeatMode.One -> "player.tooltips.repeat.disable"
 }
-
-@Composable
-private fun PlayPauseButton(state: PlayerState, onClick: () -> Unit) {
-    val palette = LocalPlayerPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.9f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "playScale",
-    )
-    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    // While a song waits for audio, Pause stays: the full player's seek bar
-    // shows the wait, as on the other players.
-    val description = t(if (state.isPlaying) "player.tooltips.pause" else "player.tooltips.play")
-    Box(
-        modifier = Modifier
-            .size(64.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(palette.playContainer)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(color = palette.playContent),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        val icon = if (state.isPlaying) PlayIcon.Pause else PlayIcon.Play
-        AnimatedContent(
-            targetState = icon,
-            transitionSpec = {
-                (fadeIn(effects) + scaleIn(effects, initialScale = 0.8f)) togetherWith
-                    (fadeOut(effects) + scaleOut(effects, targetScale = 0.8f))
-            },
-            label = "playIcon",
-        ) { current ->
-            when (current) {
-                PlayIcon.Pause -> Icon(
-                    Icons.Rounded.Pause,
-                    contentDescription = null,
-                    tint = palette.playContent,
-                    modifier = Modifier.size(34.dp),
-                )
-                PlayIcon.Play -> Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = palette.playContent,
-                    modifier = Modifier.size(34.dp),
-                )
-            }
-        }
-    }
-}
-
-private enum class PlayIcon { Pause, Play }
 
 /** Icon button drawn in the player palette. */
 @Composable
@@ -586,81 +529,54 @@ fun PlayerPill(
     }
 }
 
-/** Shuffle/repeat style control: tinted and marked with a dot while active. */
+/**
+ * The volume between a quiet and a loud speaker, which give way when the bar
+ * is pushed past its ends. The quiet one mutes. [visible] is false while the
+ * bar is off the screen though it still exists.
+ */
 @Composable
-fun ModeToggle(
-    icon: ImageVector,
-    active: Boolean,
-    description: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    val palette = LocalPlayerPalette.current
-    IconToggleButton(
-        checked = active,
-        onCheckedChange = { onClick() },
-        modifier = modifier,
-        enabled = enabled,
-        colors = IconButtonDefaults.iconToggleButtonColors(
-            contentColor = palette.content,
-            disabledContentColor = palette.content.copy(alpha = DISABLED_ALPHA),
-            checkedContainerColor = Color.Transparent,
-            checkedContentColor = palette.active,
-        ),
-    ) {
-        Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, modifier = Modifier.size(24.dp))
-            if (active) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .size(4.dp)
-                        .background(LocalContentColor.current, CircleShape),
-                )
-            }
-        }
-    }
-}
-
-/** Mute button, system volume slider, and a loud-end marker. */
-@Composable
-fun VolumeBar(modifier: Modifier = Modifier) {
+fun VolumeBar(modifier: Modifier = Modifier, visible: Boolean = true) {
     val player = LocalAppGraph.current.player
-    val palette = LocalPlayerPalette.current
     val volume by player.volume.collectAsStateWithLifecycle()
     // The volume keys change what the bar shows only for this device.
     val remote by player.remote.collectAsStateWithLifecycle()
     val local by remember { derivedStateOf { remote == null } }
     val link = LocalPlayerSheetLink.current
-    DisposableEffect(link, local) {
-        if (local) link.volumeBarShown()
-        onDispose { if (local) link.volumeBarHidden() }
+    val shown = local && visible
+    DisposableEffect(link, shown) {
+        if (shown) link.volumeBarShown()
+        onDispose { if (shown) link.volumeBarHidden() }
     }
     var beforeMute by remember { mutableFloatStateOf(0.5f) }
     val level = volume.toFloat().coerceIn(0f, 1f)
     val muted = level <= 0f
+    val slider = remember { PlayerSliderState() }
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
 
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PlayerIconButton(
-            icon = when {
-                muted -> Icons.AutoMirrored.Rounded.VolumeOff
-                level < 0.5f -> Icons.AutoMirrored.Rounded.VolumeDown
-                else -> Icons.AutoMirrored.Rounded.VolumeUp
-            },
-            description = t(
-                if (muted) "player.tooltips.volume.unmute" else "player.tooltips.volume.mute",
-            ),
-            onClick = {
-                if (muted) {
-                    player.setVolume(beforeMute.toDouble())
-                } else {
-                    beforeMute = level
-                    player.setVolume(0.0)
-                }
-            },
-            iconSize = 20.dp,
-            tint = palette.muted,
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        VolumeIcon(
+            icon = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeMute,
+            modifier = Modifier
+                .graphicsLayer { translationX = slider.startOffset * direction }
+                .clickable(
+                    interactionSource = null,
+                    indication = ripple(bounded = false, radius = 20.dp),
+                    onClickLabel = t(
+                        if (muted) "player.tooltips.volume.unmute" else "player.tooltips.volume.mute",
+                    ),
+                    role = Role.Button,
+                ) {
+                    if (muted) {
+                        player.setVolume(beforeMute.toDouble())
+                    } else {
+                        beforeMute = level
+                        player.setVolume(0.0)
+                    }
+                },
         )
         PlayerSlider(
             value = level,
@@ -668,15 +584,20 @@ fun VolumeBar(modifier: Modifier = Modifier) {
             onValueChangeFinished = { player.setVolume(it.toDouble()) },
             label = t("player.tooltips.volume.label"),
             modifier = Modifier.weight(1f),
+            state = slider,
             valueText = { "${(it * 100).roundToInt()}%" },
+            elastic = true,
         )
-        Icon(
-            Icons.AutoMirrored.Rounded.VolumeUp,
-            contentDescription = null,
-            tint = palette.muted,
-            modifier = Modifier
-                .padding(horizontal = 14.dp)
-                .size(20.dp),
+        VolumeIcon(
+            icon = Icons.AutoMirrored.Rounded.VolumeUp,
+            modifier = Modifier.graphicsLayer { translationX = slider.endOffset * direction },
         )
+    }
+}
+
+@Composable
+private fun VolumeIcon(icon: ImageVector, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.size(width = 20.dp, height = 32.dp), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = LocalPlayerPalette.current.muted, modifier = Modifier.size(20.dp))
     }
 }

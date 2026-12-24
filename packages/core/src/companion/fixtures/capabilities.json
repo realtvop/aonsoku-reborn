@@ -17,6 +17,10 @@
       "enabled": true,
       "readOnly": false,
       "tagEditing": false
+    },
+    "acquisition": {
+      "enabled": true,
+      "reason": null
     }
   },
   "navidrome": {
@@ -52,7 +56,7 @@
       "kind": "plugin",
       "message": "Not started",
       "lookup": ["album", "artist"],
-      "feeds": ["charts", "x-picks"],
+      "feeds": ["new-releases", "x-picks"],
       "stations": true,
       "recommendedWorkflowId": "fake-download"
     }

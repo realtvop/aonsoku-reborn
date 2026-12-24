@@ -38,9 +38,8 @@ export const LOOKUP_KINDS: readonly LookupKind[] = [
   "playlist",
 ];
 /** The standard feeds, in Explore's order; plugins may add `x-<id>` feeds. */
-export const STANDARD_FEEDS = ["for-you", "new-releases", "charts"] as const;
-export const FEED_ID =
-  /^(for-you|new-releases|charts|x-[a-z0-9][a-z0-9-]{0,39})$/;
+export const STANDARD_FEEDS = ["for-you", "new-releases"] as const;
+export const FEED_ID = /^(for-you|new-releases|x-[a-z0-9][a-z0-9-]{0,39})$/;
 export type SectionLayout = "shelf" | "grid" | "list" | "chart";
 
 /** One item of a search, a feed section or a page. */
@@ -58,6 +57,8 @@ export interface SearchItem {
   supportsInstantPreview: boolean;
   /** The artist's own external id, when the provider has a page for it. */
   artistId: string | null;
+  /** A track's album, by the album's own external id, likewise. */
+  albumId?: string | null;
   /** `YYYY-MM-DD` or `YYYY`. */
   releaseDate: string | null;
   trackCount: number | null;
@@ -65,6 +66,8 @@ export interface SearchItem {
   trackNumber: number | null;
   /** A short editorial note. */
   description: string | null;
+  /** A track's recording code, when the provider knows it. */
+  isrc?: string | null;
 }
 
 export interface FeedSection {
@@ -114,6 +117,8 @@ export interface DownloadedFile {
   metadata?: TrackMetadata;
   externalId?: string;
   sourceUrl?: string;
+  /** The recording's code; without one, that of the listed song is used. */
+  isrc?: string;
   /** Optional remote artwork to attach to the staged artifact. */
   artworkUrl?: string;
 }
@@ -130,9 +135,16 @@ export interface DownloadContext {
 export interface Provider {
   readonly id: string;
   readonly recommendedWorkflowId: string | null;
+  /**
+   * The provider that plays and downloads this one's items, under the same
+   * external ids; null or absent when it does so itself.
+   */
+  readonly mediaFrom?: string | null;
   /** Changes when the provider restarts with new settings. */
   readonly generation?: number;
   info(): ProviderInfo;
+  /** Its icon as a PNG, or null when it has none. */
+  icon?(): Promise<Uint8Array | null>;
   /** Called once at startup and then periodically. */
   refreshHealth(): Promise<void>;
   search(

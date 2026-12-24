@@ -40,10 +40,11 @@ import {
  * URLs and component instances.
  *
  * Scroll handling:
- * The window scroll position is recorded per cached route and restored when
- * the user returns to it (0 for first visits). This replaces the
- * route-change "scroll to top" behavior: cached pages keep their position,
- * fresh pages still start at the top.
+ * The window scroll position is recorded per page of a cached route (its
+ * path, since one route shows many albums) and restored when the user returns
+ * to it (0 for first visits). This replaces the route-change "scroll to top"
+ * behavior: visited pages keep their position, fresh pages still start at the
+ * top.
  */
 
 interface KeepAliveOutletProps {
@@ -90,11 +91,12 @@ export function KeepAliveOutlet({
   const matches = useMatches();
   const leaf = matches[matches.length - 1];
   const currentId = (leaf?.id as string | undefined) ?? location.pathname;
+  const currentPath = location.pathname;
   const currentLocCtx = useContext(UNSAFE_LocationContext);
 
   const cacheRef = useRef<CacheEntry[]>([]);
   const scrollRef = useRef<Map<string, number>>(new Map());
-  const prevIdRef = useRef<string | null>(null);
+  const prevPathRef = useRef<string | null>(null);
 
   const cacheable =
     outlet != null && currentId != null && !exclude.includes(currentId);
@@ -133,26 +135,26 @@ export function KeepAliveOutlet({
   // up to date by the time the user navigates away.
   useEffect(() => {
     if (!cacheable) return;
-    const save = () => scrollRef.current.set(currentId, window.scrollY);
+    const save = () => scrollRef.current.set(currentPath, window.scrollY);
     save();
     window.addEventListener("scroll", save, { passive: true });
     return () => window.removeEventListener("scroll", save);
-  }, [currentId, cacheable]);
+  }, [currentPath, cacheable]);
 
-  // On route change, restore the newly-active page's scroll position
+  // On navigation, restore the newly-active page's scroll position
   // (before paint to avoid a flash). First visits scroll to the top.
   useLayoutEffect(() => {
-    const prevId = prevIdRef.current;
-    if (prevId != null && prevId !== currentId) {
-      scrollRef.current.set(prevId, window.scrollY);
+    const prevPath = prevPathRef.current;
+    if (prevPath != null && prevPath !== currentPath) {
+      scrollRef.current.set(prevPath, window.scrollY);
     }
     if (cacheable) {
-      window.scrollTo(0, scrollRef.current.get(currentId) ?? 0);
+      window.scrollTo(0, scrollRef.current.get(currentPath) ?? 0);
     } else {
       window.scrollTo(0, 0);
     }
-    prevIdRef.current = currentId;
-  }, [currentId, cacheable]);
+    prevPathRef.current = currentPath;
+  }, [currentPath, cacheable]);
 
   // Excluded (or empty) routes render fresh, with no caching.
   if (!cacheable) {
@@ -167,6 +169,7 @@ export function KeepAliveOutlet({
           <UNSAFE_LocationContext.Provider key={entry.id} value={entry.locCtx}>
             <KeepAliveActiveContext.Provider value={active}>
               <div
+                data-page=""
                 style={active ? { display: "contents" } : { display: "none" }}
                 aria-hidden={!active}
               >

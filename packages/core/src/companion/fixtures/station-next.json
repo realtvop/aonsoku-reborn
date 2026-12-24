@@ -1,5 +1,5 @@
 {
-  "sessionId": "clVWF2u-RwvZ2b33ifRGFTyM",
+  "sessionId": "k3ct9S_eGZ2UbBWJ_AeJwzVS",
   "tracks": [
     {
       "provider": "fake",
@@ -16,7 +16,9 @@
       "recommendedWorkflowId": "fake-download",
       "downloadWorkflowIds": ["fake-download", "provider-download"],
       "inLibrary": false,
+      "librarySongId": null,
       "artistId": null,
+      "albumId": null,
       "releaseDate": null,
       "trackCount": null,
       "trackNumber": null,
@@ -37,7 +39,9 @@
       "recommendedWorkflowId": "fake-download",
       "downloadWorkflowIds": ["fake-download", "provider-download"],
       "inLibrary": false,
+      "librarySongId": null,
       "artistId": null,
+      "albumId": null,
       "releaseDate": null,
       "trackCount": null,
       "trackNumber": null,

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useParams } from "react-router-dom";
 import { useDebouncedCallback } from "use-debounce";
 import { Keyboard } from "@/app/components/command/keyboard-key";
+import { useOutsideSongs } from "@/app/components/companion/outside-songs";
 import { Button } from "@/app/components/ui/button";
 import {
   Command,
@@ -25,6 +26,7 @@ import { CommandArtistResult } from "./artist-result";
 import { CommandGotoPage } from "./goto-page";
 import { CommandHome, CommandPages } from "./home";
 import { onCommandMenuOpenRequest } from "./open-request";
+import { CommandOutsideResult } from "./outside-result";
 import { CommandPlaylists } from "./playlists";
 import { CommandServer } from "./server-management";
 import { CommandSongResult } from "./song-result";
@@ -120,8 +122,17 @@ export default function CommandMenu() {
   const showArtistGroup = Boolean(query && artists.length > 0);
   const showSongGroup = Boolean(query && songs.length > 0);
 
+  const outside = useOutsideSongs(query, open && enableQuery);
+  const showOutsideGroup =
+    enableQuery &&
+    (outside.results.length > 0 || outside.isLoading || outside.error !== null);
+
   const showNotFoundMessage = Boolean(
-    enableQuery && !showAlbumGroup && !showArtistGroup && !showSongGroup,
+    enableQuery &&
+      !showAlbumGroup &&
+      !showArtistGroup &&
+      !showSongGroup &&
+      !showOutsideGroup,
   );
 
   const clear = useCallback(() => {
@@ -318,6 +329,14 @@ export default function CommandMenu() {
               {showArtistGroup && (
                 <CommandArtistResult
                   artists={artists}
+                  runCommand={runCommand}
+                />
+              )}
+
+              {showOutsideGroup && (
+                <CommandOutsideResult
+                  query={query}
+                  outside={outside}
                   runCommand={runCommand}
                 />
               )}

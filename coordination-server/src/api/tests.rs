@@ -473,11 +473,7 @@ async fn register_restricts_hosts() {
     let challenge = state
         .repos
         .challenges
-        .issue(
-            "https://evil.com/",
-            "alice",
-            chrono::Duration::seconds(60),
-        )
+        .issue("https://evil.com/", "alice", chrono::Duration::seconds(60))
         .await
         .unwrap();
 
@@ -497,3 +493,127 @@ async fn register_restricts_hosts() {
     assert_eq!(json["code"], "invalid_identity");
 }
 
+/// Two devices of one account, with their access tokens.
+async fn history_devices(state: &AppState) -> [(Uuid, String); 2] {
+    let mut devices = Vec::new();
+    for refresh in ["history-a", "history-b"] {
+        let (_, device) =
+            seed_device(state, "https://navidrome.example", "listener", refresh).await;
+        let body = serde_json::json!({ "deviceId": device, "refreshToken": refresh }).to_string();
+        let resp = send(state, "POST", "/v1/auth/token", Some(body)).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let token = response_json(resp).await["accessToken"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        devices.push((device, token));
+    }
+    devices.try_into().unwrap()
+}
+
+async fn history_request(
+    state: &AppState,
+    token: &str,
+    push: Option<serde_json::Value>,
+    after: i64,
+) -> serde_json::Value {
+    let builder = Request::builder()
+        .uri(format!("/v1/history?after_revision={after}"))
+        .header("authorization", format!("Bearer {token}"));
+    let request = match push {
+        Some(push) => {
+            let mut body = serde_json::json!({ "removed": [], "added": [] });
+            for (key, value) in push.as_object().unwrap() {
+                body[key] = value.clone();
+            }
+            builder.method("POST").body(Body::from(body.to_string()))
+        }
+        None => builder.method("GET").body(Body::empty()),
+    };
+    let resp = build_router(state.clone())
+        .oneshot(request.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    response_json(resp).await
+}
+
+fn listen(event_id: &str, played_at: i64) -> serde_json::Value {
+    serde_json::json!({
+        "eventId": event_id,
+        "playedAt": played_at,
+        "song": { "id": format!("song-{event_id}"), "title": event_id },
+        "replaces": false,
+    })
+}
+
+#[tokio::test]
+async fn history_reaches_other_devices_and_stays_removed() {
+    let (_dir, state) = setup().await;
+    let [(_, a), (_, b)] = history_devices(&state).await;
+    let push = serde_json::json!({ "added": [listen("one", 1000), listen("two", 2000)] });
+    let first = history_request(&state, &a, Some(push.clone()), 0).await;
+    assert_eq!(first["added"][0]["status"], "stored");
+    // A retry changes nothing.
+    assert_eq!(
+        history_request(&state, &a, Some(push.clone()), 0).await,
+        first
+    );
+
+    let pulled = history_request(&state, &b, None, 0).await;
+    assert_eq!(pulled["eventIds"], serde_json::json!(["two", "one"]));
+    assert_eq!(pulled["entries"][0]["song"]["title"], "two");
+    let cursor = pulled["latestRevision"].as_i64().unwrap();
+
+    let mut copy = listen("two", 2000);
+    copy["song"] = serde_json::json!({ "id": "copy" });
+    copy["replaces"] = true.into();
+    let change = serde_json::json!({ "removed": ["one"], "added": [copy] });
+    history_request(&state, &b, Some(change), 0).await;
+    let retried = history_request(&state, &a, Some(push), 0).await;
+    assert_eq!(retried["added"][0]["status"], "removed");
+    let pulled = history_request(&state, &a, None, cursor).await;
+    assert_eq!(pulled["eventIds"], serde_json::json!(["two"]));
+    assert_eq!(pulled["entries"][0]["song"]["id"], "copy");
+}
+
+#[tokio::test]
+async fn history_limit_and_clear_apply_to_the_account() {
+    let (_dir, state) = setup().await;
+    let [(_, a), (_, b)] = history_devices(&state).await;
+    let push = serde_json::json!({
+        "limitAtLeast": 200,
+        "added": [listen("one", 1000), listen("two", 2000), listen("three", 3000)],
+    });
+    assert_eq!(
+        history_request(&state, &a, Some(push), 0).await["limit"],
+        200
+    );
+    history_request(&state, &b, Some(serde_json::json!({ "limit": 2 })), 0).await;
+    let pulled = history_request(&state, &a, None, 0).await;
+    assert_eq!(pulled["limit"], 2);
+    assert_eq!(pulled["eventIds"], serde_json::json!(["three", "two"]));
+
+    let clear = serde_json::json!({
+        "clearedAt": 2500,
+        "added": [listen("late", 2400), listen("next", 2600)],
+    });
+    let cleared = history_request(&state, &b, Some(clear), 0).await;
+    assert_eq!(cleared["added"][0]["status"], "removed");
+    let pulled = history_request(&state, &a, None, 0).await;
+    assert_eq!(pulled["eventIds"], serde_json::json!(["three", "next"]));
+}
+
+#[tokio::test]
+async fn history_refuses_only_the_song_it_cannot_store() {
+    let (_dir, state) = setup().await;
+    let [(_, a), _] = history_devices(&state).await;
+    let mut large = listen("large", 1000);
+    large["song"]["title"] = "x".repeat(20_000).into();
+    let future = chrono::Utc::now().timestamp_millis() + 3_600_000;
+    let push = serde_json::json!({ "added": [large, listen("ahead", future)] });
+    let pushed = history_request(&state, &a, Some(push), 0).await;
+    assert_eq!(pushed["added"][0]["status"], "refused");
+    assert_eq!(pushed["added"][1]["status"], "stored");
+    assert!(pushed["added"][1]["playedAt"].as_i64().unwrap() < future);
+}

@@ -55,9 +55,12 @@ const handlers = Layer.mergeAll(
   // before the next account is admitted.
   // Session.shutdown closes account scopes while this endpoint still serves
   // reverse RPCs and can send the shutdown acknowledgement.
-  layerPhase3PlaybackHandlers({ eraseAccountData: () => Effect.void }),
-  // The Companion connection belongs to the device, not the account scope.
-  CompanionRpcHandlers.pipe(Layer.provide(CompanionService.layer)),
+  layerPhase3PlaybackHandlers(
+    { eraseAccountData: () => Effect.void },
+    // The Companion connection belongs to the device, not the account scope;
+    // only finding added songs asks the account's own server.
+    CompanionRpcHandlers.pipe(Layer.provide(CompanionService.layer)),
+  ),
 ).pipe(Layer.provide(layerCoreHostBridge));
 
 Effect.runFork(

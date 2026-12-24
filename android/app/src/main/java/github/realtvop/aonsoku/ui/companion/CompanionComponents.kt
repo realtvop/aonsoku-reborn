@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.ui.companion
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Explore
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -49,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -57,7 +61,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.CompanionFailure
 import github.realtvop.aonsoku.data.companion.CompanionLoad
 import github.realtvop.aonsoku.data.companion.CompanionPageRef
@@ -65,13 +71,14 @@ import github.realtvop.aonsoku.data.companion.CompanionPreviewList
 import github.realtvop.aonsoku.data.companion.CompanionState
 import github.realtvop.aonsoku.data.companion.CompanionStatus
 import github.realtvop.aonsoku.data.companion.coverArt
-import github.realtvop.aonsoku.data.companion.previewSong
 import github.realtvop.aonsoku.data.companion.wireName
+import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.LocalStrings
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.SongPlayback
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryResult
 import github.realtvop.aonsoku.sdk.generated.CompanionItemType
 import github.realtvop.aonsoku.sdk.generated.CompanionSection
@@ -102,7 +109,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** The Discover tab's icon, also on a preview's cover. */
+/** The Discover tab's icon, also on the cover of a preview whose source has none. */
 val CompanionIcon = Icons.Rounded.Explore
 
 /** The settings page of the Companion Server (`SettingsRoute.page`). */
@@ -208,14 +215,28 @@ fun CompanionPreviewButton(
 }
 
 /**
- * Marks a Companion preview's cover in the player: the Discover icon in a
- * theme-primary circle at the bottom-right corner, a fifth of the cover's
- * width (between 14 and 36 dp), clear of its rounded corner. Place it over
- * the cover with the cover's size.
+ * Marks a Companion preview's cover in the player: the icon of the source
+ * [songId] comes from in a circle at the bottom-right corner, a fifth of the
+ * cover's width (between 14 and 36 dp), clear of its rounded corner. The
+ * Discover icon stands in while it loads, and for a song without a source or
+ * a source without an icon. Place it over the cover with the cover's size.
  */
 @Composable
-fun CompanionPreviewBadge(modifier: Modifier = Modifier) {
-    val label = t("companion.preview.label")
+fun CompanionPreviewBadge(songId: String, modifier: Modifier = Modifier) =
+    CompanionSourceBadge(remember(songId) { CompanionPreviewIds.provider(songId) }, modifier)
+
+/** The same mark for anything of the source [provider], on its pages, tiles and rows. */
+@Composable
+fun CompanionSourceBadge(provider: String?, modifier: Modifier = Modifier) {
+    val companion = LocalAppGraph.current.companion
+    val capabilities by companion.capabilities.collectAsStateWithLifecycle()
+    val label = if (provider == null) {
+        t("companion.preview.label")
+    } else {
+        val name = capabilities?.providers?.firstOrNull { it.id == provider }?.rpcName ?: provider
+        t("companion.preview.from", "name" to name)
+    }
+    var loaded by remember(provider) { mutableStateOf(false) }
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.BottomEnd) {
         val side = minOf(maxWidth, maxHeight)
         val diameter = (side / 5).coerceIn(14.dp, 36.dp)
@@ -225,16 +246,33 @@ fun CompanionPreviewBadge(modifier: Modifier = Modifier) {
                 .padding(inset)
                 .size(diameter)
                 .shadow(diameter * 0.12f, CircleShape)
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .background(if (loaded) Color.White else MaterialTheme.colorScheme.primary, CircleShape)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = CompanionIcon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(diameter * 0.6f),
-            )
+            if (!loaded) {
+                Icon(
+                    imageVector = CompanionIcon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(diameter * 0.6f),
+                )
+            }
+            if (provider != null) {
+                AsyncImage(
+                    model = remember(provider) { CoverArt(CompanionPreviewIds.providerIconId(provider)) },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .then(
+                            if (loaded) Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape) else Modifier,
+                        ),
+                    onSuccess = { loaded = true },
+                    onError = { loaded = false },
+                )
+            }
         }
     }
 }
@@ -255,28 +293,39 @@ private fun rememberResultActions(
 ): ResultActions {
     val navigator = LocalNavigator.current
     val overlays = LocalOverlays.current
-    val player = LocalAppGraph.current.player
+    val graph = LocalAppGraph.current
+    val notPlayable = t("companion.explore.notPlayable")
     val page = companion.pageOf(result)
-    val song = result.previewSong
-    val hasMenu = companion.artistPageOf(result) != null || result.sourceLink != null
+    val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
+    val song = library.song(result)
+    val hasMenu = companion.artistPageOf(result) != null || result.sourceLink != null ||
+        song != null || CompanionAddItem.of(result) != null
     return ResultActions(
         open = {
             when {
                 page != null -> navigator.open(page.route())
-                song != null -> player.playCompanionPreviews(previews, song.id)
+                song != null -> graph.player.playCompanionPreviews(previews, song.id)
+                result.type == CompanionItemType.Track -> graph.toaster.info(notPlayable)
             }
         },
         menu = if (hasMenu) {
-            { overlays.show(Overlay.CompanionResultMenu(result)) }
+            { overlays.show(Overlay.CompanionResultMenu(result, listOfNotNull(song))) }
         } else {
             null
         },
     )
 }
 
+/** What plays for [result]: the library's copy or its preview; null when it cannot play. */
+@Composable
+private fun rememberResultSong(result: CompanionDiscoveryResult): Song? {
+    val library by LocalAppGraph.current.companionLibrary.state.collectAsStateWithLifecycle()
+    return library.song(result)
+}
+
 /**
- * A result as a row, laid out like `SongRow`: an optional chart position or
- * track number, its art, title, then artist and album, provider, quality,
+ * A result as a row, laid out like `SongRow`: an optional chart position,
+ * its art, title, then artist and album, provider, quality,
  * length and whether the library has it, and its menu. A tap opens its page
  * or plays its preview; the preview playing is marked as `SongRow` marks it.
  */
@@ -287,17 +336,17 @@ fun CompanionResultRow(
     previews: CompanionPreviewList,
     modifier: Modifier = Modifier,
     leading: String? = null,
-    showsArtwork: Boolean = true,
     showsProvider: Boolean = true,
 ) {
     val actions = rememberResultActions(result, companion, previews)
     val haptics = LocalHapticFeedback.current
-    val song = remember(result) { result.previewSong }
+    val library by LocalAppGraph.current.companionLibrary.state.collectAsStateWithLifecycle()
+    val song = library.song(result)
+    val addItem = CompanionAddItem.of(result)
     val playback = if (song != null) rememberSongPlayback(song.id) else SongPlayback.Idle
     val isCurrent = playback != SongPlayback.Idle
-    // An album's own track list leaves the album out.
     val subtitle = listOfNotNull(
-        if (showsArtwork) result.subtitle else result.artist?.takeIf { it.isNotBlank() },
+        result.subtitle,
         companion.providerName(result.provider).takeIf { showsProvider },
         result.qualityHint?.takeIf { it.isNotBlank() },
         result.durationSec?.takeIf { it > 0 }?.let { formatClock(it.roundToInt()) },
@@ -320,42 +369,37 @@ fun CompanionResultRow(
     ) {
         if (leading != null) {
             Box(modifier = Modifier.widthIn(min = 28.dp), contentAlignment = Alignment.Center) {
-                if (isCurrent && !showsArtwork) {
-                    PlaybackMark(playback, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                } else {
-                    Text(
-                        text = leading,
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-        }
-        if (showsArtwork) {
-            val shape = if (result.type == CompanionItemType.Artist) CircleShape else MaterialTheme.shapes.small
-            Box(modifier = Modifier.size(48.dp)) {
-                CoverImage(
-                    art = result.coverArt,
-                    modifier = Modifier.size(48.dp),
-                    kind = result.coverKind,
-                    shape = shape,
+                Text(
+                    text = leading,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
-                if (isCurrent) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(shape)
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PlaybackMark(playback, color = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                }
             }
             Spacer(Modifier.width(12.dp))
         }
+        val shape = if (result.type == CompanionItemType.Artist) CircleShape else MaterialTheme.shapes.small
+        Box(modifier = Modifier.size(48.dp)) {
+            CoverImage(
+                art = result.coverArt,
+                modifier = Modifier.size(48.dp),
+                kind = result.coverKind,
+                shape = shape,
+            )
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(shape)
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PlaybackMark(playback, color = Color.White, modifier = Modifier.size(18.dp))
+                }
+            }
+            CompanionSourceBadge(result.provider, Modifier.matchParentSize())
+        }
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
                 text = result.title,
@@ -391,6 +435,7 @@ fun CompanionResultRow(
                 }
             }
         }
+        if (addItem != null) CompanionAddButton(addItem)
         actions.menu?.let { menu ->
             IconButton(onClick = menu) {
                 Icon(
@@ -426,7 +471,7 @@ fun CompanionTile(
     modifier: Modifier = Modifier,
 ) {
     val actions = rememberResultActions(result, companion, previews)
-    val song = remember(result) { result.previewSong }
+    val song = rememberResultSong(result)
     val isArtist = result.type == CompanionItemType.Artist
     val subtitle = if (isArtist) {
         null
@@ -445,16 +490,30 @@ fun CompanionTile(
             kind = result.coverKind,
             centered = isArtist,
             onLongClick = actions.menu,
+            mark = if (result.inLibrary && !isArtist) {
+                {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = t("companion.discover.inLibrary"),
+                        tint = StatusColors.Done,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            } else {
+                null
+            },
         )
+        // The cover is as wide as the tile.
+        CompanionSourceBadge(result.provider, Modifier.size(maxWidth))
         if (song != null) {
-            // On the cover's bottom-right corner; the cover is as wide as the tile.
+            // Across from the source's icon.
             CompanionPreviewButton(
                 song = song,
                 list = previews,
                 tonal = true,
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = TileButtonInset, top = (maxWidth - TileButtonSize - TileButtonInset).coerceAtLeast(0.dp)),
+                    .align(Alignment.TopStart)
+                    .padding(start = TileButtonInset, top = (maxWidth - TileButtonSize - TileButtonInset).coerceAtLeast(0.dp)),
             )
         }
     }
@@ -463,8 +522,8 @@ fun CompanionTile(
 /**
  * A section of Explore, See all or a provider page as items of a lazy list:
  * its title and See all, then a sideways shelf, a grid of tiles, or one row
- * per item (a chart numbered). [previews] is what its previews play as the
- * queue; [showsArtwork] false numbers an album's tracks instead.
+ * per item (a chart numbered). [previews] is what its songs play as the
+ * queue.
  */
 fun LazyListScope.companionSection(
     section: CompanionSection,
@@ -474,7 +533,6 @@ fun LazyListScope.companionSection(
     columns: Int,
     showsHeader: Boolean = true,
     showsMore: Boolean = true,
-    showsArtwork: Boolean = true,
 ) {
     if (showsHeader) {
         item(key = "$key-header", contentType = "companion-header") {
@@ -533,34 +591,64 @@ fun LazyListScope.companionSection(
                 result = result,
                 companion = companion,
                 previews = previews,
-                leading = when {
-                    section.layout == CompanionSectionLayout.Chart -> "${index + 1}"
-                    !showsArtwork -> result.trackNumber?.toString().orEmpty()
-                    else -> null
-                },
-                showsArtwork = showsArtwork,
+                leading = "${index + 1}".takeIf { section.layout == CompanionSectionLayout.Chart },
                 showsProvider = false,
             )
         }
     }
 }
 
-/** The providers' stations as a sideways shelf after Explore's sections; a tile plays its station. */
-fun LazyListScope.companionStations(stations: List<CompanionDiscoveryResult>) {
-    item(key = "stations-header", contentType = "companion-header") {
-        SectionHeader(title = t("companion.explore.stations"))
+/** The provider whose sections follow on Discover's landing: its icon and name over a line. */
+@Composable
+internal fun CompanionProviderHeading(provider: String, name: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
+        Row(
+            modifier = Modifier.padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = remember(provider) { CoverArt(CompanionPreviewIds.providerIconId(provider)) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(20.dp).clip(CircleShape),
+            )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        HorizontalDivider()
     }
-    item(key = "stations", contentType = "companion-shelf") {
+}
+
+/** A provider's stations as rows of tiles; a tile plays its station. */
+internal fun LazyListScope.companionStations(
+    stations: List<CompanionDiscoveryResult>,
+    key: String,
+    columns: Int,
+) {
+    itemsIndexed(
+        items = stations.chunked(columns),
+        key = { index, _ -> "$key-stations-$index" },
+        contentType = { _, _ -> "companion-stations-row" },
+    ) { index, row ->
         val graph = LocalAppGraph.current
         val station by graph.companionStation.state.collectAsStateWithLifecycle()
         val isPlaying by remember(graph) {
             graph.player.state.map { it.isPlaying }.distinctUntilChanged()
         }.collectAsStateWithLifecycle(false)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GridEdge)
+                .padding(top = if (index == 0) TileSpacing else 0.dp, bottom = TileSpacing),
+            horizontalArrangement = Arrangement.spacedBy(TileSpacing),
         ) {
-            itemsIndexed(stations, key = { index, result -> "$index-${result.rowId}" }) { _, result ->
+            row.forEach { result ->
                 val playing = station.isPlaying(result)
                 StationTile(
                     station = result,
@@ -571,8 +659,10 @@ fun LazyListScope.companionStations(stations: List<CompanionDiscoveryResult>) {
                         // The station playing pauses and resumes; another one starts.
                         if (playing) graph.player.togglePlayPause() else graph.companionStation.start(result)
                     },
+                    modifier = Modifier.weight(1f),
                 )
             }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -584,8 +674,9 @@ private fun StationTile(
     playing: Boolean,
     animate: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = Modifier.width(PreviewCardWidth)) {
+    BoxWithConstraints(modifier = modifier) {
         MediaCard(
             art = station.coverArt,
             title = station.title,

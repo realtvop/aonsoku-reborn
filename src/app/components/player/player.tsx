@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { MiniPlayerButton } from "@/app/components/mini-player/button";
+import { PlayerMoreButton } from "@/app/components/player/more-button";
 import { RadioInfo } from "@/app/components/player/radio-info";
 import { TrackInfo } from "@/app/components/player/track-info";
 import { PlayerDeviceButton } from "@/app/components/remote-control/device-button";
@@ -79,6 +80,7 @@ const MemoPlayerQueueButton = memo(PlayerQueueButton);
 const MemoPlayerClearQueueButton = memo(PlayerClearQueueButton);
 const MemoPlayerVolume = memo(PlayerVolume);
 const MemoLyricsButton = memo(PlayerLyricsButton);
+const MemoPlayerMoreButton = memo(PlayerMoreButton);
 const MemoMiniPlayerButton = memo(MiniPlayerButton);
 const MemoAudioPlayer = memo(AudioPlayer);
 
@@ -518,10 +520,16 @@ export function Player() {
               narrow bar leaves out Favorite and the mini player button. */}
           <div className="hidden shrink-0 items-center gap-0.5 md:flex">
             {isSong && (
+              <div className="player-bar-secondary">
+                <MemoPlayerLikeButton disabled={!song} />
+              </div>
+            )}
+            <MemoPlayerMoreButton
+              song={displaySong}
+              disabled={!displaySong && !radio}
+            />
+            {isSong && (
               <>
-                <div className="player-bar-secondary">
-                  <MemoPlayerLikeButton disabled={!song} />
-                </div>
                 <MemoLyricsButton disabled={!song} />
                 <MemoPlayerQueueButton disabled={!song} />
               </>

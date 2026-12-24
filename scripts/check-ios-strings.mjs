@@ -25,6 +25,18 @@ function flatten(object, prefix = "", keys = new Set()) {
   return keys;
 }
 
+// The app finds a string by splitting its key at the dots, so a name that
+// holds a dot itself can never be found.
+function dottedNames(object, prefix = "") {
+  return Object.entries(object).flatMap(([name, value]) => {
+    const key = prefix ? `${prefix}.${name}` : name;
+    return [
+      ...(name.includes(".") ? [key] : []),
+      ...(value && typeof value === "object" ? dottedNames(value, key) : []),
+    ];
+  });
+}
+
 function readKeys(path) {
   return flatten(JSON.parse(readFileSync(path, "utf8")));
 }
@@ -51,6 +63,11 @@ const namespaces = new Set(
 
 // String literals that name SF Symbols rather than translations.
 const symbolContext = /(systemImage|systemName|placeholder):\s*$/;
+// A property that answers with SF Symbols, up to its closing brace.
+const symbolProperty =
+  /^(\s*).*\bvar (symbol|\w+Symbol|systemImage): String\??\s*\{\s*$/;
+// A constant that names a UserDefaults key.
+const storageConstant = /\bstatic let \w+Key(: String)?\s*=\s*$/;
 // The first argument of @AppStorage is a UserDefaults key, even across lines.
 const appStorageKey =
   /(@(?:SwiftUI\.)?AppStorage\s*\(\s*)"(?:[^"\\\r\n]|\\.)*"/g;
@@ -77,11 +94,24 @@ for (const sourceRoot of sourceRoots) {
     const lines = readFileSync(file, "utf8")
       .replaceAll(appStorageKey, '$1""')
       .split("\n");
+    let symbolEnd = null;
     lines.forEach((line, index) => {
+      if (symbolEnd !== null) {
+        if (line === symbolEnd) symbolEnd = null;
+        return;
+      }
+      const symbols = line.match(symbolProperty);
+      if (symbols) {
+        symbolEnd = `${symbols[1]}}`;
+        return;
+      }
       if (line.trim().startsWith("//")) return;
       for (const match of line.matchAll(literal)) {
         const value = match[1];
-        if (symbolContext.test(line.slice(0, match.index))) continue;
+        const before = line.slice(0, match.index);
+        if (symbolContext.test(before) || storageConstant.test(before)) {
+          continue;
+        }
         const location = `${relative(root, file)}:${index + 1}`;
         if (value.includes("\\(")) {
           const head = value.split("\\(")[0];
@@ -107,6 +137,16 @@ for (const name of readdirSync(nativeLocales)) {
   for (const key of keys) {
     if (!nativeKeys.has(key) && !nativeKeys.has(englishPlural(key))) {
       problems.push(`ios/native-locales/${name}: ${key} is not in en.json`);
+    }
+  }
+}
+
+for (const directory of [join(root, "src/i18n/locales"), nativeLocales]) {
+  for (const name of readdirSync(directory)) {
+    if (!name.endsWith(".json")) continue;
+    const path = join(directory, name);
+    for (const key of dottedNames(JSON.parse(readFileSync(path, "utf8")))) {
+      problems.push(`${relative(root, path)}: the name of ${key} has a dot`);
     }
   }
 }

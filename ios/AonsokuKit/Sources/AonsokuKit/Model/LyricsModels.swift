@@ -47,19 +47,19 @@ public struct SongLyrics: Hashable, Sendable {
     public var lines: [LyricLine]
     public var isSynced: Bool
     public var source: LyricsSource
-    /// Display name of the lyrics author or provider, when known.
-    public var credit: String?
+    /// The service a custom server took the lyrics from, when it names one.
+    public var provider: String?
 
     public init(
         lines: [LyricLine],
         isSynced: Bool,
         source: LyricsSource,
-        credit: String? = nil
+        provider: String? = nil
     ) {
         self.lines = lines
         self.isSynced = isSynced
         self.source = source
-        self.credit = credit
+        self.provider = provider
     }
 
     public var hasTranslation: Bool { lines.contains { $0.translation != nil } }

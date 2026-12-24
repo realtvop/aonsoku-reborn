@@ -13,7 +13,8 @@ nonisolated enum NowPlayingPanel: String, Hashable, Sendable {
 nonisolated enum NowPlayingArtworkSlot: Hashable, Sendable {
     /// The compact layout's cover page.
     case cover
-    /// The wide layout's playback column, on every page.
+    /// The wide layout's playback column, or the low layout's left side, on
+    /// every page.
     case wideCover
     /// The compact header beside the metadata, over lyrics.
     case header
@@ -57,6 +58,71 @@ nonisolated enum NowPlayingMetrics {
     /// landscape window at least 900 points wide.
     static func usesWideLayout(size: CGSize, isRegularWidth: Bool = true) -> Bool {
         isRegularWidth && size.width > size.height && size.width >= wideMinimumWidth
+    }
+
+    /// Whether a window of `size` is wide but too low for the other layouts,
+    /// as an iPhone on its side or a flat iPad window is: the cover stays on
+    /// the left and the pages change beside it. It goes before the wide
+    /// layout.
+    static func usesLowLayout(size: CGSize) -> Bool {
+        size.height < 600 && size.width >= 560 && size.width >= size.height * 1.3
+    }
+}
+
+/// The low layout: the cover at the window's height on the left, and beside
+/// it one column whose title row, controls and pages change. It spans the
+/// whole window; only the cover and the column keep clear of the safe area.
+nonisolated struct NowPlayingLowLayout: Equatable {
+    static let grabberHeight: CGFloat = 24
+    static let barButtonSide: CGFloat = 44
+
+    /// The cover on every page, before it shrinks while paused.
+    let cover: CGRect
+    /// The title row, controls, lyrics and queue, above the page buttons.
+    let column: CGRect
+    /// The top of the page buttons.
+    let barTop: CGFloat
+
+    /// The insets are the safe area's, in the window's coordinates.
+    init(size: CGSize, top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat) {
+        let margin = max(24, top + 8)
+        let side = max(min(size.height - margin * 2, size.width * 0.42), 0)
+        cover = CGRect(x: max(24, left + 8), y: (size.height - side) / 2, width: side, height: side)
+        barTop = size.height - max(bottom - 6, 10) - Self.barButtonSide
+        let leading = cover.maxX + NowPlayingMetrics.playbackInset
+        let trailing = size.width - max(NowPlayingMetrics.playbackInset, right + 8)
+        let columnTop = top + Self.grabberHeight
+        column = CGRect(
+            x: leading, y: columnTop, width: max(trailing - leading, 0), height: max(barTop - columnTop, 0)
+        )
+    }
+
+    /// The cover page's title row and controls between `top` and the page
+    /// buttons: the volume rests just above the buttons, and the transport
+    /// takes the room between the scrubber and the volume.
+    struct Controls: Equatable {
+        let titleTop: CGFloat
+        let top: CGFloat
+        /// Above and below the transport.
+        let transportPadding: CGFloat
+        /// A window too low for everything goes without the volume.
+        let showsVolume: Bool
+    }
+
+    /// `playbackHeight` is the scrubber's and the transport's.
+    func controls(
+        top: CGFloat, titleHeight: CGFloat, playbackHeight: CGFloat, volumeHeight: CGFloat
+    ) -> Controls {
+        let volumeGap: CGFloat = 8
+        let room = barTop - top - titleHeight - playbackHeight
+        let showsVolume = room >= volumeHeight + volumeGap
+        let slack = max(showsVolume ? room - volumeHeight - volumeGap : room, 0)
+        let titleTop = top + slack * 0.28
+        let titleGap = min(slack * 0.16, 20)
+        return Controls(
+            titleTop: titleTop, top: titleTop + titleHeight + titleGap,
+            transportPadding: (slack - (titleTop - top) - titleGap) / 2, showsVolume: showsVolume
+        )
     }
 }
 

@@ -18,7 +18,9 @@ public struct SongCoverPolicy: Equatable, Sendable {
 
     /// Whether a song of `albumId` shows its album's cover.
     public func usesAlbumCover(albumId: String?) -> Bool {
-        guard useAlbumCover, let albumId, !albumId.isEmpty else { return false }
+        // A Companion preview's album ID leads to a page and is no cover.
+        guard useAlbumCover, let albumId, !albumId.isEmpty,
+              !CompanionPreviewSong.isPreviewId(albumId) else { return false }
         return !trackCoverAlbumIds.contains(albumId)
     }
 

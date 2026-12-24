@@ -1,11 +1,11 @@
 {
   "provider": "fake",
-  "feed": "charts",
+  "feed": "new-releases",
   "title": null,
   "sections": [
     {
       "provider": "fake",
-      "feed": "charts",
+      "feed": "new-releases",
       "id": "songs",
       "title": "Top songs 2",
       "subtitle": null,
@@ -26,7 +26,9 @@
           "recommendedWorkflowId": "fake-download",
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
+          "librarySongId": null,
           "artistId": null,
+          "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 13,
@@ -47,7 +49,9 @@
           "recommendedWorkflowId": "fake-download",
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
+          "librarySongId": null,
           "artistId": null,
+          "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 14,
@@ -68,7 +72,9 @@
           "recommendedWorkflowId": "fake-download",
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
+          "librarySongId": null,
           "artistId": null,
+          "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 15,
@@ -77,13 +83,13 @@
       ],
       "more": {
         "provider": "fake",
-        "feed": "charts",
+        "feed": "new-releases",
         "cursor": "15"
       }
     },
     {
       "provider": "fake",
-      "feed": "charts",
+      "feed": "new-releases",
       "id": "empty",
       "title": "Nothing",
       "subtitle": null,

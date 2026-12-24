@@ -2,6 +2,7 @@ import {
   formatLyrics,
   getCustomLyricsCandidateKey,
   getCustomLyricsSongKey as customLyricsSongKey,
+  isCreditsOnlyLyrics,
   type LyricsCandidate,
   readLyricsCandidates,
   resolveLyricsSourceOrder,
@@ -212,7 +213,11 @@ async function getLyrics(getLyricsData: GetLyricsData) {
 
   const cachedLyrics = await get(cacheKey);
 
-  if (cachedLyrics) {
+  // Answers cached before may hold only the song's title and artist.
+  if (
+    cachedLyrics &&
+    !isCreditsOnlyLyrics(cachedLyrics.value ?? "", getLyricsData)
+  ) {
     return cachedLyrics;
   }
 
@@ -392,7 +397,9 @@ async function getLyricsFromCustomServer(
     return {
       artist,
       title,
-      value: formatLyrics(response),
+      value: isCreditsOnlyLyrics(response, { artist, title })
+        ? ""
+        : formatLyrics(response),
     };
   } catch {
     return { artist, title, value: "" };

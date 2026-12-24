@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { Dot } from "@/app/components/dot";
+import { cn } from "@/lib/utils";
 import { ROUTES } from "@/routes/routesList";
 import { IFeaturedArtist } from "@/types/responses/artist";
 import { ALBUM_ARTISTS_MAX_NUMBER } from "@/utils/multipleArtists";
@@ -17,6 +18,23 @@ export function AlbumArtistInfo({ id, name }: AlbumArtistProps) {
       <ArtistImage id={id} name={name} />
       <ArtistLink id={id} name={name} />
     </div>
+  );
+}
+
+/** An artist outside the library: a name, with a link when it has a page. */
+export function AlbumArtistName({
+  name,
+  link,
+}: {
+  name: string;
+  link?: string | null;
+}) {
+  const className = "text-sm font-medium text-shadow-lg";
+  if (!link) return <p className={className}>{name}</p>;
+  return (
+    <Link to={link} className={cn(className, "hover-supported:underline")}>
+      {name}
+    </Link>
   );
 }
 

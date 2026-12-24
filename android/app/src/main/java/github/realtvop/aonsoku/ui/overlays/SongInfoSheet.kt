@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +38,7 @@ import github.realtvop.aonsoku.data.parseIsoTimestamp
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.LocalStrings
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.ui.components.AppBottomSheet
 import github.realtvop.aonsoku.ui.components.formatBytes
 import github.realtvop.aonsoku.ui.components.formatClock
 import github.realtvop.aonsoku.ui.components.rememberExpandedSheetState
@@ -74,7 +74,7 @@ fun SongInfoSheet(overlay: Overlay.SongInfo, controller: OverlayController) {
         }
     }
 
-    ModalBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
+    AppBottomSheet(onDismissRequest = controller::dismiss, sheetState = sheetState) {
         Text(
             text = t("songInfo.title"),
             style = MaterialTheme.typography.titleLarge,

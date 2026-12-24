@@ -1,12 +1,19 @@
 import { useNavigate } from "react-router-dom";
+import { AddPreviewMenuItem } from "@/app/components/companion/add-button";
+import {
+  hasSourceLinks,
+  SourceLinkMenuItems,
+} from "@/app/components/companion/source-track";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { SleepTimerMenuOptions } from "@/app/components/player/sleep-timer-menu-options";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
+import { SongDownloadMenuItem } from "@/app/components/song/download-menu-item";
 import { DropdownMenuSeparator } from "@/app/components/ui/dropdown-menu";
 import { useOptions } from "@/app/hooks/use-options";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ROUTES } from "@/routes/routesList";
+import { useLibraryCaching } from "@/store/cache.store";
 import { ISong } from "@/types/responses/song";
 
 interface CurrentSongMenuOptionsProps {
@@ -16,9 +23,25 @@ interface CurrentSongMenuOptionsProps {
 export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
   const navigate = useNavigate();
   const { createNewPlaylist, addToPlaylist, openSongInfo } = useOptions();
+  const libraryCaching = useLibraryCaching();
 
-  // A Companion preview is not in the library: only the sleep timer applies.
-  if (isCompanionPreviewId(song.id)) return <SleepTimerMenuOptions />;
+  // A Companion preview is not in the library: it can be added to it, and
+  // its links lead to its source.
+  if (isCompanionPreviewId(song.id)) {
+    return (
+      <>
+        <AddPreviewMenuItem song={song} />
+        <DropdownMenuSeparator />
+        <SleepTimerMenuOptions />
+        {hasSourceLinks(song) && (
+          <>
+            <DropdownMenuSeparator />
+            <SourceLinkMenuItems song={song} />
+          </>
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -52,6 +75,12 @@ export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
               }}
             />
           )}
+          <DropdownMenuSeparator />
+        </>
+      )}
+      {libraryCaching && (
+        <>
+          <SongDownloadMenuItem variant="dropdown" songId={song.id} />
           <DropdownMenuSeparator />
         </>
       )}

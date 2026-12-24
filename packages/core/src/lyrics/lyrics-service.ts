@@ -1,4 +1,5 @@
 import { Clock, Context, Effect, Layer, Schema } from "effect";
+import { isCompanionPreviewId } from "../companion/preview-song.ts";
 import { HostHttp, type HostHttpResponse, HostLyricsStorage } from "./host.ts";
 import {
   type LyricsChoice,
@@ -12,6 +13,7 @@ import {
 } from "./models.ts";
 import {
   getCustomLyricsCandidateKey,
+  isCreditsOnlyLyrics,
   LyricsParser,
   lyricsText,
   nonemptyLyricsText,
@@ -250,7 +252,7 @@ function makeLyricsService() {
           if (Array.isArray(json) || record(json)) return normalizeLyricsCandidates(json);
         }
         const text = nonemptyLyricsText(response.body);
-        return text
+        return text && !isCreditsOnlyLyrics(text, { title, artist })
           ? [
               {
                 id: getCustomLyricsCandidateKey({ artist, title }, 0),
@@ -310,7 +312,8 @@ function makeLyricsService() {
               const candidate = selectLyricsCandidate(
                 candidates, selectedKey, ({ id }) => id, false,
               );
-              return lyricsText(candidate?.lyrics, candidate?.romaji);
+              const text = lyricsText(candidate?.lyrics, candidate?.romaji);
+              return text && { ...text, title: candidate?.title ?? "" };
             }),
           );
       }
@@ -326,21 +329,26 @@ function makeLyricsService() {
       found: (value: A) => boolean,
       empty: A,
       cacheOnly: boolean,
+      // A usable cached value worth asking for again; it stays the answer
+      // when the request brings nothing better.
+      outdated: (value: A) => boolean = () => false,
     ) {
       return Effect.gen(function* () {
         const currentMisses = misses;
         const local = yield* cached.pipe(Effect.orElseSucceed(() => empty));
-        if (found(local)) return local;
+        const known = found(local);
+        if (known && (cacheOnly || !outdated(local))) return local;
         if (cacheOnly) return empty;
+        const fallback = known ? local : empty;
 
         const now = yield* Clock.currentTimeMillis;
         const expiresAt = currentMisses.get(key);
-        if (expiresAt !== undefined && now < expiresAt) return empty;
+        if (expiresAt !== undefined && now < expiresAt) return fallback;
         currentMisses.delete(key);
 
         const answer = yield* Effect.result(request);
-        if (answer._tag === "Failure") return empty;
-        if (found(answer.success)) {
+        if (answer._tag === "Failure" && !known) return empty;
+        if (answer._tag === "Success" && found(answer.success)) {
           yield* save(answer.success).pipe(Effect.ignore);
           return answer.success;
         }
@@ -350,7 +358,7 @@ function makeLyricsService() {
           if (!oldest.done) currentMisses.delete(oldest.value);
         }
         currentMisses.set(key, answeredAt + negativeTtlMs);
-        return empty;
+        return fallback;
       });
     }
 
@@ -384,20 +392,24 @@ function makeLyricsService() {
         const accountScope = subsonic
           ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null]
           : null;
-        const structured = yield* lookup(
-          JSON.stringify(["structured", accountScope, song.id]),
-          storage.getStructured(songId),
-          fetchSubsonic(subsonic, "getLyricsBySongId", { id: song.id }).pipe(
-            Effect.map((data) =>
-              readStructured(record(data?.lyricsList)?.structuredLyrics),
+        // A Companion preview is not on the server, so only the sources that
+        // go by its title and artist are asked.
+        const structured = isCompanionPreviewId(song.id)
+          ? []
+          : yield* lookup(
+            JSON.stringify(["structured", accountScope, song.id]),
+            storage.getStructured(songId),
+            fetchSubsonic(subsonic, "getLyricsBySongId", { id: song.id }).pipe(
+              Effect.map((data) =>
+                readStructured(record(data?.lyricsList)?.structuredLyrics),
+              ),
             ),
-          ),
-          (tracks) => storage.saveStructured({ ...songId, tracks }),
-          (tracks) =>
-            resolve({ structured: tracks, text: null })._tag !== "none",
-          [],
-          cacheOnly,
-        );
+            (tracks) => storage.saveStructured({ ...songId, tracks }),
+            (tracks) =>
+              resolve({ structured: tracks, text: null })._tag !== "none",
+            [],
+            cacheOnly,
+          );
         if (structured.length) return response({ structured, text: null });
 
         const sources = resolveLyricsSourceOrder(
@@ -461,9 +473,17 @@ function makeLyricsService() {
               persist && text
                 ? storage.saveCachedText({ ...cacheEntry, text })
                 : Effect.void,
-            (text) => resolve({ structured: [], text })._tag !== "none",
+            // Answers cached before may hold only the song's title and artist.
+            (text) =>
+              !(
+                source === "custom" &&
+                text &&
+                isCreditsOnlyLyrics(text.value, song)
+              ) && resolve({ structured: [], text })._tag !== "none",
             null,
             cacheOnly,
+            // Older cache entries do not keep the title naming the provider.
+            (text) => source === "custom" && text?.title == null,
           );
           const loaded = response({ structured: [], text });
           if (loaded.result._tag !== "none") return loaded;

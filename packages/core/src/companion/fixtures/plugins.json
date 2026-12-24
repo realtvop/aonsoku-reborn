@@ -23,7 +23,7 @@
         "instantPreview": true,
         "download": true,
         "lookup": ["album", "artist"],
-        "feeds": ["charts", "x-picks"],
+        "feeds": ["new-releases", "x-picks"],
         "stations": true
       },
       "requiresServices": [],

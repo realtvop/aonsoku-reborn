@@ -1,8 +1,10 @@
+import { StreamInterruptions } from "@aonsoku/core/playback-shared";
 import { transitionHandleSongEnded } from "@/store/player/queue-transitions";
 import type { ISongList } from "@/types/playerContext";
 import { LoopState } from "@/types/playerContext";
 
 export const MAX_PLAYBACK_RETRIES = 5;
+const RETRY_RESET_SECONDS = 10;
 
 export interface PlaybackSessionAudio {
   currentTime: number;
@@ -28,6 +30,8 @@ export interface PlaybackRetryContext<TAudio extends PlaybackSessionAudio> {
   seekAudio: (audio: TAudio, seconds: number) => void;
   playAudio: (audio: TAudio, contextLabel: string) => void;
   onPlaybackError?: () => void;
+  /** Where to resume, when not where the audio or the store stands. */
+  resumePosition?: number;
 }
 
 export type PlaybackRetryResult =
@@ -38,7 +42,6 @@ export type PlaybackRetryResult =
       delay: number;
       resumePosition: number;
     }
-  | { type: "rangeFallback"; fallbackPosition: number }
   | { type: "failed" };
 
 export type PlaybackRetrySkipReason =
@@ -84,6 +87,8 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
   readonly #clearTimeoutFn: typeof clearTimeout;
   #retryTimeout: ReturnType<typeof setTimeout> | null = null;
   #retryCount = 0;
+  #playedSinceRetry = 0;
+  #lastPosition = 0;
   #retryGeneration = 0;
   #pendingResumePosition: number | null = null;
   #resumeGuardActive = false;
@@ -93,7 +98,7 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
   #loopRestarting = false;
   #syncPlayHandled = false;
   #loadedSourceId: string | undefined;
-  #rangeFallback = false;
+  readonly #interruptions = new StreamInterruptions();
 
   constructor(
     options: {
@@ -103,8 +108,11 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
     } = {},
   ) {
     this.#maxRetries = options.maxRetries ?? MAX_PLAYBACK_RETRIES;
-    this.#setTimeoutFn = options.setTimeoutFn ?? setTimeout;
-    this.#clearTimeoutFn = options.clearTimeoutFn ?? clearTimeout;
+    // Bound: browsers refuse to run their timers as methods of this session.
+    this.#setTimeoutFn =
+      options.setTimeoutFn ?? globalThis.setTimeout.bind(globalThis);
+    this.#clearTimeoutFn =
+      options.clearTimeoutFn ?? globalThis.clearTimeout.bind(globalThis);
   }
 
   get retryCount() {
@@ -150,10 +158,10 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
 
     this.cancelRetry();
     this.#retryCount = 0;
-    this.#rangeFallback = false;
     this.#playPromise = null;
     this.#srcChanging = true;
     this.#loadedSourceId = sourceId;
+    this.#interruptions.reset();
 
     if (options.resumePosition) {
       this.#pendingResumePosition = options.resumePosition;
@@ -179,13 +187,11 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
   resetRetries() {
     this.cancelRetry();
     this.#retryCount = 0;
-    this.#rangeFallback = false;
   }
 
   dispose() {
     this.cancelRetry();
     this.#retryCount = 0;
-    this.#rangeFallback = false;
     this.#playPromise = null;
   }
 
@@ -235,16 +241,21 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
     return sourceId === this.#loadedSourceId;
   }
 
-  markPlaySuccess() {
-    this.#retryCount = 0;
-    this.#rangeFallback = false;
+  // A play event only says that playback was asked for: the retries start
+  // over once audio has really played again, in `noteProgress`.
+  handlePlayEvent() {
+    this.#loopRestarting = false;
     this.clearRetryTimer();
     this.#resumeGuardActive = false;
   }
 
-  handlePlayEvent() {
-    this.#loopRestarting = false;
-    this.markPlaySuccess();
+  noteProgress(position: number) {
+    const played = position - this.#lastPosition;
+    this.#lastPosition = position;
+    if (this.#retryCount === 0 || played <= 0 || played > 5) return;
+
+    this.#playedSinceRetry += played;
+    if (this.#playedSinceRetry >= RETRY_RESET_SECONDS) this.#retryCount = 0;
   }
 
   handlePauseEvent(input: {
@@ -290,36 +301,23 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
     }
 
     if (this.#retryCount >= this.#maxRetries) {
-      if (!this.#rangeFallback) {
-        this.#rangeFallback = true;
-        this.#retryCount = 0;
-        const fallbackPosition = Math.max(
-          context.audio.currentTime,
-          context.getStoreProgress(),
-        );
-        this.#pendingResumePosition = fallbackPosition;
-        this.#resumeGuardActive = true;
-        context.seekAudio(context.audio, 0);
-        context.setStoreProgress(0);
-        context.loadAudio(context.audio);
-        context.playAudio(context.audio, "RangeFallback");
-        return { type: "rangeFallback", fallbackPosition };
-      }
-
       context.onPlaybackError?.();
-      this.#retryCount = 0;
-      this.cancelRetry();
+      // The failed element stands at 0: keep that from the shown progress.
+      this.resumeNextLoadAt(
+        Math.max(context.audio.currentTime, context.getStoreProgress()),
+      );
       return { type: "failed" };
     }
 
     this.cancelRetry();
 
-    const resumePosition = this.#rangeFallback
-      ? 0
-      : Math.max(context.audio.currentTime, context.getStoreProgress());
+    const resumePosition =
+      context.resumePosition ??
+      Math.max(context.audio.currentTime, context.getStoreProgress());
     this.#pendingResumePosition = resumePosition;
     this.#resumeGuardActive = true;
     this.#retryCount += 1;
+    this.#playedSinceRetry = 0;
 
     const attempt = this.#retryCount;
     const delay = Math.pow(2, attempt - 1) * 1000;
@@ -327,6 +325,7 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
     const currentSrc = context.audio.src;
 
     this.#retryTimeout = this.#setTimeoutFn(() => {
+      this.#retryTimeout = null;
       if (!context.isOnline()) {
         this.cancelRetry();
         onRetryEvent?.({ type: "skipped", reason: "offline" });
@@ -357,6 +356,25 @@ export class PlaybackSession<TAudio extends PlaybackSessionAudio> {
     }, delay);
 
     return { type: "scheduled", attempt, delay, resumePosition };
+  }
+
+  /** The next load of this source starts at `position`. */
+  resumeNextLoadAt(position: number) {
+    this.resetRetries();
+    this.#pendingResumePosition = position;
+    this.#resumeGuardActive = true;
+  }
+
+  /**
+   * Where to load a stream again that stopped at `position`, or null when it
+   * has stopped there too often. A little of what was heard plays again, so
+   * that a song that really ends there reports its end.
+   */
+  interruptedResumePosition(position: number) {
+    const stoppedAt = Math.max(position, this.#pendingResumePosition ?? 0);
+    return this.#interruptions.shouldReload(stoppedAt)
+      ? Math.max(0, stoppedAt - 1)
+      : null;
   }
 
   applyPendingResume(

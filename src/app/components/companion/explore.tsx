@@ -1,30 +1,66 @@
 import {
-  type CompanionLookupKind,
-  companionPaths,
+  type CompanionExploreGroup,
+  type CompanionExploreTab,
+  type CompanionProvider,
+  companionPreviewCoverArtId,
+  EXPLORE_GROUP_SECTIONS,
+  exploreGroups,
+  exploreProviders,
+  exploreTabs,
 } from "@aonsoku/core/companion-shared";
 import type { TFunction } from "i18next";
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
-  Download,
+  EllipsisVertical,
   Pause,
   Play,
 } from "lucide-react";
-import { useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
+import {
+  AddOptionsMenuItem,
+  AddToLibraryButton,
+} from "@/app/components/companion/add-button";
+import { Chip } from "@/app/components/companion/chip";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
+import { SourceBadge } from "@/app/components/companion/preview-badge";
+import { SourceSongList } from "@/app/components/companion/source-song-list";
+import {
+  shelfScrollerClassName,
+  shelfTileClassName,
+} from "@/app/components/home/shelf";
+import { PreviewCard } from "@/app/components/preview-card/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
+import { CarouselButton } from "@/app/components/ui/carousel-button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/app/components/ui/dropdown-menu";
+import { useHasHover } from "@/app/hooks/use-input-mode";
+import { useScrollCarousel } from "@/app/hooks/use-scroll-carousel";
+import { type SourceSong, useSourceSongs } from "@/app/hooks/use-source-songs";
 import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
 import {
   playCompanionPreviews,
   useCompanionPreviewPlaying,
 } from "@/companion/preview-playback";
-import { companionPreviewSong } from "@/companion/preview-song";
+import {
+  companionResultSong,
+  isCompanionPreviewId,
+} from "@/companion/preview-song";
+import {
+  artistRoute,
+  canDownload,
+  itemRoute,
+  resultKey,
+} from "@/companion/results";
 import {
   startCompanionStation,
   useCompanionStation,
@@ -33,9 +69,11 @@ import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import { useCompanionExplore, useCompanionStations } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
+import { useCompanionExploreStore } from "@/store/companion-explore.store";
 import type { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 
+/** A section of Explore, a feed or an item's page. */
 type Section = {
   provider: string;
   feed: string | null;
@@ -46,57 +84,6 @@ type Section = {
   items: readonly DiscoveryResult[];
   more: { provider: string; feed: string; cursor: string } | null;
 };
-
-export function resultKey(result: DiscoveryResult) {
-  return `${result.provider}:${result.externalId}`;
-}
-
-const LOOKUP_KINDS: readonly string[] = ["album", "artist", "playlist"];
-
-/** The page a result opens, when its provider has one for its kind. */
-export function itemRoute(
-  result: { provider: string; type: string; externalId: string },
-  capabilities: CompanionCapabilities,
-): string | null {
-  if (!LOOKUP_KINDS.includes(result.type)) return null;
-  const provider = capabilities.providers.find((p) => p.id === result.provider);
-  if (!provider?.lookup?.includes(result.type)) return null;
-  return ROUTES.COMPANION.ITEM.PAGE(
-    result.provider,
-    result.type as CompanionLookupKind,
-    result.externalId,
-  );
-}
-
-/** The artist page of a result, when there is one. */
-export function artistRoute(
-  result: DiscoveryResult,
-  capabilities: CompanionCapabilities,
-): string | null {
-  return result.artistId
-    ? itemRoute(
-        {
-          provider: result.provider,
-          type: "artist",
-          externalId: result.artistId,
-        },
-        capabilities,
-      )
-    : null;
-}
-
-export function canDownload(
-  result: DiscoveryResult,
-  capabilities: CompanionCapabilities,
-) {
-  return (
-    result.type !== "artist" &&
-    capabilities.modules.workflow.enabled &&
-    (result.downloadWorkflowIds
-      ? result.downloadWorkflowIds.length > 0
-      : Boolean(result.sourceUrl))
-  );
-}
 
 /**
  * The queue songs of the results that preview at once, by result key, and
@@ -111,20 +98,7 @@ export function usePreviews(
       new Map(
         (results ?? [])
           .filter((result) => result.supportsInstantPreview)
-          .map((result) => [
-            resultKey(result),
-            companionPreviewSong({
-              mediaPath: companionPaths.preview(
-                result.provider,
-                result.externalId,
-              ),
-              title: result.title,
-              artist: result.artist,
-              album: result.album,
-              artworkPath: result.artworkUrl,
-              duration: result.durationSec,
-            }),
-          ]),
+          .map((result) => [resultKey(result), companionResultSong(result)]),
       ),
     [results],
   );
@@ -146,21 +120,18 @@ function Artwork({
     ? companionMediaUrl(result.artworkUrl)
     : null;
   return (
-    <div
-      className={cn(
-        "shrink-0 overflow-hidden bg-muted",
-        result.type === "artist" ? "rounded-full" : "rounded-md",
-        className,
-      )}
-    >
-      {artwork && (
-        <img
-          src={artwork}
-          alt=""
-          loading="lazy"
-          className="size-full object-cover"
-        />
-      )}
+    <div className={cn("relative shrink-0", className)}>
+      <div className="size-full overflow-hidden rounded bg-muted shadow">
+        {artwork && (
+          <img
+            src={artwork}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        )}
+      </div>
+      <SourceBadge provider={result.provider} />
     </div>
   );
 }
@@ -198,7 +169,30 @@ function PreviewButton({
   );
 }
 
-/** One result as a row: search results, track lists and charts. */
+/** The form behind Add to library, for another workflow or format. */
+function AddOptions({ onSelect }: { onSelect: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="-ml-2 size-9 shrink-0 rounded-full"
+          aria-label={t("companion.add.more")}
+          title={t("companion.add.more")}
+        >
+          <EllipsisVertical className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <AddOptionsMenuItem onSelect={onSelect} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** One result as a row, in lists that do not hold songs only. */
 export function ResultRow({
   result,
   capabilities,
@@ -206,7 +200,6 @@ export function ResultRow({
   onPreview,
   onDownload,
   rank,
-  showArtwork = true,
   showProvider = true,
 }: {
   result: DiscoveryResult;
@@ -215,13 +208,13 @@ export function ResultRow({
   preview: ISong | undefined;
   onPreview: (song: ISong) => void;
   onDownload: (result: DiscoveryResult) => void;
-  /** A chart position or track number in front of the row. */
-  rank?: number | null;
-  showArtwork?: boolean;
+  /** A chart position in front of the row. */
+  rank?: number;
   showProvider?: boolean;
 }) {
   const { t } = useTranslation();
   const page = itemRoute(result, capabilities);
+  const canAdd = canDownload(result, capabilities);
   const artistPage = artistRoute(result, capabilities);
   const providerName =
     capabilities.providers.find((p) => p.id === result.provider)?.name ??
@@ -239,10 +232,10 @@ export function ResultRow({
     <li className="flex items-center gap-3 px-3 py-2">
       {rank !== undefined && (
         <span className="w-6 shrink-0 text-center text-sm tabular-nums text-muted-foreground">
-          {rank ?? ""}
+          {rank}
         </span>
       )}
-      {showArtwork && <Artwork result={result} className="size-12" />}
+      <Artwork result={result} className="size-12" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={result.title}>
           {title}
@@ -278,7 +271,7 @@ export function ResultRow({
               {convertSecondsToTime(result.durationSec)}
             </span>
           )}
-          {result.inLibrary && (
+          {result.inLibrary && !canAdd && (
             <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="size-3" />
               {t("companion.discover.inLibrary")}
@@ -287,17 +280,11 @@ export function ResultRow({
         </div>
       </div>
       {preview && <PreviewButton song={preview} onPlay={onPreview} />}
-      {canDownload(result, capabilities) && (
-        <Button
-          size="icon"
-          variant="ghost"
-          className="size-9 shrink-0 rounded-full"
-          onClick={() => onDownload(result)}
-          aria-label={t("companion.discover.download")}
-          title={t("companion.discover.download")}
-        >
-          <Download className="size-4" />
-        </Button>
+      {canAdd && (
+        <>
+          <AddToLibraryButton item={result} />
+          <AddOptions onSelect={() => onDownload(result)} />
+        </>
       )}
       {page && !preview && (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -306,63 +293,205 @@ export function ResultRow({
   );
 }
 
-/** One result as a tile: shelves and grids. */
+/** One result as a library card: shelves and grids. */
 function ResultTile({
-  result,
+  entry,
   capabilities,
-  preview,
-  onPreview,
-  className,
+  onPlay,
 }: {
-  result: DiscoveryResult;
+  entry: SourceSong;
   capabilities: CompanionCapabilities;
-  preview: ISong | undefined;
-  onPreview: (song: ISong) => void;
-  className?: string;
+  onPlay: (entry: SourceSong) => void;
 }) {
-  const page = itemRoute(result, capabilities);
-  const body = (
-    <>
+  const { t } = useTranslation();
+  const { result, song, playable } = entry;
+  const hasHover = useHasHover();
+  const page = itemRoute(result, capabilities) ?? undefined;
+  const artistPage = artistRoute(result, capabilities) ?? undefined;
+  const play = playable ? () => onPlay(entry) : undefined;
+  const year = result.releaseDate?.slice(0, 4);
+  return (
+    // A song has no page of its own, so its card plays it.
+    <PreviewCard.Root onClick={page ? undefined : play}>
       <div className="relative">
-        <Artwork result={result} className="aspect-square w-full" />
-        {preview && (
-          <PreviewButton
-            song={preview}
-            onPlay={onPreview}
-            className="absolute bottom-2 right-2 bg-background/80 shadow backdrop-blur hover-supported:bg-background"
+        <PreviewCard.ImageWrapper link={page}>
+          <PreviewCard.Image
+            coverArtId={song.coverArt || undefined}
+            coverArtType={
+              result.type === "artist"
+                ? "artist"
+                : result.type === "track"
+                  ? "song"
+                  : "album"
+            }
+            alt={result.title}
           />
+          {play && hasHover && <PreviewCard.PlayButton onClick={play} />}
+        </PreviewCard.ImageWrapper>
+        {isCompanionPreviewId(song.id) && (
+          <SourceBadge provider={result.provider} />
         )}
       </div>
-      <p
-        className={cn(
-          "mt-2 truncate text-sm font-medium",
-          result.type === "artist" && "text-center",
+      <PreviewCard.InfoWrapper>
+        <PreviewCard.Title link={page}>{result.title}</PreviewCard.Title>
+        {result.type !== "artist" && (
+          <div className="flex items-center gap-1">
+            {(result.artist || year) && (
+              <div className="min-w-0">
+                <PreviewCard.Subtitle
+                  link={result.artist ? artistPage : undefined}
+                >
+                  {result.artist ?? year}
+                </PreviewCard.Subtitle>
+              </div>
+            )}
+            {result.inLibrary && (
+              <CheckCircle2
+                role="img"
+                aria-label={t("companion.discover.inLibrary")}
+                className="-mt-1 size-3 shrink-0 text-emerald-600 dark:text-emerald-400"
+              />
+            )}
+          </div>
         )}
-        title={result.title}
-      >
-        {result.title}
-      </p>
-      {result.type !== "artist" && (
-        <p className="truncate text-xs text-muted-foreground">
-          {[result.artist, result.releaseDate?.slice(0, 4)]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      )}
-    </>
+      </PreviewCard.InfoWrapper>
+    </PreviewCard.Root>
   );
-  return page ? (
-    <Link
-      to={page}
-      className={cn(
-        "block transition-transform active:scale-[0.97]",
-        className,
-      )}
-    >
-      {body}
+}
+
+const headingClassName =
+  "scroll-m-20 text-lg sm:text-2xl font-semibold tracking-tight";
+
+export function SeeAllLink({
+  more,
+  className,
+}: {
+  more: NonNullable<Section["more"]>;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Link to={ROUTES.COMPANION.FEED.PAGE(more)} className={className}>
+      <p className="leading-7 text-sm truncate hover-supported:underline text-muted-foreground hover-supported:text-primary">
+        {t("companion.explore.seeAll")}
+      </p>
     </Link>
-  ) : (
-    <div className={className}>{body}</div>
+  );
+}
+
+export function SectionHeading({
+  title,
+  subtitle,
+  more,
+  children,
+}: {
+  title: string;
+  subtitle?: string | null;
+  more?: Section["more"];
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex justify-between items-center gap-4">
+      <div className="min-w-0">
+        <h3 className={cn(headingClassName, "truncate")}>{title}</h3>
+        {subtitle && (
+          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+        )}
+      </div>
+      <div className="flex shrink-0 items-center gap-4">
+        {more && <SeeAllLink more={more} />}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A sideways row of cards, as on Home and the library's pages. */
+function Shelf({
+  title,
+  subtitle,
+  more,
+  children,
+}: {
+  title: string;
+  subtitle?: string | null;
+  more?: Section["more"];
+  children: ReactNode;
+}) {
+  const { canScrollPrev, canScrollNext, handleScroll, scrollCarouselProps } =
+    useScrollCarousel(title);
+  return (
+    <section className="w-full">
+      <SectionHeading title={title} subtitle={subtitle} more={more}>
+        <div className="hidden sm:flex gap-2">
+          <CarouselButton
+            direction="prev"
+            disabled={!canScrollPrev}
+            onClick={() => handleScroll("prev")}
+          />
+          <CarouselButton
+            direction="next"
+            disabled={!canScrollNext}
+            onClick={() => handleScroll("next")}
+          />
+        </div>
+      </SectionHeading>
+      <div {...scrollCarouselProps} className={shelfScrollerClassName}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const onlySongs = (items: readonly DiscoveryResult[]) =>
+  items.length > 0 && items.every((item) => item.type === "track");
+
+/**
+ * Results as rows: songs in the library's song table, anything else as
+ * `ResultRow`s.
+ */
+export function ResultList({
+  results,
+  capabilities,
+  onDownload,
+  name,
+  ranked = false,
+  showProvider = false,
+}: {
+  results: readonly DiscoveryResult[];
+  capabilities: CompanionCapabilities;
+  onDownload: (result: DiscoveryResult) => void;
+  /** The queue name of what it plays. */
+  name: string;
+  ranked?: boolean;
+  showProvider?: boolean;
+}) {
+  const list = useSourceSongs(results, name);
+  if (onlySongs(results)) {
+    return (
+      <SourceSongList
+        list={list}
+        capabilities={capabilities}
+        onDownload={onDownload}
+        numbers={ranked ? "rank" : "none"}
+      />
+    );
+  }
+  return (
+    <ul className="flex flex-col divide-y rounded-lg border">
+      {list.entries.map((entry, index) => (
+        <ResultRow
+          key={`${index}:${resultKey(entry.result)}`}
+          result={entry.result}
+          capabilities={capabilities}
+          preview={entry.playable ? entry.song : undefined}
+          onPreview={() => list.play(entry)}
+          onDownload={onDownload}
+          rank={ranked ? index + 1 : undefined}
+          showProvider={showProvider}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -371,85 +500,63 @@ export function SectionView({
   section,
   capabilities,
   onDownload,
-  name,
   showTitle = true,
-  showArtwork = true,
 }: {
   section: Section;
   capabilities: CompanionCapabilities;
   onDownload: (result: DiscoveryResult) => void;
-  /** The queue name of its previews; the section's title by default. */
-  name?: string;
   showTitle?: boolean;
-  /** Track lists of one album leave their covers out. */
-  showArtwork?: boolean;
 }) {
-  const { t } = useTranslation();
-  const { previews, play } = usePreviews(section.items, name ?? section.title);
-  const tile = (result: DiscoveryResult, className?: string) => (
-    <ResultTile
-      key={resultKey(result)}
-      result={result}
-      capabilities={capabilities}
-      preview={previews.get(resultKey(result))}
-      onPreview={play}
-      className={className}
-    />
-  );
-
+  const { title, subtitle, more } = section;
+  if (section.layout === "shelf" || section.layout === "grid") {
+    return <CardSection section={section} capabilities={capabilities} />;
+  }
   return (
-    <section className="flex flex-col gap-2">
+    <section className="w-full">
       {showTitle && (
-        <div className="flex items-end justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{section.title}</h2>
-            {section.subtitle && (
-              <p className="truncate text-xs text-muted-foreground">
-                {section.subtitle}
-              </p>
-            )}
-          </div>
-          {section.more && (
-            <Link
-              to={ROUTES.COMPANION.FEED.PAGE(section.more)}
-              className="shrink-0 text-sm text-primary hover-supported:underline"
-            >
-              {t("companion.explore.seeAll")}
-            </Link>
-          )}
-        </div>
+        <SectionHeading title={title} subtitle={subtitle} more={more} />
       )}
-      {section.layout === "shelf" ? (
-        <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-          {section.items.map((result) => tile(result, "w-36 shrink-0"))}
-        </div>
-      ) : section.layout === "grid" ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
-          {section.items.map((result) => tile(result))}
-        </div>
-      ) : (
-        <ul className="flex flex-col divide-y rounded-lg border">
-          {section.items.map((result, index) => (
-            <ResultRow
-              key={`${index}:${resultKey(result)}`}
-              result={result}
-              capabilities={capabilities}
-              preview={previews.get(resultKey(result))}
-              onPreview={play}
-              onDownload={onDownload}
-              rank={
-                section.layout === "chart"
-                  ? index + 1
-                  : showArtwork
-                    ? undefined
-                    : result.trackNumber
-              }
-              showArtwork={showArtwork}
-              showProvider={false}
-            />
-          ))}
-        </ul>
-      )}
+      <ResultList
+        results={section.items}
+        capabilities={capabilities}
+        onDownload={onDownload}
+        name={title}
+        ranked={section.layout === "chart"}
+      />
+    </section>
+  );
+}
+
+function CardSection({
+  section,
+  capabilities,
+}: {
+  section: Section;
+  capabilities: CompanionCapabilities;
+}) {
+  const { title, subtitle, more, layout, items } = section;
+  const { entries, play } = useSourceSongs(items, title);
+  const cards = entries.map((entry, index) => (
+    <div
+      key={`${index}:${resultKey(entry.result)}`}
+      className={layout === "shelf" ? shelfTileClassName : undefined}
+    >
+      <ResultTile entry={entry} capabilities={capabilities} onPlay={play} />
+    </div>
+  ));
+  if (layout === "shelf") {
+    return (
+      <Shelf title={title} subtitle={subtitle} more={more}>
+        {cards}
+      </Shelf>
+    );
+  }
+  return (
+    <section className="w-full">
+      <SectionHeading title={title} subtitle={subtitle} more={more} />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+        {cards}
+      </div>
     </section>
   );
 }
@@ -478,9 +585,114 @@ export function ProviderErrors({
   ));
 }
 
+/** What Explore shows, and of which provider when several can fill it. */
+function LandingChips({
+  tabs,
+  tab,
+  providers,
+  provider,
+}: {
+  tabs: CompanionExploreTab[];
+  tab: CompanionExploreTab;
+  providers: CompanionProvider[];
+  provider: string | null;
+}) {
+  const { t } = useTranslation();
+  const { setTab, setProvider } = useCompanionExploreStore.getState();
+  if (tabs.length < 2 && providers.length < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {tabs.length > 1 &&
+        tabs.map((item) => (
+          <Chip key={item} active={item === tab} onClick={() => setTab(item)}>
+            {item === "stations"
+              ? t("companion.explore.stations")
+              : t(`companion.explore.feeds.${item}`)}
+          </Chip>
+        ))}
+      {providers.length > 1 && (
+        <>
+          {tabs.length > 1 && <span className="mx-1 h-5 w-px bg-border" />}
+          <Chip active={provider === null} onClick={() => setProvider(null)}>
+            {t("companion.discover.allProviders")}
+          </Chip>
+          {providers.map(({ id, name }) => (
+            <Chip
+              key={id}
+              active={id === provider}
+              onClick={() => setProvider(id)}
+            >
+              {name}
+            </Chip>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One provider's part of a tab: its first sections, or its stations. */
+function ProviderGroup({
+  group,
+  name,
+  capabilities,
+  onDownload,
+}: {
+  group: CompanionExploreGroup;
+  /** Shown above it while other providers are on the page. */
+  name: string | null;
+  capabilities: CompanionCapabilities;
+  onDownload: (result: DiscoveryResult) => void;
+}) {
+  const { t } = useTranslation();
+  const [showsAll, setShowsAll] = useState(false);
+  const { provider, sections, stations } = group;
+  const shown = showsAll ? sections : sections.slice(0, EXPLORE_GROUP_SECTIONS);
+  return (
+    <div className="flex flex-col gap-8">
+      {name && (
+        <h2 className="-mb-2 flex items-center gap-2 border-b pb-2 text-sm font-medium text-muted-foreground">
+          <span aria-hidden="true" className="relative size-5 shrink-0">
+            <SourceBadge
+              provider={provider}
+              className="inset-0 w-full max-w-none"
+            />
+          </span>
+          {name}
+        </h2>
+      )}
+      {shown.map((section) => (
+        <SectionView
+          key={`${section.feed}:${section.id}`}
+          section={section}
+          capabilities={capabilities}
+          onDownload={onDownload}
+        />
+      ))}
+      {shown.length < sections.length && (
+        <Button
+          variant="outline"
+          className="self-center"
+          onClick={() => setShowsAll(true)}
+        >
+          {t("generic.seeMore")}
+        </Button>
+      )}
+      {stations.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+          {stations.map((station) => (
+            <StationTile key={resultKey(station)} station={station} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Explore with no search: every provider's feeds as sections, then their
- * stations. Without any of them, the search hint.
+ * Explore with no search, one tab at a time (For You, New Releases,
+ * Stations), each provider's part together. Without a provider that fills
+ * any, the search hint.
  */
 export function ExploreLanding({
   capabilities,
@@ -490,69 +702,74 @@ export function ExploreLanding({
   onDownload: (result: DiscoveryResult) => void;
 }) {
   const { t } = useTranslation();
-  const has = (
-    offers: (p: CompanionCapabilities["providers"][number]) => boolean,
-  ) =>
-    capabilities.providers.some(
-      (provider) => provider.status !== "unavailable" && offers(provider),
-    );
-  const hasFeeds = has((p) => (p.feeds?.length ?? 0) > 0);
-  const hasStations = has((p) => p.stations === true);
-  const explore = useCompanionExplore(hasFeeds);
-  const stations = useCompanionStations(hasStations);
-  const sections = explore.data?.sections ?? [];
-  const stationItems = stations.data?.stations ?? [];
-  const errors = [
-    ...(explore.data?.providerErrors ?? []),
-    ...(stations.data?.providerErrors ?? []),
-  ];
+  const last = useCompanionExploreStore();
+  const tabs = exploreTabs(capabilities);
+  const tab = tabs.includes(last.tab) ? last.tab : (tabs[0] ?? "for-you");
+  const providers = exploreProviders(capabilities, tab);
+  // One that cannot fill this tab leaves it to all of them.
+  const provider =
+    providers.length > 1 && providers.some(({ id }) => id === last.provider)
+      ? last.provider
+      : null;
+  const explore = useCompanionExplore(tabs.some((item) => item !== "stations"));
+  const stations = useCompanionStations(tabs.includes("stations"));
 
-  const nothing =
-    (!hasFeeds || (explore.data && sections.length === 0)) &&
-    (!hasStations || (stations.data && stationItems.length === 0));
-  if (nothing) {
+  if (tabs.length === 0) {
     return (
-      <>
-        <ProviderErrors errors={errors} capabilities={capabilities} />
-        <p className="py-16 text-center text-sm text-muted-foreground">
-          {t("companion.discover.empty")}
-        </p>
-      </>
+      <p className="py-16 text-center text-sm text-muted-foreground">
+        {t("companion.discover.empty")}
+      </p>
     );
   }
+  const { data, error } = tab === "stations" ? stations : explore;
+  const groups = exploreGroups(
+    {
+      sections: explore.data?.sections ?? [],
+      stations: stations.data?.stations ?? [],
+    },
+    tab,
+    provider,
+  );
   return (
     <div className="flex flex-col gap-8">
-      <ProviderErrors errors={errors} capabilities={capabilities} />
-      {explore.error ? (
+      <LandingChips
+        tabs={tabs}
+        tab={tab}
+        providers={providers}
+        provider={provider}
+      />
+      <ProviderErrors
+        errors={(data?.providerErrors ?? []).filter(
+          (item) => provider === null || item.provider === provider,
+        )}
+        capabilities={capabilities}
+      />
+      {error ? (
         <p className="py-8 text-center text-sm text-destructive">
-          {companionErrorMessage(explore.error, t)}
+          {companionErrorMessage(error, t)}
         </p>
-      ) : hasFeeds && explore.isPending ? (
+      ) : !data ? (
         <CompanionListSkeleton thumbnail="artwork" />
+      ) : groups.length === 0 ? (
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          {t("companion.explore.nothing")}
+        </p>
       ) : (
-        sections.map((section) => (
-          <SectionView
-            key={`${section.provider}:${section.feed}:${section.id}`}
-            section={section}
+        groups.map((group) => (
+          <ProviderGroup
+            key={`${tab}:${group.provider}`}
+            group={group}
+            name={
+              providers.length > 1 && provider === null
+                ? (capabilities.providers.find(
+                    ({ id }) => id === group.provider,
+                  )?.name ?? group.provider)
+                : null
+            }
             capabilities={capabilities}
             onDownload={onDownload}
           />
         ))
-      )}
-      {stationItems.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">
-            {t("companion.explore.stations")}
-          </h2>
-          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
-            {stationItems.map((station) => (
-              <StationTile
-                key={`${station.provider}:${station.externalId}`}
-                station={station}
-              />
-            ))}
-          </div>
-        </section>
       )}
     </div>
   );
@@ -589,17 +806,24 @@ function StationTile({ station }: { station: DiscoveryResult }) {
       type="button"
       disabled={starting}
       onClick={start}
-      className="w-36 shrink-0 text-left transition-transform active:scale-[0.97] disabled:opacity-60"
+      className={cn("group/station text-left pressable disabled:opacity-60")}
     >
       <div className="relative">
-        <Artwork result={station} className="aspect-square w-full" />
-        <span className="absolute bottom-2 right-2 flex size-9 items-center justify-center rounded-full bg-background/80 shadow backdrop-blur">
-          <Play className="size-4 fill-current" />
+        <PreviewCard.ImageWrapper>
+          <PreviewCard.Image
+            coverArtId={
+              companionPreviewCoverArtId(station.artworkUrl) ?? undefined
+            }
+            coverArtType="album"
+            alt={station.title}
+          />
+        </PreviewCard.ImageWrapper>
+        <span className="absolute inset-0 z-10 flex items-center justify-center rounded bg-black/50 opacity-0 transition-opacity group-hover-supported/station:opacity-100">
+          <Play className="fill-white text-white" />
         </span>
+        <SourceBadge provider={station.provider} />
       </div>
-      <p className="mt-2 truncate text-sm font-medium" title={station.title}>
-        {station.title}
-      </p>
+      <PreviewCard.Title>{station.title}</PreviewCard.Title>
     </button>
   );
 }

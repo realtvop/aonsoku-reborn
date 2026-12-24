@@ -62,11 +62,11 @@ class CoreLyricsHostAdapter(
     }
 
     override suspend fun getCachedText(payload: HostLyricsGetCachedTextPayload): HostLyricsGetCachedTextSuccess? = withOwner {
-        store.cachedText(payload.songKey, payload.cacheKey)?.let { HostLyricsGetCachedTextSuccess(it.romaji, it.value) }
+        store.cachedText(payload.songKey, payload.cacheKey)?.let { HostLyricsGetCachedTextSuccess(it.romaji, it.title, it.value) }
     }
 
     override suspend fun saveCachedText(payload: HostLyricsSaveCachedTextPayload) = withOwner {
-        store.saveCachedText(payload.songKey, payload.cacheKey, LyricsText(payload.text.value, payload.text.romaji))
+        store.saveCachedText(payload.songKey, payload.cacheKey, LyricsText(payload.text.value, payload.text.romaji, payload.text.title))
     }
 
     override suspend fun clearSongData(payload: HostLyricsClearSongDataPayload) = withOwner {
@@ -79,7 +79,7 @@ class CoreLyricsHostAdapter(
         val key = selected.key.takeIf { it.isNotEmpty() }
         val body = key?.let { store.choice(payload.songKey) }
         HostLyricsGetChoiceSuccess(
-            body?.let { HostLyricsGetCachedTextSuccess(it.romaji, it.value) },
+            body?.let { HostLyricsGetCachedTextSuccess(it.romaji, selected.title, it.value) },
             key, selected.disabled, (selected.offset * 1_000).roundToLong(), 0,
         )
     }

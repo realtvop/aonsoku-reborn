@@ -38,6 +38,7 @@ export function TableSongTitle({
         altText={song.title}
         onPlayPause={onPlay ? handleCoverPlayPause : undefined}
         isCurrentPlaying={isCurrentPlaying}
+        songId={song.id}
       />
       <div className="flex flex-col w-full justify-center truncate">
         <span className="font-medium truncate">{song.title}</span>

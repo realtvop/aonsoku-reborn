@@ -14,15 +14,15 @@ import {
   getCurrentSong,
   getEffectiveIndex,
   getEffectiveQueue,
-  hasNextEffectiveSong,
   hasAnySongs,
+  hasNextEffectiveSong,
   hasPrevEffectiveSong,
   initSonglistState,
   isPlayingOneSong,
   normalizeSourceId,
   rebuildContextQueueForLoopState,
-  reshuffleContextForWrap,
   resetPlaybackState,
+  reshuffleContextForWrap,
   trimQueueToWindow,
 } from "./queue-utils";
 

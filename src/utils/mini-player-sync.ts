@@ -1,5 +1,16 @@
+import {
+  type CompanionAddState,
+  isCompanionPreviewId,
+} from "@aonsoku/core/companion-shared";
+import {
+  addStateNow,
+  pressAdd,
+  previewAddItem,
+} from "@/companion/acquisitions";
 import { seekPlaybackTarget } from "@/player/playback";
 import { getNativeQueueController } from "@/player/queue-controller";
+import { router } from "@/routes/router";
+import { ROUTES } from "@/routes/routesList";
 import { usePlayerStore } from "@/store/player.store";
 import { LoopState } from "@/types/playerContext";
 import {
@@ -22,7 +33,8 @@ export type ControlAction =
   | "toggleLoop"
   | "seek"
   | "setVolume"
-  | "starCurrentSong";
+  | "starCurrentSong"
+  | "addCurrentSong";
 
 export interface MiniPlayerState {
   isPlaying: boolean;
@@ -33,6 +45,10 @@ export interface MiniPlayerState {
   hasPrev: boolean;
   hasNext: boolean;
   isSongStarred: boolean;
+  /** False for a song that is not in the library. */
+  canStar: boolean;
+  /** How far adding a source's song is, shown in place of the heart. */
+  add: CompanionAddState | null;
   currentSong: {
     id: string;
     title: string;
@@ -61,6 +77,7 @@ export function setCurrentLine(line: string | null) {
 function getStateFromStore(): MiniPlayerState {
   const state = usePlayerStore.getState();
   const song = state.songlist.currentSong;
+  const addItem = song ? previewAddItem(song) : null;
 
   return {
     isPlaying: state.playerState.isPlaying,
@@ -71,6 +88,8 @@ function getStateFromStore(): MiniPlayerState {
     hasPrev: Boolean(song),
     hasNext: state.playerState.hasNext,
     isSongStarred: state.playerState.isSongStarred,
+    canStar: !isCompanionPreviewId(song?.id),
+    add: addItem ? addStateNow(addItem) : null,
     currentSong: song
       ? {
           id: song.id,
@@ -182,6 +201,16 @@ export function listenControlActions(
   };
 }
 
+/** The mini player's Add to library. */
+export function addCurrentSong() {
+  const song = usePlayerStore.getState().songlist.currentSong;
+  const item = song ? previewAddItem(song) : null;
+  if (!item) return;
+  pressAdd(item, addStateNow(item), (runId) => {
+    router.navigate(ROUTES.COMPANION.RUN.PAGE(runId));
+  });
+}
+
 export function handleControlAction(action: ControlAction, value?: number) {
   const { actions } = usePlayerStore.getState();
   const audioRef = usePlayerStore.getState().playerState.audioPlayerRef;
@@ -217,6 +246,9 @@ export function handleControlAction(action: ControlAction, value?: number) {
       break;
     case "starCurrentSong":
       actions.starCurrentSong();
+      break;
+    case "addCurrentSong":
+      addCurrentSong();
       break;
   }
 }

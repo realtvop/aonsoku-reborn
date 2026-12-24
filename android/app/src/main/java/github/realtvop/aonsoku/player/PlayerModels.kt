@@ -156,8 +156,6 @@ data class ReplacementRequest(
     val targetDeviceId: String? = null,
     /** One song picked on its own rather than a list (`play_song` on another device). */
     val single: Boolean = false,
-    /** Whether "play next" is offered instead; not for Companion previews, which replace the queue. */
-    val allowsPlayNext: Boolean = true,
 )
 
 /** Another device under remote control, with its latest snapshot. */

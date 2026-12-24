@@ -24,10 +24,12 @@ import {
 import { settingsLinkRoute } from "@/app/components/settings/links";
 import {
   CompanionDiscover,
+  CompanionFeed,
   CompanionFiles,
+  CompanionItem,
   CompanionRuns,
   CompanionSettings,
-} from "@/app/pages/companion/tabs";
+} from "@/app/pages/companion/preload";
 import { loginLoader } from "@/routes/loginLoader";
 import { protectedLoader } from "@/routes/protectedLoader";
 import { ROUTES } from "@/routes/routesList";
@@ -50,8 +52,6 @@ const SearchPage = lazy(() => import("@/app/pages/search"));
 const MobileSettings = lazy(() => import("@/app/pages/mobile/settings"));
 const MiniPlayerPage = lazy(() => import("@/app/pages/mini-player"));
 const CompanionRun = lazy(() => import("@/app/pages/companion/run"));
-const CompanionFeed = lazy(() => import("@/app/pages/companion/feed"));
-const CompanionItem = lazy(() => import("@/app/pages/companion/item"));
 
 /**
  * `?page=` opens a page of the phone's settings. An entry that has become a

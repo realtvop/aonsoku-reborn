@@ -107,7 +107,8 @@ struct CompanionArtwork: View {
 
 /// The previews a Companion page lists, which the main player plays as its
 /// queue: a search's results, a section's items, a run's staged tracks or a
-/// folder's audio files, as `CompanionPreviewSong` songs.
+/// folder's audio files, as `CompanionPreviewSong` songs, or the library's
+/// copies of those it has.
 struct CompanionPreviewList: Equatable {
     var songs: [Song] = []
     /// The queue's source name: the search, the section, the workflow or the
@@ -156,32 +157,71 @@ struct CompanionPreviewButton: View {
     }
 }
 
-/// Marks a Companion preview's cover wherever the player shows it: the
-/// Discovery symbol in a small circle at the bottom-right corner. It scales
-/// with the cover, within limits that keep it legible on a queue row and
-/// small on the full player, so it looks the same at every size.
+/// Marks the cover of a song, album, artist or playlist that is not the
+/// library's, on the Companion pages and wherever the player shows a preview:
+/// the icon of the source it comes from, in a small circle at the bottom-right
+/// corner. While it loads, and for a song without a source or a source
+/// without an icon, the Discovery symbol stands in. It scales with the
+/// cover, within limits that keep it legible on a queue row and small on the
+/// full player, so it looks the same at every size.
 struct CompanionPreviewBadge: View {
+    let provider: String?
+
     @Environment(\.themeContext) private var theme
     @Environment(Localizer.self) private var t
+    @Environment(CompanionStore.self) private var companion
+
+    init(provider: String?) {
+        self.provider = provider
+    }
+
+    init(songId: String) {
+        self.init(provider: CompanionPreviewSong.provider(of: songId))
+    }
+
+    private var label: String {
+        guard let provider else { return t("companion.preview.label") }
+        let name = companion.capabilities?.providers.first { $0.id == provider }?.rpcName
+        return t("companion.preview.from", ["name": name ?? provider])
+    }
 
     var body: some View {
         WithPerceptionTracking {
-            GeometryReader { proxy in
-                let side = min(proxy.size.width, proxy.size.height)
-                let diameter = min(max(side * 0.24, 14), 32)
-                Image(systemName: CompanionSymbols.discovery)
-                    .font(.system(size: diameter * 0.52, weight: .semibold))
-                    .foregroundStyle(theme.palette.primaryForeground)
-                    .frame(width: diameter, height: diameter)
-                    .background(theme.palette.primary, in: Circle())
-                    .shadow(color: .black.opacity(0.3), radius: diameter * 0.12, y: diameter * 0.04)
-                    // Clear of the cover's rounded corner at every size.
-                    .padding(min(max(side * 0.04, 2), 10))
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottomTrailing)
+            ArtworkReader(id: provider.map(CompanionPreviewSong.providerIconId), size: .small) { icon in
+                WithPerceptionTracking {
+                    GeometryReader { proxy in
+                        let side = min(proxy.size.width, proxy.size.height)
+                        let diameter = min(max(side * 0.24, 14), 32)
+                        circle(icon, diameter: diameter)
+                            .shadow(color: .black.opacity(0.3), radius: diameter * 0.12, y: diameter * 0.04)
+                            // Clear of the cover's rounded corner at every size.
+                            .padding(min(max(side * 0.04, 2), 10))
+                            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottomTrailing)
+                    }
+                }
             }
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(t("companion.preview.label"))
+            .accessibilityLabel(label)
+        }
+    }
+
+    @ViewBuilder
+    private func circle(_ icon: PlatformImage?, diameter: CGFloat) -> some View {
+        if let icon {
+            Image(platformImage: icon)
+                .resizable()
+                .scaledToFill()
+                .frame(width: diameter, height: diameter)
+                .background(Color.white)
+                .clipShape(Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1) }
+        } else {
+            Image(systemName: CompanionSymbols.discovery)
+                .font(.system(size: diameter * 0.52, weight: .semibold))
+                .foregroundStyle(theme.palette.primaryForeground)
+                .frame(width: diameter, height: diameter)
+                .background(theme.palette.primary, in: Circle())
         }
     }
 }

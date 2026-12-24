@@ -53,7 +53,6 @@ final class PadPlayerBarView: UIView {
             showsSleepTimer: true
         ))
         favorite = PlayerFavoriteButton(context: context, pointSize: 17, look: .bar(pressedScale: 0.88), tint: .label)
-        favorite.tintColorWhenOff = .label
         more = PadPlayerMoreMenuButton()
         lyricsButton = Self.barButton("quote.bubble", size: 17)
         queueButton = Self.barButton("list.bullet", size: 17)
@@ -79,7 +78,7 @@ final class PadPlayerBarView: UIView {
         label(lyricsButton, t("fullscreen.lyrics"))
         label(queueButton, t("fullscreen.queue"))
         label(devicesButton, t("settings.crossDevice.title"))
-        more.menuElements = { [context] in PlayerMenus.padMore(context: context) }
+        more.menuElements = { [context] in PlayerMenus.nowPlaying(context: context) }
 
         songArea.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         pager.attach(to: songArea)
@@ -139,8 +138,7 @@ final class PadPlayerBarView: UIView {
         let optionsLabel = PlayerTitles.optionsLabel(player, t)
         more.accessibilityLabel = optionsLabel
         more.toolTip = optionsLabel
-        favorite.songID = song.flatMap { $0.isCompanionPreview ? nil : $0.id }
-        showsFavorite = song.map { !$0.isCompanionPreview } ?? false
+        showsFavorite = PlayerHeartSlot(song, context: context) != nil
         let isRemote = player.target.isRemote
         showsDevices = isRemote
         devicesButton.setSymbol(isRemote ? "hifispeaker.and.homepod.fill" : "hifispeaker.and.homepod")

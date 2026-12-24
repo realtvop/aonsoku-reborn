@@ -25,8 +25,8 @@ final class MacMenuItem: NSMenuItem {
 }
 
 /// The song menus of the AppKit player, as `SongMenuItems` and
-/// `SleepTimerMenuItems` list them. A Companion preview keeps only its queue
-/// and playback actions.
+/// `SleepTimerMenuItems` list them. A Companion preview has its queue and
+/// playback actions, Add to Library, and its links to the source.
 @MainActor
 struct MacSongMenu {
     let context: AppContext
@@ -70,7 +70,7 @@ struct MacSongMenu {
                         player.remove(entries: [entry])
                     },
                 ])
-            } else if menuContext != .nowPlaying, !song.isCompanionPreview {
+            } else if menuContext != .nowPlaying {
                 sections.append(enqueueItems([song]))
             }
             if case let .playlist(id, index) = menuContext {
@@ -83,24 +83,41 @@ struct MacSongMenu {
             if menuContext == .nowPlaying {
                 sections.append(playbackItems())
             }
+            var links: [NSMenuItem] = []
+            if menuContext != .album, let albumId = song.albumId {
+                links.append(MacMenuItem(t("options.goto.album"), symbol: "square.stack") {
+                    router.navigate(to: .album(id: albumId, preview: nil))
+                })
+            }
+            if let artistId = song.artistId {
+                links.append(MacMenuItem(t("options.goto.artist"), symbol: "music.mic") {
+                    router.navigate(to: .artist(id: artistId, name: song.artist))
+                })
+            }
             if !song.isCompanionPreview {
-                var library: [NSMenuItem] = []
-                if menuContext != .album, let albumId = song.albumId {
-                    library.append(MacMenuItem(t("options.goto.album"), symbol: "square.stack") {
-                        router.navigate(to: .album(id: albumId, preview: nil))
-                    })
-                }
-                if let artistId = song.artistId {
-                    library.append(MacMenuItem(t("options.goto.artist"), symbol: "music.mic") {
-                        router.navigate(to: .artist(id: artistId, name: song.artist))
-                    })
-                }
-                library.append(MacMenuItem(t("options.info"), symbol: "info.circle") {
+                links.append(MacMenuItem(t("options.info"), symbol: "info.circle") {
                     router.present(.songInfo(song))
                 })
-                sections.append(library)
+                sections.append(links)
                 sections.append([skipInShuffleItem(song)])
                 sections.append([downloadItem(song)])
+            } else {
+                if let add = CompanionAddAction.preview(song, context: context)?.menuItem {
+                    let item = MacMenuItem(add.title, symbol: add.symbol, handler: add.perform)
+                    if !add.isEnabled {
+                        item.action = nil
+                        item.isEnabled = false
+                    }
+                    sections.append([item])
+                }
+                if let page = CompanionPreviewSong.webPage(of: song.id),
+                   let provider = CompanionPreviewSong.provider(of: song.id) {
+                    let name = context.companion.capabilities?.providerName(provider) ?? provider
+                    links.append(MacMenuItem(t("companion.explore.openIn", ["name": name]), symbol: "safari") {
+                        NSWorkspace.shared.open(page)
+                    })
+                }
+                if !links.isEmpty { sections.append(links) }
             }
             return sections
         }
@@ -176,10 +193,12 @@ struct MacSongMenu {
         sleep.submenu = sleepTimerMenu()
         var items = [sleep]
         let router = context.router
-        if let song = peek({ context.player.currentSong }), !song.isCompanionPreview {
-            items.append(MacMenuItem(t("fullscreen.selectLyrics"), symbol: "quote.bubble") {
+        if let song = peek({ context.player.currentSong }) {
+            let lyrics = MacMenuItem(t("fullscreen.selectLyrics"), symbol: "quote.bubble") {
                 router.present(.lyricsSettings)
-            })
+            }
+            lyrics.subtitle = peek { PlayerTitles.lyricsSource(of: song, context.lyrics, t) }
+            items.append(lyrics)
         }
         return items
     }

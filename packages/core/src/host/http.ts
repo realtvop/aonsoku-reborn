@@ -17,6 +17,19 @@ export class HostError extends Schema.TaggedError<HostError>()("HostError", {
   kind: HostErrorKind,
 }) {}
 
+/**
+ * The server answered a download with something other than the file: an HTTP
+ * error, or a successful status whose body is not audio.
+ */
+export class HostDownloadRejected extends Schema.TaggedError<HostDownloadRejected>()(
+  "HostDownloadRejected",
+  {
+    status: Schema.Int,
+    /** The Retry-After header, when it gives seconds. */
+    retryAfterSeconds: Schema.optional(Schema.Int),
+  },
+) {}
+
 export const HostHeaders = Schema.Record(Schema.String, Schema.String);
 export const HostHttpRequest = Schema.Struct({
   method: Schema.String,
@@ -61,7 +74,7 @@ export class HostHttp extends Context.Service<
     ) => Effect.Effect<HostHttpResponse, HostError>;
     readonly downloadToFile: (
       request: HostDownloadRequest,
-    ) => Stream.Stream<HostDownloadEvent, HostError>;
+    ) => Stream.Stream<HostDownloadEvent, HostError | HostDownloadRejected>;
     /** Acknowledge only after the transfer can no longer write to destPath. */
     readonly cancelDownload?: (
       destPath: string,

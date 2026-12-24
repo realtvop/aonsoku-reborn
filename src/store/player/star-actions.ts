@@ -65,8 +65,9 @@ export function createStarActions(shared: SharedDeps) {
       if (!hasAnySongs(sl) && mediaType !== "song") return;
 
       const currentSong = get().songlist.currentSong;
-      // A Companion preview is not in the library.
-      if (!currentSong || isCompanionPreviewId(currentSong.id)) return;
+      if (!currentSong) return;
+      // Only a song of the library can be a favorite.
+      if (isCompanionPreviewId(currentSong.id)) return;
 
       const { id, starred } = currentSong;
       const isSongStarred = typeof starred === "string";

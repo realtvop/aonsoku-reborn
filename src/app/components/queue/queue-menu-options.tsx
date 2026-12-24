@@ -1,4 +1,9 @@
 import { useNavigate } from "react-router-dom";
+import { AddPreviewMenuItem } from "@/app/components/companion/add-button";
+import {
+  hasSourceLinks,
+  SourceLinkMenuItems,
+} from "@/app/components/companion/source-track";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
@@ -31,16 +36,27 @@ export function QueueMenuOptions({
     (state) => state.songlist.userQueue.songs.length === 0,
   );
 
-  // A Companion preview is not in the library: it can only leave the queue.
+  // A Companion preview is not in the library: it can leave the queue or be
+  // added to the library, and its links lead to its source.
   if (isCompanionPreviewId(song.id)) {
     return (
-      <OptionsButtons.RemoveFromQueue
-        variant={variant}
-        onClick={(e) => {
-          e.stopPropagation();
-          removeSongFromQueue(song.id, tier);
-        }}
-      />
+      <>
+        <OptionsButtons.RemoveFromQueue
+          variant={variant}
+          onClick={(e) => {
+            e.stopPropagation();
+            removeSongFromQueue(song.id, tier);
+          }}
+        />
+        <ContextMenuSeparator />
+        <AddPreviewMenuItem song={song} variant={variant} />
+        {hasSourceLinks(song) && (
+          <>
+            <ContextMenuSeparator />
+            <SourceLinkMenuItems song={song} variant={variant} />
+          </>
+        )}
+      </>
     );
   }
 
