@@ -85,7 +85,9 @@ private struct TabRoot: View {
     var body: some View {
         WithPerceptionTracking {
             switch tab {
-            case .home: HomeView()
+            case .home:
+                HomeView()
+                    .environment(\.scrollsPhoneHeading, UIDevice.current.userInterfaceIdiom == .phone)
             case .library: LibraryView()
             case .search: SearchView()
             default:

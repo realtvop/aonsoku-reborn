@@ -451,6 +451,21 @@ private struct AppNavigationSubtitle: ViewModifier {
 }
 
 extension View {
+    /// Include the offline capsule in the phone's soft edge without adding
+    /// a material background on older systems.
+    @ViewBuilder
+    func appBannerInset<Banner: View>(@ViewBuilder banner: @escaping () -> Banner) -> some View {
+        #if os(iOS)
+        if #available(iOS 26, macOS 26, *), UIDevice.current.userInterfaceIdiom == .phone {
+            safeAreaBar(edge: .top, spacing: 0, content: banner)
+        } else {
+            safeAreaInset(edge: .top, spacing: 0, content: banner)
+        }
+        #else
+        safeAreaInset(edge: .top, spacing: 0, content: banner)
+        #endif
+    }
+
     @ViewBuilder
     func appSafeAreaBar<Bar: View>(
         edge: VerticalEdge, @ViewBuilder content: @escaping () -> Bar
@@ -507,8 +522,7 @@ extension View {
     /// A soft blur from the window's top down past the page's top bars,
     /// fading out below them, so rows that scroll under the navigation bar
     /// and the bars pinned under it blur away. Apply it inside those bars.
-    /// Where the system's scroll edge already blurs them (an iPad's top bar
-    /// on iOS 26) and on a Mac, whose top bar has its own, it adds nothing.
+    /// Adds nothing on Mac or where the system already blurs the top bars.
     func appTopBarsBlur() -> some View {
         #if os(iOS)
         modifier(TopBarsBlurModifier())
@@ -526,7 +540,7 @@ private struct TopSafeAreaBar<Bar: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if chrome?.isTopBarMode == true {
+            if chrome?.usesSoftTopEdge == true {
                 content.safeAreaBar(edge: .top) {
                     WithPerceptionTracking { bar() }
                 }

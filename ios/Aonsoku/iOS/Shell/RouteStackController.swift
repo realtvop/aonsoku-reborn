@@ -76,6 +76,17 @@ final class RouteStackController: UINavigationController, UINavigationController
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // Home draws its scrolling title in the same row as the account button.
+        if appTab == .home, traitCollection.userInterfaceIdiom == .phone,
+           viewControllers.count == 1, let window = view.window, navigationBar.bounds.height > 0 {
+            let bar = navigationBar.convert(navigationBar.bounds, to: window)
+            let band = bar.minY...bar.maxY
+            if environment.padChrome.phoneHomeTitleBand != band {
+                Task { @MainActor [weak self] in
+                    self?.environment.padChrome.phoneHomeTitleBand = band
+                }
+            }
+        }
         // Above the pages and the bar, as high as the status bar plus the
         // top of the bar; the view itself blurs only the status bar.
         view.bringSubviewToFront(statusBarBlur)
@@ -273,8 +284,7 @@ final class RouteStackController: UINavigationController, UINavigationController
 
     // MARK: Chrome
 
-    /// Shows the status bar blur, which the iPad's top bar replaces with a
-    /// soft scroll edge on iOS 26.
+    /// Hide the stack blur wherever the page draws its own soft top edge.
     func setStatusBarBlurHidden(_ hidden: Bool) {
         if statusBarBlur.isHidden != hidden { statusBarBlur.isHidden = hidden }
     }

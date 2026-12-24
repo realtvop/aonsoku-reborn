@@ -1650,7 +1650,7 @@ private struct OfflineBannerModifier: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             content
-                .safeAreaInset(edge: .top, spacing: 0) {
+                .appBannerInset {
                     OfflineBanner()
                         .frame(maxWidth: .infinity)
                 }

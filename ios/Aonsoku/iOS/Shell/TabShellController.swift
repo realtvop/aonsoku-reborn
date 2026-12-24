@@ -281,7 +281,7 @@ final class TabShellController: NSObject, UITabBarControllerDelegate, UITabBarCo
         let isPadRegular = padChrome.isPadRegular
         stack.follow(router.path(for: stack.appTab), animated: animated)
         // The top bar's soft scroll edge replaces the blur.
-        stack.setStatusBarBlurHidden(isPadRegular && !padChrome.isSidebarShown)
+        stack.setStatusBarBlurHidden(padChrome.usesSoftTopEdge)
         stack.updatePlayerSlot(
             isPadRegular ? .padBar : .none, isActive: router.selectedTab == stack.appTab,
             isSidebarShown: padChrome.isSidebarShown,

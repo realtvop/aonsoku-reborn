@@ -247,9 +247,8 @@ struct SettingsPageView: View {
 extension View {
     /// The web's root page header, for Home and Library: the large title at
     /// the leading edge of the navigation bar, on the same row as the
-    /// account avatar. It stays there when the page scrolls under the bar
-    /// instead of moving to the middle, as the system's inline-large title
-    /// would. Pages pushed on top set their own title display mode, since
+    /// account avatar. On iPhone Home the page draws the scrolling heading
+    /// and only the avatar stays. Pushed pages set their own display mode, since
     /// they would otherwise inherit this inline one.
     func rootPageHeader(_ title: String) -> some View {
         #if os(macOS)
@@ -262,6 +261,7 @@ extension View {
 
 #if !os(macOS)
 private struct RootPageHeader: ViewModifier {
+    @Environment(\.scrollsPhoneHeading) private var scrollsPhoneHeading
     let title: String
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
@@ -274,7 +274,7 @@ private struct RootPageHeader: ViewModifier {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if !isPadRegular {
+                    if !isPadRegular && !scrollsPhoneHeading {
                         ToolbarItem(placement: .navigationBarLeading) {
                             Text(title)
                                 .displayFont(.largeTitle)
