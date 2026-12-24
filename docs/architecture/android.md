@@ -611,11 +611,14 @@ and Add to Library; no runs, download form, files or admin pages.
   shows in the floating bar only while a server is configured; when the
   server is removed, `AppNavigator.closeTab` drops its back stack and goes
   Home. `DiscoverScreen` is the web's Explore: the search field (submitted
-  with the keyboard's search key; the type and provider chips show only
-  while it has text) over the landing (`companionSection`: a shelf as a
+  with the keyboard's search key; the type and provider chips of a search
+  show only while it has text) over the landing: one tab at a time (For You,
+  New Releases, Stations) with each provider's part together, or one
+  provider's alone (`ExploreTabs.kt`, the rules of the core's
+  `companion/explore.ts`; the last choice is `AppSettings.discover`), six
+  sections each until See more (`companionSection`: a shelf as a
   `LazyRow` of tiles, artists round, a grid as rows of tiles, a list or
-  chart as rows, charts numbered, See all when the section has `more`;
-  then the Stations shelf), with pull to refresh; `CompanionUnavailable`
+  chart as rows, charts numbered, See all when the section has `more`), with pull to refresh; `CompanionUnavailable`
   covers "not configured", "checking" and "unreachable or unauthorized".
   `CompanionFeedRoute` (See all) appends each page's items to the sections
   with the same id; `CompanionItemRoute` is an ordinary detail page

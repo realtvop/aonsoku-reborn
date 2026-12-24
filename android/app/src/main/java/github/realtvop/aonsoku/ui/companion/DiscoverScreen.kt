@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -38,6 +40,10 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,12 +64,10 @@ import github.realtvop.aonsoku.data.companion.CompanionRepository
 import github.realtvop.aonsoku.data.companion.CompanionState
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType
-import github.realtvop.aonsoku.sdk.generated.CompanionExplore
 import github.realtvop.aonsoku.sdk.generated.CompanionExploreProviderErrorsItem
 import github.realtvop.aonsoku.sdk.generated.CompanionProvider
 import github.realtvop.aonsoku.sdk.generated.CompanionProviderStatus
 import github.realtvop.aonsoku.sdk.generated.CompanionSearch
-import github.realtvop.aonsoku.sdk.generated.CompanionStations
 import github.realtvop.aonsoku.ui.components.EmptyState
 import github.realtvop.aonsoku.ui.components.ListLoadingFooter
 import github.realtvop.aonsoku.ui.components.ListMessage
@@ -197,6 +201,10 @@ class DiscoverViewModel(private val companion: CompanionRepository) : ViewModel(
         viewModelScope.launch { companionResult { companion.loadExplore(refresh = true) } }
     }
 
+    fun retryStations() {
+        viewModelScope.launch { companionResult { companion.loadStations(refresh = true) } }
+    }
+
     /** Pull to refresh: the landing skipping every cache, or the search again. */
     fun refresh(hasFeeds: Boolean, hasStations: Boolean) {
         if (_state.value.refreshing) return
@@ -223,7 +231,7 @@ class DiscoverViewModel(private val companion: CompanionRepository) : ViewModel(
 
 /**
  * The Companion Server's Discover tab: a search field over Explore's
- * landing (the server's sections, then its stations), and the search's
+ * landing (one [ExploreTab] at a time, by provider), and the search's
  * results once one is submitted. Previews play in the main player.
  */
 @Composable
@@ -255,6 +263,15 @@ private fun DiscoverContent(companion: CompanionState) {
     val refreshState = rememberPullToRefreshState()
     val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
     val queueTitle = t("sidebar.companion")
+    val scope = rememberCoroutineScope()
+    val settings by graph.settings.state.collectAsStateWithLifecycle()
+    var expanded by remember { mutableStateOf(emptySet<String>()) }
+    val tabs = ExploreTab.entries.filter { tab -> companion.providers.any(tab::isFilledBy) }
+    val tab = tabs.firstOrNull { it.id == settings.discover.tab } ?: tabs.firstOrNull() ?: ExploreTab.ForYou
+    val tabProviders = companion.providers.filter(tab::isFilledBy)
+    // One that cannot fill this tab leaves it to all of them.
+    val provider = settings.discover.provider
+        ?.takeIf { id -> tabProviders.size > 1 && tabProviders.any { it.id == id } }
 
     LaunchedEffect(state.isSearching, companion.hasFeeds, companion.hasStations, generation) {
         if (!state.isSearching) model.loadLanding(companion.hasFeeds, companion.hasStations)
@@ -282,6 +299,26 @@ private fun DiscoverContent(companion: CompanionState) {
             onProvider = model::toggleProvider,
         )
     }
+    AnimatedVisibility(
+        visible = !state.showsFilters && (tabs.size > 1 || tabProviders.size > 1),
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        LandingFilters(
+            tabs = tabs,
+            tab = tab,
+            providers = tabProviders,
+            provider = provider,
+            onTab = { chosen ->
+                graph.settings.update { it.copy(discover = it.discover.copy(tab = chosen.id)) }
+                scope.launch { listState.scrollToItem(0) }
+            },
+            onProvider = { chosen ->
+                graph.settings.update { it.copy(discover = it.discover.copy(provider = chosen)) }
+                scope.launch { listState.scrollToItem(0) }
+            },
+        )
+    }
     PullToRefreshBox(
         isRefreshing = state.refreshing,
         onRefresh = { model.refresh(companion.hasFeeds, companion.hasStations) },
@@ -300,16 +337,37 @@ private fun DiscoverContent(companion: CompanionState) {
             modifier = Modifier.fillMaxSize(),
             contentPadding = floatingBarsContentPadding(),
         ) {
-            val errors = if (state.isSearching) {
-                state.search.value?.providerErrors.orEmpty()
-            } else {
-                explore.value?.providerErrors.orEmpty() + stations.value?.providerErrors.orEmpty()
-            }
+            val errors = when {
+                state.isSearching -> state.search.value?.providerErrors.orEmpty()
+                tab == ExploreTab.Stations -> stations.value?.providerErrors.orEmpty()
+                else -> explore.value?.providerErrors.orEmpty()
+            }.filter { state.isSearching || provider == null || it.provider == provider }
             providerErrors(errors, companion)
             if (state.isSearching) {
                 searchResults(state, companion, library, queueTitle, onRetry = model::search)
+            } else if (tabs.isEmpty()) {
+                item(key = "explore-empty") {
+                    EmptyState(title = t("companion.discover.empty"), icon = CompanionIcon)
+                }
             } else {
-                landing(explore, stations, companion, library, columns, queueTitle, onRetry = model::retryExplore)
+                landing(
+                    tab = tab,
+                    groups = exploreGroups(
+                        tab = tab,
+                        sections = explore.value?.sections.orEmpty(),
+                        stations = stations.value?.stations.orEmpty(),
+                        only = provider,
+                    ),
+                    load = if (tab == ExploreTab.Stations) stations else explore,
+                    companion = companion,
+                    library = library,
+                    columns = columns,
+                    queueTitle = queueTitle,
+                    showsProviders = tabProviders.size > 1 && provider == null,
+                    expanded = expanded,
+                    onExpand = { expanded = expanded + it },
+                    onRetry = if (tab == ExploreTab.Stations) model::retryStations else model::retryExplore,
+                )
             }
         }
     }
@@ -455,38 +513,98 @@ private fun LazyListScope.searchResults(
     }
 }
 
+/** What Discover shows, and of which provider when several can fill it. */
+@Composable
+private fun LandingFilters(
+    tabs: List<ExploreTab>,
+    tab: ExploreTab,
+    providers: List<CompanionProvider>,
+    provider: String?,
+    onTab: (ExploreTab) -> Unit,
+    onProvider: (String?) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (tabs.size > 1) {
+            for (item in tabs) {
+                FilterChip(selected = item == tab, onClick = { onTab(item) }, label = { Text(t(item.titleKey)) })
+            }
+        }
+        if (providers.size > 1) {
+            if (tabs.size > 1) VerticalDivider(modifier = Modifier.height(24.dp))
+            FilterChip(
+                selected = provider == null,
+                onClick = { onProvider(null) },
+                label = { Text(t("companion.discover.allProviders")) },
+            )
+            for (item in providers) {
+                FilterChip(
+                    selected = item.id == provider,
+                    onClick = { onProvider(item.id) },
+                    label = { Text(item.rpcName) },
+                )
+            }
+        }
+    }
+}
+
+/** One tab of the landing: each provider's sections or stations together. */
 private fun LazyListScope.landing(
-    explore: CompanionLoad<CompanionExplore>,
-    stations: CompanionLoad<CompanionStations>,
+    tab: ExploreTab,
+    groups: List<ExploreGroup>,
+    load: CompanionLoad<*>,
     companion: CompanionState,
     library: CompanionLibraryState,
     columns: Int,
     queueTitle: String,
+    showsProviders: Boolean,
+    expanded: Set<String>,
+    onExpand: (String) -> Unit,
     onRetry: () -> Unit,
 ) {
-    val sections = if (companion.hasFeeds) explore.value?.sections.orEmpty() else emptyList()
-    val stationList = if (companion.hasStations) stations.value?.stations.orEmpty() else emptyList()
-    val failure = explore.failure
-    if (sections.isEmpty() && stationList.isEmpty()) {
+    val failure = load.failure
+    if (groups.isEmpty()) {
         when {
-            companion.hasFeeds && explore.value == null && failure != null && !explore.isLoading ->
+            load.value == null && failure != null && !load.isLoading ->
                 item(key = "explore-failure") { CompanionErrorState(failure, onRetry = onRetry) }
-            (companion.hasFeeds && !explore.isSettled) || (companion.hasStations && !stations.isSettled) ->
-                item(key = "explore-loading") { ListLoadingFooter() }
+            !load.isSettled -> item(key = "explore-loading") { ListLoadingFooter() }
             else -> item(key = "explore-empty") {
-                EmptyState(title = t("companion.discover.empty"), icon = CompanionIcon)
+                EmptyState(title = t("companion.explore.nothing"), icon = CompanionIcon)
             }
         }
         return
     }
-    sections.forEachIndexed { index, section ->
-        companionSection(
-            section = section,
-            key = "section-$index-${section.rowId}",
-            companion = companion,
-            previews = library.list(section.items, section.title).titled(queueTitle),
-            columns = columns,
-        )
+    for (group in groups) {
+        val key = "${tab.id}:${group.provider}"
+        if (showsProviders) {
+            item(key = "$key-provider", contentType = "companion-provider") {
+                CompanionProviderHeading(group.provider, companion.providerName(group.provider))
+            }
+        }
+        val shown = if (key in expanded) group.sections else group.sections.take(EXPLORE_GROUP_SECTIONS)
+        shown.forEachIndexed { index, section ->
+            companionSection(
+                section = section,
+                key = "$key-section-$index-${section.rowId}",
+                companion = companion,
+                previews = library.list(section.items, section.title).titled(queueTitle),
+                columns = columns,
+            )
+        }
+        if (shown.size < group.sections.size) {
+            item(key = "$key-more", contentType = "companion-more") {
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
+                    OutlinedButton(onClick = { onExpand(key) }) { Text(t("generic.seeMore")) }
+                }
+            }
+        }
+        if (group.stations.isNotEmpty()) companionStations(group.stations, key, columns)
     }
-    if (stationList.isNotEmpty()) companionStations(stationList)
 }

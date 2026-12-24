@@ -136,6 +136,15 @@ data class AlbumListPreferences(
     val favoritesOnly: Boolean = false,
 )
 
+/** What Discover's landing showed last. */
+@Serializable
+data class DiscoverPreferences(
+    /** A tab's feed id, or "stations". */
+    val tab: String = "for-you",
+    /** The provider shown alone; null for all of them. */
+    val provider: String? = null,
+)
+
 /** Every user preference of the native app. Persisted as one JSON document. */
 @Serializable
 data class AppSettings(
@@ -159,6 +168,7 @@ data class AppSettings(
     val server: ServerUrlSettings = ServerUrlSettings(),
     val albumList: AlbumListPreferences = AlbumListPreferences(),
     val songSort: String = "lastAdded",
+    val discover: DiscoverPreferences = DiscoverPreferences(),
 )
 
 /**

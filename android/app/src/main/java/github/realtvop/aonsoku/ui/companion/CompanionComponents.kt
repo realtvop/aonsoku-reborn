@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -596,22 +597,57 @@ fun LazyListScope.companionSection(
     }
 }
 
-/** The providers' stations as a sideways shelf after Explore's sections; a tile plays its station. */
-fun LazyListScope.companionStations(stations: List<CompanionDiscoveryResult>) {
-    item(key = "stations-header", contentType = "companion-header") {
-        SectionHeader(title = t("companion.explore.stations"))
+/** The provider whose sections follow on Discover's landing: its icon and name over a line. */
+@Composable
+internal fun CompanionProviderHeading(provider: String, name: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp)) {
+        Row(
+            modifier = Modifier.padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AsyncImage(
+                model = remember(provider) { CoverArt(CompanionPreviewIds.providerIconId(provider)) },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(20.dp).clip(CircleShape),
+            )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        HorizontalDivider()
     }
-    item(key = "stations", contentType = "companion-shelf") {
+}
+
+/** A provider's stations as rows of tiles; a tile plays its station. */
+internal fun LazyListScope.companionStations(
+    stations: List<CompanionDiscoveryResult>,
+    key: String,
+    columns: Int,
+) {
+    itemsIndexed(
+        items = stations.chunked(columns),
+        key = { index, _ -> "$key-stations-$index" },
+        contentType = { _, _ -> "companion-stations-row" },
+    ) { index, row ->
         val graph = LocalAppGraph.current
         val station by graph.companionStation.state.collectAsStateWithLifecycle()
         val isPlaying by remember(graph) {
             graph.player.state.map { it.isPlaying }.distinctUntilChanged()
         }.collectAsStateWithLifecycle(false)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GridEdge)
+                .padding(top = if (index == 0) TileSpacing else 0.dp, bottom = TileSpacing),
+            horizontalArrangement = Arrangement.spacedBy(TileSpacing),
         ) {
-            itemsIndexed(stations, key = { index, result -> "$index-${result.rowId}" }) { _, result ->
+            row.forEach { result ->
                 val playing = station.isPlaying(result)
                 StationTile(
                     station = result,
@@ -622,8 +658,10 @@ fun LazyListScope.companionStations(stations: List<CompanionDiscoveryResult>) {
                         // The station playing pauses and resumes; another one starts.
                         if (playing) graph.player.togglePlayPause() else graph.companionStation.start(result)
                     },
+                    modifier = Modifier.weight(1f),
                 )
             }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -635,8 +673,9 @@ private fun StationTile(
     playing: Boolean,
     animate: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = Modifier.width(PreviewCardWidth)) {
+    BoxWithConstraints(modifier = modifier) {
         MediaCard(
             art = station.coverArt,
             title = station.title,
