@@ -85,6 +85,8 @@ export async function createContext(
     busyWaitMs: options.busyWaitMs,
   });
   await providers.load();
+  const items = new ItemStore(db);
+  items.sweep();
   const artifacts = new ArtifactManager(config, store, tags, scanner);
   const runs = new RunManager(
     config,
@@ -93,13 +95,12 @@ export async function createContext(
     providers,
     services,
     tags,
+    items,
   );
   await runs.load();
   runs.recoverInterrupted();
   const library = new LibraryIndex(config, db);
   scanner.onScan = () => library.scanStarted();
-  const items = new ItemStore(db);
-  items.sweep();
   const acquisitions = new AcquisitionManager(
     config,
     db,

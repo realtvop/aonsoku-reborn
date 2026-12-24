@@ -1124,6 +1124,7 @@ export class PluginProvider implements Provider {
           typeof entry.externalId === "string" ? entry.externalId : undefined,
         sourceUrl:
           typeof entry.sourceUrl === "string" ? entry.sourceUrl : undefined,
+        isrc: typeof entry.isrc === "string" ? entry.isrc : undefined,
         artworkUrl:
           typeof entry.artworkUrl === "string" ? entry.artworkUrl : undefined,
       });

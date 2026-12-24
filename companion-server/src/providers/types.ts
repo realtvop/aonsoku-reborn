@@ -116,6 +116,8 @@ export interface DownloadedFile {
   metadata?: TrackMetadata;
   externalId?: string;
   sourceUrl?: string;
+  /** The recording's code; without one, that of the listed song is used. */
+  isrc?: string;
   /** Optional remote artwork to attach to the staged artifact. */
   artworkUrl?: string;
 }

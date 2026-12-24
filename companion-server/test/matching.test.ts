@@ -5,6 +5,7 @@ import {
   sameDuration,
   songKey,
 } from "../src/catalog/matching";
+import { sourceTag } from "../src/media/tags";
 
 describe("song matching", () => {
   test("names compare without case, punctuation, script and credits", () => {
@@ -53,5 +54,24 @@ describe("song matching", () => {
     expect(normalizeIsrc("us-abc-12-34567")).toBe("USABC1234567");
     expect(normalizeIsrc("nope")).toBeNull();
     expect(normalizeIsrc(undefined)).toBeNull();
+  });
+});
+
+describe("the source tag of a download", () => {
+  // It stays in people's files: a changed format would orphan them.
+  test("names the provider and its ID", () => {
+    expect(sourceTag({ provider: "yt-dlp", externalId: "a-B_1:2" })).toBe(
+      "yt-dlp:a-B_1:2",
+    );
+    expect(
+      sourceTag({ provider: "yt-dlp", externalId: "https://a.test/song/1" }),
+    ).toBe("yt-dlp:https://a.test/song/1");
+  });
+
+  test("is left out without an ID or with a sign-in in it", () => {
+    expect(sourceTag({ provider: "yt-dlp" })).toBeNull();
+    expect(
+      sourceTag({ provider: "yt-dlp", externalId: "https://me:pw@a.test/1" }),
+    ).toBeNull();
   });
 });

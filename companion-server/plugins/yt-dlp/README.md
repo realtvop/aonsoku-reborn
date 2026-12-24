@@ -97,7 +97,7 @@ log. Calls run concurrently.
 | `search` | `{ query, type: "track" \| "album" \| "playlist", limit, services }` | `{ items: [{ externalId, title, type?, artist?, album?, durationSec?, artworkUrl?, sourceUrl?, qualityHint?, supportsInstantPreview?, isrc? }] }` |
 | `preview` | `{ externalId, services }` | `{ url, headers?, mimeType? }` or `{ path }` |
 | `artwork` | `{ externalId, services }` | `{ url }`, `{ path }` or `null` |
-| `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }` |
+| `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl?, isrc? }] }` |
 | `feed` | `{ feed, cursor, limit, services }` | `{ title?, sections: [{ id, title, subtitle?, layout?, items, more? }], nextCursor? }` |
 | `lookup` | `{ kind, externalId, services }` | `{ item, sections }` |
 | `stations` | `{ services }` | `{ stations: [item] }` |

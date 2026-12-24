@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { SearchItem, SearchType } from "../providers/types";
+import { normalizeIsrc } from "./matching";
 
 const KEEP_MS = 30 * 24 * 3600_000;
 
@@ -42,6 +43,15 @@ export class ItemStore {
       )
       .get(provider, externalId, type) as { item: string } | null;
     return row ? (JSON.parse(row.item) as SearchItem) : null;
+  }
+
+  /** The recording code any of the providers listed a song with. */
+  isrc(providers: string[], externalId: string): string | null {
+    for (const provider of providers) {
+      const isrc = normalizeIsrc(this.get(provider, externalId, "track")?.isrc);
+      if (isrc) return isrc;
+    }
+    return null;
   }
 
   sweep(now = Date.now()) {

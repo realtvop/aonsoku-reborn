@@ -1,11 +1,13 @@
 import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
+import type { ItemStore } from "../catalog/items";
+import { normalizeIsrc } from "../catalog/matching";
 import type { Config } from "../config";
 import { ApiError, conflict, errorMessage, notFound } from "../http/errors";
 import { logger } from "../log";
 import type { TagService } from "../media/tags";
 import type { ProviderRegistry } from "../providers/registry";
-import type { SearchItem } from "../providers/types";
+import type { DownloadedFile, SearchItem } from "../providers/types";
 import type { ServicePool } from "../services/pool";
 import { exists } from "../util/fs";
 import { nowIso, sortableId } from "../util/ids";
@@ -69,6 +71,7 @@ export class RunManager {
     private readonly providers: ProviderRegistry,
     private readonly services: ServicePool,
     private readonly tags: TagService,
+    private readonly items: ItemStore,
   ) {}
 
   /** Reads the workflow files again; new runs use what it finds. */
@@ -864,6 +867,7 @@ export class RunManager {
             provider: provider.id,
             externalId: file.externalId,
             sourceUrl: file.sourceUrl,
+            isrc: this.#isrc(provider.id, file),
           },
         }),
       );
@@ -876,6 +880,26 @@ export class RunManager {
       audio_paths: latest.map((r) => r.file_path).join("\n"),
       count: latest.length,
     };
+  }
+
+  /**
+   * A download's recording code: the plugin's own, else the one the song was
+   * listed with, by this provider or one that downloads through it.
+   */
+  #isrc(provider: string, file: DownloadedFile): string | undefined {
+    const own = normalizeIsrc(file.isrc);
+    if (own || !file.externalId) return own ?? undefined;
+    const through = this.providers
+      .list()
+      .map(({ id }) => id)
+      .filter(
+        (id) =>
+          this.providers.has(id) &&
+          this.providers.get(id).mediaFrom === provider,
+      );
+    return (
+      this.items.isrc([provider, ...through], file.externalId) ?? undefined
+    );
   }
 
   /** Admin opt-in shell step: inputs only reach it as INPUT_* variables. */

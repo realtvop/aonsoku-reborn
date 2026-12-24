@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Config } from "../config";
 import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
-import type { TagService } from "../media/tags";
+import { sourceTag, type TagService } from "../media/tags";
 import type { NavidromeScanner } from "../navidrome";
 import { exists, mimeForPath, moveFileAtomic, uniquePath } from "../util/fs";
 import { nowIso, sortableId } from "../util/ids";
@@ -349,6 +349,8 @@ export class ArtifactManager {
         if (onDuplicate === "rename")
           destination = await uniquePath(destination);
       }
+      const source = JSON.parse(row.source) as ArtifactSource;
+      const sizeBytes = await this.#writeOrigin(row, source);
       await moveFileAtomic(row.file_path, destination);
       const relative = path
         .relative(musicDir, destination)
@@ -358,8 +360,8 @@ export class ArtifactManager {
       this.store.updateArtifact(row.id, {
         committed_path: relative,
         file_path: destination,
+        size_bytes: sizeBytes,
       });
-      const source = JSON.parse(row.source) as ArtifactSource;
       if (source.provider && source.externalId) {
         this.store.recordImport(source.provider, source.externalId, relative);
       }
@@ -368,6 +370,26 @@ export class ArtifactManager {
     if (result.imported.length > 0)
       result.scanTriggered = this.scanner.schedule();
     return result;
+  }
+
+  /**
+   * Writes where the file came from into its tags, so it can be told from
+   * the file alone. At the import, since a step before it can rewrite the
+   * file and drop them; a file that cannot take tags is imported as it is.
+   * Returns the file's size, by which its library song is found.
+   */
+  async #writeOrigin(row: ArtifactRow, from: ArtifactSource): Promise<number> {
+    const origin = { source: sourceTag(from), isrc: from.isrc ?? null };
+    if (!origin.source && !origin.isrc) return row.size_bytes;
+    if (!(await this.tags.available())) return row.size_bytes;
+    try {
+      await this.tags.write(row.file_path, { origin });
+    } catch (error) {
+      log.warn(
+        `could not tag the source of ${row.filename}: ${errorMessage(error)}`,
+      );
+    }
+    return (await stat(row.file_path)).size;
   }
 
   /** Synced lyrics also go next to the file, which Navidrome reads. */
