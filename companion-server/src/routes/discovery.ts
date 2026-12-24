@@ -124,24 +124,18 @@ export function discoveryRoutes(ctx: AppContext) {
     if (items.length === 0 || !ctx.providers.has(provider)) return [];
     const source = ctx.providers.get(provider);
     const info = source.info();
-    const imported = ctx.store.imported(
-      // Its downloads are recorded under the provider that made them.
-      source.mediaFrom ?? provider,
-      items.map((item) => item.externalId),
+    const songs = ctx.holdings.songs(
+      provider,
+      items.filter((item) => item.type === "track"),
     );
-    const librarySong = (item: SearchItem) => {
-      if (item.type !== "track") return null;
-      const known = imported.get(item.externalId);
-      if (known && ctx.library.has(known)) return known;
-      return ctx.library.match(item);
-    };
     ctx.items.remember(provider, items);
     const recommended = source.recommendedWorkflowId;
     const workflows = ctx.config.modules.workflow
       ? ctx.runs.discoveryWorkflows(provider, recommended)
       : () => [];
     return items.map((item) => {
-      const librarySongId = librarySong(item);
+      const song =
+        item.type === "track" ? songs.get(item.externalId) : undefined;
       return {
         provider,
         externalId: item.externalId,
@@ -159,8 +153,8 @@ export function discoveryRoutes(ctx: AppContext) {
           item.supportsInstantPreview && info.supportsInstantPreview,
         recommendedWorkflowId: recommended,
         downloadWorkflowIds: workflows(item),
-        inLibrary: librarySongId !== null || imported.has(item.externalId),
-        librarySongId,
+        inLibrary: song?.inLibrary ?? false,
+        librarySongId: song?.songId ?? null,
         artistId:
           item.artistId && info.lookup.includes("artist")
             ? item.artistId

@@ -7,6 +7,7 @@ import {
   AcquisitionManager,
   type AcquisitionTimings,
 } from "./catalog/acquisitions";
+import { Holdings } from "./catalog/holdings";
 import { ItemStore } from "./catalog/items";
 import { LibraryIndex } from "./catalog/library-index";
 import type { Config } from "./config";
@@ -101,6 +102,7 @@ export async function createContext(
   runs.recoverInterrupted();
   const library = new LibraryIndex(config, db);
   scanner.onScan = () => library.scanStarted();
+  const holdings = new Holdings(config, store, providers, library);
   const acquisitions = new AcquisitionManager(
     config,
     db,
@@ -111,6 +113,7 @@ export async function createContext(
     scanner,
     library,
     items,
+    holdings,
     options.acquisitions,
   );
   const github = new GitHubClient(config.providers.githubToken, options.fetch);
@@ -159,6 +162,7 @@ export async function createContext(
     scanner,
     identity,
     library,
+    holdings,
     items,
     acquisitions,
     plugins,

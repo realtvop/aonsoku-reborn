@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { MAX_ARCHIVE_BYTES, type PluginManager } from "./admin/plugins";
 import type { AcquisitionManager } from "./catalog/acquisitions";
+import type { Holdings } from "./catalog/holdings";
 import type { ItemStore } from "./catalog/items";
 import type { LibraryIndex } from "./catalog/library-index";
 import type { Config } from "./config";
@@ -39,6 +40,7 @@ export interface AppContext {
   scanner: NavidromeScanner;
   identity: NavidromeIdentityVerifier;
   library: LibraryIndex;
+  holdings: Holdings;
   items: ItemStore;
   acquisitions: AcquisitionManager;
   plugins: PluginManager;

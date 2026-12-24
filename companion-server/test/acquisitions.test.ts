@@ -215,6 +215,27 @@ describe("add to library", () => {
     });
   });
 
+  test("a deleted song is no longer in the library", async () => {
+    // The fixture names every download "one", so two songs are it.
+    navidrome.songs = navidrome.songs.filter(({ id }) => id === "nd-3");
+    await ctx.library.refresh();
+    // The file is still there: Navidrome only does not show it now.
+    expect(await find("hello")).toMatchObject({
+      inLibrary: true,
+      librarySongId: null,
+    });
+    rmSync(path.join(musicDir, "Tester"), { recursive: true });
+    expect(await find("hello")).toMatchObject({ inLibrary: false });
+    const { acquisitions } = (await send("GET", "/acquisitions")).body;
+    expect(acquisitions.map((item: Json) => item.externalId)).not.toContain(
+      "one",
+    );
+    // And it can be added again.
+    const again = await add();
+    expect(again.body.state).not.toBe("ready");
+    await send("DELETE", `/acquisitions/${again.body.id}`);
+  });
+
   test("refuses what it cannot name", async () => {
     expect((await add({ externalId: "unknown" })).status).toBe(404);
     expect((await add({ provider: "nope" })).status).toBe(404);

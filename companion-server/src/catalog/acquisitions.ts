@@ -11,6 +11,7 @@ import type { ArtifactManager } from "../workflow/artifacts";
 import type { RunManager } from "../workflow/engine";
 import type { RunStore } from "../workflow/store";
 import type { ArtifactSource, TrackMetadata } from "../workflow/types";
+import type { Holdings } from "./holdings";
 import type { ItemStore } from "./items";
 import type { FileQuery, LibraryIndex } from "./library-index";
 
@@ -130,6 +131,7 @@ export class AcquisitionManager {
     private readonly scanner: NavidromeScanner,
     private readonly library: LibraryIndex,
     private readonly items: ItemStore,
+    private readonly holdings: Holdings,
     timings: AcquisitionTimings = {},
   ) {
     this.#tickMs = timings.tickMs ?? 1000;
@@ -189,6 +191,10 @@ export class AcquisitionManager {
     this.#timer = null;
   }
 
+  /**
+   * Newest first. One whose songs were deleted is left out, as clients take
+   * a ready one for "in the library".
+   */
   list(options: { active: boolean; limit: number }): Acquisition[] {
     const rows = this.db
       .query(
@@ -197,7 +203,9 @@ export class AcquisitionManager {
         } ORDER BY updated_at DESC, id DESC LIMIT ?`,
       )
       .all(options.limit) as Row[];
-    return rows.map((row) => this.#view(row));
+    return rows
+      .filter((row) => row.state !== "ready" || !this.#isStale(row))
+      .map((row) => this.#view(row));
   }
 
   get(id: string): Acquisition {
@@ -240,7 +248,10 @@ export class AcquisitionManager {
          VALUES (?, ?, ?, ?, ?, 'queued', NULL, '[]', NULL, 0, NULL, ?, ?)`,
       )
       .run(id, provider, externalId, type, JSON.stringify(item), now, now);
-    const known = type === "track" ? this.#librarySong(provider, item) : null;
+    const known =
+      type === "track"
+        ? this.holdings.songs(provider, [item]).get(item.externalId)?.songId
+        : null;
     if (known) {
       // The library has it already: nothing to download.
       const file: AcquiredFile = {
@@ -262,17 +273,6 @@ export class AcquisitionManager {
     }
     await this.#startRun(this.#row(id));
     return this.get(id);
-  }
-
-  /** The library song a source's song is, by its import or its names. */
-  #librarySong(provider: string, item: SearchItem): string | null {
-    const imported = this.store
-      .imported(this.providers.get(provider).mediaFrom ?? provider, [
-        item.externalId,
-      ])
-      .get(item.externalId);
-    if (imported && this.library.has(imported)) return imported;
-    return this.library.match(item);
   }
 
   /** Continues a failed one from the step that failed. */
@@ -333,13 +333,15 @@ export class AcquisitionManager {
     if (reason) throw new ApiError(409, "MODULE_DISABLED", reason);
   }
 
-  /** A cancelled one starts again, as does one whose song was deleted. */
+  /**
+   * A cancelled one starts again, as does one with a deleted song.
+   */
   #isStale(row: Row): boolean {
     if (row.state === "cancelled") return true;
     if (row.state !== "ready") return false;
-    return !this.#files(row).some(
-      (file) => file.songId && this.library.has(file.songId),
-    );
+    const files = this.#files(row);
+    if (files.length === 0) return true;
+    return !files.every((file) => this.holdings.hasFile(file));
   }
 
   async #startRun(row: Row) {
