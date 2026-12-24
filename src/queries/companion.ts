@@ -26,7 +26,11 @@ import {
 import { companionFetch } from "@/companion/client";
 import type { DiscoveryType } from "@/companion/types";
 import { useWatchedRuns } from "@/companion/watched-runs";
-import { useCompanionConnection } from "@/store/companion.store";
+import { useIsOnline } from "@/store/cache.store";
+import {
+  useCompanionConnection,
+  useCompanionStore,
+} from "@/store/companion.store";
 
 /** Every Companion query key starts with the connection it belongs to. */
 export function useCompanionKey() {
@@ -189,6 +193,39 @@ export function useCompanionItem(
     enabled: Boolean(url),
     staleTime: 15 * 60_000,
   });
+}
+
+/**
+ * What a source adds to the library's page of an artist or album. Undefined
+ * while it loads, and null when nothing does: turned off, offline, unknown
+ * to the sources or failed. The page is then the library's alone.
+ */
+export function useCompanionLibraryPage(kind: "artist" | "album", id: string) {
+  const { base } = useCompanionKey();
+  const { ready, capabilities } = useCompanionReady();
+  const { completesLibrary, librarySource } = useCompanionStore((state) => ({
+    completesLibrary: state.completesLibrary,
+    librarySource: state.librarySource,
+  }));
+  const isOnline = useIsOnline();
+  const enabled =
+    Boolean(id) &&
+    completesLibrary &&
+    isOnline &&
+    ready &&
+    Boolean(capabilities?.providers.some((provider) => provider.identify));
+  const { data, isError } = useQuery({
+    queryKey: [...base, "library-page", kind, id, librarySource],
+    queryFn: ({ signal }) =>
+      companionFetch(companionApi.libraryPage(kind, id, librarySource), {
+        signal,
+      }),
+    enabled,
+    staleTime: 15 * 60_000,
+    retry: false,
+  });
+  if (!enabled || (isError && !data)) return null;
+  return data?.page;
 }
 
 export function useWorkflows(enabled = true) {

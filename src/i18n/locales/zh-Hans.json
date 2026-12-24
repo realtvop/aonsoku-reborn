@@ -1759,6 +1759,16 @@
       "stationFailed": "电台无法开始：{{message}}",
       "openIn": "在 {{name}} 中打开",
       "notPlayable": "这首歌要添加到资料库后才能播放。"
+    },
+    "library": {
+      "owned": "{{owned}}/{{total}} 首",
+      "complete_one": "补全专辑（{{count}} 首）",
+      "complete_other": "补全专辑（{{count}} 首）",
+      "singles": "单曲与 EP",
+      "live": "现场专辑",
+      "setting": "补全艺术家和专辑页面",
+      "settingInfo": "在资料库的艺术家和专辑页面上，用能识别它们的来源显示你还没有的专辑和歌曲。",
+      "source": "首选来源"
     }
   },
   "appMenu": {
