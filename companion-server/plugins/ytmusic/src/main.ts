@@ -21,7 +21,12 @@ import {
   type Shelf,
   VIDEO_ID,
 } from "./parse";
-import { type CallContext, PluginError, runPlugin } from "./protocol";
+import {
+  type CallContext,
+  PluginError,
+  reportStatus,
+  runPlugin,
+} from "./protocol";
 import { Radios } from "./radio";
 
 /** Pages of the home page Explore gets; each holds about three sections. */
@@ -536,6 +541,11 @@ await runPlugin({
       ),
       proxy: httpProxy(settings.proxy),
       account,
+      onSignIn: () => {
+        health()
+          .then(({ status, message }) => reportStatus(status, message))
+          .catch(() => {});
+      },
     });
   },
   // The last call's outcome, so checking health asks YouTube nothing.

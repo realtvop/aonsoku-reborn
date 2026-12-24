@@ -15,6 +15,8 @@ export interface ClientSettings {
   language: string;
   proxy: string | null;
   account: AccountFile;
+  /** Called when `signedIn` changes. */
+  onSignIn?: () => void;
 }
 
 const ORIGIN = "https://music.youtube.com";
@@ -34,11 +36,21 @@ export class Client {
   readonly #visitors = new Map<boolean, string>();
   #refused: { account: Account; at: number } | null = null;
   /** Whether YouTube took the account; null before the first answer. */
-  signedIn: boolean | null = null;
+  #signedIn: boolean | null = null;
   /** What the last call failed with, for the plugin's health. */
   lastError: string | null = null;
 
   constructor(private readonly settings: ClientSettings) {}
+
+  get signedIn(): boolean | null {
+    return this.#signedIn;
+  }
+
+  #setSignedIn(value: boolean) {
+    if (value === this.#signedIn) return;
+    this.#signedIn = value;
+    this.settings.onSignIn?.();
+  }
 
   browse(browseId: string, params: string | null, signal?: AbortSignal) {
     return this.#call(
@@ -186,7 +198,7 @@ export class Client {
       },
     );
     if (account && (response.status === 401 || response.status === 403)) {
-      this.signedIn = false;
+      this.#setSignedIn(false);
       this.#refused = { account, at: Date.now() };
       return null;
     }
@@ -208,7 +220,8 @@ export class Client {
     const answer = (await response.json()) as Json;
     // Cookies that no longer work are no error: YouTube answers with the
     // public page and says so only here.
-    if (account) this.signedIn = loggedIn(answer) ?? this.signedIn;
+    const signedIn = account ? loggedIn(answer) : null;
+    if (signedIn !== null) this.#setSignedIn(signedIn);
     const given = (answer.responseContext as Json | undefined)?.visitorData;
     if (!visitor && typeof given === "string") {
       this.#visitors.set(account !== null, given);
