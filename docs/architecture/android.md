@@ -604,7 +604,9 @@ and Add to Library; no runs, workflow form, files or admin pages.
   station. Their lyrics load like any song's (the core leaves out the lookup
   by ID). Their album and artist IDs lead to the source's pages
   (`CompanionPreviewIds.itemPage`, which `AppNavigator.open` follows) and are
-  never covers. They stay on the device: no history, like, playlist,
+  never covers. They stay on the device: a source's song enters its play
+  history (`PlayHistoryEntries`; `AppGraph.keepCopiesInHistory` puts the
+  library's copy in its place once there is one), but there is no like, playlist,
   download, legacy cache or info (the queue menu keeps Play next, Play last
   and Remove, the player's menu the sleep timer and lyrics, both with Add to
   Library and `SourceLinkActions`: artist, album and web page), and

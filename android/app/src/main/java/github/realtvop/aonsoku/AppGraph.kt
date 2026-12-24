@@ -50,7 +50,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -244,6 +248,28 @@ class AppGraph(
         // The notification and media session load preview covers with the
         // device's Companion connection, never from the Subsonic server.
         services.companionPreviewArtwork = companion::previewArtwork
+        keepCopiesInHistory()
+    }
+
+    /**
+     * Puts the library's own copy in the place of a source's song in the play
+     * history, once the song was added and its copy is known. It is saved
+     * there, as the server lists only its latest requests.
+     */
+    private fun keepCopiesInHistory() {
+        scope.launch {
+            combine(
+                companionLibrary.state.distinctUntilChangedBy { it.acquisitions to it.songs },
+                player.historyVersion,
+                player.local.map { it.current?.id }.distinctUntilChanged(),
+            ) { library, _, currentId -> library to currentId }.collectLatest { (library, currentId) ->
+                if (library.acquisitions.isNullOrEmpty()) return@collectLatest
+                val songs = player.playHistory()
+                // The queue hides the playing song's entry by its ID.
+                val past = if (songs.firstOrNull()?.id == currentId) songs.drop(1) else songs
+                player.replaceInHistory(companionLibrary.libraryCopies(past) - setOfNotNull(currentId))
+            }
+        }
     }
 
     private val _initialized = MutableStateFlow(false)

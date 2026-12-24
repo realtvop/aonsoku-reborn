@@ -18,8 +18,9 @@ import java.net.URLEncoder
  *   an ID is never a cover and never reaches the library or the server.
  *
  * Neither ever holds the Companion address or token. Previews stay on this
- * device: no scrobble, history, favorite, download, audio cache,
- * Subsonic cover or handoff.
+ * device: no scrobble, favorite, download, audio cache, Subsonic cover or
+ * handoff. A source's song ([item]) stays in the device's own play history;
+ * a run's file and one of the music folder do not.
  */
 object CompanionPreviewIds {
     const val PREFIX = "companion-preview:"

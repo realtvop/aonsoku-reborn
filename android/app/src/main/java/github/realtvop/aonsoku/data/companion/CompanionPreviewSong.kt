@@ -44,9 +44,10 @@ object CompanionPreviewSong {
 }
 
 /**
- * A Companion preview rather than a song of the library: it has no favorite,
- * history or download, its album and artist are the source's
- * ([CompanionPreviewIds.itemPage]), and it stays on this device.
+ * A Companion preview rather than a song of the library: it has no favorite
+ * or download, its album and artist are the source's
+ * ([CompanionPreviewIds.itemPage]), and it stays on this device, where only a
+ * source's song ([CompanionPreviewIds.item]) enters the play history.
  */
 val Song.isCompanionPreview: Boolean get() = CompanionPreviewIds.isPreviewId(id)
 

@@ -10,7 +10,6 @@ import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.ShuffleExclusions
-import github.realtvop.aonsoku.data.api.SubsonicJson
 import github.realtvop.aonsoku.data.companion.CompanionPreviewList
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.coordination.PlaybackSnapshot
@@ -27,19 +26,20 @@ import github.realtvop.aonsoku.plugins.audio.AudioCommandResult
 import github.realtvop.aonsoku.plugins.audio.AudioEvent
 import github.realtvop.aonsoku.plugins.audio.AudioPlaybackSnapshot
 import github.realtvop.aonsoku.plugins.audio.AudioQueueSnapshot
+import github.realtvop.aonsoku.plugins.audio.PlaybackPersistState
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.plugins.audio.QueueSourceId
-import github.realtvop.aonsoku.plugins.audio.PlaybackPersistState
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
+import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.PlaybackState
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
 import github.realtvop.aonsoku.sdk.generated.QueueShuffleSkip
-import github.realtvop.aonsoku.sdk.generated.ReplayGainMode
-import github.realtvop.aonsoku.sdk.generated.SleepTimerState as CoreSleepTimer
-import github.realtvop.aonsoku.sdk.generated.ReplayGainSettings as CoreReplayGain
 import github.realtvop.aonsoku.sdk.generated.RemoteCommand as CoreRemoteCommand
-import github.realtvop.aonsoku.plugins.preferences.PreferencesService
+import github.realtvop.aonsoku.sdk.generated.ReplayGainMode
+import github.realtvop.aonsoku.sdk.generated.ReplayGainSettings as CoreReplayGain
+import github.realtvop.aonsoku.sdk.generated.SleepTimerState as CoreSleepTimer
 import github.realtvop.aonsoku.settings.ReplayGainSettings
 import github.realtvop.aonsoku.settings.ReplayGainType
 import github.realtvop.aonsoku.settings.SettingsRepository
@@ -947,7 +947,7 @@ class PlayerController(
 
     /** Selects [song] from play history while keeping the queue and playback intent. */
     fun playNow(song: Song) {
-        if (song.isCompanionPreview) return
+        if (!playsHere(listOf(song))) return
         if (_remote.value != null) {
             remember(listOf(song))
             sendRemote(RemoteCommand.AddToQueueNext(listOf(song.id)))
@@ -1156,8 +1156,19 @@ class PlayerController(
     /** Songs played for at least ten seconds, newest first. */
     suspend fun playHistory(): List<Song> {
         val limit = settings.current.playHistoryMaxSize
-        return preferences.getPlayHistory(limit).mapNotNull { raw ->
-            runCatching { SubsonicJson.json.decodeFromString(Song.serializer(), raw) }.getOrNull()
+        return preferences.getPlayHistory(limit).mapNotNull(PlayHistoryEntries::decode)
+    }
+
+    /**
+     * Puts the library's copies in the place of the previews of these IDs.
+     * The playing song keeps its entry, which the queue hides by its ID.
+     */
+    fun replaceInHistory(copies: Map<String, Song>) {
+        if (copies.isEmpty()) return
+        writeHistory {
+            val stored = preferences.getPlayHistory(Int.MAX_VALUE)
+            val next = stored.map { PlayHistoryEntries.replace(it, copies) }
+            if (next != stored) preferences.setPlayHistory(next)
         }
     }
 
@@ -1176,8 +1187,11 @@ class PlayerController(
 
     private fun updateHistoryTracking() {
         val current = _local.value
-        // A Companion preview is never written to the history.
-        val song = current.current?.takeIf { !current.isRadio && !it.isCompanionPreview }
+        // A source's song is remembered like the library's; a run's file and
+        // one of the music folder are not, as they are gone or renamed soon.
+        val song = current.current?.takeIf {
+            !current.isRadio && (!it.isCompanionPreview || CompanionPreviewIds.item(it.id) != null)
+        }
         val now = SystemClock.elapsedRealtime()
         val active = tracked
         // Only time with audio counts, not the time spent waiting for it.
@@ -1191,7 +1205,7 @@ class PlayerController(
 
         val entry = tracked
         if (entry == null) {
-            if (playing) tracked = TrackedPlay(song, playingSince = now)
+            if (playing) tracked = TrackedPlay(song, startedAt = System.currentTimeMillis(), playingSince = now)
             return
         }
         if (playing && entry.playingSince == null) {
@@ -1203,32 +1217,31 @@ class PlayerController(
         // Long listens are recorded while they are still playing.
         if (!entry.recorded && entry.playedMs(now) >= MIN_HISTORY_PLAY_MS) {
             entry.recorded = true
-            recordHistory(entry.song)
+            recordHistory(entry)
         }
     }
 
     private fun finishTracking(entry: TrackedPlay, now: Long) {
         if (!entry.recorded && entry.playedMs(now) >= MIN_HISTORY_PLAY_MS) {
             entry.recorded = true
-            recordHistory(entry.song)
+            recordHistory(entry)
         }
     }
 
     private var historyWrite: Job? = null
 
-    private fun recordHistory(queueSong: QueueSong) {
-        val song = songFor(queueSong)
+    private fun recordHistory(entry: TrackedPlay) {
+        val listen = PlayHistoryEntries.encode(songFor(entry.song), entry.startedAt)
         val maxSize = settings.current.playHistoryMaxSize
+        writeHistory { preferences.addToPlayHistory(listen, maxSize) }
+    }
+
+    /** Runs [write] once the earlier ones are done. */
+    private fun writeHistory(write: suspend () -> Unit) {
         val previous = historyWrite
         historyWrite = scope.launch {
             previous?.join()
-            runCatching {
-                preferences.addToPlayHistory(
-                    SubsonicJson.json.encodeToString(Song.serializer(), song),
-                    maxSize,
-                )
-            }
-            _historyVersion.update { it + 1 }
+            runSuspendCatching { write() }.onSuccess { _historyVersion.update { it + 1 } }
         }
     }
 
@@ -1500,6 +1513,8 @@ class PlayerController(
 
     private class TrackedPlay(
         val song: QueueSong,
+        /** When it started, by the clock. */
+        val startedAt: Long,
         var accumulatedMs: Long = 0,
         var playingSince: Long? = null,
         var recorded: Boolean = false,

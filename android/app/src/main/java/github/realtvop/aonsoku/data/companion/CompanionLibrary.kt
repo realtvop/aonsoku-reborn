@@ -216,6 +216,7 @@ class CompanionLibrary(
                     if (current != generation) {
                         generation = current
                         startedHere.clear()
+                        copiesAskedFor = emptyMap()
                         _state.value = CompanionLibraryState(arrivals = _state.value.arrivals)
                     }
                     _state.update { it.copy(canAdd = canAdd) }
@@ -227,6 +228,33 @@ class CompanionLibrary(
                     }
                 }
         }
+    }
+
+    /** Library songs last looked up for the play history, with their titles. */
+    private var copiesAskedFor = emptyMap<String, String>()
+
+    /**
+     * The library's own copies of the previews among [songs] that were added,
+     * by the previews' IDs. Looks up the ones it does not know yet; [state]
+     * tells when they are there.
+     */
+    fun libraryCopies(songs: List<Song>): Map<String, Song> {
+        val state = _state.value
+        val copies = mutableMapOf<String, Song>()
+        val unknown = mutableMapOf<String, String>()
+        for (song in songs) {
+            val acquisition = CompanionAddItem.of(song)?.let(state::acquisition)
+                ?.takeIf { it.state == CompanionAcquireSuccessState.Ready } ?: continue
+            val id = acquisition.librarySongIds.firstOrNull() ?: continue
+            val copy = state.songs[id]
+            if (copy != null) copies[song.id] = copy else unknown[id] = acquisition.title
+        }
+        // The list is read every two seconds while something is on its way.
+        if (unknown != copiesAskedFor) {
+            copiesAskedFor = unknown
+            lookUp(unknown.toList())
+        }
+        return copies
     }
 
     private fun canAdd(state: CompanionState): Boolean =
