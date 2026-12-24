@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { AddPreviewMenuItems } from "@/app/components/companion/add-button";
+import { AddPreviewMenuItem } from "@/app/components/companion/add-button";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
@@ -44,7 +44,7 @@ export function QueueMenuOptions({
             removeSongFromQueue(song.id, tier);
           }}
         />
-        <AddPreviewMenuItems song={song} variant={variant} />
+        <AddPreviewMenuItem song={song} variant={variant} />
       </>
     );
   }

@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { AddPreviewMenuItems } from "@/app/components/companion/add-button";
+import { AddPreviewMenuItem } from "@/app/components/companion/add-button";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { SleepTimerMenuOptions } from "@/app/components/player/sleep-timer-menu-options";
@@ -25,7 +25,7 @@ export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
   if (isCompanionPreviewId(song.id)) {
     return (
       <>
-        <AddPreviewMenuItems song={song} />
+        <AddPreviewMenuItem song={song} />
         <SleepTimerMenuOptions />
       </>
     );

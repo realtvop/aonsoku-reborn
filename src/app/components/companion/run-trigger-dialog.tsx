@@ -24,10 +24,13 @@ import {
 import { Switch } from "@/app/components/ui/switch";
 import { CompanionError } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
-import type { WorkflowInputSpec, WorkflowSummary } from "@/companion/types";
+import type {
+  DiscoveryResult,
+  WorkflowInputSpec,
+  WorkflowSummary,
+} from "@/companion/types";
 import { useCompanionMutations, useWorkflows } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
-import type { CompanionDownloadTarget } from "@/store/companion-download.store";
 
 type Values = Record<string, string | boolean>;
 const SELECTED_PROVIDER = `provider/\${{ inputs.provider }}`;
@@ -66,7 +69,7 @@ function localProblem(spec: WorkflowInputSpec, value: string | boolean) {
 interface RunTriggerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  discoveryResult?: CompanionDownloadTarget | null;
+  discoveryResult?: DiscoveryResult | null;
 }
 
 /** Builds the trigger form from a workflow's `inputs` schema. */
@@ -98,13 +101,9 @@ export function RunTriggerDialog({
     }
     return available.filter(
       (workflow) =>
-        // A song of the player has no link, only its ID.
-        ((discoveryResult.sourceUrl || !workflow.inputs.url?.required) &&
-          workflow.steps.some(
-            (step) =>
-              step.uses === `provider/${discoveryResult.provider}` ||
-              step.uses === SELECTED_PROVIDER,
-          )) ||
+        workflow.steps.some(
+          (step) => step.uses === `provider/${discoveryResult.provider}`,
+        ) ||
         (workflow.id === discoveryResult.recommendedWorkflowId &&
           !workflow.steps.some((step) => step.uses?.startsWith("provider/"))),
     );

@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
   AddOptionsMenuItem,
-  AddPreviewMenuItems,
   AddToLibraryButton,
   AddToLibraryMenuItem,
 } from "@/app/components/companion/add-button";
@@ -127,7 +126,7 @@ export function SourceSongMenuOptions({
       </>,
     );
   }
-  if (result && addItem) {
+  if (addItem) {
     groups.push(
       <>
         <AddToLibraryMenuItem item={addItem} variant={variant} />
@@ -136,8 +135,6 @@ export function SourceSongMenuOptions({
         )}
       </>,
     );
-  } else if (addItem) {
-    groups.push(<AddPreviewMenuItems song={song} variant={variant} />);
   }
   if (artistPage || page) {
     groups.push(

@@ -30,13 +30,8 @@ import {
 } from "@/companion/acquisitions";
 import { companionErrorMessage } from "@/companion/errors";
 import { cn } from "@/lib/utils";
-import {
-  useCanAcquire,
-  useCompanionAcquisition,
-  useCompanionCapabilities,
-} from "@/queries/companion";
+import { useCanAcquire, useCompanionAcquisition } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
-import { openCompanionDownload } from "@/store/companion-download.store";
 import type { ISong } from "@/types/responses/song";
 
 const LABELS: Record<CompanionAddState["kind"], string> = {
@@ -281,37 +276,20 @@ export function AddOptionsMenuItem({
   );
 }
 
-/** How the menu of a source's song gets it into the library. */
-export function AddPreviewMenuItems({
+/**
+ * Add to library in the menu of the player and the queue, whose songs know
+ * only their source and ID. The form with options needs a source's result, as
+ * a workflow may ask for its link, so it is in the lists of results only.
+ */
+export function AddPreviewMenuItem({
   song,
   variant = "dropdown",
 }: {
   song: ISong;
   variant?: "context" | "dropdown";
 }) {
-  const { data: capabilities } = useCompanionCapabilities();
   const item = previewAddItem(song);
-  if (!item) return null;
-  return (
-    <>
-      <AddToLibraryMenuItem item={item} variant={variant} />
-      {capabilities?.modules.workflow.enabled && (
-        <AddOptionsMenuItem
-          variant={variant}
-          onSelect={() =>
-            openCompanionDownload({
-              provider: item.provider,
-              externalId: item.externalId,
-              type: item.type,
-              recommendedWorkflowId: capabilities.providers.find(
-                ({ id }) => id === item.provider,
-              )?.recommendedWorkflowId,
-            })
-          }
-        />
-      )}
-    </>
-  );
+  return item ? <AddToLibraryMenuItem item={item} variant={variant} /> : null;
 }
 
 export function AddToLibraryMenuItem({
