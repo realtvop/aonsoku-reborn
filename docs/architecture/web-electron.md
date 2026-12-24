@@ -259,7 +259,8 @@ is already embedded in the element returned by `useOutlet()`. Freezing only
 `LocationContext` is sufficient because no cached page subtree reads volatile
 global data-router state (`useMatches`/`useNavigation`/`useNavigationType` are
 only used outside the cached outlet, e.g. in the header). Scroll position is
-saved per cached route and restored on return; fresh pages scroll to the top
+saved per page (its path, since one route shows many albums) and restored on
+return; fresh pages scroll to the top
 (this replaces the old route-change `scrollPageToTop` effect in `main.tsx`).
 `KeepAliveOutlet` is configured with `exclude={["error"]}` and `pin={["home"]}`
 and an LRU cap; when adding new routes that must always remount, add their id to
