@@ -62,7 +62,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
-import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.lyrics.LyricsCandidate
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsSong
@@ -96,7 +95,7 @@ fun LyricsSettingsSheet(controller: OverlayController) {
     val graph = LocalAppGraph.current
     val playerState by graph.player.state.collectAsStateWithLifecycle()
     val current = playerState.current?.takeIf { !playerState.isRadio }
-    if (current == null || current.isCompanionPreview) {
+    if (current == null) {
         LaunchedEffect(Unit) { controller.dismiss() }
         return
     }

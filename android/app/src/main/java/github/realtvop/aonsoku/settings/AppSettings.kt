@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.settings
 
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -177,4 +178,5 @@ data class AppSettings(
  * account's [trackCoverAlbumIds] ("always use track covers").
  */
 fun AppSettings.usesAlbumCover(albumId: String?, trackCoverAlbumIds: Set<String>): Boolean =
-    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && albumId !in trackCoverAlbumIds
+    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && !CompanionPreviewIds.isPreviewId(albumId) &&
+        albumId !in trackCoverAlbumIds

@@ -39,6 +39,7 @@ import github.realtvop.aonsoku.sdk.generated.CoordinationShuffleExclusionKind
 import github.realtvop.aonsoku.settings.PinnedHomeItem
 import github.realtvop.aonsoku.theme.LikedColor
 import github.realtvop.aonsoku.ui.companion.CompanionAddAction
+import github.realtvop.aonsoku.ui.companion.SourceLinkActions
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
 import github.realtvop.aonsoku.ui.components.ActionSheet
@@ -171,7 +172,7 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
     }
 }
 
-/** A Companion preview: it has no favorite, playlist, download, link or details. */
+/** A Companion preview: it has no favorite, playlist, download or details, and its links lead to its source. */
 @Composable
 private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
     val graph = LocalAppGraph.current
@@ -199,6 +200,7 @@ private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayContr
             ActionDivider()
             CompanionAddAction(item)
         }
+        SourceLinkActions(song)
     }
 }
 

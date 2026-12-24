@@ -10,6 +10,7 @@ import github.realtvop.aonsoku.data.model.Playlist
 import github.realtvop.aonsoku.data.model.ReplayGain
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.plugins.audio.QueueSong
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import kotlinx.serialization.builtins.ListSerializer
 
 private val json get() = SubsonicJson.json
@@ -58,7 +59,12 @@ fun formatIsoTimestamp(epochMillis: Long): String =
 
 /** Cover art id for a song, honoring the "always use album covers" preference. */
 fun Song.coverArtId(useAlbumCover: Boolean): String? =
-    if (useAlbumCover && !albumId.isNullOrEmpty()) albumId else coverArt ?: albumId
+    if (useAlbumCover && !albumId.isNullOrEmpty()) {
+        albumId
+    } else {
+        // A Companion preview's album ID leads to a page and is no cover.
+        coverArt ?: albumId?.takeUnless(CompanionPreviewIds::isPreviewId)
+    }
 
 /**
  * Converts a song into the queue representation of the native playback

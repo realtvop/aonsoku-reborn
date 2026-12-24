@@ -26,6 +26,7 @@ import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.SleepTimerState
 import github.realtvop.aonsoku.ui.companion.CompanionAddAction
+import github.realtvop.aonsoku.ui.companion.SourceLinkActions
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
 import github.realtvop.aonsoku.ui.components.ActionSheet
@@ -67,7 +68,7 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
             )
         },
     ) {
-        // A Companion preview has no playlist, link, download or details.
+        // A Companion preview has no playlist, download or details; its links lead to its source.
         val preview = song.isCompanionPreview
         if (!preview) {
             ActionItem(
@@ -85,12 +86,12 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
             trailingText = sleepTimerStatus(timer),
             onClick = { controller.show(Overlay.SleepTimer) },
         )
+        ActionItem(
+            icon = Icons.Rounded.Lyrics,
+            label = t("fullscreen.selectLyrics"),
+            onClick = { controller.show(Overlay.LyricsSettings) },
+        )
         if (!preview) {
-            ActionItem(
-                icon = Icons.Rounded.Lyrics,
-                label = t("fullscreen.selectLyrics"),
-                onClick = { controller.show(Overlay.LyricsSettings) },
-            )
             if (!song.artistId.isNullOrEmpty() || !song.albumId.isNullOrEmpty()) {
                 ActionDivider()
                 song.artistId?.takeIf { it.isNotEmpty() }?.let { artistId ->
@@ -122,6 +123,7 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
                 ActionDivider()
                 CompanionAddAction(item)
             }
+            SourceLinkActions(song)
         }
     }
 }

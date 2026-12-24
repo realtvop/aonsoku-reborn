@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 object CompanionPreviewSong {
     /**
      * A preview as a song the player can queue: untagged (so ReplayGain uses
-     * its default gain), with no album or artist IDs. [duration] is in
+     * its default gain). [duration] is in
      * seconds; null or unknown leaves it at 0, and the player then shows the
      * length the stream reports.
      */
@@ -26,22 +26,27 @@ object CompanionPreviewSong {
         mediaPath: String,
         title: String,
         artist: String? = null,
+        artistId: String? = null,
         album: String? = null,
+        albumId: String? = null,
         duration: Double? = null,
         artworkPath: String? = null,
     ): Song = Song(
         id = CompanionPreviewIds.songId(mediaPath),
         title = title,
         album = album.orEmpty(),
+        albumId = albumId,
         artist = artist.orEmpty(),
+        artistId = artistId,
         coverArt = CompanionPreviewIds.coverArtId(artworkPath),
         duration = duration?.takeIf { it.isFinite() && it > 0 }?.roundToInt() ?: 0,
     )
 }
 
 /**
- * A Companion preview rather than a song of the library: it has no album,
- * artist, favorite, lyrics, history or download, and stays on this device.
+ * A Companion preview rather than a song of the library: it has no favorite,
+ * history or download, its album and artist are the source's
+ * ([CompanionPreviewIds.itemPage]), and it stays on this device.
  */
 val Song.isCompanionPreview: Boolean get() = CompanionPreviewIds.isPreviewId(id)
 
@@ -66,7 +71,9 @@ val CompanionDiscoveryResult.previewSong: Song?
             mediaPath = path,
             title = title,
             artist = artist,
+            artistId = CompanionPreviewIds.itemId(provider, "artist", artistId),
             album = album,
+            albumId = CompanionPreviewIds.itemId(provider, "album", albumId),
             duration = durationSec,
             artworkPath = artworkUrl,
         )

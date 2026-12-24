@@ -1,7 +1,6 @@
 package github.realtvop.aonsoku.data.lyrics
 
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
-import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.api.ApiException
@@ -87,7 +86,7 @@ class LyricsRepository(
 
     /** Queue entries may lack the file path used in the song's choice key. */
     suspend fun identify(song: Song): LyricsSong {
-        // A Companion preview is no library song: nothing to look up.
+        // A Companion preview is no library song and has no path.
         val full = if (song.path != null || song.isCompanionPreview) song else runSuspendCatching { songs.localSong(song.id) }.getOrNull() ?: song
         return LyricsSong(
             id = song.id,
@@ -111,11 +110,8 @@ class LyricsRepository(
         else -> null
     }
 
-    private suspend fun loadFromCore(song: LyricsSong): LyricsLoadSuccess? {
-        // Companion previews stay on the device: no lyrics source is asked, so they show no lyrics.
-        if (CompanionPreviewIds.isPreviewId(song.id)) return null
-        return runSuspendCatching { withAccount { loadWithCore(song) } }.getOrNull()
-    }
+    private suspend fun loadFromCore(song: LyricsSong): LyricsLoadSuccess? =
+        runSuspendCatching { withAccount { loadWithCore(song) } }.getOrNull()
 
     /** The structured lyrics the library keeps for offline playback. */
     suspend fun structured(songId: String): List<StructuredLyrics> = runSuspendCatching {

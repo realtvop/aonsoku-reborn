@@ -601,10 +601,13 @@ and Add to Library; no runs, workflow form, files or admin pages.
   that may mix previews and library songs, optionally shuffled, through the
   standard confirmation, and toggles the current song. A list or a queued
   song that is a preview ends remote control first. `appendCompanionPreviews` extends a
-  station. They stay on the device: no history, lyrics lookup, like,
-  playlist, download, legacy cache, go-to or info (the queue menu keeps
-  Play next, Play last and Remove, the player's menu the sleep timer, both
-  with Add to Library), and
+  station. Their lyrics load like any song's (the core leaves out the lookup
+  by ID). Their album and artist IDs lead to the source's pages
+  (`CompanionPreviewIds.itemPage`, which `AppNavigator.open` follows) and are
+  never covers. They stay on the device: no history, like, playlist,
+  download, legacy cache or info (the queue menu keeps Play next, Play last
+  and Remove, the player's menu the sleep timer and lyrics, both with Add to
+  Library and `SourceLinkActions`: artist, album and web page), and
   `CoordinationManager` withdraws the snapshot while the queue holds one
   (`holdsCompanionPreview`), refusing remote commands and handoffs.
 - `CompanionStationPlayer` (`AppGraph.companionStation`) starts a station
@@ -635,7 +638,7 @@ and Add to Library; no runs, workflow form, files or admin pages.
   a result's page when its provider has one, otherwise plays its page's
   `CompanionPreviewList` from it; the menu button or holding it opens
   `Overlay.CompanionResultMenu` (Play next and last, Add to Library, go to
-  artist, the source link), or the song menu for a song the library has. Page loads
+  artist and album, the source link), or the song menu for a song the library has. Page loads
   go through `companionResult`, which treats an answer dropped for an old
   connection as no answer.
 - `CompanionPreviewButton` (on tiles) plays its page's `CompanionPreviewList`

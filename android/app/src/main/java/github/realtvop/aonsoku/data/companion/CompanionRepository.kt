@@ -149,6 +149,13 @@ data class CompanionState(
         return CompanionPageRef(result.provider, CompanionLookupKind.Artist, id)
             .takeIf { hasPages(it.provider, CompanionLookupKind.Artist) }
     }
+
+    /** The album page of a track (from its `albumId`), when there is one. */
+    fun albumPageOf(result: CompanionDiscoveryResult): CompanionPageRef? {
+        val id = result.albumId?.takeIf { it.isNotEmpty() } ?: return null
+        return CompanionPageRef(result.provider, CompanionLookupKind.Album, id)
+            .takeIf { hasPages(it.provider, CompanionLookupKind.Album) }
+    }
 }
 
 /** The wire value of a page kind: `album`, `artist` or `playlist`. */
