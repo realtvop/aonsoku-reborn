@@ -14,28 +14,19 @@ import { BrowseGenres } from "@/app/components/genres/browse-genres";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
+import { useLibrarySearch } from "@/app/hooks/use-library-search";
 import { useSongList } from "@/app/hooks/use-song-list";
 import { requestDiscoverSearch } from "@/companion/discover-request";
 import { useCompanionPreviewPlaying } from "@/companion/preview-playback";
 import { resultKey } from "@/companion/results";
 import type { DiscoveryResult } from "@/companion/types";
-import {
-  getOfflineSearchResults,
-  useOfflineQuery,
-} from "@/lib/offlineQueryClient";
-import { AonsokuNativeData, isNativeDataAvailable } from "@/native/data/facade";
 import { ROUTES } from "@/routes/routesList";
-import { subsonic } from "@/service/subsonic";
 import { usePlayerActions } from "@/store/player.store";
 import { useMobileSearch } from "@/store/ui.store";
 import { CoverArt } from "@/types/coverArtType";
 import { Albums } from "@/types/responses/album";
 import { ISimilarArtist } from "@/types/responses/artist";
-import { Search } from "@/types/responses/search";
 import { ISong } from "@/types/responses/song";
-import { byteLength } from "@/utils/byteLength";
-import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
-import { queryKeys } from "@/utils/queryKeys";
 
 interface SearchResultItemProps {
   coverArt: string;
@@ -184,28 +175,6 @@ function ResultSection({
   );
 }
 
-async function nativeSearch(query: string, count: number): Promise<Search> {
-  if (isNativeDataAvailable()) {
-    const result = await AonsokuNativeData.search({
-      query,
-      artistCount: count,
-      albumCount: count,
-      songCount: count,
-    });
-    return {
-      artist: result.artists as unknown as ISimilarArtist[],
-      album: result.albums as unknown as Albums[],
-      song: result.songs as unknown as ISong[],
-    };
-  }
-  return getOfflineSearchResults({
-    query,
-    artistCount: count,
-    albumCount: count,
-    songCount: count,
-  });
-}
-
 /**
  * The search page. On a phone it is the Search tab, under its title; in a
  * wide window it is a sidebar row whose page is the field at full width with
@@ -220,23 +189,8 @@ export default function SearchPage() {
   const { playSong, setSongList } = usePlayerActions();
   const { getAlbumSongs, getArtistAllSongs } = useSongList();
 
-  const enableQuery = byteLength(query) >= 3;
-
-  const { data: searchResult } = useOfflineQuery(
-    [...queryKeys.search, query],
-    () =>
-      subsonic.search.get({
-        query,
-        albumCount: 6,
-        artistCount: 6,
-        songCount: 6,
-      }),
-    {
-      offlineFn: () => nativeSearch(query, 6),
-      enabled: enableQuery,
-      staleTime: convertMinutesToMs(5),
-    },
-  );
+  const { isSearching: enableQuery, results: searchResult } =
+    useLibrarySearch(query);
 
   const albums: Albums[] = searchResult?.album ?? [];
   const artists: ISimilarArtist[] = searchResult?.artist ?? [];

@@ -128,7 +128,11 @@ const makeSyncService = Effect.gen(function* () {
   const sql = yield* CoreSqlClient;
   const library = yield* LibraryService;
   const tx = (ops: readonly SqlStatement[]) =>
-    ops.length ? readError(Effect.asVoid(sql.transaction(ops))) : Effect.void;
+    ops.length
+      ? readError(Effect.asVoid(sql.transaction(ops))).pipe(
+          Effect.tap(() => Effect.sync(library.searchIndex.changed)),
+        )
+      : Effect.void;
 
   function getState(key: string) {
     return readError(
@@ -323,6 +327,10 @@ const makeSyncService = Effect.gen(function* () {
 
         yield* tx(syncState("full-sync", yield* Clock.currentTimeMillis));
       }),
+    ).pipe(
+      // Outside the write lock: a first build takes a while. A search without
+      // its keys still finds names as they are typed.
+      Effect.andThen(Effect.ignore(library.searchIndex.build)),
     );
   }
   return { run };

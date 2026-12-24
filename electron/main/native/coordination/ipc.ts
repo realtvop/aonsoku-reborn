@@ -28,8 +28,8 @@ export function setupDesktopNativeCoordinationIpc(window: BrowserWindow): void {
           request: (options) => desktopNativeBridgeService.request(options),
           cachedSongs: () =>
             getDesktopNativeDataService()
-              ?.getSongs({ offset: 0, limit: 100_000 })
-              .items.map((song) => ({ ...song })) ?? [],
+              ?.getAllSongs()
+              .map((song) => ({ ...song })) ?? [],
         }
       : undefined,
   );

@@ -27,6 +27,7 @@ import github.realtvop.aonsoku.ui.components.ListSearchBar
 import github.realtvop.aonsoku.ui.components.PageTitle
 import github.realtvop.aonsoku.ui.components.SubPageTopBar
 import github.realtvop.aonsoku.ui.components.graphViewModel
+import github.realtvop.aonsoku.ui.components.rememberLibraryMatches
 import github.realtvop.aonsoku.ui.components.rememberTitleCollapsed
 import github.realtvop.aonsoku.ui.components.subPageContentPadding
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
@@ -48,7 +49,10 @@ fun PlaylistsScreen() {
 
     val byName = compareBy<Playlist> { it.name.lowercase() }
     val order = if (sortByCount) compareBy(Playlist::songCount).then(byName) else byName
-    val visible = playlists.filter { it.name.contains(query.trim(), ignoreCase = true) }
+    val matchingIds by rememberLibraryMatches(query) { playlistIds(it) }
+    val visible = playlists.filter {
+        it.name.contains(query.trim(), ignoreCase = true) || it.id in matchingIds
+    }
     val ordered = visible.filter { it.isFavorites } + visible.filterNot { it.isFavorites }
         .sortedWith(if (ascending) order else order.reversed())
 

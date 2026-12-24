@@ -145,6 +145,8 @@ export function useAlbumsListModel() {
         initialPageParam: 0,
         getNextPageParam: (lastPage) => lastPage.nextOffset,
         enabled: enableMainQuery() && (!favoritesOnly || !favorites.isLoading),
+        isEmpty: ({ albums }) => albums.length === 0,
+        table: "albums",
         offlineFn: async () => {
           const albums = await getOfflineAlbumsList({
             currentFilter,

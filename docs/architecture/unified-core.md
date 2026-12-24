@@ -5,7 +5,7 @@ Shared TypeScript core that Apple and Android run in QuickJS, and that Web/Elect
 ## Electron and Web Core Reuse (P4.5)
 
 Electron main and the Web renderer import pure TypeScript directly from
-`@aonsoku/core`. The browser-safe `lyrics-shared`, `subsonic-shared`,
+`@aonsoku/core`. The browser-safe `library-search`, `lyrics-shared`, `subsonic-shared`,
 `coordination-shared`, `queue`, and `playback-shared` entry points cover
 lyrics parsing and selection, Subsonic signing and response envelopes,
 coordination wire helpers, and playback and queue operations. Browser audio
@@ -441,7 +441,22 @@ songs (`createPlaylist?playlistId=` with every `songId`; Subsonic has no move
 endpoint). Under the library write lock it first refetches the playlist and
 writes only a permutation of the server's current entries; otherwise it stores
 the fresh copy and fails with `LibraryError` `playlistChanged`. An unchanged
-order sends nothing. Home scopes
+order sends nothing.
+
+Library searches also match Chinese names by pinyin (whole syllables or their
+initials) and Japanese names by romaji. `library/transliteration.ts` turns a
+name into keys whose syllables start with a capital, and a typed Latin word
+into a pattern that can only begin at one. It is browser-safe, exported as
+`@aonsoku/core/library-search`, and used by Web and Electron too. Its readings
+(`reading-data.ts`) are generated from Unihan by
+`scripts/build-reading-data.mjs`; compounds it cannot derive are listed in the
+module. `library/search-index.ts` keeps the keys of every distinct name in
+`search_keys_v1` (raise the number when the spelling of keys changes), fills it
+after a sync and, for at most 250 ms, before a Latin search. `Library.search`
+lists names that match as typed first. This is for the local library only:
+queries sent to the server are never changed.
+
+Home scopes
 `home.snapshot.v1` to the primary address and username. Only a local carousel
 selection or a server fallback for an empty local library starts its 24-hour
 timer. Section refreshes preserve that timer. The Apple repository and Home

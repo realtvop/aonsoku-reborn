@@ -6,11 +6,14 @@ import SwiftUI
 /// Playlist first. Their layout and order are kept.
 struct PlaylistsListView: View {
     @State private var searchText = ""
+    /// What the library finds for the search, also by pinyin or romaji.
+    @State private var matchingIDs: Set<String> = []
     /// Nil until the user picks one.
     @AppStorage("library.playlists.layout.v1") private var savedLayout: CollectionLayout?
     @AppStorage("library.playlists.sort.v1") private var sort = PlaylistSort.recentlyChanged
     @AppStorage("library.playlists.reversed.v1") private var isReversed = false
 
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
@@ -52,6 +55,10 @@ struct PlaylistsListView: View {
             .appFilterField(text: $searchText, prompt: t("options.playlist.search"))
             .appRefreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }
+            .task(id: trimmedSearch) {
+                let found = await app.repository.playlistIDs(matching: trimmedSearch)
+                if !Task.isCancelled { matchingIDs = found }
+            }
         }
     }
 
@@ -144,7 +151,9 @@ struct PlaylistsListView: View {
         let favoritesPlaylist = Playlist.favoritesSummary(favorites: favorites, t: t)
         let found = search.isEmpty
             ? playlists.playlists
-            : playlists.playlists.filter { $0.name.localizedStandardContains(search) }
+            : playlists.playlists.filter {
+                $0.name.localizedStandardContains(search) || matchingIDs.contains($0.id)
+            }
         let sorted = sort.ordered(found)
         let ordered = isReversed ? Array(sorted.reversed()) : sorted
         let includesFavorites = search.isEmpty || favoritesPlaylist.name.localizedStandardContains(search)

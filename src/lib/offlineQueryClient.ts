@@ -1,14 +1,18 @@
 import {
+  type QueryFunctionContext,
+  type QueryKey,
   type UseQueryOptions,
   useInfiniteQuery,
   useQuery,
 } from "@tanstack/react-query";
+import { isReachabilityError } from "@/api/errors";
+import { queryClient } from "@/lib/queryClient";
 import { AonsokuNativeData, isNativeDataAvailable } from "@/native/data/facade";
 import { favoriteSongsPlaylist, getCachedFavorites } from "@/service/favorites";
-import { useIsOnline } from "@/store/cache.store";
+import { useIsOnline, useLibraryCaching } from "@/store/cache.store";
 import { libraryDb } from "@/store/library-db";
 import type { Albums, SingleAlbum } from "@/types/responses/album";
-import type { IArtist } from "@/types/responses/artist";
+import type { IArtist, ISimilarArtist } from "@/types/responses/artist";
 import type { PlaylistWithEntries } from "@/types/responses/playlist";
 import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import type { Search } from "@/types/responses/search";
@@ -19,7 +23,8 @@ import {
   SortOptions,
   YearSortOptions,
 } from "@/utils/albumsFilter";
-import { matchesAllTokens, tokenizeQuery } from "@/utils/search";
+import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
+import { searchItems } from "@/utils/search";
 
 /**
  * Readers that return the current IDB contents for each library table.
@@ -36,13 +41,15 @@ export const offlineData = {
       ? (await AonsokuNativeData.getArtists({ limit: 100_000, offset: 0 }))
           .items
       : libraryDb.artists.toArray(),
-  albums: async () =>
+  albums: async (): Promise<Albums[]> =>
     isNativeDataAvailable()
-      ? (await AonsokuNativeData.getAlbums({ limit: 100_000, offset: 0 })).items
+      ? ((await AonsokuNativeData.getAlbums({ limit: 100_000, offset: 0 }))
+          .items as unknown as Albums[])
       : libraryDb.albums.toArray(),
-  songs: async () =>
+  songs: async (): Promise<ISong[]> =>
     isNativeDataAvailable()
-      ? (await AonsokuNativeData.getSongs({ limit: 100_000, offset: 0 })).items
+      ? ((await AonsokuNativeData.getSongs({ limit: 100_000, offset: 0 }))
+          .items as unknown as ISong[])
       : libraryDb.songs.toArray(),
   playlists: async () =>
     isNativeDataAvailable()
@@ -50,6 +57,23 @@ export const offlineData = {
           .items
       : libraryDb.playlists.toArray(),
 } as const;
+
+type LibraryTable = "albums" | "songs";
+
+/**
+ * Whether a whole sync has filled a table. Opening an album or a playlist
+ * also saves rows, so rows alone do not make it the library.
+ */
+export async function isLibrarySynced(table: LibraryTable): Promise<boolean> {
+  if (isNativeDataAvailable()) {
+    const { lastSyncedAt } = await AonsokuNativeData.isDataAvailableOffline();
+    return lastSyncedAt !== null;
+  }
+  const tier = await libraryDb.syncState.get(
+    table === "songs" ? "tier:t3" : "tier:t2",
+  );
+  return tier?.lastSyncedAt !== undefined;
+}
 
 interface OfflineSearchOptions {
   query: string;
@@ -62,38 +86,45 @@ export async function getOfflineSearchResults(
   options: OfflineSearchOptions,
 ): Promise<Search> {
   const { query, artistCount = 20, albumCount = 20, songCount = 20 } = options;
-  const tokens = tokenizeQuery(query);
-
-  if (tokens.length === 0) {
-    return { artist: [], album: [], song: [] };
+  if (isNativeDataAvailable()) {
+    const result = await AonsokuNativeData.search({
+      query,
+      artistCount,
+      albumCount,
+      songCount,
+    });
+    return {
+      artist: result.artists as unknown as ISimilarArtist[],
+      album: result.albums as unknown as Albums[],
+      song: result.songs as unknown as ISong[],
+    };
   }
 
   const [artists, albums, songs] = await Promise.all([
-    offlineData.artists(),
-    offlineData.albums(),
-    offlineData.songs(),
+    libraryDb.artists.toArray(),
+    libraryDb.albums.toArray(),
+    libraryDb.songs.toArray(),
   ]);
 
-  const matchedArtists = artists
-    .filter((artist) => matchesAllTokens(tokens, [artist.name]))
-    .slice(0, artistCount);
-
-  const matchedAlbums = albums
-    .filter((album) =>
-      matchesAllTokens(tokens, [album.name, album.artist, album.genre]),
-    )
-    .slice(0, albumCount);
-
-  const matchedSongs = songs
-    .filter((song) =>
-      matchesAllTokens(tokens, [song.title, song.artist, song.album]),
-    )
-    .slice(0, songCount);
-
   return {
-    artist: matchedArtists.length > 0 ? matchedArtists : undefined,
-    album: matchedAlbums.length > 0 ? matchedAlbums : undefined,
-    song: matchedSongs.length > 0 ? matchedSongs : undefined,
+    artist: await searchItems(
+      artists,
+      query,
+      (artist) => [artist.name],
+      artistCount,
+    ),
+    album: await searchItems(
+      albums,
+      query,
+      (album) => [album.name, album.artist, album.genre],
+      albumCount,
+    ),
+    song: await searchItems(
+      songs,
+      query,
+      (song) => [song.title, song.artist, song.album],
+      songCount,
+    ),
   };
 }
 
@@ -276,13 +307,34 @@ function withAlbumSongDefaults(song: ISong): ISong {
   };
 }
 
-export async function getOfflineAlbumDetail(
-  albumId: string,
-): Promise<SingleAlbum> {
-  const [album, songs] = await Promise.all([
+/**
+ * An album and its songs from the library. On Electron the sync fills the
+ * main process's store; Dexie only has the albums that were opened.
+ */
+async function getLocalAlbum(albumId: string) {
+  const [saved, savedSongs] = await Promise.all([
     libraryDb.albums.get(albumId),
     libraryDb.songs.where("albumId").equals(albumId).toArray(),
   ]);
+  const isComplete = saved && savedSongs.length >= saved.songCount;
+  if (isComplete || !isNativeDataAvailable())
+    return { album: saved, songs: savedSongs };
+
+  const synced = await AonsokuNativeData.getAlbum({ id: albumId });
+  if (!synced || (synced.song?.length ?? 0) < savedSongs.length)
+    return { album: saved, songs: savedSongs };
+  const { song, ...album } = synced;
+  return {
+    album: { ...saved, ...album } as unknown as Albums &
+      Partial<Pick<SingleAlbum, "recordLabels" | "moods" | "releaseTypes">>,
+    songs: (song ?? []) as unknown as ISong[],
+  };
+}
+
+export async function getOfflineAlbumDetail(
+  albumId: string,
+): Promise<SingleAlbum> {
+  const { album, songs } = await getLocalAlbum(albumId);
 
   if (!album) {
     throw new Error(`Album ${albumId} not found offline`);
@@ -310,10 +362,21 @@ export async function getOfflineAlbumDetail(
 export async function getOfflineArtistDetail(
   artistId: string,
 ): Promise<IArtist> {
-  const [artist, albums] = await Promise.all([
-    libraryDb.artists.get(artistId),
-    libraryDb.albums.where("artistId").equals(artistId).toArray(),
-  ]);
+  const [artist, albums] = isNativeDataAvailable()
+    ? await Promise.all([
+        AonsokuNativeData.getArtist({
+          id: artistId,
+        }) as Promise<ISimilarArtist | null>,
+        AonsokuNativeData.getAlbums({
+          artistId,
+          limit: 10_000,
+          offset: 0,
+        }).then(({ items }) => items as unknown as Albums[]),
+      ])
+    : await Promise.all([
+        libraryDb.artists.get(artistId),
+        libraryDb.albums.where("artistId").equals(artistId).toArray(),
+      ]);
 
   if (!artist) {
     throw new Error(`Artist ${artistId} not found offline`);
@@ -335,7 +398,14 @@ export async function getOfflinePlaylistDetail(
   if (playlistId === FAVORITES_PLAYLIST_ID) {
     return favoriteSongsPlaylist((await getCachedFavorites()).song);
   }
-  const playlist = await libraryDb.playlistDetails.get(playlistId);
+  const saved = await libraryDb.playlistDetails.get(playlistId);
+  let playlist: PlaylistWithEntries | undefined = saved;
+  if (isNativeDataAvailable()) {
+    const synced = (await AonsokuNativeData.getPlaylist({
+      id: playlistId,
+    }).catch(() => null)) as PlaylistWithEntries | null;
+    if (synced && (!saved || synced.changed > saved.changed)) playlist = synced;
+  }
 
   if (!playlist) {
     throw new Error(`Playlist ${playlistId} not found offline`);
@@ -370,10 +440,11 @@ export async function getOfflineAlbumsList(params: {
 
   if (artistId) albums = albums.filter((album) => album.artistId === artistId);
   if (query) {
-    const tokens = tokenizeQuery(query);
-    albums = albums.filter((album) =>
-      matchesAllTokens(tokens, [album.name, album.artist, album.genre]),
-    );
+    albums = await searchItems(albums, query, (album) => [
+      album.name,
+      album.artist,
+      album.genre,
+    ]);
   }
 
   switch (currentFilter) {
@@ -406,17 +477,8 @@ export async function getOfflineAlbumsList(params: {
         .sort(compareAlbumPlayedDesc);
     case AlbumsFilters.ByYear:
       return sortAlbumsByYear(albums, yearFilter);
-    case AlbumsFilters.Search: {
-      const trimmed = query.trim().toLocaleLowerCase();
-      if (!trimmed) return [];
-      return sortAlbumsByName(
-        albums.filter((album) =>
-          [album.name, album.artist, album.genre]
-            .filter(Boolean)
-            .some((value) => value!.toLocaleLowerCase().includes(trimmed)),
-        ),
-      );
-    }
+    case AlbumsFilters.Search:
+      return query.trim() ? sortAlbumsByName(albums) : [];
     case AlbumsFilters.RecentlyAdded:
     default:
       return [...albums].sort(compareAlbumCreatedDesc);
@@ -424,29 +486,25 @@ export async function getOfflineAlbumsList(params: {
 }
 
 export async function getOfflineSongsList(params: {
-  filter: string;
   query: string;
   artistId: string;
   orderBy: SongsOrderByOptions;
   sort: SortOptions;
   source?: ISong[];
 }): Promise<ISong[]> {
-  const { filter, query, artistId, orderBy, sort } = params;
+  const { query, artistId, orderBy, sort } = params;
   const allSongs = params.source ?? (await offlineData.songs());
   let songs = allSongs;
 
   if (artistId) {
     songs = songs.filter((song) => song.artistId === artistId);
   }
-  if (query || filter === AlbumsFilters.Search) {
-    const trimmed = query.trim().toLocaleLowerCase();
-    songs = trimmed
-      ? songs.filter((song) =>
-          [song.title, song.artist, song.album]
-            .filter(Boolean)
-            .some((value) => value!.toLocaleLowerCase().includes(trimmed)),
-        )
-      : songs;
+  if (query.trim()) {
+    songs = await searchItems(songs, query, (song) => [
+      song.title,
+      song.artist,
+      song.album,
+    ]);
   }
 
   return sortSongs(songs, orderBy, sort);
@@ -458,40 +516,54 @@ function isEmptyResult(v: unknown): boolean {
   return false;
 }
 
-/**
- * Build a queryFn that reads IDB first and falls back to the network
- * only when IDB has nothing to offer (fresh install, never synced,
- * specific entity not yet in cache). Once IDB is populated, the network
- * path is never taken — the SyncService repopulates IDB in the
- * background and calls `queryClient.invalidateQueries` to refresh the UI.
- */
-export function idbFirstQueryFn<T>(
-  onlineFn: () => Promise<T>,
-  offlineFn?: () => Promise<T>,
-  options?: { acceptEmpty?: boolean },
-): () => Promise<T> {
-  if (!offlineFn) return onlineFn;
-  return async () => {
-    try {
-      const cached = await offlineFn();
-      if (options?.acceptEmpty ? cached != null : !isEmptyResult(cached)) {
-        return cached;
-      }
-    } catch (err) {
-      console.warn(
-        "[offlineQueryClient] IDB read failed, falling back to network:",
-        err,
-      );
-    }
-    return onlineFn();
-  };
+interface LocalFirstOptions<T> {
+  isOnline: boolean;
+  /** The synced library answers before the server. */
+  preferLocal: boolean;
+  isEmpty?: (value: T) => boolean;
 }
 
-// Legacy export name. Behavior is now IDB-first regardless of network
-// state (previously branched on `isOfflineMode`). Kept for callers that
-// still import the old name — will be removed once all callsites migrate
-// to `idbFirstQueryFn` or `useOfflineQuery`.
-export const offlineAwareQueryFn = idbFirstQueryFn;
+/**
+ * Reads with the rule every list and search shares:
+ *
+ *  - offline: the local library, even when it has nothing;
+ *  - with library caching: the local library, or the server when the library
+ *    has nothing (not synced yet, or not in it);
+ *  - without: the server.
+ *
+ * A server that cannot be reached leaves the local copy, if there is one.
+ * The sync keeps the library fresh and invalidates what it changed.
+ */
+export async function readLocalFirst<T>(
+  onlineFn: () => Promise<T>,
+  offlineFn: (() => Promise<T>) | undefined,
+  { isOnline, preferLocal, isEmpty = isEmptyResult }: LocalFirstOptions<T>,
+): Promise<T> {
+  if (!offlineFn) return onlineFn();
+
+  const readLocal = async () => {
+    try {
+      const value = await offlineFn();
+      return value == null ? undefined : { value };
+    } catch (err) {
+      console.warn("[offlineQueryClient] local read failed:", err);
+      return undefined;
+    }
+  };
+
+  if (!isOnline || preferLocal) {
+    const local = await readLocal();
+    if (local && (!isOnline || !isEmpty(local.value))) return local.value;
+  }
+  try {
+    return await onlineFn();
+  } catch (err) {
+    if (!isReachabilityError(err)) throw err;
+    const local = await readLocal();
+    if (local && !isEmpty(local.value)) return local.value;
+    throw err;
+  }
+}
 
 type QueryOptionKeys<T> = Pick<
   UseQueryOptions<T>,
@@ -508,12 +580,14 @@ type QueryOptionKeys<T> = Pick<
 interface UseOfflineQueryOptions<T> extends QueryOptionKeys<T> {
   enabled?: boolean;
   offlineFn?: () => Promise<T>;
+  /** Results to ask the server for instead; by default null and []. */
+  isEmpty?: (value: T) => boolean;
+  /** Counts as local only once a sync has filled this table. */
+  table?: LibraryTable;
 }
 
 /**
- * React Query wrapper that prefers IDB over the network. When
- * `offlineFn` is provided, the IDB read is always attempted first;
- * the network fetch is only used when IDB is empty or the read throws.
+ * React Query wrapper over `readLocalFirst`.
  *
  * When `offlineFn` is not provided (pure-network queries like
  * getArtistInfo, getAlbumInfo), the hook disables the query while the
@@ -525,7 +599,8 @@ export function useOfflineQuery<T>(
   options?: UseOfflineQueryOptions<T>,
 ) {
   const isOnline = useIsOnline();
-  const { offlineFn, enabled, ...queryOptions } = options ?? {};
+  const preferLocal = useLibraryCaching();
+  const { offlineFn, enabled, isEmpty, table, ...queryOptions } = options ?? {};
 
   // With an IDB fallback we can always run; otherwise require network.
   const canRun = offlineFn ? true : isOnline;
@@ -533,46 +608,136 @@ export function useOfflineQuery<T>(
 
   return useQuery<T>({
     queryKey,
-    queryFn: idbFirstQueryFn(onlineFn, offlineFn, {
-      // When the user is offline we should surface an authoritative
-      // empty cache result instead of attempting a guaranteed-failing
-      // network fallback.
-      acceptEmpty: !isOnline,
-    }),
+    queryFn: async () =>
+      readLocalFirst(onlineFn, offlineFn, {
+        isOnline,
+        preferLocal: preferLocal && (!table || (await isLibrarySynced(table))),
+        isEmpty,
+      }),
     enabled: resolvedEnabled,
     ...queryOptions,
   });
 }
 
+interface LocalThenServerOptions<T> extends LocalFirstOptions<T> {
+  local: () => Promise<T>;
+  server: () => Promise<T>;
+  /** Whether the server's answer may still replace what is shown. */
+  canReplace?: () => boolean;
+}
+
+/**
+ * A query function that shows the local copy at once and replaces it when the
+ * server answers: for details, which have more than the library keeps. Once
+ * something is shown, a refetch goes to the server.
+ */
+export function localThenServer<T>({
+  local,
+  server,
+  canReplace = () => true,
+  ...options
+}: LocalThenServerOptions<T>) {
+  return async ({ queryKey }: QueryFunctionContext<QueryKey>): Promise<T> => {
+    const isShown = queryClient.getQueryData(queryKey) !== undefined;
+    let usedServer = false;
+    const value = await readLocalFirst(
+      () => {
+        usedServer = true;
+        return server();
+      },
+      local,
+      { ...options, preferLocal: options.preferLocal && !isShown },
+    );
+    if (options.isOnline && !usedServer)
+      server()
+        .then((fresh) => {
+          if (fresh != null && canReplace())
+            queryClient.setQueryData(queryKey, fresh);
+        })
+        .catch((err) => {
+          console.warn("[offlineQueryClient] refresh failed:", err);
+        });
+    return value;
+  };
+}
+
+interface UseDetailQueryOptions<T> {
+  enabled?: boolean;
+  offlineFn: () => Promise<T>;
+  isEmpty?: (value: T) => boolean;
+  canReplace?: () => boolean;
+}
+
+/** An album, artist or playlist: the local copy, then the server's. */
+export function useDetailQuery<T>(
+  queryKey: unknown[],
+  onlineFn: () => Promise<T>,
+  { enabled = true, offlineFn, isEmpty, canReplace }: UseDetailQueryOptions<T>,
+) {
+  const isOnline = useIsOnline();
+  const preferLocal = useLibraryCaching();
+
+  return useQuery<T>({
+    queryKey,
+    queryFn: localThenServer({
+      local: offlineFn,
+      server: onlineFn,
+      isOnline,
+      preferLocal,
+      isEmpty,
+      canReplace,
+    }),
+    enabled,
+    staleTime: convertMinutesToMs(5),
+  });
+}
+
 interface UseOfflineInfiniteQueryOptions<TPage> {
   enabled?: boolean;
+  /** The whole local list as one page. */
   offlineFn?: () => Promise<TPage>;
+  isEmpty: (page: TPage) => boolean;
+  /** Counts as local only once a sync has filled this table. */
+  table: LibraryTable;
   initialPageParam: number;
   getNextPageParam: (lastPage: TPage) => number | null | undefined;
 }
 
+/** `readLocalFirst` for a paged list; later pages come from the first's source. */
 export function useOfflineInfiniteQuery<TPage>(
   queryKey: unknown[],
   onlineFn: ({ pageParam }: { pageParam: number }) => Promise<TPage>,
   options: UseOfflineInfiniteQueryOptions<TPage>,
 ) {
   const isOnline = useIsOnline();
-  const { offlineFn, enabled, initialPageParam, getNextPageParam } = options;
+  // Electron's `onlineFn` reads the main process's library page by page.
+  const preferLocal = useLibraryCaching() && !isNativeDataAvailable();
+  const {
+    offlineFn,
+    enabled,
+    isEmpty,
+    table,
+    initialPageParam,
+    getNextPageParam,
+  } = options;
 
   const canRun = offlineFn ? true : isOnline;
   const resolvedEnabled = enabled !== undefined ? enabled && canRun : canRun;
 
   return useInfiniteQuery<TPage>({
     queryKey,
-    queryFn: async ({ pageParam }) => {
-      if (offlineFn && !isOnline) {
-        return offlineFn();
-      }
-
-      return onlineFn({ pageParam });
-    },
+    queryFn: async ({ pageParam }) =>
+      readLocalFirst(
+        () => onlineFn({ pageParam: pageParam as number }),
+        pageParam === initialPageParam ? offlineFn : undefined,
+        {
+          isOnline,
+          preferLocal: preferLocal && (await isLibrarySynced(table)),
+          isEmpty,
+        },
+      ),
     enabled: resolvedEnabled,
     initialPageParam,
-    getNextPageParam,
+    getNextPageParam: (lastPage) => getNextPageParam(lastPage),
   });
 }

@@ -2,19 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import {
   getOfflineAlbumDetail,
   getOfflineArtistDetail,
-  useOfflineQuery,
+  useDetailQuery,
 } from "@/lib/offlineQueryClient";
 import { subsonic } from "@/service/subsonic";
 import { useIsOnline } from "@/store/cache.store";
 import { queryKeys } from "@/utils/queryKeys";
 
 export const useGetAlbum = (albumId: string) =>
-  useOfflineQuery(
+  useDetailQuery(
     [...queryKeys.album.single, albumId],
     () => subsonic.albums.getOne(albumId),
     {
       enabled: !!albumId,
       offlineFn: () => getOfflineAlbumDetail(albumId),
+      isEmpty: (album) => !album || !!album.songsUnavailable,
     },
   );
 
@@ -29,7 +30,7 @@ export const useGetAlbumInfo = (albumId: string) => {
 };
 
 export const useGetArtistAlbums = (artistId: string) =>
-  useOfflineQuery(
+  useDetailQuery(
     [...queryKeys.album.moreAlbums, artistId],
     () => subsonic.artists.getOne(artistId),
     {

@@ -30,8 +30,8 @@ public enum HomeSection: String, CaseIterable, Identifiable, Hashable, Sendable 
 
 /// Library reads for the native UI, all through the unified core.
 ///
-/// Lists read the core's synced library, so they work offline and page
-/// instantly. Before the first sync has finished they fall back to the
+/// Lists and search read the core's synced library, so they work offline and
+/// answer instantly. Before the first sync has finished they fall back to the
 /// server through the core's Subsonic RPCs. Details are read from the server
 /// when online, for fields the library does not keep, and fall back to the
 /// library copy when offline or on a connectivity failure. `cached*`
@@ -327,12 +327,22 @@ public final class LibraryRepository: @unchecked Sendable {
 
     // MARK: - Search
 
-    /// `search3` when online; otherwise a local search where every word must
-    /// match. Returns up to `limit` of each kind.
+    /// The synced library's matches: every word has to match, as typed or as
+    /// pinyin or romaji. Before the first sync, or with nothing found, the
+    /// server's `search3`. Returns up to `limit` of each kind.
     public func search(_ text: String, limit: Int = 20) async throws -> SearchResults {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return SearchResults() }
-        if connectivity.isOnline {
+        let local = try await coreRequest {
+            let result = try await coreLibrary().search(.init(limit: Int64(limit), query: query))
+            return SearchResults(
+                artists: result.artists.map(\.mediaValue),
+                albums: result.albums.map(\.mediaValue), songs: result.songs.map(\.mediaValue)
+            )
+        }
+        guard connectivity.isOnline else { return local }
+        if !local.isEmpty, try await coreSyncDate() != nil { return local }
+        do {
             return try await searchServer(
                 query,
                 page: SearchPage(
@@ -341,14 +351,27 @@ public final class LibraryRepository: @unchecked Sendable {
                     songCount: limit
                 )
             )
+        } catch let error as SubsonicAPIError where error.isConnectivityFailure && !local.isEmpty {
+            return local
         }
-        return try await coreRequest {
-            let result = try await coreLibrary().search(.init(limit: Int64(limit), query: query))
-            return SearchResults(
-                artists: result.artists.map(\.mediaValue),
-                albums: result.albums.map(\.mediaValue), songs: result.songs.map(\.mediaValue)
-            )
+    }
+
+    /// The playlists whose names match, also by pinyin or romaji, for a page
+    /// that filters the playlists it already shows.
+    public func playlistIDs(matching text: String) async -> Set<String> {
+        guard !text.isEmpty, let client = try? await coreLibrary() else { return [] }
+        let found = try? await corePages { offset, limit in
+            try await client.queryPlaylists(.init(limit: limit, offset: offset, search: text))
         }
+        // Favorite Songs has a translated name, which the core does not know.
+        return Set((found ?? []).map(\.id)).subtracting([Playlist.favoritesID])
+    }
+
+    /// The genres that match, as `playlistIDs(matching:)`.
+    public func genreNames(matching text: String) async -> Set<String> {
+        guard !text.isEmpty, let client = try? await coreLibrary() else { return [] }
+        let found = try? await coreRequest { try await client.queryGenres(.init(search: text)).map(\.mediaValue) }
+        return Set((found ?? []).map(\.name))
     }
 
     public func randomSongs(size: Int, genre: String? = nil) async throws -> [Song] {

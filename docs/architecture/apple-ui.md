@@ -269,6 +269,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   the bar while the list scrolls
   (`appPinnedTopBar`), and the search field of the Mac window's toolbar
   (`MacFilterField`).
+  Filters over a loaded list (playlists, genres, Add to Playlist) match the
+  names on screen at once and add what `LibraryRepository.playlistIDs(matching:)`
+  or `genreNames(matching:)` finds in the core by pinyin or romaji.
   `ShellEnvironment` holds a window's `PadNavigationChromeState`,
   `TabWindowState` and `NowPlayingState` outside the stacks; every hosted page
   of the stacks (`ShellPage`) reads the first two from its environment. The

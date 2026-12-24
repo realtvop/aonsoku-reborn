@@ -125,8 +125,8 @@ class SearchViewModel(private val graph: AppGraph) : ViewModel() {
         const val RESULT_COUNT = 6
         private const val DEBOUNCE_MS = 500L
 
-        /** Matches the web rule: at least three UTF-8 bytes. */
-        fun isSearchable(query: String): Boolean = query.toByteArray(Charsets.UTF_8).size >= 3
+        /** Matches the web rule: at least two UTF-8 bytes (pinyin initials). */
+        fun isSearchable(query: String): Boolean = query.toByteArray(Charsets.UTF_8).size >= 2
     }
 }
 

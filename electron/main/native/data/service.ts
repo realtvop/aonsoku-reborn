@@ -28,6 +28,7 @@ import type {
 } from "@aonsoku/capacitor-native/data";
 import { app } from "electron";
 import { libraryAccountKey } from "../../../../src/lib/library-owner";
+import { searchItems } from "../../../../src/utils/search";
 import { AonsokuStore } from "../../core/store";
 import type { DesktopNativeBridgeService } from "../bridge/service";
 
@@ -82,6 +83,25 @@ function paginate<T>(items: T[], { limit, offset }: PaginatedQuery) {
 function text(value: unknown): string {
   return String(value ?? "").toLocaleLowerCase();
 }
+
+/** Numbers by value, everything else as text. */
+function compareValues(a: unknown, b: unknown): number {
+  return typeof a === "number" || typeof b === "number"
+    ? Number(a ?? 0) - Number(b ?? 0)
+    : text(a).localeCompare(text(b));
+}
+
+const artistSearchTexts = (item: NativeArtist) => [item.name];
+const albumSearchTexts = (item: NativeAlbum) => [
+  item.name,
+  item.artist,
+  item.genre,
+];
+const songSearchTexts = (item: NativeSong) => [
+  item.title,
+  item.artist,
+  item.album,
+];
 
 function normalizedCoverSize(size: string | undefined): number {
   const parsed = Number(size);
@@ -233,6 +253,14 @@ export class DesktopNativeDataService {
       ).flatMap((index) => index.artist ?? []);
 
       this.store.set({ genres, playlists, artists: artistIndexes });
+      this.updateSyncState({ phase: "playlists", progress: 0.1 });
+      await this.syncPlaylistDetails(playlists, generation);
+      if (
+        generation !== this.accountGeneration ||
+        this.cancelled ||
+        owner !== this.currentAlbumOwner()
+      )
+        return;
       this.updateSyncState({ phase: "albums", progress: 0.3 });
 
       const albums: NativeAlbum[] = [];
@@ -387,6 +415,61 @@ export class DesktopNativeDataService {
     }
   }
 
+  /** Reads the songs of new and changed playlists, so they open offline. */
+  private async syncPlaylistDetails(
+    playlists: NativePlaylist[],
+    generation: number,
+  ): Promise<void> {
+    const saved = this.store.get("playlistDetails");
+    const details: DataState["playlistDetails"] = {};
+    const outdated: string[] = [];
+    for (const { id, changed, songCount } of playlists) {
+      const detail = saved[id];
+      if (detail) details[id] = detail;
+      if (detail?.changed !== changed || detail?.songCount !== songCount)
+        outdated.push(id);
+    }
+
+    const worker = async () => {
+      for (let id = outdated.pop(); id !== undefined; id = outdated.pop()) {
+        if (this.cancelled || generation !== this.accountGeneration) return;
+        try {
+          const response = await this.bridge.request({
+            path: "/getPlaylist.view",
+            query: { id },
+          });
+          const playlist = response.data.playlist as
+            | NativePlaylistWithEntries
+            | undefined;
+          if (playlist) details[id] = playlist;
+        } catch (error) {
+          console.warn(
+            `[desktopNativeData] failed to load playlist ${id}:`,
+            error,
+          );
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, () => worker()));
+    if (this.cancelled || generation !== this.accountGeneration) return;
+
+    // The app may have changed, deleted or opened playlists meanwhile: what
+    // it dropped stays dropped, and a newer copy stays.
+    const listed = new Map(playlists.map(({ id, changed }) => [id, changed]));
+    const current = this.store.get("playlistDetails");
+    const merged: DataState["playlistDetails"] = {};
+    for (const { id, changed } of this.store.get("playlists")) {
+      const now = current[id];
+      const read = details[id];
+      const isUnchanged =
+        listed.has(id) && listed.get(id) === changed && (now || !saved[id]);
+      const isNewer = (now?.changed ?? "") > (read?.changed ?? "");
+      const detail = isUnchanged && read && !isNewer ? read : now;
+      if (detail) merged[id] = detail;
+    }
+    this.store.set({ playlistDetails: merged });
+  }
+
   private async syncCoverArt({
     artists,
     albums,
@@ -536,12 +619,10 @@ export class DesktopNativeDataService {
     return [...merged, ...starred.filter((song) => !known.has(song.id))];
   }
 
-  getArtists(options: PaginatedQuery & ArtistFilter) {
+  async getArtists(options: PaginatedQuery & ArtistFilter) {
     let items = [...this.store.get("artists")];
     if (options.search)
-      items = items.filter((item) =>
-        text(item.name).includes(text(options.search)),
-      );
+      items = await searchItems(items, options.search, artistSearchTexts);
     if (options.starredOnly)
       items = items.filter((item) => Boolean(item.starred));
     items.sort(
@@ -566,14 +647,11 @@ export class DesktopNativeDataService {
       : undefined;
   }
 
-  getAlbums(options: PaginatedQuery & AlbumFilter) {
+  async getAlbums(options: PaginatedQuery & AlbumFilter) {
+    const libraryOwner = this.store.get("albumOwner");
     let items = [...this.store.get("albums")];
     if (options.search)
-      items = items.filter(
-        (item) =>
-          text(item.name).includes(text(options.search)) ||
-          text(item.artist).includes(text(options.search)),
-      );
+      items = await searchItems(items, options.search, albumSearchTexts);
     if (options.artistId)
       items = items.filter((item) => item.artistId === options.artistId);
     if (options.genre)
@@ -590,18 +668,16 @@ export class DesktopNativeDataService {
         [items[i], items[j]] = [items[j], items[i]];
       }
     } else {
-      const field = options.sortBy ?? "name";
+      const field = (options.sortBy ?? "name") as keyof NativeAlbum;
+      // Recently Played leaves out what was never played.
+      if (field === "played") items = items.filter((item) => item.played);
       items.sort(
         (a, b) =>
-          text(a[field as keyof NativeAlbum]).localeCompare(
-            text(b[field as keyof NativeAlbum]),
-          ) * (options.sortOrder === "desc" ? -1 : 1),
+          compareValues(a[field], b[field]) *
+          (options.sortOrder === "desc" ? -1 : 1),
       );
     }
-    return {
-      ...paginate(items, options),
-      libraryOwner: this.store.get("albumOwner"),
-    };
+    return { ...paginate(items, options), libraryOwner };
   }
 
   getAlbum({ id }: { id: string }) {
@@ -614,14 +690,14 @@ export class DesktopNativeDataService {
       : null;
   }
 
-  getSongs(options: PaginatedQuery & SongFilter) {
+  getAllSongs(): NativeSong[] {
+    return this.store.get("songs");
+  }
+
+  async getSongs(options: PaginatedQuery & SongFilter) {
     let items = [...this.store.get("songs")];
     if (options.search)
-      items = items.filter((item) =>
-        [item.title, item.artist, item.album].some((value) =>
-          text(value).includes(text(options.search)),
-        ),
-      );
+      items = await searchItems(items, options.search, songSearchTexts);
     if (options.albumId)
       items = items.filter((item) => item.albumId === options.albumId);
     if (options.artistId)
@@ -707,34 +783,31 @@ export class DesktopNativeDataService {
     return paginate(source, options);
   }
 
-  getSearch(options: {
+  async getSearch(options: {
     query: string;
     artistCount?: number;
     albumCount?: number;
     songCount?: number;
-  }): NativeSearchResult {
-    const query = text(options.query);
+  }): Promise<NativeSearchResult> {
     return {
-      artists: this.store
-        .get("artists")
-        .filter((item) => text(item.name).includes(query))
-        .slice(0, options.artistCount ?? 20),
-      albums: this.store
-        .get("albums")
-        .filter(
-          (item) =>
-            text(item.name).includes(query) ||
-            text(item.artist).includes(query),
-        )
-        .slice(0, options.albumCount ?? 20),
-      songs: this.store
-        .get("songs")
-        .filter((item) =>
-          [item.title, item.artist, item.album].some((value) =>
-            text(value).includes(query),
-          ),
-        )
-        .slice(0, options.songCount ?? 20),
+      artists: await searchItems(
+        this.store.get("artists"),
+        options.query,
+        artistSearchTexts,
+        options.artistCount ?? 20,
+      ),
+      albums: await searchItems(
+        this.store.get("albums"),
+        options.query,
+        albumSearchTexts,
+        options.albumCount ?? 20,
+      ),
+      songs: await searchItems(
+        this.store.get("songs"),
+        options.query,
+        songSearchTexts,
+        options.songCount ?? 20,
+      ),
     };
   }
 

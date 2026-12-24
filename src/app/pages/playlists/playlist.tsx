@@ -17,14 +17,10 @@ import { DataTable } from "@/app/components/ui/data-table";
 import { useHasHover } from "@/app/hooks/use-input-mode";
 import { useFavoriteSongsPlaylist } from "@/app/hooks/use-library-favorites";
 import { useIsMobile } from "@/app/hooks/use-mobile";
+import { useGetPlaylist } from "@/app/hooks/use-playlist";
 import { usePlaylistDragOrder } from "@/app/hooks/use-playlist-drag-order";
 import ErrorPage from "@/app/pages/error-page";
 import { songsColumns } from "@/app/tables/songs-columns";
-import {
-  getOfflinePlaylistDetail,
-  useOfflineQuery,
-} from "@/lib/offlineQueryClient";
-import { subsonic } from "@/service/subsonic";
 import { useAppStore } from "@/store/app.store";
 import { useIsOnline } from "@/store/cache.store";
 import { usePlayerActions } from "@/store/player.store";
@@ -33,7 +29,6 @@ import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import { ISong } from "@/types/responses/song";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 import { isPlaylistEditable } from "@/utils/playlist-editable";
-import { queryKeys } from "@/utils/queryKeys";
 
 const getSongId = (song: ISong) => song.id;
 const getSongTitle = (song: ISong) => song.title;
@@ -60,21 +55,13 @@ export default function Playlist() {
     isFavorites ? undefined : playlistId,
   );
 
-  const {
-    data: realPlaylist,
-    isLoading,
-    isFetching,
-  } = useOfflineQuery(
-    [...queryKeys.playlist.single, playlistId],
-    () => subsonic.playlists.getOne(playlistId),
-    {
-      enabled: !!playlistId && !isFavorites,
-      offlineFn: () => getOfflinePlaylistDetail(playlistId),
-    },
+  const { data: realPlaylist, isLoading } = useGetPlaylist(
+    playlistId,
+    !isFavorites,
   );
 
   const playlist = isFavorites ? favorites.playlist : realPlaylist;
-  if (isFavorites ? favorites.isLoading : isFetching || isLoading)
+  if (isFavorites ? favorites.isLoading : isLoading)
     return <PlaylistFallback />;
   if (!playlist) {
     return <ErrorPage status={404} statusText="Not Found" />;

@@ -10,6 +10,7 @@
     "./coordination-shared": "./src/coordination/shared.ts",
     "./host": "./src/host/index.ts",
     "./library": "./src/library/index.ts",
+    "./library-search": "./src/library/transliteration.ts",
     "./lyrics-shared": "./src/lyrics/shared.ts",
     "./offline": "./src/offline/index.ts",
     "./offline-media": "./src/offline/media.ts",
