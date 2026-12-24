@@ -25,7 +25,7 @@ manage their own listener, so this service has no `PORT` setting.
 
 Each account has one SQLite-backed `AccountCoordinator` Durable Object. Its
 SQLite records own devices, hashed refresh credentials, one-time challenges and
-WebSocket tickets, history operations/tombstones, account preferences, playback
+WebSocket tickets, play history/tombstones, account preferences, playback
 snapshots, command acknowledgement routes and handoff transactions. There is no
 D1/KV/R2 dependency.
 
@@ -52,9 +52,8 @@ now-playing / scrobble flags travel unchanged in the snapshot.
 
 Operational bounds: 512 KiB requests/messages, 2,000 songs per snapshot/queue
 command, 100 devices/account, 1,000 history entries/account, 1,000 operations or
-legacy items per request. Operation IDs, tombstones and superseded-session guards
-are retained for 30 days, 30 days and 7 days respectively. Clients offline beyond
-the tombstone retention window should reset their history cursor and resync.
+history items per request, 16 KiB per history song. History tombstones and
+superseded-session guards are retained for 30 days and 7 days respectively.
 Account preferences (`/v1/preferences`, capability bit 16) hold at most 10,000
 rows per account, tombstones included, with keys of up to 256 bytes and values
 of up to 4 KiB; their rows and tombstones never expire.
@@ -92,7 +91,7 @@ Tests run the compiled Worker in Miniflare/workerd with real SQLite Durable
 Objects and WebSockets. Only outbound Navidrome verification is mocked; no
 Cloudflare account or real server credentials are required. They cover account
 isolation, challenge/ticket consumption, refresh rotation/recovery, revocation,
-history idempotency/pruning/import, remote command ACKs, online/offline handoff,
+history sync/pruning, remote command ACKs, online/offline handoff,
 concurrent transfer rejection, hibernation and alarm expiry.
 
 For local development, create `coordination-worker/.dev.vars` (gitignored):
@@ -158,8 +157,7 @@ Cloudflare usage limits/observability for the intended deployment.
 The two deployments use separate databases. Existing Rust account/device UUIDs,
 refresh tokens and tickets are **not** imported automatically. Switching the
 server URL requires re-registering devices; old playback history remains in the
-old service unless an explicit migration is performed. The client legacy-import
-endpoint is supported, but it is not a Rust-database migration tool.
+old service, and each device pushes the history it still has to the new one.
 
 The existing Rust server and its Docker deployment remain available. The
 Workers implementation preserves the client protocol, not binary/storage
