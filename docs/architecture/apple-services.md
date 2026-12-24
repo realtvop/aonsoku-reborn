@@ -162,7 +162,12 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   buffering, preloading of the next item, the end-of-stream tail rule
   (`QueueEndOfStreamPolicy`) and stream recovery (it reports the end of a
   load once, and a seek re-arms that, since repeat-one seeks the same load
-  back to the start); it uses a usable cached or
+  back to the start). A stream shorter than its estimated length leaves
+  AVPlayer waiting at the end instead of reporting it: when playback itself
+  runs dry within a second of the end, the executor ends the song once the
+  audio left would have played and never reports that wait as buffering
+  (`playOutTail`). Waits a seek led to, or with more loaded ahead, go through
+  the slower one-second checks. The executor uses a usable cached or
   downloaded file from `NativeSourceResolver` for a song when one exists and
   asks `AudioService` to reject a cached file that fails to play. Cache
   resolution skips empty files and files rejected by playback. Downloads reject

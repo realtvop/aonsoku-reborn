@@ -97,6 +97,9 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private var sessionActive = false
     private var endOfStreamTracker = QueueEndOfStreamTracker()
     private var waitingCheckTimer: DispatchSourceTimer?
+    private var tailTask: Task<Void, Never>?
+    private var lastTimeControlStatus: AVPlayer.TimeControlStatus?
+    private var seeksInFlight = 0
     private var endedGeneration: Int64?
     private var loggedErrorGeneration: Int64?
     private var sourceKind: String?
@@ -251,6 +254,8 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         _ item: AVPlayerItem, to seconds: Double, tolerance: CMTime, generation: Int64,
         deadline: ContinuousClock.Instant
     ) async throws -> Bool {
+        seeksInFlight += 1
+        defer { seeksInFlight -= 1 }
         let time = CMTime(seconds: seconds, preferredTimescale: 1_000)
         var finished: Bool?
         let seek = Task { finished = await player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) }
@@ -416,7 +421,13 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         playerObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self, weak item] _, _ in
             Task { @MainActor in
                 guard let self, let item, self.isCurrent(item, generation: generation) else { return }
-                if self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+                let status = self.player.timeControlStatus
+                let wasPlaying = self.lastTimeControlStatus == .playing
+                self.lastTimeControlStatus = status
+                if status == .waitingToPlayAtSpecifiedRate {
+                    // Already playing out the tail, which is not buffering.
+                    if self.tailTask != nil { return }
+                    if wasPlaying, self.playOutTail(item: item, generation: generation) { return }
                     self.startWaitingChecks(item: item, generation: generation)
                 } else {
                     self.stopWaitingChecks()
@@ -472,6 +483,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private func clearObservers() {
         stopWaitingChecks()
         endOfStreamTracker.reset()
+        lastTimeControlStatus = nil
         playerObserver = nil
         itemObserver = nil
         endObserver = nil
@@ -480,6 +492,50 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             player.removeTimeObserver(clockObserver)
             self.clockObserver = nil
         }
+    }
+
+    /// A stream shorter than its estimated length leaves AVPlayer waiting at
+    /// the end for data that never comes, instead of reporting the end. When
+    /// playback runs dry there, ends the song once the audio left would have
+    /// played, without reporting the wait as buffering. False when the
+    /// playhead is not at the end, or a seek rather than playback led there.
+    private func playOutTail(item: AVPlayerItem, generation: Int64) -> Bool {
+        guard wantsPlayback, seeksInFlight == 0, endedGeneration != generation,
+              let left = tailLeft(in: item) else { return false }
+        stopWaitingChecks()
+        NativeLogger.shared.debug(
+            "Playing out tail generation=\(generation) position=\(player.currentTime().seconds) " +
+                "duration=\(item.duration.seconds) bufferedEnd=\(Self.bufferedEnd(for: item))",
+            source: "CoreAudio"
+        )
+        tailTask = Task { [weak self, weak item] in
+            try? await Task.sleep(for: .seconds(left))
+            guard !Task.isCancelled, let self else { return }
+            self.tailTask = nil
+            guard let item, self.isCurrent(item, generation: generation), self.wantsPlayback,
+                  self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
+            if self.tailLeft(in: item) != nil {
+                NativeLogger.shared.info("Finished stalled tail generation=\(generation)", source: "CoreAudio")
+                self.emitEndedOnce(generation: generation)
+            } else {
+                // More audio arrived after all, so this is ordinary buffering.
+                self.startWaitingChecks(item: item, generation: generation)
+                self.publish()
+            }
+        }
+        return true
+    }
+
+    /// Seconds of audio left at the end of the stream, at most the policy's
+    /// tolerance. Nil when the playhead is not there.
+    private func tailLeft(in item: AVPlayerItem) -> Double? {
+        let position = player.currentTime().seconds
+        let duration = item.duration.seconds
+        let bufferedEnd = Self.bufferedEnd(for: item)
+        guard QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+            position: position, metadataDuration: duration, bufferedEnd: bufferedEnd
+        ) else { return nil }
+        return max(0, max(duration, bufferedEnd) - position)
     }
 
     private func startWaitingChecks(item: AVPlayerItem, generation: Int64) {
@@ -534,6 +590,8 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private func stopWaitingChecks() {
         waitingCheckTimer?.cancel()
         waitingCheckTimer = nil
+        tailTask?.cancel()
+        tailTask = nil
         starvation = nil
     }
 
