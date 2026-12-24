@@ -21,19 +21,24 @@ function Root({ className, children, ...props }: RootProps) {
 }
 
 interface ImageWrapperProps extends Children {
-  link: string;
+  /** Without one the cover opens nothing. */
+  link?: string;
 }
 
 function ImageWrapper({ children, link }: ImageWrapperProps) {
   return (
     <div className="group flex-1 aspect-square rounded bg-border relative overflow-hidden">
-      <Link
-        to={link}
-        data-testid="card-image-link"
-        className="flex h-full w-full"
-      >
-        {children}
-      </Link>
+      {link ? (
+        <Link
+          to={link}
+          data-testid="card-image-link"
+          className="flex h-full w-full"
+        >
+          {children}
+        </Link>
+      ) : (
+        children
+      )}
     </div>
   );
 }
@@ -99,20 +104,24 @@ function InfoWrapper({ children }: InfoWrapperProps) {
 }
 
 interface TitleProps {
-  link: string;
+  link?: string;
   children: string;
 }
 
 function Title({ link, children }: TitleProps) {
   return (
     <div className="w-full truncate" data-testid="card-title">
-      <Link
-        to={link}
-        className="max-w-full truncate hover-supported:underline leading-7 text-sm font-semibold"
-        data-testid="card-title-link"
-      >
-        {children}
-      </Link>
+      {link ? (
+        <Link
+          to={link}
+          className="max-w-full truncate hover-supported:underline leading-7 text-sm font-semibold"
+          data-testid="card-title-link"
+        >
+          {children}
+        </Link>
+      ) : (
+        <span className="leading-7 text-sm font-semibold">{children}</span>
+      )}
     </div>
   );
 }
