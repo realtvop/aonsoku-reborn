@@ -1,6 +1,7 @@
 import { Loader2, SearchIcon } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Chip } from "@/app/components/companion/chip";
 import {
   ExploreLanding,
   ProviderErrors,
@@ -170,33 +171,5 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
         discoveryResult={download}
       />
     </div>
-  );
-}
-
-function Chip({
-  active,
-  disabled,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-40",
-        active
-          ? "border-primary bg-primary text-primary-foreground"
-          : "bg-background hover-supported:bg-accent",
-      )}
-    >
-      {children}
-    </button>
   );
 }

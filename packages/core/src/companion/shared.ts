@@ -5,6 +5,7 @@
  */
 export * from "./acquisition.ts";
 export * from "./api.ts";
+export * from "./explore.ts";
 export * from "./helpers.ts";
 export * from "./models.ts";
 export * from "./preview-song.ts";

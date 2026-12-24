@@ -1,6 +1,13 @@
 import {
+  type CompanionExploreGroup,
+  type CompanionExploreTab,
+  type CompanionProvider,
   companionPaths,
   companionPreviewCoverArtId,
+  EXPLORE_GROUP_SECTIONS,
+  exploreGroups,
+  exploreProviders,
+  exploreTabs,
 } from "@aonsoku/core/companion-shared";
 import type { TFunction } from "i18next";
 import {
@@ -12,11 +19,12 @@ import {
   Pause,
   Play,
 } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AddToLibraryButton } from "@/app/components/companion/add-button";
+import { Chip } from "@/app/components/companion/chip";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { SourceBadge } from "@/app/components/companion/preview-badge";
 import { SourceSongList } from "@/app/components/companion/source-song-list";
@@ -65,6 +73,7 @@ import {
   useCompanionStations,
 } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
+import { useCompanionExploreStore } from "@/store/companion-explore.store";
 import type { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 
@@ -609,9 +618,114 @@ export function ProviderErrors({
   ));
 }
 
+/** What Explore shows, and of which provider when several can fill it. */
+function LandingChips({
+  tabs,
+  tab,
+  providers,
+  provider,
+}: {
+  tabs: CompanionExploreTab[];
+  tab: CompanionExploreTab;
+  providers: CompanionProvider[];
+  provider: string | null;
+}) {
+  const { t } = useTranslation();
+  const { setTab, setProvider } = useCompanionExploreStore.getState();
+  if (tabs.length < 2 && providers.length < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {tabs.length > 1 &&
+        tabs.map((item) => (
+          <Chip key={item} active={item === tab} onClick={() => setTab(item)}>
+            {item === "stations"
+              ? t("companion.explore.stations")
+              : t(`companion.explore.feeds.${item}`)}
+          </Chip>
+        ))}
+      {providers.length > 1 && (
+        <>
+          {tabs.length > 1 && <span className="mx-1 h-5 w-px bg-border" />}
+          <Chip active={provider === null} onClick={() => setProvider(null)}>
+            {t("companion.discover.allProviders")}
+          </Chip>
+          {providers.map(({ id, name }) => (
+            <Chip
+              key={id}
+              active={id === provider}
+              onClick={() => setProvider(id)}
+            >
+              {name}
+            </Chip>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One provider's part of a tab: its first sections, or its stations. */
+function ProviderGroup({
+  group,
+  name,
+  capabilities,
+  onDownload,
+}: {
+  group: CompanionExploreGroup;
+  /** Shown above it while other providers are on the page. */
+  name: string | null;
+  capabilities: CompanionCapabilities;
+  onDownload: (result: DiscoveryResult) => void;
+}) {
+  const { t } = useTranslation();
+  const [showsAll, setShowsAll] = useState(false);
+  const { provider, sections, stations } = group;
+  const shown = showsAll ? sections : sections.slice(0, EXPLORE_GROUP_SECTIONS);
+  return (
+    <div className="flex flex-col gap-8">
+      {name && (
+        <h2 className="-mb-2 flex items-center gap-2 border-b pb-2 text-sm font-medium text-muted-foreground">
+          <span aria-hidden="true" className="relative size-5 shrink-0">
+            <SourceBadge
+              provider={provider}
+              className="inset-0 w-full max-w-none"
+            />
+          </span>
+          {name}
+        </h2>
+      )}
+      {shown.map((section) => (
+        <SectionView
+          key={`${section.feed}:${section.id}`}
+          section={section}
+          capabilities={capabilities}
+          onDownload={onDownload}
+        />
+      ))}
+      {shown.length < sections.length && (
+        <Button
+          variant="outline"
+          className="self-center"
+          onClick={() => setShowsAll(true)}
+        >
+          {t("generic.seeMore")}
+        </Button>
+      )}
+      {stations.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3">
+          {stations.map((station) => (
+            <StationTile key={resultKey(station)} station={station} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Explore with no search: every provider's feeds as sections, then their
- * stations. Without any of them, the search hint.
+ * Explore with no search, one tab at a time (For You, New Releases,
+ * Stations), each provider's part together. Without a provider that fills
+ * any, the search hint.
  */
 export function ExploreLanding({
   capabilities,
@@ -621,61 +735,74 @@ export function ExploreLanding({
   onDownload: (result: DiscoveryResult) => void;
 }) {
   const { t } = useTranslation();
-  const has = (
-    offers: (p: CompanionCapabilities["providers"][number]) => boolean,
-  ) =>
-    capabilities.providers.some(
-      (provider) => provider.status !== "unavailable" && offers(provider),
-    );
-  const hasFeeds = has((p) => (p.feeds?.length ?? 0) > 0);
-  const hasStations = has((p) => p.stations === true);
-  const explore = useCompanionExplore(hasFeeds);
-  const stations = useCompanionStations(hasStations);
-  const sections = explore.data?.sections ?? [];
-  const stationItems = stations.data?.stations ?? [];
-  const errors = [
-    ...(explore.data?.providerErrors ?? []),
-    ...(stations.data?.providerErrors ?? []),
-  ];
+  const last = useCompanionExploreStore();
+  const tabs = exploreTabs(capabilities);
+  const tab = tabs.includes(last.tab) ? last.tab : (tabs[0] ?? "for-you");
+  const providers = exploreProviders(capabilities, tab);
+  // One that cannot fill this tab leaves it to all of them.
+  const provider =
+    providers.length > 1 && providers.some(({ id }) => id === last.provider)
+      ? last.provider
+      : null;
+  const explore = useCompanionExplore(tabs.some((item) => item !== "stations"));
+  const stations = useCompanionStations(tabs.includes("stations"));
 
-  const nothing =
-    (!hasFeeds || (explore.data && sections.length === 0)) &&
-    (!hasStations || (stations.data && stationItems.length === 0));
-  if (nothing) {
+  if (tabs.length === 0) {
     return (
-      <>
-        <ProviderErrors errors={errors} capabilities={capabilities} />
-        <p className="py-16 text-center text-sm text-muted-foreground">
-          {t("companion.discover.empty")}
-        </p>
-      </>
+      <p className="py-16 text-center text-sm text-muted-foreground">
+        {t("companion.discover.empty")}
+      </p>
     );
   }
+  const { data, error } = tab === "stations" ? stations : explore;
+  const groups = exploreGroups(
+    {
+      sections: explore.data?.sections ?? [],
+      stations: stations.data?.stations ?? [],
+    },
+    tab,
+    provider,
+  );
   return (
     <div className="flex flex-col gap-8">
-      <ProviderErrors errors={errors} capabilities={capabilities} />
-      {explore.error ? (
+      <LandingChips
+        tabs={tabs}
+        tab={tab}
+        providers={providers}
+        provider={provider}
+      />
+      <ProviderErrors
+        errors={(data?.providerErrors ?? []).filter(
+          (item) => provider === null || item.provider === provider,
+        )}
+        capabilities={capabilities}
+      />
+      {error ? (
         <p className="py-8 text-center text-sm text-destructive">
-          {companionErrorMessage(explore.error, t)}
+          {companionErrorMessage(error, t)}
         </p>
-      ) : hasFeeds && explore.isPending ? (
+      ) : !data ? (
         <CompanionListSkeleton thumbnail="artwork" />
+      ) : groups.length === 0 ? (
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          {t("companion.explore.nothing")}
+        </p>
       ) : (
-        sections.map((section) => (
-          <SectionView
-            key={`${section.provider}:${section.feed}:${section.id}`}
-            section={section}
+        groups.map((group) => (
+          <ProviderGroup
+            key={`${tab}:${group.provider}`}
+            group={group}
+            name={
+              providers.length > 1 && provider === null
+                ? (capabilities.providers.find(
+                    ({ id }) => id === group.provider,
+                  )?.name ?? group.provider)
+                : null
+            }
             capabilities={capabilities}
             onDownload={onDownload}
           />
         ))
-      )}
-      {stationItems.length > 0 && (
-        <Shelf title={t("companion.explore.stations")}>
-          {stationItems.map((station) => (
-            <StationTile key={resultKey(station)} station={station} />
-          ))}
-        </Shelf>
       )}
     </div>
   );
@@ -712,10 +839,7 @@ function StationTile({ station }: { station: DiscoveryResult }) {
       type="button"
       disabled={starting}
       onClick={start}
-      className={cn(
-        shelfTileClassName,
-        "group/station text-left pressable disabled:opacity-60",
-      )}
+      className={cn("group/station text-left pressable disabled:opacity-60")}
     >
       <div className="relative">
         <PreviewCard.ImageWrapper>
