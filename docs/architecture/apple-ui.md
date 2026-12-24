@@ -759,8 +759,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   - chart: sideways columns of four ranked rows, which snap by column;
   - list: rows, at most `listLimit` while the feed has the rest.
 
-  Stations are a grid (`CompanionStationGrid`): cards with the artwork or a gradient and a play glyph, the equalizer on the one on
-  air and a spinner while one starts (`CompanionStationStore`, in
+  Stations are a grid (`CompanionStationGrid`): cards with the artwork or a
+  gradient and a play glyph, the equalizer on the one on air and a spinner
+  while one starts (`CompanionStationStore`, in
   `AppModel.companionStation`).
 - Results (`CompanionResultViews.swift`) have one primary action: open the
   item's page when its provider has one (`CompanionResultAction`),
