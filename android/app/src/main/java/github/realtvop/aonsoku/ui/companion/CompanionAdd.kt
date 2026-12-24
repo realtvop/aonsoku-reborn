@@ -59,7 +59,10 @@ private val CompanionAddState.labelKey: String
         CompanionAddState.Failed -> "companion.add.retry"
     }
 
-/** Add to Library: a plus, the progress (a press stops it), then a check. */
+/**
+ * Add to Library: a plus, the progress (a press stops it), then a check. The
+ * plus is dimmed where the server cannot add; a press says why.
+ */
 @Composable
 fun CompanionAddButton(
     item: CompanionAddItem,
@@ -98,6 +101,7 @@ fun CompanionAddButton(
                 tint = when (add) {
                     CompanionAddState.Ready -> StatusColors.Done
                     CompanionAddState.Failed -> MaterialTheme.colorScheme.error
+                    CompanionAddState.Add -> if (state.canAdd) tint else tint.copy(alpha = tint.alpha * 0.5f)
                     else -> tint
                 },
                 modifier = Modifier.size(iconSize),

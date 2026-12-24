@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.coverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.ui.components.ActionDivider
@@ -32,7 +33,6 @@ fun CompanionResultMenuSheet(overlay: Overlay.CompanionResultMenu, controller: O
     val navigator = LocalNavigator.current
     val uriHandler = LocalUriHandler.current
     val companion by graph.companion.state.collectAsStateWithLifecycle()
-    val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
     val result = overlay.result
     // As it was when the menu opened: a song arriving meanwhile must not swap the menu.
     val librarySong = remember(overlay) { graph.companionLibrary.state.value.librarySong(result) }
@@ -42,7 +42,7 @@ fun CompanionResultMenuSheet(overlay: Overlay.CompanionResultMenu, controller: O
     }
     val artistPage = companion.artistPageOf(result)
     val link = result.sourceLink
-    val addItem = library.addItem(result)
+    val addItem = CompanionAddItem.of(result)
 
     ActionSheet(
         onDismiss = controller::dismiss,

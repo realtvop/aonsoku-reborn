@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,19 +41,23 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.theme.LikedColor
+import github.realtvop.aonsoku.ui.companion.CompanionAddButton
 import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
+import github.realtvop.aonsoku.ui.overlays.rememberStarred
 
 internal val ArtworkMaxSize = 480.dp
 
@@ -215,7 +220,11 @@ internal fun SongLine(
     }
 }
 
-/** Heart for the current song; filled red once it is liked. */
+/**
+ * Heart for the current song; filled red once it is liked. Only a song of the
+ * library can be liked: a source's song has Add to Library here, and the
+ * heart of the library's own copy once that has arrived.
+ */
 @Composable
 fun LikeButton(
     state: PlayerState,
@@ -223,14 +232,37 @@ fun LikeButton(
     modifier: Modifier = Modifier,
     iconSize: Dp = 26.dp,
 ) {
-    // A Companion preview cannot be liked.
-    if (song.isCompanionPreview) return
-    val player = LocalAppGraph.current.player
+    val graph = LocalAppGraph.current
+    val player = graph.player
+    if (!song.isCompanionPreview) {
+        HeartButton(song.title, song.artist, state.isCurrentStarred, player::toggleCurrentLike, modifier, iconSize)
+        return
+    }
+    // Null for a file of a run or of the music folder.
+    val item = remember(song) { CompanionAddItem.of(player.songFor(song)) } ?: return
+    val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
+    val copy = library.librarySong(item)
+    if (copy == null) {
+        CompanionAddButton(item, modifier, iconSize, tint = LocalPlayerPalette.current.content)
+    } else {
+        val starred = rememberStarred(copy.id, copy.isStarred)
+        HeartButton(song.title, song.artist, starred, { player.setSongStarred(copy, !starred) }, modifier, iconSize)
+    }
+}
+
+@Composable
+private fun HeartButton(
+    title: String,
+    artist: String,
+    starred: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier,
+    iconSize: Dp,
+) {
     val palette = LocalPlayerPalette.current
-    val starred = state.isCurrentStarred
     IconToggleButton(
         checked = starred,
-        onCheckedChange = { player.toggleCurrentLike() },
+        onCheckedChange = { onToggle() },
         modifier = modifier,
         colors = IconButtonDefaults.iconToggleButtonColors(
             contentColor = palette.content,
@@ -242,8 +274,8 @@ fun LikeButton(
             imageVector = if (starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             contentDescription = t(
                 if (starred) "player.tooltips.dislike" else "player.tooltips.like",
-                "song" to song.title,
-                "artist" to song.artist,
+                "song" to title,
+                "artist" to artist,
             ),
             modifier = Modifier.size(iconSize),
         )

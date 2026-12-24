@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.CompanionFailure
 import github.realtvop.aonsoku.data.companion.CompanionLoad
 import github.realtvop.aonsoku.data.companion.CompanionPageRef
@@ -298,7 +299,7 @@ private fun rememberResultActions(
     val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
     val song = library.song(result)
     val hasMenu = companion.artistPageOf(result) != null || result.sourceLink != null ||
-        song != null || library.addItem(result) != null
+        song != null || CompanionAddItem.of(result) != null
     return ResultActions(
         open = {
             when {
@@ -341,7 +342,7 @@ fun CompanionResultRow(
     val haptics = LocalHapticFeedback.current
     val library by LocalAppGraph.current.companionLibrary.state.collectAsStateWithLifecycle()
     val song = library.song(result)
-    val addItem = library.addItem(result)
+    val addItem = CompanionAddItem.of(result)
     val playback = if (song != null) rememberSongPlayback(song.id) else SongPlayback.Idle
     val isCurrent = playback != SongPlayback.Idle
     val subtitle = listOfNotNull(

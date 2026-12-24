@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.CompanionFailure
 import github.realtvop.aonsoku.data.companion.CompanionLibrary
 import github.realtvop.aonsoku.data.companion.CompanionPreviewSong
@@ -155,7 +156,7 @@ private fun ItemContent(page: CompanionItemPage, companion: CompanionState) {
     }
     val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
     val previews = library.list(tracks?.items.orEmpty(), item.title).titled(queueTitle)
-    val addItem = library.addItem(item)
+    val addItem = CompanionAddItem.of(item)
     val nowPlaying = rememberNowPlaying()
     val notPlayable = t("companion.explore.notPlayable")
     val artistPage = companion.artistPageOf(item)
@@ -230,7 +231,7 @@ private fun ItemContent(page: CompanionItemPage, companion: CompanionState) {
                 contentType = { _, _ -> "song" },
             ) { _, result ->
                 val song = library.song(result)
-                val rowAdd = library.addItem(result)
+                val rowAdd = CompanionAddItem.of(result)
                 SongRow(
                     song = song ?: remember(result) { result.unplayableSong() },
                     // It can still play from its source after the library got it.

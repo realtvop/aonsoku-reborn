@@ -559,7 +559,7 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 ## Companion Server
 
 Discover (search, Explore, See all, provider pages, stations and previews)
-and Add to Library; no runs, download form, files or admin pages.
+and Add to Library; no runs, workflow form, files or admin pages.
 `data/companion/` mirrors the iOS store.
 
 - `CompanionRepository` (`AppGraph.companion`) calls the core's
@@ -590,6 +590,9 @@ and Add to Library; no runs, download form, files or admin pages.
   `CompanionAddButton` and `CompanionAddAction` (`CompanionAdd.kt`) show
   one state: a plus, the progress (a press stops it), a check, a warning
   (it needs a review, which has no page here, so a press says so), a retry.
+  Where the server cannot add, the plus is dimmed and a press says why.
+  The player's `LikeButton` is this button for a source's song, and the
+  heart of the library's own copy (`librarySong(item)`) once it arrived.
 - Previews are queue songs of the core's scheme (`CompanionPreviewIds` in
   `:core`, `CompanionPreviewSong`, `Song.isCompanionPreview`).
   `PlayerController.playCompanionPreviews` replaces the queue with a list

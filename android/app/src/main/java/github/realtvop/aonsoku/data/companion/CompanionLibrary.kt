@@ -130,12 +130,6 @@ data class CompanionLibraryState(
     internal fun acquisition(item: CompanionAddItem): CompanionAcquireSuccess? =
         acquisitions?.firstOrNull(item::matches)
 
-    /** What Add to Library adds for [result]; null when it cannot be added. */
-    fun addItem(result: CompanionDiscoveryResult): CompanionAddItem? =
-        if (canAdd) CompanionAddItem.of(result) else null
-
-    fun addItem(preview: Song): CompanionAddItem? = if (canAdd) CompanionAddItem.of(preview) else null
-
     fun addState(item: CompanionAddItem): CompanionAddState {
         // The ring shows from the press on, not from the server's answer.
         if (item.key in requests) return CompanionAddState.Working(null)
@@ -158,6 +152,13 @@ data class CompanionLibraryState(
         val acquisition = CompanionAddItem.of(result)?.let(::acquisition) ?: return null
         return acquisition.librarySongIds.firstOrNull()
             .takeIf { acquisition.state == CompanionAcquireSuccessState.Ready }
+    }
+
+    /** The library's own copy of what a preview plays, once it was added. */
+    fun librarySong(item: CompanionAddItem): Song? {
+        val acquisition = acquisition(item)
+            ?.takeIf { it.state == CompanionAcquireSuccessState.Ready } ?: return null
+        return acquisition.librarySongIds.firstOrNull()?.let(songs::get)
     }
 
     /** The library's own copy of a source's song, once it was looked up. */
@@ -228,8 +229,21 @@ class CompanionLibrary(
         }
     }
 
-    /** Adds [item] to the library, or tries a failed one again. */
+    /** Why the server cannot add to the library; null when it can. */
+    private fun unavailableReason(t: Translations): String? {
+        val state = companion.state.value
+        if (canAdd(state)) return null
+        val capabilities = state.capabilities.takeIf { state.isConnected } ?: return t.t("companion.unreachable")
+        val acquisition = capabilities.modules.acquisition ?: return t.t("companion.add.unsupported")
+        return t.t("companion.add.unavailable", "reason" to (acquisition.reason ?: "—"))
+    }
+
+    /**
+     * Adds [item] to the library, or tries a failed one again. Where the
+     * server cannot add, it says why.
+     */
     fun add(item: CompanionAddItem) {
+        unavailableReason(strings())?.let { return toaster.info(it) }
         val failed = _state.value.acquisition(item)?.takeIf { it.state == CompanionAcquireSuccessState.Failed }
         send(item, onDone = { startedHere += it.id }) { client ->
             if (failed != null) {

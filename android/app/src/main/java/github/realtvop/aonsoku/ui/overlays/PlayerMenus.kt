@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.SleepTimerState
@@ -117,8 +118,7 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
                 onClick = { controller.show(Overlay.SongInfo(song.id)) },
             )
         } else {
-            val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
-            library.addItem(song)?.let { item ->
+            CompanionAddItem.of(song)?.let { item ->
                 ActionDivider()
                 CompanionAddAction(item)
             }

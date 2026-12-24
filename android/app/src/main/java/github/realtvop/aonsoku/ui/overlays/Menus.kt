@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.PlaylistEntry
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
@@ -66,7 +67,7 @@ private fun rememberUserQueueEmpty(): Boolean {
 }
 
 @Composable
-private fun rememberStarred(id: String, loaded: Boolean): Boolean {
+internal fun rememberStarred(id: String, loaded: Boolean): Boolean {
     val library = LocalAppGraph.current.library
     val overrides by library.starredOverrides.collectAsStateWithLifecycle()
     return overrides[id] ?: loaded
@@ -174,7 +175,6 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
 @Composable
 private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
     val graph = LocalAppGraph.current
-    val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
     val song = overlay.song
     ActionSheet(
         onDismiss = controller::dismiss,
@@ -195,7 +195,7 @@ private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayContr
                 onClick = overlay.queueRemove,
             )
         }
-        library.addItem(song)?.let { item ->
+        CompanionAddItem.of(song)?.let { item ->
             ActionDivider()
             CompanionAddAction(item)
         }
