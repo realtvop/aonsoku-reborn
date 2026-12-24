@@ -4,10 +4,11 @@ import Perception
 import SwiftUI
 
 /// Browse and search across the providers on the Companion Server. The
-/// landing shows what they suggest, section by section, and their stations.
+/// landing shows what they suggest and their stations, one tab at a time,
+/// each provider's part together.
 /// Return in the search field searches, for the kind chosen under it, and
 /// clearing the field brings the landing back from its cache. The toolbar
-/// narrows both to some providers.
+/// narrows both to some providers. The tab and those providers are kept.
 struct CompanionDiscoverView: View {
     struct Query: Equatable {
         var text = ""
@@ -25,6 +26,11 @@ struct CompanionDiscoverView: View {
 
     @Binding var state: Search
     @State private var showsProviderErrors = false
+    /// The tabs' groups that show all their sections.
+    @State private var expanded: Set<String> = []
+    @AppStorage("companion.explore.tab.v1") private var savedTab = CompanionExploreTab.forYou
+    /// The providers chosen, separated by spaces.
+    @AppStorage("companion.explore.providers.v1") private var savedProviders = ""
 
     @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
@@ -47,6 +53,12 @@ struct CompanionDiscoverView: View {
             .appOnChange(of: state.draft) {
                 if state.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { query.text = "" }
             }
+            .appOnChange(of: query.providers) { savedProviders = query.providers.sorted().joined(separator: " ") }
+            .onAppear {
+                if query.providers.isEmpty, !savedProviders.isEmpty {
+                    query.providers = Set(savedProviders.split(separator: " ").map(String.init))
+                }
+            }
             .task(id: query) { await load() }
             .companionDownloads()
             .themedBackground()
@@ -63,16 +75,33 @@ struct CompanionDiscoverView: View {
                 if hasControls {
                     controls
                 }
-                if hasFeeds, companion.explore.value == nil, companion.explore.failure == nil {
+                if isLandingLoading {
                     CompanionSkeleton(kind: .shelves(3))
                 }
-                ForEach(sections, id: \.rowId) { section in
-                    WithPerceptionTracking {
-                        CompanionSectionView(section: section)
+                ForEach(groups) { group in
+                    if showsProviderHeadings {
+                        WithPerceptionTracking {
+                            CompanionProviderHeading(
+                                provider: group.provider,
+                                name: companion.capabilities?.providerName(group.provider) ?? group.provider
+                            )
+                        }
                     }
-                }
-                if !stations.isEmpty {
-                    CompanionStationsSection(stations: stations)
+                    ForEach(shownSections(of: group), id: \.rowId) { section in
+                        WithPerceptionTracking {
+                            CompanionSectionView(section: section)
+                        }
+                    }
+                    if shownSections(of: group).count < group.sections.count {
+                        WithPerceptionTracking {
+                            Button(t("generic.seeMore")) { expanded.insert(expansionKey(group)) }
+                                .buttonStyle(.bordered)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    if !group.stations.isEmpty {
+                        CompanionStationGrid(stations: group.stations)
+                    }
                 }
             }
             .padding(.top, 8)
@@ -80,17 +109,56 @@ struct CompanionDiscoverView: View {
         }
     }
 
-    /// The explore sections of the providers chosen.
-    private var sections: [CompanionSection] {
-        let sections = companion.explore.value?.sections ?? []
-        guard !query.providers.isEmpty else { return sections }
-        return sections.filter { query.providers.contains($0.provider) }
+    private var groups: [CompanionExploreGroup] {
+        CompanionExploreGroup.groups(
+            of: tab,
+            sections: companion.explore.value?.sections ?? [],
+            stations: companion.stations.value?.stations ?? [],
+            providers: landingProviders
+        )
     }
 
-    private var stations: [CompanionDiscoveryResult] {
-        let stations = companion.stations.value?.stations ?? []
-        guard !query.providers.isEmpty else { return stations }
-        return stations.filter { query.providers.contains($0.provider) }
+    private func shownSections(of group: CompanionExploreGroup) -> [CompanionSection] {
+        expanded.contains(expansionKey(group))
+            ? group.sections
+            : Array(group.sections.prefix(CompanionExploreGroup.sectionLimit))
+    }
+
+    private func expansionKey(_ group: CompanionExploreGroup) -> String {
+        "\(tab.rawValue):\(group.provider)"
+    }
+
+    /// The tabs a provider can fill.
+    private var tabs: [CompanionExploreTab] {
+        let providers = companion.capabilities?.providers ?? []
+        return CompanionExploreTab.allCases.filter { tab in providers.contains { tab.isFilled(by: $0) } }
+    }
+
+    private var tab: CompanionExploreTab {
+        let tabs = tabs
+        return tabs.contains(savedTab) ? savedTab : tabs.first ?? .forYou
+    }
+
+    /// The providers that can fill the tab.
+    private var tabProviders: Set<String> {
+        let tab = tab
+        return Set((companion.capabilities?.providers ?? []).filter { tab.isFilled(by: $0) }.map(\.id))
+    }
+
+    /// Those of them chosen; all, as an empty set, when none is.
+    private var landingProviders: Set<String> {
+        query.providers.intersection(tabProviders)
+    }
+
+    private var showsProviderHeadings: Bool {
+        (landingProviders.isEmpty ? tabProviders : landingProviders).count > 1
+    }
+
+    private var isLandingLoading: Bool {
+        guard !tabs.isEmpty else { return false }
+        return tab == .stations
+            ? companion.stations.value == nil && companion.stations.failure == nil
+            : companion.explore.value == nil && companion.explore.failure == nil
     }
 
     // MARK: - Results
@@ -177,16 +245,18 @@ struct CompanionDiscoverView: View {
     // MARK: - Controls
 
     private var hasControls: Bool {
-        isSearching || !providerErrors.isEmpty
+        isSearching || tabs.count > 1 || !providerErrors.isEmpty
     }
 
-    /// The kind to search for, while searching, and the providers that
-    /// failed to answer.
+    /// The kind to search for while searching, or else the landing's tabs,
+    /// and the providers that failed to answer.
     private var controls: some View {
         let errors = providerErrors
         return VStack(alignment: .leading, spacing: 10) {
             if isSearching {
                 scope
+            } else if tabs.count > 1 {
+                tabPicker
             }
             if !errors.isEmpty {
                 CompanionProviderNotice(errors: errors, isExpanded: $showsProviderErrors)
@@ -206,21 +276,33 @@ struct CompanionDiscoverView: View {
         .pageMargins()
     }
 
+    private var tabPicker: some View {
+        Picker(t("companion.title"), selection: Binding(get: { tab }, set: { savedTab = $0 })) {
+            ForEach(tabs, id: \.self) { tab in
+                Text(t(tab.titleKey)).tag(tab)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: 420, alignment: .leading)
+        .pageMargins()
+    }
+
     // MARK: - States
 
     @ViewBuilder
     private var states: some View {
         if query.text.isEmpty {
-            let explore = companion.explore
-            let noStations = !hasStations || companion.stations.value?.stations.isEmpty == true
-            if (!hasFeeds || explore.value?.sections.isEmpty == true) && noStations {
+            if tabs.isEmpty {
                 EmptyStateView(title: t("companion.discover.empty"), systemImage: "magnifyingglass")
-            } else if hasFeeds, explore.value == nil, let failure = explore.failure, stations.isEmpty {
-                ErrorStateView(message: failure.message(t)) {
-                    Task { await companion.loadExplore(refresh: true) }
+            } else if !isLandingLoading, groups.isEmpty {
+                if let failure = landingFailure {
+                    ErrorStateView(message: failure.message(t)) {
+                        Task { await retryLanding() }
+                    }
+                } else {
+                    EmptyStateView(title: t("companion.explore.nothing"), systemImage: CompanionSymbols.discovery)
                 }
-            } else if !query.providers.isEmpty, explore.value != nil, sections.isEmpty, stations.isEmpty {
-                EmptyStateView(title: t("companion.explore.nothing"), systemImage: "line.3.horizontal.decrease.circle")
             }
         } else if let failure = companion.search.failure {
             ErrorStateView(message: failure.message(t)) {
@@ -236,8 +318,7 @@ struct CompanionDiscoverView: View {
     private func load() async {
         guard !query.text.isEmpty else {
             companion.clearSearch()
-            if hasStations { await companion.loadStations() }
-            if hasFeeds { await companion.loadExplore() }
+            await loadLanding()
             return
         }
         guard state.searched != query || companion.search.value == nil else { return }
@@ -247,18 +328,43 @@ struct CompanionDiscoverView: View {
 
     private func refresh() async {
         if query.text.isEmpty {
-            if hasStations { await companion.loadStations(refresh: true) }
-            if hasFeeds { await companion.loadExplore(refresh: true) }
+            await loadLanding(refresh: true)
         } else {
             await search()
+        }
+    }
+
+    /// The feeds and the stations at once: neither tab waits for the other.
+    private func loadLanding(refresh: Bool = false) async {
+        let tabs = tabs
+        async let stations: Void = tabs.contains(.stations) ? companion.loadStations(refresh: refresh) : ()
+        async let explore: Void = tabs.contains { $0 != .stations } ? companion.loadExplore(refresh: refresh) : ()
+        _ = await (stations, explore)
+    }
+
+    private var landingFailure: CompanionFailure? {
+        tab == .stations
+            ? companion.stations.value == nil ? companion.stations.failure : nil
+            : companion.explore.value == nil ? companion.explore.failure : nil
+    }
+
+    private func retryLanding() async {
+        if tab == .stations {
+            await companion.loadStations(refresh: true)
+        } else {
+            await companion.loadExplore(refresh: true)
         }
     }
 
     /// Searches the providers chosen that search; those that only suggest
     /// or play stations are left out unless nothing else is chosen.
     private func search() async {
-        let searching = query.providers.filter { id in searchable.contains { $0.id == id } }
-        let providers = searching.isEmpty ? query.providers : searching
+        // A provider kept from before may be gone from the server.
+        let chosen = query.providers.filter { id in
+            companion.capabilities?.providers.contains { $0.id == id } == true
+        }
+        let searching = chosen.filter { id in searchable.contains { $0.id == id } }
+        let providers = searching.isEmpty ? chosen : searching
         await companion.search(query: query.text, type: query.type, providers: Array(providers))
     }
 
@@ -289,15 +395,6 @@ struct CompanionDiscoverView: View {
         companion.capabilities?.providers.filter(\.supportsSearch) ?? []
     }
 
-    /// Whether a provider fills the landing.
-    private var hasFeeds: Bool {
-        companion.capabilities?.providers.contains { !($0.feeds ?? []).isEmpty } == true
-    }
-
-    private var hasStations: Bool {
-        companion.capabilities?.providers.contains { $0.stations == true && $0.status != .unavailable } == true
-    }
-
     /// The providers to choose from: those that search, suggest or play
     /// stations, while there is more than one.
     private var filter: CompanionProviderFilter? {
@@ -308,9 +405,17 @@ struct CompanionDiscoverView: View {
         return CompanionProviderFilter(providers: providers, selection: $state.query.providers)
     }
 
+    /// What failed on the tab, of the providers it shows.
+    private var landingErrors: [CompanionExploreProviderErrorsItem] {
+        let errors = tab == .stations
+            ? companion.stations.value?.providerErrors ?? []
+            : companion.explore.value?.providerErrors ?? []
+        return errors.filter { landingProviders.isEmpty || landingProviders.contains($0.provider) }
+    }
+
     private var providerErrors: [CompanionProviderError] {
         let errors = query.text.isEmpty
-            ? (companion.explore.value?.providerErrors ?? []) + (companion.stations.value?.providerErrors ?? [])
+            ? landingErrors
             : companion.search.value?.providerErrors ?? []
         var seen = Set<String>()
         return errors.compactMap { error in

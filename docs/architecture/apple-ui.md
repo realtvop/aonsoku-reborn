@@ -740,10 +740,15 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   text. The providers filter is a toolbar menu with checks (All providers,
   then each provider that searches, suggests or plays stations; unavailable
   ones disabled), shown when there is more than one provider. Its symbol
-  fills while it narrows. It applies to searches and to the landing's
-  sections and stations. Providers that failed to answer are named in one
+  fills while it narrows. It applies to searches and to the landing, and is
+  kept on the device. Providers that failed to answer are named in one
   capsule (`CompanionProviderNotice`), which expands to their messages.
-- The landing is a page scroll with Home's margins and section spacing,
+- The landing shows one tab at a time under a segmented picker (For You, New
+  Releases, Stations; only those a provider can fill, the last one kept):
+  each provider's part together under its icon and name
+  (`CompanionProviderHeading`), six sections until See more.
+  `CompanionExplore.swift` holds the rules, those of the core's
+  `companion/explore.ts`. It is a page scroll with Home's margins and section spacing,
   pull to refresh (which skips both caches), and skeleton shelves while
   Explore loads (`CompanionStore.loadExplore`, reused for 15 minutes).
   `CompanionSectionView` renders a section by its layout:
@@ -754,8 +759,7 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   - chart: sideways columns of four ranked rows, which snap by column;
   - list: rows, at most `listLimit` while the feed has the rest.
 
-  Stations end the landing (`CompanionStationsSection`): large cards with
-  the artwork or a gradient and a play glyph, the equalizer on the one on
+  Stations are a grid (`CompanionStationGrid`): cards with the artwork or a gradient and a play glyph, the equalizer on the one on
   air and a spinner while one starts (`CompanionStationStore`, in
   `AppModel.companionStation`).
 - Results (`CompanionResultViews.swift`) have one primary action: open the
