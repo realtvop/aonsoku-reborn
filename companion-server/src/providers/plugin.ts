@@ -1248,6 +1248,7 @@ function toSearchItem(raw: unknown, fallbackType: ItemType): SearchItem | null {
     qualityHint: text("qualityHint"),
     supportsInstantPreview: value.supportsInstantPreview !== false,
     artistId: text("artistId"),
+    albumId: text("albumId"),
     releaseDate: text("releaseDate"),
     trackCount: count("trackCount"),
     trackNumber: count("trackNumber"),

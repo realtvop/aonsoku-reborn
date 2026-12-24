@@ -345,6 +345,7 @@ async function album(id: string, signal: AbortSignal) {
       artist: track.artist ?? header.artist,
       artistId: track.artistId ?? header.artistId,
       album: header.title,
+      albumId: id,
       artworkUrl: header.artworkUrl ?? track.artworkUrl,
       trackNumber: index + 1,
     }),

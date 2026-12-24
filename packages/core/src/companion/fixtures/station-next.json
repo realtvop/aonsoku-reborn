@@ -1,5 +1,5 @@
 {
-  "sessionId": "jokWnoozReGFgplMbvNI-gLM",
+  "sessionId": "k3ct9S_eGZ2UbBWJ_AeJwzVS",
   "tracks": [
     {
       "provider": "fake",
@@ -18,6 +18,7 @@
       "inLibrary": false,
       "librarySongId": null,
       "artistId": null,
+      "albumId": null,
       "releaseDate": null,
       "trackCount": null,
       "trackNumber": null,
@@ -40,6 +41,7 @@
       "inLibrary": false,
       "librarySongId": null,
       "artistId": null,
+      "albumId": null,
       "releaseDate": null,
       "trackCount": null,
       "trackNumber": null,

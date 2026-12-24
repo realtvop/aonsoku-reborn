@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildPlaybackSnapshotFromNativeFullState } from "../coordination/shared.ts";
+import { companionPaths } from "./api.ts";
 import {
+  companionItemId,
+  companionItemRef,
   companionPreviewCoverArtId,
   companionPreviewPath,
   companionPreviewProvider,
   companionPreviewSongId,
+  companionPreviewWebPage,
   isCompanionPreviewId,
 } from "./preview-song.ts";
 
@@ -31,6 +35,28 @@ function state(context: string[], user: string[] = []) {
 }
 
 describe("Companion preview songs", () => {
+  it("leads to the source's pages from the album and artist IDs", () => {
+    const album = companionItemId("example", "album", "a/b?c");
+    expect(companionItemRef(album)).toEqual({
+      provider: "example",
+      kind: "album",
+      externalId: "a/b?c",
+    });
+    expect(companionItemId("example", "artist", null)).toBeNull();
+    expect(companionItemRef("al-1")).toBeNull();
+    expect(companionItemRef(companionPreviewSongId(path))).toBeNull();
+  });
+
+  it("keeps the web page in the song ID", () => {
+    const page = "https://example.com/watch?v=a&list=b";
+    const id = (value: string | null) =>
+      companionPreviewSongId(companionPaths.preview("example", "a", value));
+    expect(companionPreviewWebPage(id(page))).toBe(page);
+    expect(companionPreviewWebPage(id("javascript:alert(1)"))).toBeNull();
+    expect(id(null)).toBe(id(""));
+    expect(companionPreviewProvider(id(page))).toBe("example");
+  });
+
   it("round-trips the media and artwork paths through their IDs", () => {
     const id = companionPreviewSongId(path);
     expect(isCompanionPreviewId(id)).toBe(true);

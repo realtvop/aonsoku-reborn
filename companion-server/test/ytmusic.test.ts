@@ -92,6 +92,7 @@ describe("YouTube Music items", () => {
       artist: "Daft Punk & Nile Rodgers",
       artistId: "UC1",
       album: "Random Access Memories",
+      albumId: "MPREb_1",
       durationSec: 370,
       sourceUrl: "https://music.youtube.com/watch?v=4D7u5KF7SP8",
     });

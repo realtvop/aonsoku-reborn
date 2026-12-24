@@ -18,6 +18,7 @@ export interface Item {
   qualityHint: string | null;
   supportsInstantPreview: boolean;
   artistId: string | null;
+  albumId: string | null;
   releaseDate: string | null;
   trackNumber: number | null;
   description: string | null;
@@ -161,6 +162,7 @@ function details(lines: Run[][]) {
     artist: artists ? textOf(artists) : null,
     artistId: artists?.find(isArtist)?.browseId ?? null,
     album: album?.text.trim() ?? null,
+    albumId: album?.browseId ?? null,
     durationSec: words.map(seconds).find((value) => value !== null) ?? null,
     year: words.map(yearOf).find((value) => value !== null) ?? null,
     /** The parts that are neither a length nor a year. */
@@ -200,6 +202,7 @@ export function item(
     qualityHint: track ? "opus-160k" : null,
     supportsInstantPreview: track,
     artistId: null,
+    albumId: null,
     releaseDate: null,
     trackNumber: null,
     description: null,
@@ -291,6 +294,7 @@ export function parseItem(raw: unknown): Item | null {
     artist: about.artist ?? about.rest[0] ?? null,
     artistId: about.artistId,
     album: about.album,
+    albumId: about.albumId,
     durationSec: about.durationSec,
     artworkUrl,
   });
@@ -472,6 +476,7 @@ export function parseQueue(page: Json): QueuePage {
       artist: about.artist ?? about.rest[0] ?? null,
       artistId: about.artistId,
       album: about.album,
+      albumId: about.albumId,
       durationSec: seconds(text(at(song, "lengthText"))),
       artworkUrl: artwork(at(song, "thumbnail")),
     });

@@ -17,6 +17,7 @@
       "inLibrary": false,
       "librarySongId": null,
       "artistId": null,
+      "albumId": null,
       "releaseDate": null,
       "trackCount": null,
       "trackNumber": null,

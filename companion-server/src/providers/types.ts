@@ -57,6 +57,8 @@ export interface SearchItem {
   supportsInstantPreview: boolean;
   /** The artist's own external id, when the provider has a page for it. */
   artistId: string | null;
+  /** A track's album, by the album's own external id, likewise. */
+  albumId?: string | null;
   /** `YYYY-MM-DD` or `YYYY`. */
   releaseDate: string | null;
   trackCount: number | null;

@@ -171,6 +171,8 @@ export const CompanionDiscoveryResult = Schema.Struct({
   librarySongId: optional(NullStr),
   /** The artist's own external id, when the provider has artist pages. */
   artistId: optional(NullStr),
+  /** A track's album, by its own external id, when there are album pages. */
+  albumId: optional(NullStr),
   releaseDate: optional(NullStr),
   trackCount: optional(NullInt),
   /** Its number on its album, in an album's track list. */

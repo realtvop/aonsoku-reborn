@@ -596,8 +596,16 @@ export const companionApi = {
  * persisted state, coordination or system media.
  */
 export const companionPaths = {
-  preview: (provider: string, externalId: string) =>
-    `/v1/discovery/preview${query({ provider, externalId })}`,
+  /**
+   * `page` is the item's web page: the server ignores it, and a queued song
+   * keeps it in its ID for "Open in <source>" (`companionPreviewWebPage`).
+   */
+  preview: (provider: string, externalId: string, page?: string | null) =>
+    `/v1/discovery/preview${query({
+      provider,
+      externalId,
+      page: page && /^https?:\/\//i.test(page) ? page : null,
+    })}`,
   runEvents: (runId: string) => `/v1/runs/${enc(runId)}/events`,
   runEventsSocket: (runId: string) => `/v1/runs/${enc(runId)}/events/ws`,
 };

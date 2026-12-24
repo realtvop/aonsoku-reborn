@@ -177,7 +177,9 @@ storage. The caller supplies Subsonic session parameters. The Apple lyrics
 store uses the packaged RPC client and passes its native signed-in Subsonic
 parameters. `LibraryLyricsHostAdapter` reuses the existing GRDB lyrics rows
 and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
-The core checks structured Subsonic lyrics before automatic text sources.
+The core checks structured Subsonic lyrics before automatic text sources. A
+Companion preview is not on the server, so that lookup by song ID is skipped
+for it and only the text sources, which go by title and artist, are asked.
 Text from a custom server keeps the title the server gave it
 (`LyricsText.title`), in the cache and in song choices: aggregating servers
 end it with the service the lyrics came from ("Title (网易云音乐)"), which
@@ -535,7 +537,11 @@ helpers, and the preview song ID scheme.
 - **Preview songs.** A Discovery result, staged artifact or library file
   plays as an ordinary queue song: ID `companion-preview:<media path>`,
   cover art ID `companion-preview:<artwork path or provider URL>`
-  (`preview-song.ts`). Neither holds the address or the token. The only
+  (`preview-song.ts`). Its album and artist IDs are `companionItemId`s,
+  `companion-preview:<item path>`, which lead to the source's own pages
+  (`companionItemRef`) and are never covers, and its media path keeps the
+  item's web page as `page=` (`companionPreviewWebPage`). None of them holds
+  the address or the token. The only
   URL with the token the core builds is the one Playback hands the host
   player when it loads or preloads a preview (see "Playback domain").
 - **Transport.** Requests go through the HTTP port with a bearer header;
@@ -559,7 +565,7 @@ helpers, and the preview song ID scheme.
   `Companion.explore`, `Companion.feed`, `Companion.item`) read Explore's
   landing, a section's See all page from its `more`, and a provider's album,
   artist or playlist page (companion-server.md §5.3). Their items are
-  Discovery results, which since P1 may be artists and carry `artistId`,
+  Discovery results, which since P1 may be artists and carry `artistId`, `albumId`,
   `releaseDate`, `trackCount`, `trackNumber` and `description` as optional
   keys (older servers leave them out); natively each gets its `previewPath`
   like a search result.

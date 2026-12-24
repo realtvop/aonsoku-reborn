@@ -172,6 +172,8 @@ export function discoveryRoutes(ctx: AppContext) {
           item.artistId && info.lookup.includes("artist")
             ? item.artistId
             : null,
+        albumId:
+          item.albumId && info.lookup.includes("album") ? item.albumId : null,
         releaseDate: item.releaseDate,
         trackCount: item.trackCount,
         trackNumber: item.trackNumber,

@@ -692,6 +692,8 @@ enum class CompanionItemType {
 data class CompanionDiscoveryResult(
     @SerialName("album")
     val album: kotlin.String?,
+    @SerialName("albumId")
+    val albumId: kotlin.String? = null,
     @SerialName("artist")
     val artist: kotlin.String?,
     @SerialName("artistId")

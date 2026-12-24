@@ -100,7 +100,11 @@ function toNativeResult(result: CompanionDiscoveryResult) {
   return {
     ...result,
     previewPath: result.supportsInstantPreview
-      ? companionPaths.preview(result.provider, result.externalId)
+      ? companionPaths.preview(
+          result.provider,
+          result.externalId,
+          result.sourceUrl,
+        )
       : null,
   };
 }

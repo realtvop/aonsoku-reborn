@@ -1641,6 +1641,7 @@ public enum CompanionItemType: String, Codable, Sendable, Equatable {
 
 public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let album: String?
+    public let albumId: String?
     public let artist: String?
     public let artistId: String?
     public let artworkUrl: String?
@@ -1662,8 +1663,9 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let trackNumber: Int64?
     public let type: CompanionItemType
 
-    public init(album: String?, artist: String?, artistId: String? = nil, artworkUrl: String?, rpcDescription: String? = nil, downloadWorkflowIds: [String]? = nil, durationSec: Double?, externalId: String, inLibrary: Bool, librarySongId: String? = nil, previewPath: String?, provider: String, qualityHint: String?, recommendedWorkflowId: String?, releaseDate: String? = nil, sourceUrl: String?, supportsInstantPreview: Bool, title: String, trackCount: Int64? = nil, trackNumber: Int64? = nil, type: CompanionItemType) {
+    public init(album: String?, albumId: String? = nil, artist: String?, artistId: String? = nil, artworkUrl: String?, rpcDescription: String? = nil, downloadWorkflowIds: [String]? = nil, durationSec: Double?, externalId: String, inLibrary: Bool, librarySongId: String? = nil, previewPath: String?, provider: String, qualityHint: String?, recommendedWorkflowId: String?, releaseDate: String? = nil, sourceUrl: String?, supportsInstantPreview: Bool, title: String, trackCount: Int64? = nil, trackNumber: Int64? = nil, type: CompanionItemType) {
         self.album = album
+        self.albumId = albumId
         self.artist = artist
         self.artistId = artistId
         self.artworkUrl = artworkUrl
@@ -1688,76 +1690,79 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "album"
-        case field1 = "artist"
-        case field2 = "artistId"
-        case field3 = "artworkUrl"
-        case field4 = "description"
-        case field5 = "downloadWorkflowIds"
-        case field6 = "durationSec"
-        case field7 = "externalId"
-        case field8 = "inLibrary"
-        case field9 = "librarySongId"
-        case field10 = "previewPath"
-        case field11 = "provider"
-        case field12 = "qualityHint"
-        case field13 = "recommendedWorkflowId"
-        case field14 = "releaseDate"
-        case field15 = "sourceUrl"
-        case field16 = "supportsInstantPreview"
-        case field17 = "title"
-        case field18 = "trackCount"
-        case field19 = "trackNumber"
-        case field20 = "type"
+        case field1 = "albumId"
+        case field2 = "artist"
+        case field3 = "artistId"
+        case field4 = "artworkUrl"
+        case field5 = "description"
+        case field6 = "downloadWorkflowIds"
+        case field7 = "durationSec"
+        case field8 = "externalId"
+        case field9 = "inLibrary"
+        case field10 = "librarySongId"
+        case field11 = "previewPath"
+        case field12 = "provider"
+        case field13 = "qualityHint"
+        case field14 = "recommendedWorkflowId"
+        case field15 = "releaseDate"
+        case field16 = "sourceUrl"
+        case field17 = "supportsInstantPreview"
+        case field18 = "title"
+        case field19 = "trackCount"
+        case field20 = "trackNumber"
+        case field21 = "type"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.album = try container.decode(String?.self, forKey: .field0)
-        self.artist = try container.decode(String?.self, forKey: .field1)
-        self.artistId = try container.decodeIfPresent(String.self, forKey: .field2)
-        self.artworkUrl = try container.decode(String?.self, forKey: .field3)
-        self.rpcDescription = try container.decodeIfPresent(String.self, forKey: .field4)
-        self.downloadWorkflowIds = try container.decodeIfPresent([String].self, forKey: .field5)
-        self.durationSec = try container.decode(Double?.self, forKey: .field6)
-        self.externalId = try container.decode(String.self, forKey: .field7)
-        self.inLibrary = try container.decode(Bool.self, forKey: .field8)
-        self.librarySongId = try container.decodeIfPresent(String.self, forKey: .field9)
-        self.previewPath = try container.decode(String?.self, forKey: .field10)
-        self.provider = try container.decode(String.self, forKey: .field11)
-        self.qualityHint = try container.decode(String?.self, forKey: .field12)
-        self.recommendedWorkflowId = try container.decode(String?.self, forKey: .field13)
-        self.releaseDate = try container.decodeIfPresent(String.self, forKey: .field14)
-        self.sourceUrl = try container.decode(String?.self, forKey: .field15)
-        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field16)
-        self.title = try container.decode(String.self, forKey: .field17)
-        self.trackCount = try container.decodeIfPresent(Int64.self, forKey: .field18)
-        self.trackNumber = try container.decodeIfPresent(Int64.self, forKey: .field19)
-        self.type = try container.decode(CompanionItemType.self, forKey: .field20)
+        self.albumId = try container.decodeIfPresent(String.self, forKey: .field1)
+        self.artist = try container.decode(String?.self, forKey: .field2)
+        self.artistId = try container.decodeIfPresent(String.self, forKey: .field3)
+        self.artworkUrl = try container.decode(String?.self, forKey: .field4)
+        self.rpcDescription = try container.decodeIfPresent(String.self, forKey: .field5)
+        self.downloadWorkflowIds = try container.decodeIfPresent([String].self, forKey: .field6)
+        self.durationSec = try container.decode(Double?.self, forKey: .field7)
+        self.externalId = try container.decode(String.self, forKey: .field8)
+        self.inLibrary = try container.decode(Bool.self, forKey: .field9)
+        self.librarySongId = try container.decodeIfPresent(String.self, forKey: .field10)
+        self.previewPath = try container.decode(String?.self, forKey: .field11)
+        self.provider = try container.decode(String.self, forKey: .field12)
+        self.qualityHint = try container.decode(String?.self, forKey: .field13)
+        self.recommendedWorkflowId = try container.decode(String?.self, forKey: .field14)
+        self.releaseDate = try container.decodeIfPresent(String.self, forKey: .field15)
+        self.sourceUrl = try container.decode(String?.self, forKey: .field16)
+        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field17)
+        self.title = try container.decode(String.self, forKey: .field18)
+        self.trackCount = try container.decodeIfPresent(Int64.self, forKey: .field19)
+        self.trackNumber = try container.decodeIfPresent(Int64.self, forKey: .field20)
+        self.type = try container.decode(CompanionItemType.self, forKey: .field21)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.album, forKey: .field0)
-        try container.encode(self.artist, forKey: .field1)
-        try container.encodeIfPresent(self.artistId, forKey: .field2)
-        try container.encode(self.artworkUrl, forKey: .field3)
-        try container.encodeIfPresent(self.rpcDescription, forKey: .field4)
-        try container.encodeIfPresent(self.downloadWorkflowIds, forKey: .field5)
-        try container.encode(self.durationSec, forKey: .field6)
-        try container.encode(self.externalId, forKey: .field7)
-        try container.encode(self.inLibrary, forKey: .field8)
-        try container.encodeIfPresent(self.librarySongId, forKey: .field9)
-        try container.encode(self.previewPath, forKey: .field10)
-        try container.encode(self.provider, forKey: .field11)
-        try container.encode(self.qualityHint, forKey: .field12)
-        try container.encode(self.recommendedWorkflowId, forKey: .field13)
-        try container.encodeIfPresent(self.releaseDate, forKey: .field14)
-        try container.encode(self.sourceUrl, forKey: .field15)
-        try container.encode(self.supportsInstantPreview, forKey: .field16)
-        try container.encode(self.title, forKey: .field17)
-        try container.encodeIfPresent(self.trackCount, forKey: .field18)
-        try container.encodeIfPresent(self.trackNumber, forKey: .field19)
-        try container.encode(self.type, forKey: .field20)
+        try container.encodeIfPresent(self.albumId, forKey: .field1)
+        try container.encode(self.artist, forKey: .field2)
+        try container.encodeIfPresent(self.artistId, forKey: .field3)
+        try container.encode(self.artworkUrl, forKey: .field4)
+        try container.encodeIfPresent(self.rpcDescription, forKey: .field5)
+        try container.encodeIfPresent(self.downloadWorkflowIds, forKey: .field6)
+        try container.encode(self.durationSec, forKey: .field7)
+        try container.encode(self.externalId, forKey: .field8)
+        try container.encode(self.inLibrary, forKey: .field9)
+        try container.encodeIfPresent(self.librarySongId, forKey: .field10)
+        try container.encode(self.previewPath, forKey: .field11)
+        try container.encode(self.provider, forKey: .field12)
+        try container.encode(self.qualityHint, forKey: .field13)
+        try container.encode(self.recommendedWorkflowId, forKey: .field14)
+        try container.encodeIfPresent(self.releaseDate, forKey: .field15)
+        try container.encode(self.sourceUrl, forKey: .field16)
+        try container.encode(self.supportsInstantPreview, forKey: .field17)
+        try container.encode(self.title, forKey: .field18)
+        try container.encodeIfPresent(self.trackCount, forKey: .field19)
+        try container.encodeIfPresent(self.trackNumber, forKey: .field20)
+        try container.encode(self.type, forKey: .field21)
     }
 }
 
