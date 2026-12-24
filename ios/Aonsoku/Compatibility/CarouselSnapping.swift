@@ -267,6 +267,8 @@ struct CarouselSnapper: UIViewRepresentable {
             if link == nil {
                 let link = ViewUpdateLink(view: scroll) { [weak self] in self?.tick() }
                 link.requiresContinuousUpdates = true
+                // As smooth as the drag it goes on from.
+                link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
                 self.link = link
             }
             link?.isEnabled = true

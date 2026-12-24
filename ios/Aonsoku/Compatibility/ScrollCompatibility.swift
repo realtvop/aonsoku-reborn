@@ -267,6 +267,16 @@ final class ViewUpdateLink {
             }
         }
     }
+    /// The system's choice unless set. An iPhone goes above 60 only with
+    /// `CADisableMinimumFrameDurationOnPhone`, which the Info.plist sets.
+    var preferredFrameRateRange = CAFrameRateRange.default {
+        didSet {
+            if #available(iOS 18, *), let modern = modern as? UIUpdateLink {
+                modern.preferredFrameRateRange = preferredFrameRateRange
+            }
+            legacy?.preferredFrameRateRange = preferredFrameRateRange
+        }
+    }
 
     init(view: UIView, action: @escaping () -> Void) {
         target = FrameTarget(action: action)

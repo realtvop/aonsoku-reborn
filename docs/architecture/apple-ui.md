@@ -47,7 +47,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   same spring. It moves the scroll view through `contentOffset`, so do not add
   `scrollPosition` or a scroll target behavior to it on iOS. The selection is
   written only once a page settles, and whether it moves is not observed state,
-  so that a drag rebuilds nothing.
+  so that a drag rebuilds nothing. The spring asks for 80–120 frames a second;
+  `CADisableMinimumFrameDurationOnPhone` lets an iPhone go above 60. Other frame
+  links ask for no rate, which leaves it to the system: ask only for short
+  motions that follow a finger.
   Screens keep native interaction but follow the web's visual language:
   every theme paints the `src/themes.css` palette (pages on
   `--background-foreground`), and bundled Poppins sets headings only.
