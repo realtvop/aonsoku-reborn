@@ -132,6 +132,11 @@ export interface DownloadContext {
 export interface Provider {
   readonly id: string;
   readonly recommendedWorkflowId: string | null;
+  /**
+   * The provider that plays and downloads this one's items, under the same
+   * external ids; null or absent when it does so itself.
+   */
+  readonly mediaFrom?: string | null;
   /** Changes when the provider restarts with new settings. */
   readonly generation?: number;
   info(): ProviderInfo;

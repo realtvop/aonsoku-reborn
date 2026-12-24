@@ -60,7 +60,26 @@
       "properties": {
         "search": { "type": "boolean", "default": false },
         "instantPreview": { "type": "boolean", "default": false },
-        "download": { "type": "boolean", "default": false }
+        "download": { "type": "boolean", "default": false },
+        "lookup": {
+          "description": "Kinds of item the plugin has a page for (the `lookup` method).",
+          "type": "array",
+          "items": { "enum": ["album", "artist", "playlist"] }
+        },
+        "feeds": {
+          "description": "Feeds Explore shows (the `feed` method): the standard ones or the plugin's own `x-<id>`.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^(for-you|new-releases|charts|x-[a-z0-9][a-z0-9-]{0,39})$"
+          }
+        },
+        "stations": {
+          "description": "The plugin lists stations and plays them (`stations` and `stationNext`).",
+          "type": "boolean",
+          "default": false
+        }
       },
       "additionalProperties": false
     },
@@ -72,6 +91,11 @@
     "recommendedWorkflowId": {
       "description": "Workflow the app offers for downloads from this plugin's search results.",
       "type": "string"
+    },
+    "mediaFrom": {
+      "description": "Id of another plugin that plays and downloads this one's items, for a plugin that only finds music. Its externalIds and sourceUrls must be ones that plugin understands. Without that plugin nothing plays or downloads.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
     },
     "callTimeoutMs": {
       "description": "Timeout for search, preview and artwork calls. Downloads use the server's download timeout.",

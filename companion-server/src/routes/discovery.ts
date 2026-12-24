@@ -125,7 +125,8 @@ export function discoveryRoutes(ctx: AppContext) {
     const source = ctx.providers.get(provider);
     const info = source.info();
     const imported = ctx.store.imported(
-      provider,
+      // Its downloads are recorded under the provider that made them.
+      source.mediaFrom ?? provider,
       items.map((item) => item.externalId),
     );
     const librarySong = (item: SearchItem) => {
@@ -284,6 +285,18 @@ export function discoveryRoutes(ctx: AppContext) {
         }
       }),
     );
+
+    // A provider and the one it plays from share ids: each item once, as
+    // the provider that only finds music describes it.
+    for (const { provider, items } of settled) {
+      const media = ctx.providers.has(provider)
+        ? ctx.providers.get(provider).mediaFrom
+        : null;
+      const other = settled.find((entry) => entry.provider === media);
+      if (!other) continue;
+      const ids = new Set(items.map((item) => item.externalId));
+      other.items = other.items.filter((item) => !ids.has(item.externalId));
+    }
 
     // Shaped per provider, then merged by how well each matches the query.
     const results = rankResults(

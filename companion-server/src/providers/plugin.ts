@@ -93,6 +93,12 @@ export interface PluginManifest {
   };
   requiresServices: string[];
   recommendedWorkflowId: string | null;
+  /**
+   * Another provider that plays and downloads this one's items, which must
+   * use that provider's external ids and source URLs. For plugins that only
+   * find music.
+   */
+  mediaFrom: string | null;
   callTimeoutMs: number | null;
   /** Settings the app shows; values arrive in `initialize`. */
   settings: PluginSettingSpec[];
@@ -112,12 +118,14 @@ export interface PluginManifest {
 const PRIVATE_ENV =
   /^(COMPANION_TOKEN|NAVIDROME_|ALLOWED_IDENTITY_ORIGINS|GITHUB_TOKEN$|DATA_DIR$|MUSIC_DIR$)/;
 
+const PLUGIN_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
 export function parseManifest(raw: unknown): PluginManifest {
   if (!raw || typeof raw !== "object")
     throw new Error("manifest is not an object");
   const value = raw as Record<string, unknown>;
   const id = value.id;
-  if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) {
+  if (typeof id !== "string" || !PLUGIN_ID.test(id)) {
     throw new Error("manifest.id must match ^[a-z0-9][a-z0-9-]*$");
   }
   const command = value.command;
@@ -140,6 +148,10 @@ export function parseManifest(raw: unknown): PluginManifest {
     typeof value[key] === "string" && (value[key] as string).trim() !== ""
       ? (value[key] as string)
       : null;
+  const mediaFrom = text("mediaFrom");
+  if (mediaFrom !== null && (!PLUGIN_ID.test(mediaFrom) || mediaFrom === id)) {
+    throw new Error("manifest.mediaFrom must be the id of another plugin");
+  }
   const caps = (value.capabilities ?? {}) as Record<string, unknown>;
   const services = Array.isArray(value.requiresServices)
     ? value.requiresServices.filter((s): s is string => typeof s === "string")
@@ -204,6 +216,7 @@ export function parseManifest(raw: unknown): PluginManifest {
       typeof value.recommendedWorkflowId === "string"
         ? value.recommendedWorkflowId
         : null,
+    mediaFrom,
     callTimeoutMs:
       typeof value.callTimeoutMs === "number" ? value.callTimeoutMs : null,
     settings: parseSettingSpecs(value.settings),
@@ -251,6 +264,8 @@ export interface PluginHostOptions {
   settings?: () => Record<string, unknown>;
   /** Where the manifest's `env` names are read; defaults to process.env. */
   env?: NodeJS.ProcessEnv;
+  /** Finds the provider the manifest's `mediaFrom` names. */
+  provider?: (id: string) => Provider | null;
   /** `bundled` plugins ship with the server; `installed` ones do not. */
   location?: "bundled" | "installed";
   /** Consecutive failures before the circuit opens. */
@@ -277,6 +292,7 @@ let generations = 0;
 export class PluginProvider implements Provider {
   readonly id: string;
   readonly recommendedWorkflowId: string | null;
+  readonly mediaFrom: string | null;
   #child: Subprocess<"pipe", "pipe", "pipe"> | null = null;
   #starting: Promise<void> | null = null;
   #nextId = 1;
@@ -294,6 +310,16 @@ export class PluginProvider implements Provider {
   ) {
     this.id = manifest.id;
     this.recommendedWorkflowId = manifest.recommendedWorkflowId;
+    this.mediaFrom = manifest.mediaFrom;
+  }
+
+  /** The provider `mediaFrom` names, or null when it is off or missing. */
+  #media(): Provider | null {
+    const media = this.mediaFrom
+      ? (this.options.provider?.(this.mediaFrom) ?? null)
+      : null;
+    // One step only, so two plugins naming each other cannot loop.
+    return media?.mediaFrom ? null : media;
   }
 
   get dataDir() {
@@ -325,16 +351,24 @@ export class PluginProvider implements Provider {
   }
 
   info(): ProviderInfo {
+    const media = this.#media();
+    const missing =
+      this.mediaFrom && !media
+        ? `Playing and downloading need the ${this.mediaFrom} plugin turned on`
+        : null;
+    const status = Date.now() < this.#openUntil ? "unavailable" : this.#status;
     return {
       id: this.id,
       name: this.manifest.name,
       supportsSearch: this.manifest.capabilities.search,
-      supportsInstantPreview: this.manifest.capabilities.instantPreview,
+      supportsInstantPreview: this.mediaFrom
+        ? (media?.info().supportsInstantPreview ?? false)
+        : this.manifest.capabilities.instantPreview,
       supportsDownload: this.manifest.capabilities.download,
       requiresServices: this.manifest.requiresServices,
-      status: Date.now() < this.#openUntil ? "unavailable" : this.#status,
+      status: missing && status === "healthy" ? "degraded" : status,
       kind: this.options.location === "bundled" ? "bundled" : "plugin",
-      message: this.#message,
+      message: [missing, this.#message].filter(Boolean).join(" · ") || null,
       lookup: this.manifest.capabilities.lookup,
       feeds: this.manifest.capabilities.feeds,
       stations: this.manifest.capabilities.stations,
@@ -978,6 +1012,17 @@ export class PluginProvider implements Provider {
     externalId: string,
     signal: AbortSignal,
   ): Promise<MediaLocation> {
+    if (this.mediaFrom) {
+      const media = this.#media();
+      if (!media) {
+        throw new ApiError(
+          503,
+          "PROVIDER_UNAVAILABLE",
+          `Playing needs the ${this.mediaFrom} plugin turned on`,
+        );
+      }
+      return media.preview(externalId, signal);
+    }
     const result = await this.call(
       "preview",
       { externalId, services: this.options.serviceUrls() },

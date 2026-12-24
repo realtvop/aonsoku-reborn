@@ -3,7 +3,12 @@ import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { iconProblem, readIcon } from "../src/providers/icon";
-import { loadPlugins, parseManifest } from "../src/providers/plugin";
+import {
+  loadPlugins,
+  PluginProvider,
+  parseManifest,
+} from "../src/providers/plugin";
+import type { Provider } from "../src/providers/types";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "companion-plugins-"));
 cpSync(path.join(import.meta.dir, "fixtures", "plugins"), root, {
@@ -47,6 +52,47 @@ describe("plugin manifests", () => {
     const again = await loadPlugins(root, new Set(["fake"]), options);
     expect(again.plugins).toHaveLength(0);
     expect(again.errors.some((e) => e.error.includes("duplicate"))).toBe(true);
+  });
+});
+
+describe("mediaFrom", () => {
+  const finder = (media: Provider | null) =>
+    new PluginProvider(
+      parseManifest({ id: "finder", command: ["x"], mediaFrom: "player" }),
+      root,
+      { ...options, provider: (id) => (id === "player" ? media : null) },
+    );
+  const player = (mediaFrom: string | null) =>
+    ({
+      id: "player",
+      mediaFrom,
+      info: () => ({ supportsInstantPreview: true }),
+      preview: async (id: string) => ({ url: `https://example.com/${id}` }),
+    }) as unknown as Provider;
+
+  test("plays through the plugin it names", async () => {
+    const provider = finder(player(null));
+    expect(provider.info().supportsInstantPreview).toBe(true);
+    expect(await provider.preview("abc", signal())).toEqual({
+      url: "https://example.com/abc",
+    });
+  });
+
+  test("plays nothing without it, and says why", async () => {
+    // One that hands on itself counts as missing, so nothing can loop.
+    for (const media of [null, player("finder")]) {
+      const provider = finder(media);
+      expect(provider.info().supportsInstantPreview).toBe(false);
+      expect(provider.info().message).toContain("player");
+      await expect(provider.preview("abc", signal())).rejects.toThrow("player");
+    }
+  });
+
+  test("must name another plugin", () => {
+    const manifest = { id: "a", command: ["x"] };
+    expect(parseManifest(manifest).mediaFrom).toBeNull();
+    expect(() => parseManifest({ ...manifest, mediaFrom: "a" })).toThrow();
+    expect(() => parseManifest({ ...manifest, mediaFrom: "../b" })).toThrow();
   });
 });
 

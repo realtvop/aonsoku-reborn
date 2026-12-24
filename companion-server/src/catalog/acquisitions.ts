@@ -267,7 +267,9 @@ export class AcquisitionManager {
   /** The library song a source's song is, by its import or its names. */
   #librarySong(provider: string, item: SearchItem): string | null {
     const imported = this.store
-      .imported(provider, [item.externalId])
+      .imported(this.providers.get(provider).mediaFrom ?? provider, [
+        item.externalId,
+      ])
       .get(item.externalId);
     if (imported && this.library.has(imported)) return imported;
     return this.library.match(item);

@@ -533,6 +533,7 @@ export class ProviderRegistry {
       serviceUrls: () => this.services.urls(),
       dataDir: path.join(this.config.pluginDataDir, id),
       settings: () => this.settings.resolved(id, record.manifest.settings),
+      provider: (other) => (this.has(other) ? this.get(other) : null),
       location: record.location,
       env: this.config.env,
     });

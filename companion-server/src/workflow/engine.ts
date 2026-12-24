@@ -245,6 +245,12 @@ export class RunManager {
     provider: string,
     recommended: string | null,
   ): (item: SearchItem) => string[] {
+    // Another provider may do the downloading, by its own steps only: a
+    // form that asks for a source would name this one.
+    const mediaFrom = this.providers.has(provider)
+      ? (this.providers.get(provider).mediaFrom ?? null)
+      : null;
+    const source = mediaFrom ?? provider;
     const matches = [...this.#workflows.values()]
       .map((workflow) => this.#withProviderOptions(workflow))
       .filter((workflow) => {
@@ -256,8 +262,9 @@ export class RunManager {
           (steps.length === 0 && workflow.id === recommended) ||
           steps.some(
             (step) =>
-              step.uses === `provider/${provider}` ||
-              (step.uses === SELECTED_PROVIDER &&
+              step.uses === `provider/${source}` ||
+              (!mediaFrom &&
+                step.uses === SELECTED_PROVIDER &&
                 workflow.inputs.provider.options?.includes(provider)),
           )
         );
