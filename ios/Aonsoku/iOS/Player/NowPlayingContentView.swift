@@ -1595,10 +1595,8 @@ final class NowPlayingTitleRow: UIView, UIGestureRecognizerDelegate {
             artistButton.menu = nil
             artistButton.isEnabled = false
         }
-        // A Companion preview is not a library song: it has no favorite.
-        showsFavorite = song.map { !$0.isCompanionPreview } ?? false
+        showsFavorite = PlayerHeartSlot(song, context: context) != nil
         favorite.isHidden = !showsFavorite
-        favorite.songID = showsFavorite ? song?.id : nil
         more.isEnabled = player.hasMedia
         let options = PlayerTitles.optionsLabel(player, t)
         more.accessibilityLabel = options

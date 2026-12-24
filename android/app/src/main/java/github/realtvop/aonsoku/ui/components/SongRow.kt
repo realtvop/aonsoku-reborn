@@ -46,8 +46,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import github.realtvop.aonsoku.LocalAppGraph
+import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.ui.companion.CompanionPreviewBadge
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -115,6 +117,7 @@ fun SongRow(
                     )
                 }
             }
+            if (song.isCompanionPreview) CompanionPreviewBadge(song.id, Modifier.matchParentSize())
         }
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {

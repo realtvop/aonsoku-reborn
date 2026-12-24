@@ -21,7 +21,11 @@ import { IFeaturedArtist } from "@/types/responses/artist";
 import { isDarkTheme } from "@/types/themeContext";
 import { getAverageColor, headerBandColor } from "@/utils/getAverageColor";
 import { getTextSizeClass } from "@/utils/getTextSizeClass";
-import { AlbumArtistInfo, AlbumMultipleArtistsInfo } from "./artists";
+import {
+  AlbumArtistInfo,
+  AlbumArtistName,
+  AlbumMultipleArtistsInfo,
+} from "./artists";
 import { ImageHeaderEffect } from "./header-effect";
 import { IMAGE_HEADER_MAIN_GRADIENT } from "./image-header-gradients";
 
@@ -30,6 +34,7 @@ interface HeaderSubtitleSectionProps {
   artists?: IFeaturedArtist[];
   subtitle?: string;
   artistId?: string;
+  artistLink?: string | null;
   badges: BadgesData;
   className?: string;
 }
@@ -39,6 +44,7 @@ function HeaderSubtitleSection({
   artists,
   subtitle,
   artistId,
+  artistLink,
   badges,
   className,
 }: HeaderSubtitleSectionProps) {
@@ -55,9 +61,13 @@ function HeaderSubtitleSection({
 
       {!showSimpleSubtitle && subtitle && !hasMultipleArtists && (
         <>
-          {artistId ? (
+          {artistId || artistLink !== undefined ? (
             <div className="flex flex-wrap items-center justify-center md:justify-start mt-1 md:mt-2">
-              <AlbumArtistInfo id={artistId} name={subtitle} />
+              {artistId ? (
+                <AlbumArtistInfo id={artistId} name={subtitle} />
+              ) : (
+                <AlbumArtistName link={artistLink} name={subtitle} />
+              )}
               <HeaderInfoGenerator badges={badges} />
             </div>
           ) : (
@@ -91,11 +101,18 @@ interface ImageHeaderProps {
   title: string;
   subtitle?: string;
   artistId?: string;
+  /**
+   * The page of an artist outside the library, whose name `subtitle` is;
+   * null when it has none.
+   */
+  artistLink?: string | null;
   artists?: IFeaturedArtist[];
   coverArtId?: string;
   coverArtType: CoverArt;
   coverArtSize?: string;
   coverArtAlt: string;
+  /** Laid over the cover, such as the icon of the source it comes from. */
+  coverBadge?: ReactNode;
   badges: BadgesData;
   secondaryBadges?: BadgesData;
   isPlaylist?: boolean;
@@ -110,11 +127,13 @@ export default function ImageHeader({
   title,
   subtitle,
   artistId,
+  artistLink,
   artists,
   coverArtId,
   coverArtType,
   coverArtSize = "300",
   coverArtAlt,
+  coverBadge,
   badges,
   secondaryBadges,
   isPlaylist = false,
@@ -179,7 +198,7 @@ export default function ImageHeader({
   const hasMultipleArtists = artists ? artists.length > 1 : false;
   const showArtistAboveCover = !!(
     !simpleSubtitle &&
-    (hasMultipleArtists || (subtitle && artistId))
+    (hasMultipleArtists || (subtitle && (artistId || artistLink !== undefined)))
   );
   const showMobileSubtitle = !showArtistAboveCover && !!subtitle;
   const allBadges: BadgesData = secondaryBadges
@@ -220,6 +239,8 @@ export default function ImageHeader({
                 <AlbumMultipleArtistsInfo artists={artists} />
               ) : subtitle && artistId ? (
                 <AlbumArtistInfo id={artistId} name={subtitle} />
+              ) : subtitle ? (
+                <AlbumArtistName link={artistLink} name={subtitle} />
               ) : null}
             </div>
           )}
@@ -227,36 +248,37 @@ export default function ImageHeader({
           <div className="flex flex-col items-center md:flex-row md:items-end w-full gap-3 md:gap-6 lg:gap-8">
             <div
               className={cn(
-                "w-[200px] h-[200px] min-w-[200px] min-h-[200px]",
+                "relative w-[200px] h-[200px] min-w-[200px] min-h-[200px]",
                 "md:w-[220px] md:h-[220px] md:min-w-[220px] md:min-h-[220px]",
-                "bg-skeleton aspect-square bg-cover bg-center rounded",
-                "shadow-header-image overflow-hidden",
                 !customIcon &&
                   "hover-supported:scale-[1.02] ease-linear duration-100",
               )}
             >
-              {customIcon ? (
-                <div className="flex items-center justify-center w-full h-full text-foreground/80">
-                  {customIcon}
-                </div>
-              ) : (
-                <CachedImage
-                  key={coverArtId}
-                  effect="opacity"
-                  crossOrigin="anonymous"
-                  coverArtId={coverArtId}
-                  coverArtType={coverArtType}
-                  coverArtSize={coverArtSize}
-                  alt={coverArtAlt}
-                  className="aspect-square object-cover w-full h-full cursor-pointer"
-                  width="100%"
-                  height="100%"
-                  onLoad={handleLoadImage}
-                  onError={handleError}
-                  onFallback={() => setLoaded(true)}
-                  onClick={() => setOpen(true)}
-                />
-              )}
+              <div className="size-full bg-skeleton rounded shadow-header-image overflow-hidden">
+                {customIcon ? (
+                  <div className="flex items-center justify-center w-full h-full text-foreground/80">
+                    {customIcon}
+                  </div>
+                ) : (
+                  <CachedImage
+                    key={coverArtId}
+                    effect="opacity"
+                    crossOrigin="anonymous"
+                    coverArtId={coverArtId}
+                    coverArtType={coverArtType}
+                    coverArtSize={coverArtSize}
+                    alt={coverArtAlt}
+                    className="aspect-square object-cover w-full h-full cursor-pointer"
+                    width="100%"
+                    height="100%"
+                    onLoad={handleLoadImage}
+                    onError={handleError}
+                    onFallback={() => setLoaded(true)}
+                    onClick={() => setOpen(true)}
+                  />
+                )}
+              </div>
+              {coverBadge}
             </div>
 
             <div className="flex w-full min-w-0 items-center flex-col md:flex-1 md:items-start md:justify-end z-10">
@@ -279,6 +301,7 @@ export default function ImageHeader({
                 artists={artists}
                 subtitle={subtitle}
                 artistId={artistId}
+                artistLink={artistLink}
                 badges={allBadges}
                 className="hidden md:flex"
               />

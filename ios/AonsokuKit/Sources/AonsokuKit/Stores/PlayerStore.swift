@@ -396,21 +396,32 @@ public final class PlayerStore {
         )
     }
 
-    /// Plays Companion previews (`CompanionPreviewSong`) as the queue, from
-    /// `index`, with the standard replacement confirmation; next and
-    /// previous walk the list. Previews only play on this device: while
-    /// another device is controlled, this stops controlling it (it keeps
-    /// playing its own music) and plays here. The song already current
-    /// plays or pauses instead.
+    /// Plays a source's list as the queue, from `index`, with the standard
+    /// replacement confirmation; next and previous walk the list. It holds
+    /// Companion previews (`CompanionPreviewSong`) and the library's copies
+    /// of the songs it has. The song already current plays or pauses instead.
     public func playCompanionPreviews(_ songs: [Song], startingAt index: Int, sourceName: String?) {
-        guard songs.indices.contains(index), songs.allSatisfy(\.isCompanionPreview) else { return }
-        if target.isRemote { remote?.stopControlling() }
-        guard !target.isRemote else { return }
-        if radio == nil, localSong?.id == songs[index].id {
+        guard songs.indices.contains(index), playsHere(songs) else { return }
+        if !target.isRemote, radio == nil, localSong?.id == songs[index].id {
             togglePlayPause()
             return
         }
         play(songs, startingAt: index, sourceName: sourceName)
+    }
+
+    /// Shuffles such a list from a random song.
+    public func shuffleCompanionPreviews(_ songs: [Song], sourceName: String?) {
+        guard !songs.isEmpty, playsHere(songs) else { return }
+        play(songs, shuffle: true, sourceName: sourceName)
+    }
+
+    /// Previews only play on this device: while another device is
+    /// controlled, this stops controlling it (it keeps playing its own
+    /// music). False when that did not work.
+    private func playsHere(_ songs: [Song]) -> Bool {
+        guard target.isRemote, songs.contains(where: \.isCompanionPreview) else { return true }
+        remote?.stopControlling()
+        return !target.isRemote
     }
 
     /// The local queue as a Companion station reads it: the current song
@@ -622,19 +633,15 @@ public final class PlayerStore {
                 )
             }
         case .playNext:
-            // Previews only enter the queue as the list they were played from.
-            guard request.allowsPlayNext else { return }
             let songs = request.playNextSongs()
             guard !songs.isEmpty else { return }
             enqueueAndAdvance(songs, autoplay: true)
         }
     }
 
-    /// Play Next (`.next`) or Add to Queue (`.last`). Companion previews
-    /// are left out: they only play as the list they were started from.
+    /// Play Next (`.next`) or Add to Queue (`.last`).
     public func enqueue(_ songs: [Song], position: QueueInsertPosition) {
-        let songs = songs.filter { !$0.isCompanionPreview }
-        guard !songs.isEmpty else { return }
+        guard !songs.isEmpty, playsHere(songs) else { return }
         if !hasMedia {
             play(songs, confirmed: true)
             return
@@ -816,8 +823,19 @@ public final class PlayerStore {
 
     /// Selects a history song without changing the current playback intent.
     public func playFromHistory(_ song: Song) {
+        guard playsHere([song]) else { return }
         selectionGeneration += 1
-        enqueueAndAdvance([song])
+        guard song.suffix == nil, !song.isCompanionPreview, !target.isRemote else {
+            enqueueAndAdvance([song])
+            return
+        }
+        // Another device played it and sent little more than its names.
+        let generation = selectionGeneration
+        Task {
+            let known = try? await repository.songs(ids: [song.id]).first
+            guard generation == selectionGeneration else { return }
+            enqueueAndAdvance([known ?? song])
+        }
     }
 
     public func remove(entries: [QueueEntry]) {

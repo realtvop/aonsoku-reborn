@@ -33,13 +33,27 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   to it (a page pushed over it closing) reloads a second later, after that
   page has gone: only Recently Played within two minutes of its last full
   reload, everything otherwise. Pins refresh when they change and on a full
-  reload, not on every return.
+  reload, not on every return. The carousel keeps its page on a return and goes
+  back to the first album only when its albums change.
   `ios/Aonsoku/Compatibility` owns shared fallbacks for older-system materials,
   buttons, haptics and scroll observation. On iOS 16/17, scroll observation uses
   the existing UIScrollView's KVO and pan targets without replacing its delegate;
   frame sampling uses CADisplayLink before iOS 18 and UIUpdateLink thereafter.
   iOS 16 Home pages its featured carousel with native page tabs; shelves retain
   ordinary horizontal scrolling before the iOS 17 aligned-scroll APIs.
+  From iOS 17 the carousel (`AppCarousel`) keeps its UIScrollView's own drag, and
+  `CarouselSnapper` springs it into place from the release on (response 0.35,
+  critically damped, at the finger's speed, one page at most); autoplay takes the
+  same spring. It moves the scroll view through `contentOffset`, so do not add
+  `scrollPosition` or a scroll target behavior to it on iOS. The selection is
+  written only once a page settles, and whether it moves is not observed state,
+  so that a drag rebuilds nothing. While the page resizes, as the sidebar opens
+  or closes, it holds its page in every frame, and measures the pages by the
+  width of their stack, which must stay a plain `HStack`: a lazy one estimates
+  its width. The spring asks for 80–120 frames a second;
+  `CADisableMinimumFrameDurationOnPhone` lets an iPhone go above 60. Other frame
+  links ask for no rate, which leaves it to the system: ask only for short
+  motions that follow a finger.
   Screens keep native interaction but follow the web's visual language:
   every theme paints the `src/themes.css` palette (pages on
   `--background-foreground`), and bundled Poppins sets headings only.
@@ -63,11 +77,24 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   animator transforms a view around the page, never the page's own view: a
   layout of the stack in the turn that starts a pop puts the page back at the
   stack's origin, which tore the cover from the artwork under UIKit's zoom.
+  A closing page measures the artwork again in its first frames and follows
+  it (`followArtwork`): in top-bar mode a pop to a tab's root moves the stack
+  to another container in the turn that starts the pop, and the list gets its
+  final safe area only in the layout after it.
   UIKit prefers a page's `preferredTransition` to the navigation delegate's
   animator, so `DetailZoomTransitions` (`DetailZoomTransition.swift`) sets
   `.zoom` only while the page rests (`pageDidSettle`), which also installs
   the swipe's gesture, and clears it for a pop no gesture drives
   (`prepareToClose`).
+  UIKit's zoom learns that its page is in a stack only by running one of its
+  transitions, and the push is ours, so its first swipe back dismisses the
+  page instead of popping it: `HostedPage.dismiss` turns that call into the
+  pop (`stackForSwipeBack(of:)`). Without it the swipe does nothing.
+  The stack shows UIKit its `animationControllerFor` method only for a push
+  or pop that has such an animator (`offerAnimator`). While a navigation
+  delegate has that method, even one that returns nil, UIKit's own swipe
+  back takes no touches once the last transition was not UIKit's push or
+  pop, so the page an album closed onto could not be swiped away.
   `detailZoomSource` and `detailZoomDestination` mark the two album artwork
   slots. The live SwiftUI artwork surface (image, clipping, border and shadow)
   moves into the detail slot as the page opens and back to the source slot
@@ -83,10 +110,16 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   old frame when a list recreated it. During a swipe back, playlist sources
   hide the artwork in front of the anchor until the pop ends or the swipe is
   cancelled. Only horizontal interactive dismissal (the swipe back) may begin;
-  vertical drags still scroll and pull to refresh. A pop no gesture drives
-  (the Back button, the router) runs to its end, and `AppWindow.hitTest`
-  sends touches that land on the stack meanwhile to the page it uncovers,
-  where a link opens its page once the pop ends. Menu and other
+  vertical drags still scroll and pull to refresh. While a page closes with
+  no finger on it (the Back button, the router, or a swipe back once let
+  go), `AppWindow.hitTest` sends touches that land on the stack to the page
+  it uncovers. A link there opens its page without waiting for the pop: the
+  push interrupts UIKit's swipe back (its zoom from iOS 18, its plain pop
+  from iOS 26; `isSwipeFinishing`) and ends `DetailZoomAnimator`'s pop at
+  once (`finishClosing(in:)`). For that the stack reports a pop of its own to
+  the router as soon as it is certain (`reportPop`): at its start, or when
+  the finger lets go of a swipe back. Reported at the end, it would also drop
+  the page the link had added to the path. Menu and other
   programmatic navigation pushes normally, as does iOS 16/17.
   A link's push and the album page's Back button pop start in the tap's
   turn: `Router.navigate(to:)` and that button call `followPathsNow()`,
@@ -129,7 +162,7 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   or sidebar row has its own `RouteStackController`, a
   `UINavigationController` that follows the router's path for that tab
   (`follow(_:animated:)`) and whose root and pages are hosted SwiftUI
-  (`ShellEnvironment.makeRoot(for:)`, `makePage(for:in:)`).
+  (`ShellEnvironment.makeRoot(for:header:)`, `makePage(for:in:)`).
   On iOS 26+, iPhone has Home, Library and a `UISearchTab`, minimizes the
   tab bar on scroll down and docks the mini player in the native bottom
   accessory. iPad uses the same controller in UIKit `.tabSidebar` mode with
@@ -175,12 +208,12 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   pop, so the stack moves while no transition runs and the bar changes
   along with the page. The Back button, its menu and keys work the same
   way, although a stack reports a pop it makes itself to the router only
-  once done: the stack's pop overrides first ask the shell
+  once it has started: the stack's pop overrides first ask the shell
   (`RouteStackShell.stack(_:shouldTakeOverPopTo:)`), which turns such a pop
   into `Router.popPath(of:toDepth:)`, so the router goes back first, the
   stack moves at once and pops there, as for a tap on the tab. A pop a
-  gesture drives goes ahead in UIKit, and the stack tells the router once it
-  is done. Only an active gesture in the page that goes, or a pan or pinch
+  gesture drives goes ahead in UIKit, and the stack tells the router once the
+  finger lets go. Only an active gesture in the page that goes, or a pan or pinch
   elsewhere in the stack's view (its bar aside) or around it, counts: the
   Back button's own touch, which its glass, the page's host and the window
   follow too, never does. An update that arrives in the middle of a switch
@@ -246,11 +279,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on earlier
   releases, while its pages hide their native top scroll edge
   (`appStatusBarScrollEdges`). Login draws the same blur itself
-  (`appStatusBarBlur`). On iPadOS 26+ in top-bar mode, the stack hides its
-  blur and its pages enable the native `.soft` top scroll edge effect across
-  the top bar instead, and `appSafeAreaBar(edge: .top)` uses
-  `safeAreaBar(edge: .top)` so pinned bars extend that blur instead of
-  reserving unblurred space. The navigation controls
+  (`appStatusBarBlur`). On iOS 26+ in compact windows and in iPad top-bar mode,
+  `PadNavigationChromeState.usesSoftTopEdge` hides the stack blur and enables
+  the page's native `.soft` top edge under the navigation controls.
+  `appSafeAreaBar(edge: .top)` uses `safeAreaBar` so pinned controls extend
+  the blur. The offline capsule uses it too (`appBannerInset`). The navigation controls
   have a transparent bar background. On iPadOS 26+, Library lists and playlist
   details align their native navigation button row with the floating tab capsule
   in top-bar mode. This includes playlists opened as tabs and pushed pages.
@@ -273,6 +306,14 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   aligns on first open). Large headings align visually with the
   sidebar's top buttons. Each heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
+  The Home and Library overview stacks each give their root a
+  `ScrollingRootHeader`. Their scroll observers stay mounted across iPad
+  width changes. At compact width each uses its own navigation bar frame
+  measured by `RouteStackController` (`compactTitleBand`). The trailing
+  account button follows the title's scroll distance and scrolls out with it.
+  On iPadOS 26+, `MainShellController` measures the horizontal safe area
+  adapted to the window controls (`titleSafeEdges`). Custom headings account
+  for the space already cleared by the sidebar without moving the page.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
   fade of the page color behind the title and its pinned field or picker.
@@ -373,12 +414,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   Album, artist and
   playlist detail bars show only navigation controls in both modes and keep a
   header-aware toolbar color scheme.
-  On iOS 26+ in top-bar mode, Home root tracks continuous scroll distance
-  (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
-  tab bar and Home navigation bar together (fading out over `64pt`) while
-  keeping the navigation bar in layout. Leaving Home root, opening the sidebar
-  or entering compact width animates both bars back, and coming back to a
-  scrolled Home root animates them away again.
+  Home and Library keep the iPad top bar visible while scrolling. Only the
+  window's top safe area blurs on these roots. Each hides its native top edge
+  and draws `StatusBarBlur` when the stack does not. Pushed pages retain
+  their normal scroll edges.
   The player is UIKit (`ios/Aonsoku/iOS/Player/`). `MainShellController`
   keeps one `NowPlayingContainerController` above the shell for the
   scene's life. It owns the collapsed player (`MiniPlayerView` or
@@ -417,7 +456,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   The song context menu (`UIContextMenuInteraction` on the glass) uses the
   whole collapsed capsule as its source, including the glass, shared artwork
   and playback controls. Its preview (`PlayerMenuPreviewController`) is a
-  compact artwork and metadata card. In every now-playing menu, Lyrics
+  compact artwork and metadata card. Every now-playing menu on iOS and
+  iPadOS is `PlayerMenus.nowPlaying`: Like, Download and Add to Playlist in
+  one row; the sleep timer, Skip when shuffling and Lyrics settings; then
+  Get info and the links to the album and artist, with their names as
+  subtitles. A menu that opens upward shows this order reversed. Lyrics
   settings has the source of the loaded lyrics as its subtitle, with the
   service a custom server names, as in "Custom · 网易云音乐"
   (`PlayerTitles.lyricsSource`, also the line below the lyrics); lyrics load only while the player is open,
@@ -530,16 +573,22 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   bar reserve its thumbnail space. The full player reports where the cover
   goes (`NowPlayingArtworkTarget`: frame, shadow, clipping and whether it is
   offscreen) from its cover, lyrics-header and queue-row slots.
-  A Companion preview's cover carries `CompanionPreviewBadgeView`: the
-  Discovery tab's symbol (`CompanionSymbols.discovery`) in a theme-primary
-  circle at the bottom-right corner, labelled with
-  `companion.preview.label`. The one `PlayerArtworkView` (bar, mini player,
+  A Companion preview's cover carries `CompanionPreviewBadgeView`: its
+  source's icon in a circle at the bottom-right corner, labelled with
+  `companion.preview.from`, or the Discovery tab's symbol
+  (`CompanionSymbols.discovery`, `companion.preview.label`) when the source
+  is unknown or has no icon (companion-server.md §9). The one `PlayerArtworkView` (bar, mini player,
   full player), the queue rows and the menu preview all show it without
   another current-track image; it scales with the cover's side between 14
   and 32pt, keeps clear of the rounded corner, and has no animation of its
-  own. Previews hide the library-only actions: the heart, `SongMenuItems`'
+  own. Only a song of the library can be a favorite: `PlayerHeartSlot`
+  (`Shared/Player/`) gives the place of the current song's heart Add to
+  Library for a source's song (a plus, a ring whose press offers to stop, a
+  check, a warning, a retry; dimmed where the server cannot add, which a
+  press explains), and the heart of the library's own copy once it arrived.
+  Previews hide the other library-only actions: `SongMenuItems`'
   favorite, playlist, Play Next, album, artist, info and download, the iPad
-  bar's More menu (sleep timer only), lyrics selection, and the replacement
+  bar's More menu (sleep timer and Add to Library), lyrics selection, and the replacement
   dialog's Play Next.
   Only the artwork shares geometry between layouts. Full and compact
   controls have independent layouts anchored at the container's top;
@@ -739,10 +788,15 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   text. The providers filter is a toolbar menu with checks (All providers,
   then each provider that searches, suggests or plays stations; unavailable
   ones disabled), shown when there is more than one provider. Its symbol
-  fills while it narrows. It applies to searches and to the landing's
-  sections and stations. Providers that failed to answer are named in one
+  fills while it narrows. It applies to searches and to the landing, and is
+  kept on the device. Providers that failed to answer are named in one
   capsule (`CompanionProviderNotice`), which expands to their messages.
-- The landing is a page scroll with Home's margins and section spacing,
+- The landing shows one tab at a time under a segmented picker (For You, New
+  Releases, Stations; only those a provider can fill, the last one kept):
+  each provider's part together under its icon and name
+  (`CompanionProviderHeading`), six sections until See more.
+  `CompanionExplore.swift` holds the rules, those of the core's
+  `companion/explore.ts`. It is a page scroll with Home's margins and section spacing,
   pull to refresh (which skips both caches), and skeleton shelves while
   Explore loads (`CompanionStore.loadExplore`, reused for 15 minutes).
   `CompanionSectionView` renders a section by its layout:
@@ -753,9 +807,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   - chart: sideways columns of four ranked rows, which snap by column;
   - list: rows, at most `listLimit` while the feed has the rest.
 
-  Stations end the landing (`CompanionStationsSection`): large cards with
-  the artwork or a gradient and a play glyph, the equalizer on the one on
-  air and a spinner while one starts (`CompanionStationStore`, in
+  Stations are a grid (`CompanionStationGrid`): cards with the artwork or a
+  gradient and a play glyph, the equalizer on the one on air and a spinner
+  while one starts (`CompanionStationStore`, in
   `AppModel.companionStation`).
 - Results (`CompanionResultViews.swift`) have one primary action: open the
   item's page when its provider has one (`CompanionResultAction`),
@@ -765,7 +819,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   - The other actions are `CompanionResultMenuItems`: Preview (or Pause),
     Download (`CompanionTriggerSheet`, through the page's
     `companionDownloads()` and the `companionDownload` environment action),
-    Go to artist and the source link. Both a trailing "…" menu
+    Go to album, Go to artist and the source link. A preview's own menus (the
+    player, the queue) have the same links. Both a trailing "…" menu
     (`AppMetrics.iconButton`; on the Mac only under the pointer) and the
     context menu show them.
   - `CompanionResultRow` in a `List` adds a trailing swipe to download on
@@ -790,17 +845,31 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   (`CompanionFileIcon`, a play button under the pointer on the Mac) or from
   a tap. There is no preview bar,
   and leaving the page keeps the music playing.
-- `CompanionItemView` (`AppRoute.companionItem`) is laid out as an album
-  page:
-  - a `DetailHeader` over the cover's color band (`detailBand`);
-  - the kind, the title, and the artist as a link when the provider has
-    artist pages;
-  - year, song count, quality and In library as metadata;
-  - Play (the track list's previews) and Download as glass capsules;
+- `CompanionItemView` (`AppRoute.companionItem`) is an ordinary detail page:
+  - an album uses `AlbumHeader`, the header `AlbumDetailView` has; an artist
+    or a playlist uses `DetailHeader`. Both sit over the cover's color band
+    (`detailBand`), with the source's icon on the cover;
+  - the artist is a link when the provider has artist pages; year, song
+    count, quality and In library are the details;
+  - `PlayShuffleButtons` with `CompanionAddButton` (Add to Library) in the
+    trailing place, and the page's "…" menu (`CompanionItemMenuItems`);
   - the note in an `AboutCard`;
-  - the tracks as rows: numbered without covers for an album, ranked for a
-    chart;
-  - its other sections, rendered as on the landing.
+  - the first track list as the library's `SongRow`s with a `source`
+    (`CompanionSong`), selectable as on an album page; its other sections
+    as on the landing.
+
+  A song the library has (`librarySongId`) is its library song and plays
+  its own file; the others are previews, in one queue
+  (`CompanionStore.songs(_:of:)`). One that cannot play is dimmed and says
+  so when tapped. The page loads again when something added arrives
+  (`CompanionStore.libraryArrivals`).
+- Add to Library (`CompanionSongs.swift`) shows one state everywhere, from
+  `CompanionStore.addState(of:)`: a plus, the progress, a check, a warning
+  that opens the run to review, or a retry. `CompanionAddAction` holds the
+  label and action the SwiftUI, UIKit and AppKit menus share. The player's
+  and queue's menus offer it for a preview, along with Play Next.
+- `CompanionPreviewBadge` puts the source's icon on the covers of results,
+  tiles and detail headers as well as in the player.
 
   `CompanionFeedView` (`AppRoute.companionFeed`, See all) shows tile grids
   for shelves and grids, and rows (charts ranked) for lists. It loads the

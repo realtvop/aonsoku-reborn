@@ -3,7 +3,7 @@ import type { Config } from "../config";
 import { ApiError } from "../http/errors";
 import { logger } from "../log";
 import { runProcess } from "../util/process";
-import type { TrackMetadata } from "../workflow/types";
+import type { ArtifactSource, TrackMetadata } from "../workflow/types";
 
 const log = logger("tags");
 
@@ -28,6 +28,24 @@ export interface TagWritePayload {
   tags?: Partial<Record<keyof TrackMetadata, string | number | null>>;
   lyrics?: string | null;
   replaygain?: Record<string, string | null>;
+  /** Where a download came from; an ISRC the file has stays. */
+  origin?: { source: string | null; isrc: string | null };
+}
+
+/**
+ * The `AONSOKU_SOURCE` tag of a download: the provider that made it and its
+ * ID there, as its import record has them. The provider ends at the first
+ * colon. The format stays in people's files, so it must not change.
+ */
+export function sourceTag(source: ArtifactSource): string | null {
+  const { provider, externalId } = source;
+  if (!provider || !externalId) return null;
+  // An ID can be a page's address, which must not carry a sign-in.
+  if (URL.canParse(externalId)) {
+    const { username, password } = new URL(externalId);
+    if (username || password) return null;
+  }
+  return `${provider}:${externalId}`;
 }
 
 /** Thin wrapper around `scripts/tags.py` (Python mutagen). */

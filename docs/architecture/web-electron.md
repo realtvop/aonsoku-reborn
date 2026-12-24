@@ -209,7 +209,7 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
   plaintext values migrate on read. Without secure OS encryption (including
   Linux `basic_text`), new secrets stay in memory for the current process.
   Web/Electron sign-out disconnects coordination locally and erases its tokens
-  and history outbox before changing credentials. Android keeps registration
+  before changing credentials. Android keeps registration
   only for its recorded primary-server/user identity; missing or mismatched
   ownership drops tokens before reconnecting.
 - `electron/main/native/media-protocol.ts` resolves renderer-facing
@@ -259,9 +259,10 @@ is already embedded in the element returned by `useOutlet()`. Freezing only
 `LocationContext` is sufficient because no cached page subtree reads volatile
 global data-router state (`useMatches`/`useNavigation`/`useNavigationType` are
 only used outside the cached outlet, e.g. in the header). Scroll position is
-saved per cached route and restored on return; fresh pages scroll to the top
+saved per page (its path, since one route shows many albums) and restored on
+return; fresh pages scroll to the top
 (this replaces the old route-change `scrollPageToTop` effect in `main.tsx`).
-`KeepAliveOutlet` is configured with `exclude={["error"]}` and `pin={["home"]}`
+`KeepAliveOutlet` is configured with `exclude={["error", "companion-run"]}` and `pin={["home"]}`
 and an LRU cap; when adding new routes that must always remount, add their id to
 `exclude`, and avoid `useSearchParams`/`useLocation`/`useMatch` reading the live
 location from inside a cached subtree unless the freeze above is extended.
@@ -270,14 +271,16 @@ so a page can pause work only its visible state needs, such as polling.
 
 The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
 routes, except the run detail page (`companion-run`), which is in `exclude` so
-that its SSE stream closes when the user leaves it, and Explore's See all
-(`companion-feed`) and provider pages (`companion-item`), which read their
-route params and always remount. Their client is a thin
+that its SSE stream closes when the user leaves it. An excluded route unmounts
+every cached page, so a page that others lead back from must not be one. Their
+client is a thin
 wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs
-(no scrobble, history, lyrics, cache or coordination snapshot; a cover badge),
-are described in `docs/architecture/companion-server.md` §9.
+(no scrobble, cache or coordination snapshot; only a source's song enters the
+play history, and syncs with it; their source's
+icon on the cover), Add to library, which takes the place of their heart, and
+the search page's More sources group are described in `docs/architecture/companion-server.md` §9.
 
 ## Component Patterns
 
@@ -454,10 +457,12 @@ Web and Electron follow the native iPad layout where the platforms allow it
   and the times blur the column progressively, none near the top and
   strongest behind the times (`.player-bar-song`, `.player-bar-blur` in
   `src/index.css`). Container queries on `.player-bar` leave out Favorite
-  below 660px and the mini player button below 760px. Devices stays, because
-  its panel opens from the button, and the volume is always a popover, with
-  a mute button beside its slider. `--player-height` (96px) remains the room pages keep
-  below their content; the sidebars and the right panel reach the bottom of
+  below 700px and the mini player button below 800px. The "…" button beside
+  Favorite (`PlayerMoreButton`), as on the Mac, opens the full player's menu
+  (`CurrentSongMenuOptions`), or the sleep timer alone for a station. Devices
+  stays, because its panel opens from the button, and the volume is always a
+  popover, with a mute button beside its slider. `--player-height` (96px)
+  remains the room pages keep below their content; the sidebars and the right panel reach the bottom of
   the window.
 - Toasts show one at a time with the iOS spring (`toast-container.tsx`),
   tiles shrink to 0.97 while pressed, shelf tiles are sized so that the next

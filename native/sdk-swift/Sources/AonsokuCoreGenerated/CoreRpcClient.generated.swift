@@ -33,6 +33,14 @@ public struct CompanionClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func acquire(_ payload: CompanionAcquirePayload) async throws -> CompanionAcquireSuccess {
+        return try await client.callUnary(tag: "Companion.acquire", payload: payload, errorType: CompanionAcquireError.self)
+    }
+
+    public func acquisitions() async throws -> CompanionAcquisitionsSuccess {
+        return try await client.callUnary(tag: "Companion.acquisitions", payload: RpcVoid(), errorType: CompanionAcquisitionsError.self)
+    }
+
     public func adminSettings() async throws -> CompanionAdminSettings {
         return try await client.callUnary(tag: "Companion.adminSettings", payload: RpcVoid(), errorType: CompanionAdminSettingsError.self)
     }
@@ -43,6 +51,10 @@ public struct CompanionClient: Sendable {
 
     public func adminWorkflows() async throws -> CompanionWorkflowFileList {
         return try await client.callUnary(tag: "Companion.adminWorkflows", payload: RpcVoid(), errorType: CompanionAdminWorkflowsError.self)
+    }
+
+    public func cancelAcquisition(_ payload: CompanionCancelAcquisitionPayload) async throws -> CompanionAcquireSuccess {
+        return try await client.callUnary(tag: "Companion.cancelAcquisition", payload: payload, errorType: CompanionCancelAcquisitionError.self)
     }
 
     public func cancelRun(_ payload: CompanionCancelRunPayload) async throws -> CompanionRun {
@@ -83,6 +95,10 @@ public struct CompanionClient: Sendable {
 
     public func fileMetadata(_ payload: CompanionFileMetadataPayload) async throws -> CompanionFileMetadata {
         return try await client.callUnary(tag: "Companion.fileMetadata", payload: payload, errorType: CompanionFileMetadataError.self)
+    }
+
+    public func findAddedSongs() async throws -> CompanionAcquisitionsSuccess {
+        return try await client.callUnary(tag: "Companion.findAddedSongs", payload: RpcVoid(), errorType: CompanionFindAddedSongsError.self)
     }
 
     public func githubReleases(_ payload: CompanionGithubReleasesPayload) async throws -> CompanionGitHubReleases {
@@ -135,6 +151,10 @@ public struct CompanionClient: Sendable {
 
     public func restartPlugin(_ payload: CompanionRestartPluginPayload) async throws -> CompanionPlugin {
         return try await client.callUnary(tag: "Companion.restartPlugin", payload: payload, errorType: CompanionRestartPluginError.self)
+    }
+
+    public func retryAcquisition(_ payload: CompanionRetryAcquisitionPayload) async throws -> CompanionAcquireSuccess {
+        return try await client.callUnary(tag: "Companion.retryAcquisition", payload: payload, errorType: CompanionRetryAcquisitionError.self)
     }
 
     public func retryRun(_ payload: CompanionRetryRunPayload) async throws -> CompanionRun {
@@ -247,8 +267,16 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.acknowledgeCommand", payload: payload, errorType: CoordinationAcknowledgeCommandError.self)
     }
 
+    public func addHistory(_ payload: CoordinationHistoryEntry) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.addHistory", payload: payload, errorType: CoordinationAddHistoryError.self)
+    }
+
     public func cancelHandoff(_ payload: CoordinationCancelHandoffPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.cancelHandoff", payload: payload, errorType: CoordinationCancelHandoffError.self)
+    }
+
+    public func clearHistory() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.clearHistory", payload: RpcVoid(), errorType: CoordinationClearHistoryError.self)
     }
 
     public func connect(_ payload: CoordinationConnectInput) async throws -> Void {
@@ -283,6 +311,10 @@ public struct CoordinationClient: Sendable {
         return try await client.callUnary(tag: "Coordination.getState", payload: RpcVoid(), errorType: CoordinationGetStateError.self)
     }
 
+    public func importHistory(_ payload: CoordinationHistoryImport) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.importHistory", payload: payload, errorType: CoordinationImportHistoryError.self)
+    }
+
     public func publishSnapshot(_ payload: PlaybackSnapshot) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.publishSnapshot", payload: payload, errorType: CoordinationPublishSnapshotError.self)
     }
@@ -295,8 +327,16 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.relinquish", payload: payload, errorType: CoordinationRelinquishError.self)
     }
 
+    public func removeHistory(_ payload: CoordinationRemoveHistoryPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.removeHistory", payload: payload, errorType: CoordinationRemoveHistoryError.self)
+    }
+
     public func renameDevice(_ payload: CoordinationRenameDevicePayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.renameDevice", payload: payload, errorType: CoordinationRenameDeviceError.self)
+    }
+
+    public func replaceHistorySongs(_ payload: CoordinationReplaceHistorySongsPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.replaceHistorySongs", payload: payload, errorType: CoordinationReplaceHistorySongsError.self)
     }
 
     public func requestHandoff(_ payload: CoordinationRequestHandoffPayload) async throws -> Void {
@@ -315,6 +355,10 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.setAlbumTrackCover", payload: payload, errorType: CoordinationSetAlbumTrackCoverError.self)
     }
 
+    public func setHistoryLimit(_ payload: CoordinationSetHistoryLimitPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.setHistoryLimit", payload: payload, errorType: CoordinationSetHistoryLimitError.self)
+    }
+
     public func setShuffleExclusions(_ payload: CoordinationSetShuffleExclusionsPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.setShuffleExclusions", payload: payload, errorType: CoordinationSetShuffleExclusionsError.self)
     }
@@ -329,6 +373,10 @@ public struct CoordinationClient: Sendable {
 
     public func watchEvents() -> AsyncThrowingStream<CoordinationEvent, Error> {
         return client.callStream(tag: "Coordination.watchEvents", payload: RpcVoid(), errorType: CoordinationWatchEventsError.self)
+    }
+
+    public func watchHistory() -> AsyncThrowingStream<CoordinationHistory, Error> {
+        return client.callStream(tag: "Coordination.watchHistory", payload: RpcVoid(), errorType: CoordinationWatchHistoryError.self)
     }
 
     public func watchShuffleExclusions() -> AsyncThrowingStream<CoordinationShuffleExclusions, Error> {

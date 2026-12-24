@@ -3,23 +3,11 @@ import { upgradeWebSocket } from "hono/bun";
 import { streamSSE } from "hono/streaming";
 import type { AppContext } from "../app";
 import { ApiError, conflict, invalidInput, notFound } from "../http/errors";
+import { jsonBody } from "../http/json";
 import { serveFile } from "../http/range";
 import { mimeForPath } from "../util/fs";
 import type { DuplicatePolicy } from "../workflow/artifacts";
 import type { RunEvent, WorkflowRun } from "../workflow/types";
-
-async function jsonBody(request: Request): Promise<Record<string, unknown>> {
-  const text = await request.text();
-  if (!text.trim()) return {};
-  try {
-    const parsed = JSON.parse(text);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-      return parsed;
-  } catch {
-    // fall through
-  }
-  throw invalidInput("Body must be a JSON object");
-}
 
 export function runRoutes(ctx: AppContext) {
   const app = new Hono();
@@ -246,13 +234,6 @@ export function runRoutes(ctx: AppContext) {
 
   app.post("/runs/:runId/commit", async (c) => {
     const runId = c.req.param("runId");
-    const status = ctx.runs.statusOf(runId);
-    if (status === null) throw notFound(`Unknown run ${runId}`);
-    if (status !== "awaiting_review") {
-      throw conflict(
-        `Only runs awaiting review can be committed (run is ${status})`,
-      );
-    }
     const body = await jsonBody(c.req.raw);
     let ids: string[] | null = null;
     if (body.artifactIds !== undefined && body.artifactIds !== null) {
@@ -268,25 +249,7 @@ export function runRoutes(ctx: AppContext) {
     if (policy !== "skip" && policy !== "overwrite" && policy !== "rename") {
       throw invalidInput("onDuplicate must be skip, overwrite or rename");
     }
-    ctx.store.setRunStatus(runId, "importing");
-    try {
-      const result = await ctx.artifacts.commit(
-        runId,
-        ids,
-        policy as DuplicatePolicy,
-      );
-      const remaining = ctx.store
-        .artifactRows(runId)
-        .filter((row) => !row.committed_path);
-      ctx.store.setRunStatus(
-        runId,
-        remaining.length > 0 ? "awaiting_review" : "completed",
-      );
-      return c.json(result);
-    } catch (error) {
-      ctx.store.setRunStatus(runId, "awaiting_review");
-      throw error;
-    }
+    return c.json(await ctx.runs.commit(runId, ids, policy as DuplicatePolicy));
   });
 
   app.post("/runs/:runId/cancel", async (c) =>

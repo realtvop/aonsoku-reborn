@@ -3,12 +3,11 @@ import {
   type CompanionStationFeedback,
   type CompanionStationRef,
   companionApi,
-  companionPaths,
 } from "@aonsoku/core/companion-shared";
 import { create } from "zustand";
 import { companionFetch } from "@/companion/client";
 import { playCompanionPreviews } from "@/companion/preview-playback";
-import { companionPreviewSong } from "@/companion/preview-song";
+import { companionResultSong } from "@/companion/preview-song";
 import { usePlayerStore } from "@/store/player.store";
 import type { ISong } from "@/types/responses/song";
 import { logger } from "@/utils/logger";
@@ -58,14 +57,7 @@ export function resultPreviewSong(
   result: CompanionDiscoveryResult,
 ): ISong | null {
   if (!result.supportsInstantPreview || result.type !== "track") return null;
-  return companionPreviewSong({
-    mediaPath: companionPaths.preview(result.provider, result.externalId),
-    title: result.title,
-    artist: result.artist,
-    album: result.album,
-    artworkPath: result.artworkUrl,
-    duration: result.durationSec,
-  });
+  return companionResultSong(result);
 }
 
 /**

@@ -126,15 +126,6 @@ impl DeviceRepository for SqliteDeviceRepository {
         Ok(())
     }
 
-    async fn mark_legacy_imported(&self, id: Uuid) -> Result<(), CoordinationError> {
-        sqlx::query("UPDATE devices SET legacy_history_imported = 1 WHERE id = ?")
-            .bind(id.to_string())
-            .execute(&self.pool)
-            .await
-            .map_err(|e| CoordinationError::internal(e.to_string()))?;
-        Ok(())
-    }
-
     async fn rotate_refresh_token(
         &self,
         id: Uuid,

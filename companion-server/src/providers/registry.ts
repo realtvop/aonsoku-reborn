@@ -532,7 +532,8 @@ export class ProviderRegistry {
       downloadTimeoutMs: this.config.providers.pluginDownloadTimeoutMs,
       serviceUrls: () => this.services.urls(),
       dataDir: path.join(this.config.pluginDataDir, id),
-      settings: () => this.settings.resolved(id, record.manifest.settings),
+      settings: () => this.#settingsFor(record),
+      provider: (other) => (this.has(other) ? this.get(other) : null),
       location: record.location,
       env: this.config.env,
     });
@@ -705,6 +706,26 @@ export class ProviderRegistry {
     record.enabled = enabled;
   }
 
+  /** A plugin's settings, empty ones filled from plugins that share theirs. */
+  #settingsFor({ manifest }: PluginRecord): Record<string, unknown> {
+    const values = this.settings.resolved(manifest.id, manifest.settings);
+    for (const { key, type } of manifest.settings) {
+      if (values[key] !== null) continue;
+      for (const { manifest: owner } of this.#plugins.values()) {
+        const shares = owner.settings.some(
+          (spec) =>
+            spec.key === key &&
+            spec.type === type &&
+            spec.sharedWith.includes(manifest.id),
+        );
+        if (!shares || owner.id === manifest.id) continue;
+        values[key] = this.settings.resolved(owner.id, owner.settings)[key];
+        if (values[key] !== null) break;
+      }
+    }
+    return values;
+  }
+
   /**
    * `PUT /v1/admin/plugins/:id/settings`: settings arrive in `initialize`,
    * so the plugin restarts to read them (see `quiesce`).
@@ -719,6 +740,16 @@ export class ProviderRegistry {
       await this.quiesce(id, options.force === true);
       await this.settings.update(id, record.manifest.settings, values);
       await this.#restart(record);
+      // Plugins it shares a changed value with read theirs again.
+      const sharing = new Set(
+        record.manifest.settings.flatMap(({ key, sharedWith }) =>
+          key in values ? sharedWith : [],
+        ),
+      );
+      for (const other of sharing) {
+        const user = this.#plugins.get(other);
+        if (user && other !== id) await this.#restart(user);
+      }
       return record;
     });
   }

@@ -27,6 +27,10 @@ import {
   CoordinationError,
   CoordinationErrorCode,
   type CoordinationEvent,
+  type CoordinationHistory,
+  type CoordinationHistoryEntry,
+  type CoordinationHistoryImport,
+  type CoordinationHistorySong,
   CoordinationProjection,
   type CoordinationShuffleExclusionKind,
   type CoordinationShuffleExclusions,
@@ -38,29 +42,52 @@ import {
 } from "./models.ts";
 import {
   ALBUM_TRACK_COVERS_KEY,
+  readHistoryDocument,
   readPreferenceDocument,
   SHUFFLE_EXCLUSIONS_KEY,
+  type StoredSong,
+  storedSong,
+  writeHistoryDocument,
   writePreferenceDocument,
 } from "./preference-store.ts";
 import {
   ALBUM_TRACK_COVERS_NAMESPACE,
+  addHistory,
+  applyHistoryPull,
+  applyHistoryPush,
   applyPreferencePull,
   applyPreferencePush,
+  clearHistory,
   coordinationTicketUrl,
   coordinationWebSocketUrl,
+  decodeHistoryPull,
+  decodeHistoryPush,
   decodePreferencePull,
   decodePreferencePush,
+  emptyHistoryDocument,
+  HISTORY_PATH,
+  type HistoryDocument,
+  type HistoryEntry,
+  type HistorySong,
   hasPendingPreferences,
+  historyChangeConcerns,
+  historyPullPath,
+  importHistory,
   isPreferenceSyncUnsupported,
+  limitHistory,
   normalizeCoordinationUrl,
   PREFERENCES_PATH,
   type PreferenceDocument,
+  pendingHistoryPush,
   pendingPreferenceOperations,
   preferenceKeys,
   preferenceSyncScope,
   preferencesChangeConcerns,
   preferencesPullPath,
+  rebaseHistory,
   rebasePreferenceDocument,
+  removeHistory,
+  replaceHistorySongs,
   SHUFFLE_EXCLUSIONS_NAMESPACE,
   setPreference,
   shuffleExclusionKey,
@@ -82,17 +109,19 @@ const defaultCapabilities =
   CoordinationCapability.OBSERVE |
   CoordinationCapability.CONTROL |
   CoordinationCapability.HANDOFF |
-  CoordinationCapability.PREFERENCES;
+  CoordinationCapability.PREFERENCES |
+  CoordinationCapability.HISTORY_SYNC;
 
 /**
  * What `hello` asks for. Hosts may restore inputs saved before preference
- * sync existed, so the core always adds it; only `welcome.negotiated` says
- * whether the server supports it.
+ * and history sync existed, so the core always adds them; only
+ * `welcome.negotiated` says whether the server supports them.
  */
 function helloCapabilities(config: CoordinationConnectInput) {
   return (
     (config.capabilities ?? defaultCapabilities) |
-    CoordinationCapability.PREFERENCES
+    CoordinationCapability.PREFERENCES |
+    CoordinationCapability.HISTORY_SYNC
   );
 }
 
@@ -103,6 +132,28 @@ function validPreferenceKey(key: string) {
 
 function sameIds(left: readonly string[], right: readonly string[]) {
   return left.length === right.length && left.every((id, i) => id === right[i]);
+}
+
+/** A song another device played: its fields, without the empty ones. */
+function receivedSong({ artists, ...song }: HistorySong): StoredSong {
+  const present = <T extends object>(value: T) =>
+    Object.fromEntries(
+      Object.entries(value).filter(([, field]) => field !== null),
+    );
+  return {
+    ...present(song),
+    id: song.id,
+    duration: Math.round(song.duration),
+    artists: artists.map(present),
+  } as StoredSong;
+}
+
+function parseSong(json: string): StoredSong | null {
+  try {
+    return storedSong(JSON.parse(json));
+  } catch {
+    return null;
+  }
 }
 
 function albumTrackCoverIds(document: PreferenceDocument) {
@@ -172,6 +223,11 @@ const Message = Schema.Union([
     type: Schema.Literal("preferences_changed"),
     latestRevision: Schema.optional(Schema.Unknown),
     namespaces: Schema.optional(Schema.Unknown),
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("history_changed"),
+    latestRevision: Schema.optional(Schema.Unknown),
   }),
   Schema.Struct({
     ...routing,
@@ -783,6 +839,145 @@ function makeAccountCoordination(
       preferenceRetry ? requestPreferenceSync : Effect.void,
     );
 
+    // The account's play history (history.ts), kept and synced like the
+    // preferences, over `/v1/history` and with `HISTORY_SYNC`.
+    type History = HistoryDocument<StoredSong>;
+    const historyLock = yield* Semaphore.make(1);
+    const history = yield* SubscriptionRef.make<CoordinationHistory>({
+      limit: 0,
+      entries: [],
+    });
+    let historyDocument: History | undefined;
+    let historyTarget: PreferenceTarget | undefined;
+    /** A sync is asked for, or failed and waits for the heartbeat tick. */
+    let historySyncOwed = false;
+    let historySyncRunning = false;
+    const encodedEntries = new WeakMap<
+      HistoryEntry<StoredSong>,
+      CoordinationHistoryEntry
+    >();
+
+    function publishHistory(document: History) {
+      return Effect.suspend(() => {
+        historyDocument = document;
+        return SubscriptionRef.set(history, {
+          limit: document.limit,
+          entries: document.entries.map((entry) => {
+            let encoded = encodedEntries.get(entry);
+            if (!encoded) {
+              const { eventId, playedAt, song } = entry;
+              encoded = { eventId, playedAt, song: JSON.stringify(song) };
+              encodedEntries.set(entry, encoded);
+            }
+            return encoded;
+          }),
+        });
+      });
+    }
+
+    // Callers hold historyLock.
+    const loadHistory = Effect.suspend(() =>
+      historyDocument
+        ? Effect.succeed(historyDocument)
+        : storageResult(readHistoryDocument(sql, account)).pipe(
+            Effect.map((stored) => stored ?? emptyHistoryDocument<StoredSong>()),
+            Effect.tap(publishHistory),
+          ),
+    );
+
+    function saveHistory(document: History) {
+      return Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        yield* storageResult(writeHistoryDocument(sql, account, document, now));
+        yield* publishHistory(document);
+      });
+    }
+
+    /** Applies `change` to the history and persists it before publishing. */
+    function changeHistory(change: (document: History) => History) {
+      return historyLock.withPermit(
+        Effect.gen(function* () {
+          const document = yield* loadHistory;
+          const next = change(document);
+          if (next !== document) yield* saveHistory(next);
+          return next;
+        }),
+      );
+    }
+
+    /** Pushes what the server does not know, then pulls. */
+    function syncHistory(target: PreferenceTarget) {
+      const live = () => historyTarget === target;
+      const inScope =
+        (change: (document: History) => History) => (document: History) =>
+          document.scope === target.scope ? change(document) : document;
+      const request = (path: string, method: string, body: object | null) =>
+        authenticated(
+          target.config,
+          target.key,
+          false,
+          path,
+          method,
+          body,
+          Schema.Unknown,
+        ).pipe(Effect.map(({ response }) => response));
+      return Effect.gen(function* () {
+        let document = yield* changeHistory((stored) =>
+          rebaseHistory(stored, target.scope),
+        );
+        while (live()) {
+          const push = pendingHistoryPush(document);
+          if (!push) break;
+          const response = decodeHistoryPush(
+            yield* request(HISTORY_PATH, "POST", push),
+          );
+          if (!response) return yield* failure("bad_message");
+          document = yield* changeHistory(
+            inScope((stored) => applyHistoryPush(stored, push, response)),
+          );
+        }
+        if (!live()) return;
+        const response = decodeHistoryPull(
+          yield* request(historyPullPath(document.cursor), "GET", null),
+        );
+        if (!response) return yield* failure("bad_message");
+        yield* changeHistory(
+          inScope((stored) => applyHistoryPull(stored, response, receivedSong)),
+        );
+      });
+    }
+
+    // One sync at a time; one asked for meanwhile runs afterwards.
+    const historySyncLoop = Effect.gen(function* () {
+      while (historySyncOwed && historyTarget) {
+        historySyncOwed = false;
+        const synced = yield* Effect.result(syncHistory(historyTarget));
+        if (synced._tag === "Failure") {
+          historySyncOwed = true;
+          break;
+        }
+      }
+      historySyncRunning = false;
+    });
+
+    /** Starts a sync without blocking the caller. */
+    const requestHistorySync = Effect.suspend(() => {
+      if (!historyTarget) return Effect.void;
+      historySyncOwed = true;
+      if (historySyncRunning) return Effect.void;
+      historySyncRunning = true;
+      return Effect.asVoid(Effect.forkIn(historySyncLoop, accountScope));
+    });
+
+    const retryHistorySync = Effect.suspend(() =>
+      historySyncOwed ? requestHistorySync : Effect.void,
+    );
+
+    /** A change the user made on this device. */
+    function editHistory(change: (document: History) => History) {
+      return Effect.andThen(changeHistory(change), requestHistorySync);
+    }
+
     function sendRaw(type: string, fields: object = {}, id = messageId()) {
       return Effect.suspend(() =>
         connection === undefined
@@ -1018,17 +1213,22 @@ function makeAccountCoordination(
           preferencesUnsupported = false;
           preferenceRetry = false;
           const negotiated = message.negotiated ?? 0;
-          preferenceTarget =
-            (negotiated & CoordinationCapability.PREFERENCES) !== 0
-              ? {
-                  config,
-                  key,
-                  scope: preferenceSyncScope(
-                    config.serverUrl,
-                    current().accountId ?? credentials.account.username,
-                  ),
-                }
-              : undefined;
+          const target: PreferenceTarget = {
+            config,
+            key,
+            scope: preferenceSyncScope(
+              config.serverUrl,
+              current().accountId ?? credentials.account.username,
+            ),
+          };
+          const supports = (capability: number) =>
+            (negotiated & capability) !== 0;
+          preferenceTarget = supports(CoordinationCapability.PREFERENCES)
+            ? target
+            : undefined;
+          historyTarget = supports(CoordinationCapability.HISTORY_SYNC)
+            ? target
+            : undefined;
           yield* Deferred.succeed(welcomed, undefined);
           yield* update({ connectionState: "connected", lastError: null, deviceSnapshots: {} });
           yield* send("request_snapshots");
@@ -1036,6 +1236,7 @@ function makeAccountCoordination(
           yield* flushSnapshot;
           // Forked: the HTTP round trips must not hold the mutations permit.
           yield* requestPreferenceSync;
+          yield* requestHistorySync;
           return;
         }
         if (!ready) return;
@@ -1298,6 +1499,13 @@ function makeAccountCoordination(
             )
               yield* requestPreferenceSync;
             return;
+          case "history_changed":
+            if (
+              !historyDocument ||
+              historyChangeConcerns(historyDocument, message)
+            )
+              yield* requestHistorySync;
+            return;
         }
       });
     }
@@ -1368,6 +1576,7 @@ function makeAccountCoordination(
                   Effect.sleep("15 seconds").pipe(
                     Effect.andThen(mutations.withPermit(send("heartbeat"))),
                     Effect.andThen(retryPreferenceSync),
+                    Effect.andThen(retryHistorySync),
                   ),
                 ),
                 Effect.forever(
@@ -1389,6 +1598,7 @@ function makeAccountCoordination(
               ready = false;
               connection = undefined;
               preferenceTarget = undefined;
+              historyTarget = undefined;
               snapshotDirty = current().localSnapshot !== null;
               withdrawalSent = false;
               for (const reply of commandReplies.values())
@@ -1516,6 +1726,15 @@ function makeAccountCoordination(
               { discard: true },
             ),
           ),
+          Effect.andThen(
+            Effect.ignore(
+              changeHistory((document) =>
+                document.scope === null
+                  ? document
+                  : { ...document, scope: null },
+              ),
+            ),
+          ),
         ),
       ),
       watchState: SubscriptionRef.changes(state),
@@ -1584,6 +1803,57 @@ function makeAccountCoordination(
           );
           if (hasPendingPreferences(document)) yield* requestPreferenceSync;
         }),
+      watchHistory: Stream.unwrap(
+        Effect.as(
+          historyLock.withPermit(loadHistory),
+          SubscriptionRef.changes(history),
+        ),
+      ),
+      importHistory: ({ limit, entries }: CoordinationHistoryImport) =>
+        historyLock.withPermit(
+          Effect.gen(function* () {
+            const stored = yield* storageResult(
+              readHistoryDocument(sql, account),
+            );
+            const now = yield* Clock.currentTimeMillis;
+            const next = importHistory(
+              stored ?? emptyHistoryDocument<StoredSong>(limit),
+              entries.flatMap(({ song, ...listen }) => {
+                const parsed = parseSong(song);
+                return parsed ? [{ ...listen, song: parsed }] : [];
+              }),
+              now,
+              messageId,
+            );
+            if (next !== stored) yield* saveHistory(next);
+          }),
+        ).pipe(Effect.andThen(requestHistorySync)),
+      addHistory: ({ eventId, playedAt, song }: CoordinationHistoryEntry) =>
+        Effect.gen(function* () {
+          const parsed = parseSong(song);
+          if (!parsed || !eventId) return yield* failure("bad_message");
+          yield* editHistory((document) =>
+            addHistory(document, { eventId, playedAt, song: parsed }),
+          );
+        }),
+      removeHistory: (eventIds: readonly string[]) =>
+        editHistory((document) => removeHistory(document, eventIds)),
+      clearHistory: Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        editHistory((document) => clearHistory(document, now)),
+      ),
+      replaceHistorySongs: (songs: readonly CoordinationHistorySong[]) =>
+        Effect.suspend(() => {
+          const copies = new Map<string, StoredSong>();
+          for (const { eventId, song } of songs) {
+            const parsed = parseSong(song);
+            if (parsed) copies.set(eventId, parsed);
+          }
+          return editHistory((document) =>
+            replaceHistorySongs(document, copies),
+          );
+        }),
+      setHistoryLimit: (limit: number) =>
+        editHistory((document) => limitHistory(document, limit)),
       connect: (input: CoordinationConnectInput) =>
         lifecycle.withPermit(
           Effect.gen(function* () {
@@ -1896,6 +2166,18 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
       withRuntime((runtime) =>
         runtime.setShuffleExclusions(kind, ids, enabled),
       ),
+    watchHistory: watch((runtime) => runtime.watchHistory),
+    importHistory: (input: CoordinationHistoryImport) =>
+      withRuntime((runtime) => runtime.importHistory(input)),
+    addHistory: (entry: CoordinationHistoryEntry) =>
+      withRuntime((runtime) => runtime.addHistory(entry)),
+    removeHistory: (eventIds: readonly string[]) =>
+      withRuntime((runtime) => runtime.removeHistory(eventIds)),
+    clearHistory: withRuntime((runtime) => runtime.clearHistory),
+    replaceHistorySongs: (songs: readonly CoordinationHistorySong[]) =>
+      withRuntime((runtime) => runtime.replaceHistorySongs(songs)),
+    setHistoryLimit: (limit: number) =>
+      withRuntime((runtime) => runtime.setHistoryLimit(limit)),
     connect: (input: CoordinationConnectInput) =>
       withRuntime((runtime) => runtime.connect(input)),
     disconnect: withRuntime((runtime) => runtime.disconnect),

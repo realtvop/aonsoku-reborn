@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,11 +12,11 @@ import { useNavigate } from "react-router-dom";
 import { UserDropdown } from "@/app/components/header/user-dropdown";
 import { Button } from "@/app/components/ui/button";
 import { cn } from "@/lib/utils";
-import { blendColors, hslToHex, isDarkHex } from "@/utils/getAverageColor";
 import {
   registerHeaderBackHandler,
   unregisterHeaderBackHandler,
 } from "@/utils/back-button-registry";
+import { blendColors, hslToHex, isDarkHex } from "@/utils/getAverageColor";
 
 type MobilePageHeaderVariant = "root" | "sub";
 
@@ -69,6 +70,7 @@ function StickyHeader({
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [titleInViewport, setTitleInViewport] = useState(true);
+  const headerRef = useRef<HTMLDivElement>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: title change indicates content swap, need to re-bind observer
   useEffect(() => {
@@ -83,7 +85,9 @@ function StickyHeader({
 
     let retryCount = 0;
     const checkElement = () => {
-      const titleEl = document.getElementById("detail-page-title");
+      // Hidden cached pages have titles of their own.
+      const page = headerRef.current?.closest("[data-page]") ?? document;
+      const titleEl = page.querySelector("#detail-page-title");
       if (titleEl) {
         observer.observe(titleEl);
       } else if (retryCount < 20) {
@@ -171,6 +175,7 @@ function StickyHeader({
 
   return (
     <div
+      ref={headerRef}
       className={cn(
         "fixed top-0 left-0 right-0 z-30 md:hidden flex items-center gap-1 h-11 box-content transition-[background-color,backdrop-filter,color] duration-200",
         !showFullBar && "bg-transparent",

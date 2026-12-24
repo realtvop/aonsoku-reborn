@@ -73,7 +73,7 @@ function snapshot(sessionId = crypto.randomUUID()): PlaybackSnapshot {
     scrobbleSent: false,
   };
 }
-async function connect(device: RegisterResponse) {
+async function connect(device: RegisterResponse, capabilities = 15) {
   const r = await api("/v1/auth/ws-ticket", {}, device.accessToken);
   const { ticket } = (await r.json()) as { ticket: string };
   const endpoint = new URL(await mf.ready);
@@ -128,7 +128,7 @@ async function connect(device: RegisterResponse) {
   send({
     type: "hello",
     protocolVersion: 1,
-    capabilities: 15,
+    capabilities,
     deviceId: device.deviceId,
     ticket,
   });
@@ -285,83 +285,103 @@ describe("Workers HTTP protocol", () => {
       401,
     );
   });
-  it("keeps history operations idempotent and emits delete/prune tombstones", async () => {
-    const d = await register("history");
-    const op = {
-      kind: "add",
-      operationId: crypto.randomUUID(),
-      eventId: crypto.randomUUID(),
-      songId: "one",
+  async function history(
+    token: string,
+    push?: Record<string, unknown>,
+    after = 0,
+  ) {
+    const response = await api(
+      `/v1/history?after_revision=${after}`,
+      push && { removed: [], added: [], ...push },
+      token,
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      added: { eventId: string; status: string; playedAt: number }[];
+      entries: { eventId: string; song: { id: string; title: string } }[];
+      eventIds: string[];
+      limit: number;
+      latestRevision: number;
     };
-    const first = await (
-      await api("/v1/history", { operations: [op] }, d.accessToken)
-    ).json();
-    expect(
-      await (
-        await api("/v1/history", { operations: [op] }, d.accessToken)
-      ).json(),
-    ).toEqual(first);
-    const additions = ["two", "three"].map((songId) => ({
-      kind: "add",
-      operationId: crypto.randomUUID(),
-      eventId: crypto.randomUUID(),
-      songId,
-    }));
-    await api(
-      "/v1/history",
-      {
-        operations: [
-          ...additions,
-          {
-            kind: "set_limit",
-            operationId: crypto.randomUUID(),
-            historyLimit: 1,
-          },
-        ],
-      },
-      d.accessToken,
-    );
-    const pull = (await (
-      await api("/v1/history?after_revision=0", undefined, d.accessToken)
-    ).json()) as {
-      entries: { songId: string }[];
-      tombstones: unknown[];
-      historyGeneration: number;
-    };
-    expect(pull.entries.map((e) => e.songId)).toEqual(["three"]);
-    expect(pull.tombstones).toHaveLength(2);
-    await api(
-      "/v1/history",
-      { operations: [{ ...op, operationId: crypto.randomUUID() }] },
-      d.accessToken,
-    );
-    expect(
-      (
-        (await (
-          await api("/v1/history", undefined, d.accessToken)
-        ).json()) as typeof pull
-      ).entries,
-    ).toHaveLength(1);
-    await api(
-      "/v1/history",
-      { operations: [{ kind: "clear", operationId: crypto.randomUUID() }] },
-      d.accessToken,
-    );
-    const cleared = (await (
-      await api("/v1/history", undefined, d.accessToken)
-    ).json()) as typeof pull;
-    expect(cleared.historyGeneration).toBe(2);
-    expect(cleared.entries).toHaveLength(0);
+  }
+  const listen = (eventId: string, playedAt: number) => ({
+    eventId,
+    playedAt,
+    song: { id: `song-${eventId}`, title: eventId },
+    replaces: false,
   });
-  it("imports legacy history once and invalidates all credentials on account deletion", async () => {
+  it("syncs history to other devices and keeps removed listens removed", async () => {
+    const a = await register("history");
+    const b = await register("history");
+    const socket = await connect(b, 32);
+
+    const push = { added: [listen("one", 1000), listen("two", 2000)] };
+    const first = await history(a.accessToken, push);
+    expect(first.added.map(({ status }) => status)).toEqual([
+      "stored",
+      "stored",
+    ]);
+    // A retry changes nothing.
+    expect(await history(a.accessToken, push)).toEqual(first);
+    expect(await socket.next("history_changed")).toMatchObject({
+      latestRevision: first.latestRevision,
+    });
+
+    const pulled = await history(b.accessToken);
+    expect(pulled.eventIds).toEqual(["two", "one"]);
+    expect(pulled.entries[0].song.title).toBe("two");
+
+    await history(b.accessToken, {
+      removed: ["one"],
+      added: [{ ...listen("two", 2000), song: { id: "copy" }, replaces: true }],
+    });
+    const retried = await history(a.accessToken, push);
+    expect(retried.added[0].status).toBe("removed");
+    const after = await history(
+      a.accessToken,
+      undefined,
+      pulled.latestRevision,
+    );
+    expect(after.eventIds).toEqual(["two"]);
+    expect(after.entries[0].song.id).toBe("copy");
+  });
+  it("applies the history limit and a clear to the account", async () => {
+    const a = await register("history-limit");
+    const b = await register("history-limit");
+    const pushed = await history(a.accessToken, {
+      limitAtLeast: 200,
+      added: [listen("one", 1000), listen("two", 2000), listen("three", 3000)],
+    });
+    expect(pushed.limit).toBe(200);
+    await history(b.accessToken, { limit: 2 });
+    const pulled = await history(a.accessToken);
+    expect(pulled.limit).toBe(2);
+    expect(pulled.eventIds).toEqual(["three", "two"]);
+
+    const cleared = await history(b.accessToken, {
+      clearedAt: 2500,
+      added: [listen("late", 2400), listen("next", 2600)],
+    });
+    expect(cleared.added[0].status).toBe("removed");
+    expect((await history(a.accessToken)).eventIds).toEqual(["three", "next"]);
+  });
+  it("refuses only the song it cannot store", async () => {
+    const a = await register("history-refused");
+    const future = Date.now() + 3_600_000;
+    const { added } = await history(a.accessToken, {
+      added: [
+        {
+          ...listen("large", 1000),
+          song: { id: "large", title: "x".repeat(20_000) },
+        },
+        listen("ahead", future),
+      ],
+    });
+    expect(added.map(({ status }) => status)).toEqual(["refused", "stored"]);
+    expect(added[1].playedAt).toBeLessThan(future);
+  });
+  it("invalidates all credentials on account deletion", async () => {
     const d = await register("legacy");
-    const input = { entries: [{ songId: "a" }, { songId: "b" }] };
-    expect(
-      (await api("/v1/history/legacy-import", input, d.accessToken)).status,
-    ).toBe(200);
-    expect(
-      (await api("/v1/history/legacy-import", input, d.accessToken)).status,
-    ).toBe(400);
     expect(
       (await api("/v1/account", undefined, d.accessToken, "DELETE")).status,
     ).toBe(204);
@@ -450,12 +470,17 @@ describe("Workers realtime protocol", () => {
       snapshot: s,
     });
     await right.next("snapshot_projection");
-    const withdrawal = left.send({ type: "withdraw_snapshot", sourceDeviceId: b.deviceId });
+    const withdrawal = left.send({
+      type: "withdraw_snapshot",
+      sourceDeviceId: b.deviceId,
+    });
     expect(await left.next("snapshot_withdrawn")).toMatchObject({
       deviceId: a.deviceId,
       messageId: withdrawal,
     });
-    expect(await right.next("snapshot_withdrawn")).toMatchObject({ deviceId: a.deviceId });
+    expect(await right.next("snapshot_withdrawn")).toMatchObject({
+      deviceId: a.deviceId,
+    });
     await hibernate(a.accountId);
     right.send({
       type: "handoff_candidate_request",

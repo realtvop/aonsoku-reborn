@@ -11,6 +11,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import kotlin.reflect.KClass
 
 /**
@@ -49,8 +50,11 @@ class AppNavigator(
      * Pushes [route] unless that exact page is already on top (a second tap
      * on the same link). Another album or artist is a new page, so this must
      * not be a single-top launch, which would replace the page that is open.
+     * The album or artist of a Companion preview opens at its source.
      */
-    fun open(route: Any) {
+    fun open(route: Any) = openPage(atSource(route))
+
+    private fun openPage(route: Any) {
         onOpen()
         val current = controller.currentBackStackEntry
         val type: KClass<out Any> = route::class
@@ -146,4 +150,15 @@ class AppNavigator(
 
 val LocalNavigator = staticCompositionLocalOf<AppNavigator> {
     error("AppNavigator is not provided")
+}
+
+/** The source's own page for the album or artist ID of a Companion preview; any other route as it is. */
+private fun atSource(route: Any): Any {
+    val id = when (route) {
+        is AlbumRoute -> route.id
+        is ArtistRoute -> route.id
+        else -> return route
+    }
+    val (provider, kind, externalId) = CompanionPreviewIds.itemPage(id) ?: return route
+    return CompanionItemRoute(provider, kind, externalId)
 }

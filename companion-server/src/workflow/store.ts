@@ -361,6 +361,7 @@ export class RunStore {
     inLibraryMatch: RunArtifact["inLibraryMatch"] = null,
   ): RunArtifact {
     const base = `/v1/runs/${row.run_id}/artifacts/${row.id}`;
+    const source = JSON.parse(row.source) as ArtifactSource;
     return {
       id: row.id,
       filename: row.filename,
@@ -370,10 +371,13 @@ export class RunStore {
       codec: row.codec,
       bitrateKbps: row.bitrate_kbps,
       sampleRateHz: row.sample_rate_hz,
-      streamUrl: `${base}/stream`,
+      // Names the source, so a preview of the file can show its icon.
+      streamUrl: source.provider
+        ? `${base}/stream?provider=${encodeURIComponent(source.provider)}`
+        : `${base}/stream`,
       artworkUrl: row.artwork_path ? `${base}/artwork` : null,
       metadata: JSON.parse(row.metadata) as TrackMetadata,
-      source: JSON.parse(row.source) as ArtifactSource,
+      source,
       committedPath: row.committed_path,
       inLibraryMatch,
     };
@@ -455,20 +459,53 @@ export class RunStore {
       .query(
         `INSERT INTO imports (provider, external_id, relative_path, imported_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (provider, external_id) DO UPDATE SET relative_path = excluded.relative_path,
-           imported_at = excluded.imported_at`,
+           imported_at = excluded.imported_at, library_song_id = NULL`,
       )
       .run(provider, externalId, relativePath, nowIso());
   }
 
-  importedIds(provider: string, externalIds: string[]): Set<string> {
-    if (externalIds.length === 0) return new Set();
+  /**
+   * The provider's items that were imported, with the file and the library
+   * song (null while unknown) each became. Either can be gone since.
+   */
+  imported(
+    provider: string,
+    externalIds: string[],
+  ): Map<string, { path: string; songId: string | null }> {
+    if (externalIds.length === 0) return new Map();
     const rows = this.db
       .query(
-        `SELECT external_id FROM imports WHERE provider = ? AND external_id IN (${externalIds
+        `SELECT external_id, relative_path, library_song_id FROM imports WHERE provider = ? AND external_id IN (${externalIds
           .map(() => "?")
           .join(", ")})`,
       )
-      .all(provider, ...externalIds) as { external_id: string }[];
-    return new Set(rows.map((row) => row.external_id));
+      .all(provider, ...externalIds) as {
+      external_id: string;
+      relative_path: string;
+      library_song_id: string | null;
+    }[];
+    return new Map(
+      rows.map((row) => [
+        row.external_id,
+        { path: row.relative_path, songId: row.library_song_id },
+      ]),
+    );
+  }
+
+  /** Remembers which library song an imported item is. */
+  recordLibrarySong(
+    provider: string,
+    externalId: string,
+    relativePath: string,
+    librarySongId: string,
+  ) {
+    this.db
+      .query(
+        `INSERT INTO imports (provider, external_id, relative_path, imported_at, library_song_id)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (provider, external_id) DO UPDATE SET relative_path = excluded.relative_path,
+           library_song_id = excluded.library_song_id`,
+      )
+      .run(provider, externalId, relativePath, nowIso(), librarySongId);
   }
 }

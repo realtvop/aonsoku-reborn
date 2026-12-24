@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { buildPlaybackSnapshotFromNativeFullState } from "../coordination/shared.ts";
+import { companionPaths } from "./api.ts";
 import {
+  companionItemId,
+  companionItemRef,
   companionPreviewCoverArtId,
   companionPreviewPath,
+  companionPreviewProvider,
   companionPreviewSongId,
+  companionPreviewWebPage,
   isCompanionPreviewId,
 } from "./preview-song.ts";
 
@@ -30,6 +35,28 @@ function state(context: string[], user: string[] = []) {
 }
 
 describe("Companion preview songs", () => {
+  it("leads to the source's pages from the album and artist IDs", () => {
+    const album = companionItemId("example", "album", "a/b?c");
+    expect(companionItemRef(album)).toEqual({
+      provider: "example",
+      kind: "album",
+      externalId: "a/b?c",
+    });
+    expect(companionItemId("example", "artist", null)).toBeNull();
+    expect(companionItemRef("al-1")).toBeNull();
+    expect(companionItemRef(companionPreviewSongId(path))).toBeNull();
+  });
+
+  it("keeps the web page in the song ID", () => {
+    const page = "https://example.com/watch?v=a&list=b";
+    const id = (value: string | null) =>
+      companionPreviewSongId(companionPaths.preview("example", "a", value));
+    expect(companionPreviewWebPage(id(page))).toBe(page);
+    expect(companionPreviewWebPage(id("javascript:alert(1)"))).toBeNull();
+    expect(id(null)).toBe(id(""));
+    expect(companionPreviewProvider(id(page))).toBe("example");
+  });
+
   it("round-trips the media and artwork paths through their IDs", () => {
     const id = companionPreviewSongId(path);
     expect(isCompanionPreviewId(id)).toBe(true);
@@ -40,6 +67,18 @@ describe("Companion preview songs", () => {
     expect(isCompanionPreviewId("al-123")).toBe(false);
     expect(isCompanionPreviewId("companion-preview:")).toBe(false);
     expect(companionPreviewPath("al-123")).toBeNull();
+  });
+
+  it("names the source of a preview", () => {
+    const provider = (path: string) =>
+      companionPreviewProvider(companionPreviewSongId(path));
+    expect(provider(path)).toBe("yt-dlp");
+    expect(
+      provider("/v1/runs/run_1/artifacts/art_1/stream?provider=example"),
+    ).toBe("example");
+    expect(provider("/v1/library/stream?path=a.flac")).toBeNull();
+    expect(provider("/v1/discovery/preview?provider=..%2Fx")).toBeNull();
+    expect(companionPreviewProvider("song-1")).toBeNull();
   });
 
   it("publishes no snapshot while the queue holds a preview", () => {

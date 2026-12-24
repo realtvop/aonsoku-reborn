@@ -8,6 +8,10 @@ import {
   CoordinationAlbumTrackCovers,
   CoordinationError,
   CoordinationEvent,
+  CoordinationHistory,
+  CoordinationHistoryEntry,
+  CoordinationHistoryImport,
+  CoordinationHistorySong,
   CoordinationShuffleExclusionKind,
   CoordinationShuffleExclusions,
   CoordinationState,
@@ -107,6 +111,32 @@ export const CoordinationRpcs = RpcGroup.make(
     error,
     stream: true,
   }),
+  Rpc.make("Coordination.watchHistory", {
+    success: CoordinationHistory,
+    error,
+    stream: true,
+  }),
+  Rpc.make("Coordination.importHistory", {
+    payload: CoordinationHistoryImport,
+    error,
+  }),
+  Rpc.make("Coordination.addHistory", {
+    payload: CoordinationHistoryEntry,
+    error,
+  }),
+  Rpc.make("Coordination.removeHistory", {
+    payload: { eventIds: Schema.Array(Schema.String) },
+    error,
+  }),
+  Rpc.make("Coordination.clearHistory", { error }),
+  Rpc.make("Coordination.replaceHistorySongs", {
+    payload: { songs: Schema.Array(CoordinationHistorySong) },
+    error,
+  }),
+  Rpc.make("Coordination.setHistoryLimit", {
+    payload: { limit: Schema.Int },
+    error,
+  }),
 );
 
 export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
@@ -162,6 +192,16 @@ export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
         coordination.getShuffleExclusions,
       "Coordination.watchShuffleExclusions": () =>
         coordination.watchShuffleExclusions,
+      "Coordination.watchHistory": () => coordination.watchHistory,
+      "Coordination.importHistory": coordination.importHistory,
+      "Coordination.addHistory": coordination.addHistory,
+      "Coordination.removeHistory": ({ eventIds }) =>
+        coordination.removeHistory(eventIds),
+      "Coordination.clearHistory": () => coordination.clearHistory,
+      "Coordination.replaceHistorySongs": ({ songs }) =>
+        coordination.replaceHistorySongs(songs),
+      "Coordination.setHistoryLimit": ({ limit }) =>
+        coordination.setHistoryLimit(limit),
     };
   }),
 );

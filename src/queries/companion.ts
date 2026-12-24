@@ -1,4 +1,5 @@
 import {
+  acquisitionKey,
   type CompanionDuplicatePolicy,
   type CompanionFileUpdate,
   type CompanionGitHubInstall,
@@ -10,7 +11,9 @@ import {
   type CompanionWorkflowDocument,
   type CompanionWorkflowFileList,
   type CompanionWorkflowSource,
+  canAcquire,
   companionApi,
+  isActiveAcquisition,
   isActiveRun,
 } from "@aonsoku/core/companion-shared";
 import {
@@ -66,20 +69,69 @@ export function useCompanionServices(enabled = true) {
   });
 }
 
-export function useDiscoverySearch(params: {
-  query: string;
-  providers: string[];
-  type: DiscoveryType;
-}) {
+export function useDiscoverySearch(
+  params: {
+    query: string;
+    providers: string[];
+    type: DiscoveryType;
+    limit?: number;
+  },
+  enabled = true,
+) {
   const { url, base } = useCompanionKey();
   return useQuery({
     queryKey: [...base, "search", params],
     queryFn: ({ signal }) =>
       companionFetch(companionApi.search(params), { signal }),
-    enabled: Boolean(url) && params.query.trim().length > 0,
+    enabled: Boolean(url) && enabled && params.query.trim().length > 0,
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
   });
+}
+
+/** Whether the server adds to the library; older ones cannot. */
+export function useCanAcquire(): boolean {
+  const { url } = useCompanionKey();
+  const { data } = useCompanionCapabilities();
+  return Boolean(url) && canAcquire(data);
+}
+
+const acquisitionsQuery = (base: readonly unknown[], enabled: boolean) => ({
+  queryKey: [...base, "acquisitions"],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    companionFetch(companionApi.acquisitions(), { signal }),
+  enabled,
+  staleTime: 30_000,
+});
+
+/** Items being added to the library; polled only while one is. */
+export function useCompanionAcquisitions() {
+  const { base } = useCompanionKey();
+  return useQuery({
+    ...acquisitionsQuery(base, useCanAcquire()),
+    refetchInterval: (query) =>
+      query.state.data?.acquisitions.some((item) =>
+        isActiveAcquisition(item.state),
+      )
+        ? 2000
+        : false,
+    refetchIntervalInBackground: true,
+  });
+}
+
+/** The request that adds this item, if there is one. */
+export function useCompanionAcquisition(item: {
+  provider: string;
+  externalId: string;
+  type: string;
+}) {
+  const { base } = useCompanionKey();
+  const key = acquisitionKey(item);
+  return useQuery({
+    ...acquisitionsQuery(base, useCanAcquire()),
+    select: ({ acquisitions }) =>
+      acquisitions.find((entry) => acquisitionKey(entry) === key) ?? null,
+  }).data;
 }
 
 /** Every provider's stations, for Explore's Stations shelf. */

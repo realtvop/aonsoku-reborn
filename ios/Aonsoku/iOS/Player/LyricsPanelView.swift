@@ -69,7 +69,6 @@ final class LyricsPanelView: UIView {
     private func follow() {
         let state = context.lyrics.state
         let translation = context.settings.settings.lyrics.showTranslation
-        let isPreview = context.player.currentSong?.isCompanionPreview == true
         guard state != shown || translation != shownTranslation else { return }
         shown = state
         shownTranslation = translation
@@ -80,8 +79,7 @@ final class LyricsPanelView: UIView {
             next = LyricsMessageView(text: t("fullscreen.loadingLyrics"), systemImage: nil, showsSpinner: true)
         case .unavailable:
             next = LyricsMessageView(
-                text: t("fullscreen.noLyrics"), systemImage: "quote.bubble",
-                action: isPreview ? nil : settingsAction()
+                text: t("fullscreen.noLyrics"), systemImage: "quote.bubble", action: settingsAction()
             )
         case .disabled:
             next = LyricsMessageView(

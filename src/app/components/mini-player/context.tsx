@@ -12,6 +12,7 @@ export interface MiniPlayerContextValue {
     seek: (time: number) => void;
     setVolume: (volume: number) => void;
     starCurrentSong: () => void;
+    addCurrentSong: () => void;
   };
 }
 

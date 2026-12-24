@@ -7,7 +7,7 @@
     "instantPreview": true,
     "download": true,
     "lookup": ["album", "artist"],
-    "feeds": ["charts", "x-picks", "bogus feed"],
+    "feeds": ["new-releases", "x-picks", "charts", "bogus feed"],
     "stations": true
   },
   "recommendedWorkflowId": "fake-download"

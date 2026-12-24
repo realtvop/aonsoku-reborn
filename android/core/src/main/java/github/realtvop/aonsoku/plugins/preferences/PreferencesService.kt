@@ -46,11 +46,6 @@ class PreferencesService private constructor(context: Context) {
 
     suspend fun getPlayHistory(limit: Int): List<String> = store.getPlayHistory(limit)
 
-    suspend fun addToPlayHistory(song: String, maxSize: Int) {
-        store.addToPlayHistory(song, maxSize)
-        emitChange("play_history", null)
-    }
-
     /** Replaces the whole history; [songs] are ordered newest first. */
     suspend fun setPlayHistory(songs: List<String>) {
         store.setPlayHistory(songs)

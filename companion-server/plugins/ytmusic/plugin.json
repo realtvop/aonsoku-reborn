@@ -1,0 +1,65 @@
+{
+  "$schema": "../../plugin.schema.json",
+  "id": "ytmusic",
+  "name": "YouTube Music",
+  "version": "0.2.0",
+  "description": "Search and radio from YouTube Music and, with your account, recommendations, new releases and stations in Explore. Playing and downloading go through the yt-dlp plugin.",
+  "homepage": "https://music.youtube.com",
+  "icon": "icon.png",
+  "engines": { "companion": ">=0.2.0" },
+  "protocolVersion": 1,
+  "command": ["bun", "src/main.ts"],
+  "capabilities": {
+    "search": true,
+    "lookup": ["album", "artist", "playlist"],
+    "feeds": ["for-you", "new-releases"],
+    "stations": true
+  },
+  "mediaFrom": "yt-dlp",
+  "recommendedWorkflowId": "yt-dlp-standard",
+  "callTimeoutMs": 30000,
+  "settings": [
+    {
+      "key": "cookies",
+      "type": "file",
+      "label": "YouTube Music sign-in (cookies.txt)",
+      "description": "For your own recommendations, mixes and playlists. Empty: the file uploaded to the yt-dlp plugin (YouTube / Universal); without one, Explore shows nothing from YouTube Music. To make a file, sign in to music.youtube.com in a private window, export its cookies in Netscape cookies.txt format, and close the window without signing out. Everyone who uses this server sees this account's recommendations.",
+      "maxBytes": 1048576
+    },
+    {
+      "key": "region",
+      "type": "string",
+      "label": "Region",
+      "description": "Country code for recommendations and stations, such as US or JP.",
+      "default": "US",
+      "placeholder": "US"
+    },
+    {
+      "key": "language",
+      "type": "string",
+      "label": "Language",
+      "description": "Language of section titles and names, such as en, ja or zh-CN.",
+      "default": "en",
+      "placeholder": "en"
+    },
+    {
+      "key": "proxy",
+      "type": "secret",
+      "label": "Proxy",
+      "description": "HTTP proxy for YouTube Music requests. Audio uses the yt-dlp plugin's own proxy setting. Empty connects directly.",
+      "placeholder": "http://user:password@host:8080"
+    }
+  ],
+  "actions": [
+    {
+      "id": "check_sign_in",
+      "label": "Check sign-in",
+      "description": "Asks YouTube Music whose account the cookies are."
+    },
+    {
+      "id": "check",
+      "label": "Check connection",
+      "description": "Asks YouTube Music for its home page."
+    }
+  ]
+}

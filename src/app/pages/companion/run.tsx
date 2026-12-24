@@ -33,7 +33,7 @@ import {
 } from "@/app/components/ui/select";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useCompanionRunEvents } from "@/app/hooks/use-companion-run-events";
-import { CompanionShell } from "@/app/pages/companion/shell";
+import { CompanionSectionPage } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
 import {
@@ -57,9 +57,9 @@ import dateTime from "@/utils/dateTime";
 export default function CompanionRunPage() {
   const { runId } = useParams<{ runId: string }>();
   return (
-    <CompanionShell tab="runs">
+    <CompanionSectionPage section="runs">
       {() => <RunDetail runId={runId ?? ""} />}
-    </CompanionShell>
+    </CompanionSectionPage>
   );
 }
 
@@ -106,7 +106,7 @@ function RunDetail({ runId }: { runId: string }) {
       <div className="flex flex-wrap items-start gap-3">
         <Link
           to={ROUTES.COMPANION.RUNS}
-          className="flex items-center gap-1 text-sm text-muted-foreground hover-supported:text-foreground"
+          className="hidden items-center gap-1 text-sm text-muted-foreground hover-supported:text-foreground md:flex"
         >
           <ArrowLeft className="size-4" />
           {t("companion.runs.back")}

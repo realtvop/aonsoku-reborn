@@ -1,4 +1,7 @@
 import {
+  type CompanionDiscoveryResult,
+  companionItemId,
+  companionPaths,
   companionPreviewCoverArtId,
   companionPreviewPath,
   companionPreviewSongId,
@@ -29,9 +32,12 @@ export interface CompanionPreviewSongInput {
   artworkPath?: string | null;
   /** Seconds, when the item knows it. */
   duration?: number | null;
+  /** The source's own pages (`companionItemId`), when it has them. */
+  albumId?: string | null;
+  artistId?: string | null;
 }
 
-/** A queue song for a preview. It has no album, artist IDs or tags. */
+/** A queue song for a preview. It has no tags. */
 export function companionPreviewSong(input: CompanionPreviewSongInput): ISong {
   const duration =
     typeof input.duration === "number" &&
@@ -58,8 +64,8 @@ export function companionPreviewSong(input: CompanionPreviewSongInput): ISong {
     path: "",
     discNumber: 0,
     created: "",
-    // No album: "Always use album covers" never swaps a preview's cover.
-    albumId: "",
+    albumId: input.albumId ?? "",
+    artistId: input.artistId ?? "",
     type: "music",
     isVideo: false,
     bpm: 0,
@@ -71,6 +77,39 @@ export function companionPreviewSong(input: CompanionPreviewSongInput): ISong {
     // Untagged, so ReplayGain applies its default gain.
     replayGain: {} as ISong["replayGain"],
   };
+}
+
+/**
+ * The queue song of a source's result. An album's tracks take what they
+ * leave out from `album`, the item of their page.
+ */
+export function companionResultSong(
+  result: CompanionDiscoveryResult,
+  album?: CompanionDiscoveryResult,
+): ISong {
+  const { provider } = result;
+  return companionPreviewSong({
+    mediaPath: companionPaths.preview(
+      provider,
+      result.externalId,
+      result.sourceUrl,
+    ),
+    title: result.title,
+    artist: result.artist ?? album?.artist,
+    artistId: companionItemId(
+      provider,
+      "artist",
+      result.artistId ?? (result.artist ? null : album?.artistId),
+    ),
+    album: result.album ?? album?.title,
+    albumId: companionItemId(
+      provider,
+      "album",
+      result.albumId ?? album?.externalId,
+    ),
+    artworkPath: result.artworkUrl ?? album?.artworkUrl,
+    duration: result.durationSec,
+  });
 }
 
 /** Whether the current song or any queued song is a preview. */

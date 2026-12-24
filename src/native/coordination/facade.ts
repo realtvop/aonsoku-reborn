@@ -767,6 +767,9 @@ export class NativeCoordinationClient implements CoordinationClient {
         // Electron main forwards it unchanged as a `coordinationEvent`.
         this.callbacks.onPreferencesChanged?.(env);
         break;
+      case "history_changed":
+        this.callbacks.onHistoryChanged?.(env);
+        break;
       case "error":
         this.callbacks.onError(env.code, env.reason);
         break;

@@ -6,16 +6,21 @@ import {
 import { useCurrentLyricLine } from "@/app/hooks/use-current-lyric-line";
 import { usePlaybackControls } from "@/app/hooks/use-playback-controls";
 import { useSystemVolume } from "@/app/hooks/use-system-volume";
+import { addStateNow, previewAddItem } from "@/companion/acquisitions";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { seekPlaybackTarget } from "@/player/playback/backend-registry";
 import { getNativeQueueController } from "@/player/queue-controller";
+import { useCompanionAcquisitions } from "@/queries/companion";
 import {
   usePlayerActions,
   usePlayerBufferedProgress,
   usePlayerProgress,
+  usePlayerSongStarred,
   usePlayerStore,
   useSongColor,
 } from "@/store/player.store";
 import {
+  addCurrentSong,
   listenMiniPlayerUpdates,
   MiniPlayerState,
   requestState,
@@ -47,6 +52,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
   const { currentSongColor } = useSongColor();
   const currentSong = usePlayerStore((s) => s.songlist.currentSong);
   const playerState = usePlayerStore((s) => s.playerState);
+  const songStarred = usePlayerSongStarred();
   const progress = usePlayerProgress();
   const bufferedProgress = usePlayerBufferedProgress();
   const remoteProjection = useRemotePlaybackProjection();
@@ -75,7 +81,13 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
       : playerState.volume;
   const isSongStarred = remoteProjection.active
     ? typeof remoteProjection.song?.starred === "string"
-    : playerState.isSongStarred;
+    : songStarred;
+  const acquisitions = useCompanionAcquisitions().data;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed list has its new state.
+  const add = useMemo(() => {
+    const item = displaySong ? previewAddItem(displaySong) : null;
+    return item ? addStateNow(item) : null;
+  }, [displaySong, acquisitions]);
 
   const value = useMemo<MiniPlayerContextValue>(
     () => ({
@@ -88,6 +100,8 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
         hasPrev: canUsePreviousControl,
         hasNext: !cannotSkipNext,
         isSongStarred,
+        canStar: !isCompanionPreviewId(displaySong?.id),
+        add,
         currentSong: displaySong
           ? {
               id: displaySong.id,
@@ -130,6 +144,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
         },
         setVolume: (v) => setVolume(v),
         starCurrentSong,
+        addCurrentSong,
       },
     }),
     [
@@ -138,6 +153,7 @@ export function InternalMiniPlayerProvider({ children }: PropsWithChildren) {
       isTransitioning,
       playerState,
       isSongStarred,
+      add,
       isShuffleActive,
       loopState,
       cannotSkipNext,
@@ -193,6 +209,7 @@ export function ExternalMiniPlayerProvider({ children }: PropsWithChildren) {
         seek: (time) => sendControlAction("seek", time),
         setVolume: (v) => sendControlAction("setVolume", v),
         starCurrentSong: () => sendControlAction("starCurrentSong"),
+        addCurrentSong: () => sendControlAction("addCurrentSong"),
       },
     }),
     [state],

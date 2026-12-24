@@ -177,7 +177,9 @@ storage. The caller supplies Subsonic session parameters. The Apple lyrics
 store uses the packaged RPC client and passes its native signed-in Subsonic
 parameters. `LibraryLyricsHostAdapter` reuses the existing GRDB lyrics rows
 and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
-The core checks structured Subsonic lyrics before automatic text sources.
+The core checks structured Subsonic lyrics before automatic text sources. A
+Companion preview is not on the server, so that lookup by song ID is skipped
+for it and only the text sources, which go by title and artist, are asked.
 Text from a custom server keeps the title the server gave it
 (`LyricsText.title`), in the cache and in song choices: aggregating servers
 end it with the service the lyrics came from ("Title (网易云音乐)"), which
@@ -505,7 +507,17 @@ Each namespace is one `kv_snapshots` row
 `preference-store.ts`); they move with kept account data and are erased with
 the account. The core never feeds the exclusions to the queue itself: hosts
 watch them and push them with `Queue.setShuffleSkip` (see "Queue domain").
-The service always adds `PREFERENCES` to `hello`, decodes
+The play history is one more row (`coordination.preferences.playHistory.v1`),
+moved and erased with them, whether or not coordination is configured.
+`Coordination.importHistory` takes in what a host kept itself (its limit
+counts only for an account without a history); `addHistory`,
+`removeHistory`, `clearHistory`, `replaceHistorySongs` and `setHistoryLimit`
+edit it, and the `watchHistory` stream gives `{limit, entries}`, newest
+first. A song crosses as a JSON string under the Subsonic names: the host's
+own on this device, the fields of `HistorySong` from another one. It syncs
+over `/v1/history` with `HISTORY_SYNC` by the rules of
+`coordination/history.ts` (coordination.md, "Play history").
+The service always adds `PREFERENCES` and `HISTORY_SYNC` to `hello`, decodes
 `welcome.negotiated` and `preferences_changed`, and runs one preference
 sync at a time in the account scope, pushing then pulling each namespace in
 turn (coordination.md, "Account
@@ -516,7 +528,8 @@ welcome, other failures retry on the heartbeat tick.
 
 `packages/core/src/companion` serves the optional Companion Server to native
 hosts as `Companion.*` RPCs on channel 0 (`index.ts`, `rpcs.ts`).
-`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`)
+`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`,
+`acquisition.ts`, `added-songs.ts`)
 is browser-safe and shared with the web client: request builders, schemas
 that mirror the server's answers, error mapping, pure run and plugin
 helpers, and the preview song ID scheme.
@@ -534,7 +547,11 @@ helpers, and the preview song ID scheme.
 - **Preview songs.** A Discovery result, staged artifact or library file
   plays as an ordinary queue song: ID `companion-preview:<media path>`,
   cover art ID `companion-preview:<artwork path or provider URL>`
-  (`preview-song.ts`). Neither holds the address or the token. The only
+  (`preview-song.ts`). Its album and artist IDs are `companionItemId`s,
+  `companion-preview:<item path>`, which lead to the source's own pages
+  (`companionItemRef`) and are never covers, and its media path keeps the
+  item's web page as `page=` (`companionPreviewWebPage`). None of them holds
+  the address or the token. The only
   URL with the token the core builds is the one Playback hands the host
   player when it loads or preloads a preview (see "Playback domain").
 - **Transport.** Requests go through the HTTP port with a bearer header;
@@ -558,10 +575,22 @@ helpers, and the preview song ID scheme.
   `Companion.explore`, `Companion.feed`, `Companion.item`) read Explore's
   landing, a section's See all page from its `more`, and a provider's album,
   artist or playlist page (companion-server.md §5.3). Their items are
-  Discovery results, which since P1 may be artists and carry `artistId`,
+  Discovery results, which since P1 may be artists and carry `artistId`, `albumId`,
   `releaseDate`, `trackCount`, `trackNumber` and `description` as optional
   keys (older servers leave them out); natively each gets its `previewPath`
   like a search result.
+- **Add to library.** `acquisition.ts` has the acquisition schemas and the
+  pure rules the clients share: the request for an item, the button's state,
+  the item a preview names, and whether two titles agree. `companionApi` has the
+  requests; natively they are `Companion.acquisitions`, `acquire` (an item's
+  provider, external ID, type and names), `retryAcquisition` and
+  `cancelAcquisition` (companion-server.md §5.8). `added-songs.ts` finds the
+  library songs for a server without a Navidrome account: it searches by
+  `pendingTitles` with the device's sign-in, asks for one scan per item and
+  waits for it, and offers the songs to the server, which matches them.
+  Natively this is `Companion.findAddedSongs`, the one Companion RPC that
+  uses the account's `SessionScope` (without a session it finds nothing);
+  the web runs `findAddedSongsAsync` with its own requests.
 - **Stations.** `companionApi.stations` and `stationNext` (RPCs
   `Companion.stations`, `Companion.stationNext`) list every provider's
   stations and fetch the next tracks of one (companion-server.md §5.3).

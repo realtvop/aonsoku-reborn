@@ -101,6 +101,18 @@ final class MainShellController: UIViewController {
         followStores()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard #available(iOS 26, macOS 26, *), isPad, let window = view.window else { return }
+        // Read the window-wide region, before the tab shell adds its sidebar inset.
+        let insets = view.edgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
+        let region = view.convert(view.bounds.inset(by: insets), to: window)
+        let edges = region.minX...region.maxX
+        if environment.padChrome.titleSafeEdges != edges {
+            environment.padChrome.titleSafeEdges = edges
+        }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // The window's phase so far; the scene reports its changes.
@@ -171,7 +183,6 @@ final class MainShellController: UIViewController {
         guard isPad else { return }
         let padChrome = environment.padChrome
         if sizeClass == .compact {
-            if padChrome.homeScrollOffset != 0 { padChrome.homeScrollOffset = 0 }
             // The tab bar before iOS 26 has no Discovery tab.
             let hasDiscoveryTab = if #available(iOS 26, *) { true } else { false }
             router.adaptSelectionForCompact(
@@ -296,7 +307,6 @@ final class MainShellController: UIViewController {
             selectedTab: router.selectedTab,
             currentPageTitle: currentPageTitle,
             isCompact: sizeClass == .compact,
-            homeScrollOffset: padChrome.homeScrollOffset,
             usesPadBar: usesPadBar,
             libraryLayout: context.settings.settings.content,
             playlists: sidebarPlaylists,

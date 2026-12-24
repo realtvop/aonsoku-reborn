@@ -1,5 +1,13 @@
 import { Effect, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
+import { SessionScope } from "../session/session-scope.ts";
+import { SubsonicService } from "../subsonic/subsonic-service.ts";
+import {
+  acquisitionRequest,
+  CompanionAcquisition,
+  CompanionAcquisitionList,
+} from "./acquisition.ts";
+import { findAddedSongs } from "./added-songs.ts";
 import {
   type CompanionFileUpdate,
   clientFailure,
@@ -149,6 +157,45 @@ export const CompanionRpcs = RpcGroup.make(
   Rpc.make("Companion.stationNext", {
     payload: CompanionStationRequest.fields,
     success: CompanionNativeStationNext,
+    error,
+  }),
+
+  /** Items being added to the library and the recent ones, newest first. */
+  Rpc.make("Companion.acquisitions", {
+    success: CompanionAcquisitionList,
+    error,
+  }),
+  /**
+   * Finds the library songs of added files the server cannot look up, with
+   * the signed-in account, and answers with the list as it is then. It may
+   * wait for a scan of some minutes.
+   */
+  Rpc.make("Companion.findAddedSongs", {
+    success: CompanionAcquisitionList,
+    error,
+  }),
+  Rpc.make("Companion.acquire", {
+    /** Adds an item, or answers with what is already known of it. */
+    payload: {
+      provider: Str,
+      externalId: Str,
+      type: CompanionDiscoveryType,
+      title: Str,
+      artist: NullStr,
+      album: NullStr,
+      durationSec: Schema.NullOr(Schema.Finite),
+    },
+    success: CompanionAcquisition,
+    error,
+  }),
+  Rpc.make("Companion.retryAcquisition", {
+    payload: { id: Str },
+    success: CompanionAcquisition,
+    error,
+  }),
+  Rpc.make("Companion.cancelAcquisition", {
+    payload: { id: Str },
+    success: CompanionAcquisition,
     error,
   }),
 
@@ -401,6 +448,8 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
   Effect.gen(function* () {
     const companion = yield* CompanionService;
     const call = companion.request;
+    const session = yield* SessionScope;
+    const scanned = new Set<string>();
     return {
       "Companion.connection": () => companion.connection,
       "Companion.setConnection": ({ url, token }) =>
@@ -442,6 +491,61 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
           call(companionApi.stationNext(request)),
           toNativeStationNext,
         ),
+
+      "Companion.acquisitions": () => call(companionApi.acquisitions()),
+      "Companion.findAddedSongs": () =>
+        findAddedSongs(
+          {
+            list: call(companionApi.acquisitions()),
+            offer: (id, songs) => call(companionApi.offerSongs(id, songs)),
+            search: (title) =>
+              session.run(
+                Effect.flatMap(SubsonicService, (client) =>
+                  Effect.map(
+                    client.search3({
+                      query: title,
+                      artistCount: 0,
+                      albumCount: 0,
+                      songCount: 100,
+                    }),
+                    ({ songs }) =>
+                      songs.map((song) => ({
+                        id: song.id,
+                        title: song.title,
+                        artist: song.artist,
+                        album: song.album,
+                        durationSec: song.duration,
+                        sizeBytes: song.size,
+                        suffix: song.suffix,
+                      })),
+                  ),
+                ),
+              ),
+            startScan: session.run(
+              Effect.flatMap(SubsonicService, (client) => client.startScan()),
+            ),
+            isScanning: session.run(
+              Effect.flatMap(SubsonicService, (client) =>
+                Effect.map(client.getScanStatus(), ({ scanning }) => scanning),
+              ),
+            ),
+          },
+          scanned,
+        ),
+      "Companion.acquire": (item) => {
+        const request = acquisitionRequest(item);
+        return request
+          ? call(companionApi.acquire(request))
+          : Effect.fail(
+              companionError(
+                clientFailure("INVALID_INPUT", `Cannot add a ${item.type}`),
+              ),
+            );
+      },
+      "Companion.retryAcquisition": ({ id }) =>
+        call(companionApi.retryAcquisition(id)),
+      "Companion.cancelAcquisition": ({ id }) =>
+        call(companionApi.cancelAcquisition(id)),
 
       "Companion.workflows": () =>
         Effect.map(call(companionApi.workflows()), (list) => ({

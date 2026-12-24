@@ -325,13 +325,15 @@ extension View {
 }
 
 /// Cards as wide as the page between its margins, one at a time: a scroll view
-/// that snaps to them and is bound to the one it shows. iOS 16 pages a `TabView`
-/// instead.
+/// that snaps to them and is bound to the one it shows, on iOS with
+/// `CarouselSnapper`'s spring. iOS 16 pages a `TabView` instead.
 @available(iOS 17, *)
 struct AppCarousel<Card: View>: View {
     let pageCount: Int
     @Binding var selection: Int?
     let margin: CGFloat
+    /// True while a drag or an animation moves it.
+    let onScrollingChange: (Bool) -> Void
     @ViewBuilder let card: (Int) -> Card
 
     var body: some View {
@@ -347,6 +349,7 @@ struct AppCarousel<Card: View>: View {
             .appHorizontalScrollMargins(hairline)
             .padding(.horizontal, margin / 2 - hairline)
             .modifier(CarouselPaging(pageCount: pageCount, selection: $selection))
+            .appOnScrollPhaseChange { _, phase in onScrollingChange(phase != .idle) }
         #else
         pages(spacing: margin, cardPadding: 0)
             .appHorizontalScrollMargins(margin)
@@ -355,21 +358,36 @@ struct AppCarousel<Card: View>: View {
 
     private func pages(spacing: CGFloat, cardPadding: CGFloat) -> some View {
         ScrollView(.horizontal) {
-            LazyHStack(spacing: spacing) {
-                ForEach(0..<pageCount, id: \.self) { page in
-                    WithPerceptionTracking {
-                        card(page)
-                            .padding(.horizontal, cardPadding)
-                            .appContainerRelativeFrame(.horizontal)
-                    }
+            #if os(macOS)
+            LazyHStack(spacing: spacing) { cards(padding: cardPadding) }
+                .appScrollTargetLayout()
+            #else
+            // Not lazy: `CarouselSnapper` measures the pages by its width.
+            HStack(spacing: spacing) { cards(padding: cardPadding) }
+                .background {
+                    CarouselSnapper(
+                        pageCount: pageCount, selection: $selection, spacing: spacing,
+                        onScrollingChange: onScrollingChange
+                    )
                 }
-            }
-            .appScrollTargetLayout()
+            #endif
         }
+        #if os(macOS)
         .appViewAlignedScrolling()
         .scrollPosition(id: $selection)
+        #endif
         .scrollIndicators(.hidden)
         .appScrollClipDisabled()
+    }
+
+    private func cards(padding: CGFloat) -> some View {
+        ForEach(0..<pageCount, id: \.self) { page in
+            WithPerceptionTracking {
+                card(page)
+                    .padding(.horizontal, padding)
+                    .appContainerRelativeFrame(.horizontal)
+            }
+        }
     }
 }
 

@@ -9,8 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
+import github.realtvop.aonsoku.data.PlayHistory
 import github.realtvop.aonsoku.data.ShuffleExclusions
-import github.realtvop.aonsoku.data.api.SubsonicJson
 import github.realtvop.aonsoku.data.companion.CompanionPreviewList
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.coordination.PlaybackSnapshot
@@ -27,19 +27,20 @@ import github.realtvop.aonsoku.plugins.audio.AudioCommandResult
 import github.realtvop.aonsoku.plugins.audio.AudioEvent
 import github.realtvop.aonsoku.plugins.audio.AudioPlaybackSnapshot
 import github.realtvop.aonsoku.plugins.audio.AudioQueueSnapshot
+import github.realtvop.aonsoku.plugins.audio.PlaybackPersistState
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.plugins.audio.QueueSourceId
-import github.realtvop.aonsoku.plugins.audio.PlaybackPersistState
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
+import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.PlaybackState
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
 import github.realtvop.aonsoku.sdk.generated.QueueShuffleSkip
-import github.realtvop.aonsoku.sdk.generated.ReplayGainMode
-import github.realtvop.aonsoku.sdk.generated.SleepTimerState as CoreSleepTimer
-import github.realtvop.aonsoku.sdk.generated.ReplayGainSettings as CoreReplayGain
 import github.realtvop.aonsoku.sdk.generated.RemoteCommand as CoreRemoteCommand
-import github.realtvop.aonsoku.plugins.preferences.PreferencesService
+import github.realtvop.aonsoku.sdk.generated.ReplayGainMode
+import github.realtvop.aonsoku.sdk.generated.ReplayGainSettings as CoreReplayGain
+import github.realtvop.aonsoku.sdk.generated.SleepTimerState as CoreSleepTimer
 import github.realtvop.aonsoku.settings.ReplayGainSettings
 import github.realtvop.aonsoku.settings.ReplayGainType
 import github.realtvop.aonsoku.settings.SettingsRepository
@@ -86,6 +87,7 @@ class PlayerController(
     private val trackCoverAlbumIds: StateFlow<Set<String>>,
     /** Songs and albums of the account left out of shuffles. */
     private val shuffleExclusions: ShuffleExclusions,
+    private val history: PlayHistory,
 ) {
     // What the playback service reports.
     private val _local = MutableStateFlow(PlayerState())
@@ -99,7 +101,6 @@ class PlayerController(
     private val _remote = MutableStateFlow<RemotePlayback?>(null)
     private val _sleepTimer = MutableStateFlow(SleepTimerState())
     private val _pendingReplacement = MutableStateFlow<ReplacementRequest?>(null)
-    private val _historyVersion = MutableStateFlow(0)
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
@@ -112,9 +113,6 @@ class PlayerController(
     val remote: StateFlow<RemotePlayback?> = _remote.asStateFlow()
     val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
     val pendingReplacement: StateFlow<ReplacementRequest?> = _pendingReplacement.asStateFlow()
-
-    /** Bumped whenever the play history changes. */
-    val historyVersion: StateFlow<Int> = _historyVersion.asStateFlow()
 
     /**
      * Whether this device's queue holds a Companion preview: it then
@@ -161,14 +159,6 @@ class PlayerController(
      * say what is liked, and the library here learns it at its next sync.
      */
     private val remoteLikes = HashMap<String, Boolean>()
-
-    init {
-        scope.launch {
-            settings.state.map { it.playHistoryMaxSize }.distinctUntilChanged().collect {
-                trimPlayHistory(it)
-            }
-        }
-    }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -336,7 +326,6 @@ class PlayerController(
         preferences.deletePreference(DISPLAY_KEY)
         github.realtvop.aonsoku.plugins.audio.LegacyPlaybackFiles.deletePendingScrobbles(context)
         knownSongs.evictAll()
-        historyWrite?.join()
         if (bindRequested) {
             runCatching { context.unbindService(connection) }
             context.stopService(Intent(context, PlaybackService::class.java))
@@ -657,15 +646,8 @@ class PlayerController(
         sourceName: String? = null,
         bypassConfirmation: Boolean = false,
     ) {
-        if (songs.isNotEmpty() && songs.all { it.isCompanionPreview }) {
-            playCompanionPreviews(songs, (index ?: 0).coerceIn(0, songs.lastIndex), sourceName)
-            return
-        }
         if (songs.any { it.isCompanionPreview }) {
-            // A library list never carries previews along.
-            val kept = songs.filterNot { it.isCompanionPreview }
-            val start = index?.let { songs.getOrNull(it) }?.let { kept.indexOf(it) }?.takeIf { it >= 0 }
-            playSongs(kept, start ?: index?.let { 0 }, shuffle, source, sourceName, bypassConfirmation)
+            playCompanionPreviews(songs, index, sourceName, shuffle, bypassConfirmation)
             return
         }
         if (songs.isEmpty()) return
@@ -760,7 +742,6 @@ class PlayerController(
     /** Resolves the pending request: replace the queue, or queue it up next. */
     fun confirmReplacement(replaceQueue: Boolean) {
         val request = _pendingReplacement.value ?: return
-        if (!replaceQueue && !request.allowsPlayNext) return
         _pendingReplacement.value = null
         // Asked about another playback target than the current one.
         if (request.targetDeviceId != _remote.value?.deviceId) return
@@ -812,38 +793,64 @@ class PlayerController(
     }
 
     /**
-     * Plays Companion previews ([Song.isCompanionPreview]) as the queue,
-     * from [index], named [title]: the standard replacement confirmation
-     * asks first when queued songs would go, without a play-next choice. On
-     * the song already current it pauses or resumes instead. Previews play on
-     * this device only: controlling another device ends first.
+     * Plays the songs of a Companion page as the queue, from [index] (a
+     * random start when shuffling with a null index), named [title]:
+     * previews ([Song.isCompanionPreview]) and the library's own songs may
+     * mix. The standard replacement confirmation asks first when queued
+     * songs would go. On the song already current it pauses or resumes
+     * instead. Previews play on this device only: controlling another device
+     * ends first.
      */
-    fun playCompanionPreviews(songs: List<Song>, index: Int, title: String?) {
-        if (index !in songs.indices || !songs.all { it.isCompanionPreview }) return
-        if (_remote.value != null) stopControlling?.invoke() ?: hideRemote()
-        if (_remote.value != null) return
+    fun playCompanionPreviews(
+        songs: List<Song>,
+        index: Int?,
+        title: String?,
+        shuffle: Boolean = false,
+        bypassConfirmation: Boolean = false,
+    ) {
+        if (songs.isEmpty() || (index != null && index !in songs.indices) || !playsHere(songs)) return
         val current = _local.value
-        if (!current.isRadio && current.current?.id == songs[index].id) {
+        if (_remote.value == null && index != null && !shuffle && !current.isRadio &&
+            current.current?.id == songs[index].id
+        ) {
             togglePlayPause()
             return
         }
+        if (songs.none { it.isCompanionPreview }) {
+            playSongs(songs, index, shuffle, sourceName = title, bypassConfirmation = bypassConfirmation)
+            return
+        }
         remember(songs)
+        val queueSongs = songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }
         val request = ReplacementRequest(
-            songs = songs.map { it.toQueueSong() },
-            index = index,
-            shuffle = false,
+            songs = queueSongs,
+            index = when {
+                index != null -> index
+                shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory, shuffleSkip(null))
+                else -> 0
+            }.coerceIn(0, queueSongs.lastIndex),
+            shuffle = shuffle,
             source = null,
             sourceName = title,
-            allowsPlayNext = false,
         )
-        if (needsConfirmation()) {
+        if (!bypassConfirmation && needsConfirmation()) {
             _pendingReplacement.value = request
             return
         }
         startQueue(request)
     }
 
-    /** Plays [list] from the preview of [songId] (see the other overload). */
+    /**
+     * Previews only play on this device: with one in [songs], controlling
+     * another device ends. False when that did not work.
+     */
+    private fun playsHere(songs: List<Song>): Boolean {
+        if (_remote.value == null || songs.none { it.isCompanionPreview }) return true
+        stopControlling?.invoke() ?: hideRemote()
+        return _remote.value == null
+    }
+
+    /** Plays [list] from the song of [songId] (see the other overload). */
     fun playCompanionPreviews(list: CompanionPreviewList, songId: String) {
         val index = list.indexOf(songId)
         if (index >= 0) playCompanionPreviews(list.songs, index, list.title)
@@ -927,9 +934,17 @@ class PlayerController(
         run(AudioCommand.PlayUserQueueAt(index))
     }
 
+    /** Plays [song] from the play history. Another device may have sent little more of it than its names. */
+    fun playFromHistory(song: Song) {
+        if (song.suffix != null || song.isCompanionPreview || _remote.value != null) return playNow(song)
+        scope.launch {
+            playNow(runSuspendCatching { library.songsByIds(listOf(song.id))[song.id] }.getOrNull() ?: song)
+        }
+    }
+
     /** Selects [song] from play history while keeping the queue and playback intent. */
-    fun playNow(song: Song) {
-        if (song.isCompanionPreview) return
+    private fun playNow(song: Song) {
+        if (!playsHere(listOf(song))) return
         if (_remote.value != null) {
             remember(listOf(song))
             sendRemote(RemoteCommand.AddToQueueNext(listOf(song.id)))
@@ -955,10 +970,8 @@ class PlayerController(
 
     fun addToQueueLast(songs: List<Song>) = addToQueue(songs, "last")
 
-    private fun addToQueue(queued: List<Song>, position: String) {
-        // Companion previews only play as a list of their own.
-        val songs = queued.filterNot { it.isCompanionPreview }
-        if (songs.isEmpty()) return
+    private fun addToQueue(songs: List<Song>, position: String) {
+        if (songs.isEmpty() || !playsHere(songs)) return
         remember(songs)
         val ids = songs.map { it.id }
         val command = if (position == "next") {
@@ -1137,31 +1150,13 @@ class PlayerController(
         return { shuffleExclusions.isMarked(it.id, it.albumId) }
     }
 
-    /** Songs played for at least ten seconds, newest first. */
-    suspend fun playHistory(): List<Song> {
-        val limit = settings.current.playHistoryMaxSize
-        return preferences.getPlayHistory(limit).mapNotNull { raw ->
-            runCatching { SubsonicJson.json.decodeFromString(Song.serializer(), raw) }.getOrNull()
-        }
-    }
-
-    suspend fun clearPlayHistory() {
-        preferences.clearPlayHistory()
-        _historyVersion.update { it + 1 }
-    }
-
-    /** Drops the oldest entries once the history limit is lowered. */
-    private suspend fun trimPlayHistory(maxSize: Int) {
-        val stored = runCatching { preferences.getPlayHistory(Int.MAX_VALUE) }.getOrNull() ?: return
-        if (stored.size <= maxSize) return
-        runCatching { preferences.setPlayHistory(stored.take(maxSize)) }
-        _historyVersion.update { it + 1 }
-    }
-
     private fun updateHistoryTracking() {
         val current = _local.value
-        // A Companion preview is never written to the history.
-        val song = current.current?.takeIf { !current.isRadio && !it.isCompanionPreview }
+        // A source's song is remembered like the library's; a run's file and
+        // one of the music folder are not, as they are gone or renamed soon.
+        val song = current.current?.takeIf {
+            !current.isRadio && (!it.isCompanionPreview || CompanionPreviewIds.item(it.id) != null)
+        }
         val now = SystemClock.elapsedRealtime()
         val active = tracked
         // Only time with audio counts, not the time spent waiting for it.
@@ -1175,7 +1170,7 @@ class PlayerController(
 
         val entry = tracked
         if (entry == null) {
-            if (playing) tracked = TrackedPlay(song, playingSince = now)
+            if (playing) tracked = TrackedPlay(song, startedAt = System.currentTimeMillis(), playingSince = now)
             return
         }
         if (playing && entry.playingSince == null) {
@@ -1187,34 +1182,18 @@ class PlayerController(
         // Long listens are recorded while they are still playing.
         if (!entry.recorded && entry.playedMs(now) >= MIN_HISTORY_PLAY_MS) {
             entry.recorded = true
-            recordHistory(entry.song)
+            recordHistory(entry)
         }
     }
 
     private fun finishTracking(entry: TrackedPlay, now: Long) {
         if (!entry.recorded && entry.playedMs(now) >= MIN_HISTORY_PLAY_MS) {
             entry.recorded = true
-            recordHistory(entry.song)
+            recordHistory(entry)
         }
     }
 
-    private var historyWrite: Job? = null
-
-    private fun recordHistory(queueSong: QueueSong) {
-        val song = songFor(queueSong)
-        val maxSize = settings.current.playHistoryMaxSize
-        val previous = historyWrite
-        historyWrite = scope.launch {
-            previous?.join()
-            runCatching {
-                preferences.addToPlayHistory(
-                    SubsonicJson.json.encodeToString(Song.serializer(), song),
-                    maxSize,
-                )
-            }
-            _historyVersion.update { it + 1 }
-        }
-    }
+    private fun recordHistory(entry: TrackedPlay) = history.record(songFor(entry.song), entry.startedAt)
 
     // endregion
 
@@ -1484,6 +1463,8 @@ class PlayerController(
 
     private class TrackedPlay(
         val song: QueueSong,
+        /** When it started, by the clock. */
+        val startedAt: Long,
         var accumulatedMs: Long = 0,
         var playingSince: Long? = null,
         var recorded: Boolean = false,

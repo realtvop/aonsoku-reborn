@@ -1,7 +1,57 @@
+import AonsokuCoreGenerated
 import Foundation
 
+/// One listen in the play history: the song as it was when played, so it
+/// shows without looking it up, under the web's field names.
+struct PlayHistoryEntry {
+    let eventId: String
+    /// When the listen started; nil on entries of older versions.
+    let playedAt: Date?
+    let song: Song
+    let songJSON: String
+
+    private init(eventId: String, playedAt: Date?, song: Song) throws {
+        self.eventId = eventId
+        self.playedAt = playedAt
+        self.song = song
+        songJSON = try song.historyJSON()
+    }
+
+    init(song: Song, startedAt: Date) throws {
+        try self.init(eventId: UUID().uuidString.lowercased(), playedAt: startedAt, song: song)
+    }
+
+    /// Reads what the native play history stores: the song with the listen's
+    /// `historyEventId` and `historyPlayedAt` next to its own fields.
+    init?(json: String) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+              let song = Song(historyObject: object) else { return nil }
+        try? self.init(
+            eventId: object["historyEventId"] as? String ?? UUID().uuidString.lowercased(),
+            playedAt: (object["historyPlayedAt"] as? NSNumber)
+                .map { Date(timeIntervalSince1970: $0.doubleValue / 1000) },
+            song: song
+        )
+    }
+
+    /// Reads a listen of the core.
+    init?(_ value: CoordinationHistoryEntry) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(value.song.utf8)) as? [String: Any],
+              let song = Song(historyObject: object) else { return nil }
+        eventId = value.eventId
+        playedAt = Date(timeIntervalSince1970: Double(value.playedAt) / 1000)
+        self.song = song
+        songJSON = value.song
+    }
+
+    /// The same listen, of the library's copy of its song.
+    func with(_ copy: Song) throws -> PlayHistoryEntry {
+        try PlayHistoryEntry(eventId: eventId, playedAt: playedAt, song: copy)
+    }
+}
+
 extension Song {
-    /// Reads a song saved by `playHistoryJSON()`.
+    /// Reads a song saved as `historyJSONObject`.
     init?(historyObject object: [String: Any]) {
         func string(_ key: String) -> String? {
             if let text = object[key] as? String { return text.isEmpty ? nil : text }
@@ -87,8 +137,13 @@ extension Song {
         )
     }
 
-    /// Encodes the Subsonic song shape that `init(historyObject:)` reads.
-    func playHistoryJSON() throws -> String {
+    fileprivate func historyJSON() throws -> String {
+        let data = try JSONSerialization.data(withJSONObject: historyJSONObject, options: .withoutEscapingSlashes)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// The Subsonic song shape that `init(historyObject:)` reads.
+    private var historyJSONObject: [String: Any] {
         var object: [String: Any] = [
             "id": id,
             "title": title,
@@ -131,11 +186,7 @@ extension Song {
         object.put(explicitStatus?.rawValue, at: "explicitStatus")
         object.put(mediaType, at: "mediaType")
         object.put(sortName, at: "sortName")
-        let data = try JSONSerialization.data(withJSONObject: object)
-        guard let value = String(data: data, encoding: .utf8) else {
-            throw CocoaError(.fileWriteInapplicableStringEncoding)
-        }
-        return value
+        return object
     }
 }
 

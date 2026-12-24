@@ -38,7 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { Input } from "@/app/components/ui/input";
-import { CompanionShell } from "@/app/pages/companion/shell";
+import { CompanionSectionPage } from "@/app/pages/companion/shell";
 import { companionErrorMessage } from "@/companion/errors";
 import {
   playCompanionPreviews,
@@ -61,9 +61,9 @@ import dateTime from "@/utils/dateTime";
 
 export default function CompanionFilesPage() {
   return (
-    <CompanionShell tab="files">
+    <CompanionSectionPage section="files">
       {(capabilities) => <Files capabilities={capabilities} />}
-    </CompanionShell>
+    </CompanionSectionPage>
   );
 }
 

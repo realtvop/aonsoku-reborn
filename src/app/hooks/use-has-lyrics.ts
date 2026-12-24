@@ -35,7 +35,8 @@ export function useHasLyrics() {
     duration,
     path,
   } = currentSong || {};
-  // A Companion preview has no lyrics; none are requested for it.
+  // The library knows no lyrics of a Companion preview; the sources that go
+  // by title and artist are asked as usual.
   const isPreview = isCompanionPreviewId(songId);
   const selectedCustomLyricsKey = currentSong
     ? getSelectedCustomLyrics(
@@ -70,7 +71,7 @@ export function useHasLyrics() {
       artist && title
         ? subsonic.lyrics.getLyrics({ artist, title, album, duration, path })
         : Promise.resolve(null),
-    enabled: isOnline && !!artist && !!title && !isPreview,
+    enabled: isOnline && !!artist && !!title,
     staleTime: STALE_TIME,
   });
 
@@ -85,7 +86,7 @@ export function useHasLyrics() {
   });
 
   const hasLyrics = useMemo(() => {
-    if (!currentSong || isPreview) return false;
+    if (!currentSong) return false;
     if (isLoadingLyrics || isLoadingStructured) return undefined;
 
     if (structuredLyrics && structuredLyrics.length > 0) return true;
@@ -104,7 +105,6 @@ export function useHasLyrics() {
     isLoadingLyrics,
     isLoadingStructured,
     currentSong,
-    isPreview,
   ]);
 
   return { hasLyrics };

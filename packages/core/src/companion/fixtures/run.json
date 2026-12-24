@@ -1,5 +1,5 @@
 {
-  "id": "run_01M9B40CBJ5V311KAT76",
+  "id": "run_01MAJK7NR9WHKQHNBYXF",
   "workflowId": "fake-download",
   "workflowName": "Fake download",
   "status": "awaiting_review",
@@ -8,18 +8,18 @@
     "mode": "normal",
     "auto_import": false
   },
-  "createdAt": "2026-12-08T15:22:57.266Z",
-  "startedAt": "2026-12-08T15:22:57.267Z",
-  "finishedAt": "2026-12-08T15:22:57.270Z",
-  "expiresAt": "2026-12-10T15:22:57.270Z",
-  "updatedAt": "2026-12-08T15:22:57.270Z",
+  "createdAt": "2026-12-23T23:19:27.753Z",
+  "startedAt": "2026-12-23T23:19:27.754Z",
+  "finishedAt": "2026-12-23T23:19:27.756Z",
+  "expiresAt": "2026-12-25T23:19:27.756Z",
+  "updatedAt": "2026-12-23T23:19:27.756Z",
   "steps": [
     {
       "id": "fetch",
       "name": "Fetch",
       "status": "succeeded",
-      "startedAt": "2026-12-08T15:22:57.267Z",
-      "finishedAt": "2026-12-08T15:22:57.270Z",
+      "startedAt": "2026-12-23T23:19:27.754Z",
+      "finishedAt": "2026-12-23T23:19:27.756Z",
       "progress": 100,
       "error": null
     },
@@ -28,14 +28,14 @@
       "name": "Import",
       "status": "skipped",
       "startedAt": null,
-      "finishedAt": "2026-12-08T15:22:57.270Z",
+      "finishedAt": "2026-12-23T23:19:27.756Z",
       "progress": null,
       "error": null
     }
   ],
   "artifacts": [
     {
-      "id": "art_01M9B40CBP15KZ2BVYNX",
+      "id": "art_01MAJK7NRCPMFD9WDSRE",
       "filename": "track.mp3",
       "mimeType": "audio/mpeg",
       "sizeBytes": 4096,
@@ -43,7 +43,7 @@
       "codec": null,
       "bitrateKbps": null,
       "sampleRateHz": null,
-      "streamUrl": "/v1/runs/run_01M9B40CBJ5V311KAT76/artifacts/art_01M9B40CBP15KZ2BVYNX/stream",
+      "streamUrl": "/v1/runs/run_01MAJK7NR9WHKQHNBYXF/artifacts/art_01MAJK7NRCPMFD9WDSRE/stream?provider=fake",
       "artworkUrl": null,
       "metadata": {
         "title": "Song",

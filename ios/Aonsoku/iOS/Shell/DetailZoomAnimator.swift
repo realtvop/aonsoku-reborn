@@ -26,8 +26,17 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
     private let isOpening: Bool
     private let measure: (UIViewControllerContextTransitioning) -> Geometry
     private let completion: (Bool) -> Void
+    /// How long a closing page keeps following an artwork that moves.
+    private static let followingTime: CFTimeInterval = 0.2
+    /// Runs while the page follows the artwork it closes into.
+    private var artworkLink: PlayerFrameLink?
+    /// Counts the animations: only the last one ends the transition.
+    private var animationID = 0
+    /// Ends the transition under way.
+    private var finish: (() -> Void)?
 
-    /// `measure` runs once both pages are in the container and laid out;
+    /// `measure` runs once both pages are in the container and laid out, and
+    /// again in the first frames of a close (`followArtwork`);
     /// `completion` runs, with whether the page opened or closed, before
     /// the container's views go.
     init(
@@ -76,12 +85,13 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
         let open = Placement(card: bounds, scale: 1, page: bounds, cornerRadius: 0, alpha: 1)
         let closed = closedPlacement(geometry, bounds: bounds)
         (isOpening ? closed : open).apply(clip: clip, stage: stage)
-        UIView.animatePlayer(Self.spring) {
-            (self.isOpening ? open : closed).apply(clip: clip, stage: stage)
-        } completion: { _ in
+        finish = { [self] in
+            finish = nil
+            artworkLink?.invalidate()
+            artworkLink = nil
             let finished = !context.transitionWasCancelled
-            self.completion(finished)
-            if self.isOpening == finished {
+            completion(finished)
+            if isOpening == finished {
                 // The page stays: it takes its place in the stack again.
                 container.insertSubview(page, aboveSubview: clip)
                 page.frame = bounds
@@ -89,6 +99,51 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
             clip.removeFromSuperview()
             context.completeTransition(finished)
         }
+        let animate = { [self] (placement: Placement) in
+            animationID += 1
+            let id = animationID
+            UIView.animatePlayer(Self.spring) {
+                placement.apply(clip: clip, stage: stage)
+            } completion: { _ in
+                if id == self.animationID { self.finish?() }
+            }
+        }
+        animate(isOpening ? open : closed)
+        if !isOpening, !UIAccessibility.isReduceMotionEnabled {
+            followArtwork(from: closed, in: container) { [self] in
+                closedPlacement(measure(context), bounds: bounds)
+            } move: { animate($0) }
+        }
+    }
+
+    /// Ends the transition where it is, for a page opened meanwhile.
+    func finishNow() {
+        finish?()
+    }
+
+    /// Sends a closing page after artwork that moves once the pop is under
+    /// way. With the iPad's top bar, a pop to a tab's root moves the stack
+    /// to that tab's container in the turn that starts the pop, and the list
+    /// gets its final safe area only in the layout after it: the artwork
+    /// measured at the start can be off by the height of a bar.
+    private func followArtwork(
+        from placement: Placement, in container: UIView,
+        measure: @escaping () -> Placement, move: @escaping (Placement) -> Void
+    ) {
+        var target = placement
+        let start = CACurrentMediaTime()
+        let link = PlayerFrameLink(view: container) { [weak self] in
+            guard CACurrentMediaTime() - start < Self.followingTime else {
+                self?.artworkLink?.isEnabled = false
+                return
+            }
+            let latest = measure()
+            guard latest.isApart(from: target) else { return }
+            target = latest
+            move(latest)
+        }
+        artworkLink = link
+        link.isEnabled = true
     }
 
     /// The page at the artwork: its cover exactly on it and nothing else of
@@ -130,6 +185,15 @@ final class DetailZoomAnimator: NSObject, UIViewControllerAnimatedTransitioning 
         var page: CGRect
         var cornerRadius: CGFloat
         var alpha: CGFloat
+
+        /// Whether the two differ by enough to see.
+        func isApart(from other: Placement) -> Bool {
+            func differ(_ a: CGRect, _ b: CGRect) -> Bool {
+                abs(a.minX - b.minX) > 0.5 || abs(a.minY - b.minY) > 0.5
+                    || abs(a.width - b.width) > 0.5 || abs(a.height - b.height) > 0.5
+            }
+            return differ(card, other.card) || differ(page, other.page) || alpha != other.alpha
+        }
 
         func apply(clip: UIView, stage: UIView) {
             clip.frame = card

@@ -8,14 +8,18 @@ export const COORDINATION_PROTOCOL_VERSION = 1;
 // Capability flags (design §9.1).
 export const CoordinationCapability = {
   NONE: 0,
+  /** An earlier history protocol that nothing used. */
   HISTORY: 1 << 0,
   OBSERVE: 1 << 1,
   CONTROL: 1 << 2,
   HANDOFF: 1 << 3,
   /** Account preferences sync (`/v1/preferences`, see preferences.ts). */
   PREFERENCES: 1 << 4,
+  /** Play history sync (`/v1/history`, see history.ts). */
+  HISTORY_SYNC: 1 << 5,
 } as const;
 
+export * from "./history.ts";
 export * from "./preferences.ts";
 
 export const COORDINATION_REPEAT_MODES = ["off", "one", "all"] as const;

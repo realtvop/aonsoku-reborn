@@ -1200,6 +1200,33 @@ public struct CompanionCapabilitiesAuth: Codable, Sendable, Equatable {
     }
 }
 
+public struct CompanionCapabilitiesModulesAcquisition: Codable, Sendable, Equatable {
+    public let enabled: Bool
+    public let reason: String?
+
+    public init(enabled: Bool, reason: String? = nil) {
+        self.enabled = enabled
+        self.reason = reason
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "enabled"
+        case field1 = "reason"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.enabled = try container.decode(Bool.self, forKey: .field0)
+        self.reason = try container.decodeIfPresent(String.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.enabled, forKey: .field0)
+        try container.encodeIfPresent(self.reason, forKey: .field1)
+    }
+}
+
 public struct CompanionCapabilitiesModulesDiscovery: Codable, Sendable, Equatable {
     public let enabled: Bool
 
@@ -1282,34 +1309,39 @@ public struct CompanionCapabilitiesModulesWorkflow: Codable, Sendable, Equatable
 }
 
 public struct CompanionCapabilitiesModules: Codable, Sendable, Equatable {
+    public let acquisition: CompanionCapabilitiesModulesAcquisition?
     public let discovery: CompanionCapabilitiesModulesDiscovery
     public let library: CompanionCapabilitiesModulesLibrary
     public let workflow: CompanionCapabilitiesModulesWorkflow
 
-    public init(discovery: CompanionCapabilitiesModulesDiscovery, library: CompanionCapabilitiesModulesLibrary, workflow: CompanionCapabilitiesModulesWorkflow) {
+    public init(acquisition: CompanionCapabilitiesModulesAcquisition? = nil, discovery: CompanionCapabilitiesModulesDiscovery, library: CompanionCapabilitiesModulesLibrary, workflow: CompanionCapabilitiesModulesWorkflow) {
+        self.acquisition = acquisition
         self.discovery = discovery
         self.library = library
         self.workflow = workflow
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "discovery"
-        case field1 = "library"
-        case field2 = "workflow"
+        case field0 = "acquisition"
+        case field1 = "discovery"
+        case field2 = "library"
+        case field3 = "workflow"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.discovery = try container.decode(CompanionCapabilitiesModulesDiscovery.self, forKey: .field0)
-        self.library = try container.decode(CompanionCapabilitiesModulesLibrary.self, forKey: .field1)
-        self.workflow = try container.decode(CompanionCapabilitiesModulesWorkflow.self, forKey: .field2)
+        self.acquisition = try container.decodeIfPresent(CompanionCapabilitiesModulesAcquisition.self, forKey: .field0)
+        self.discovery = try container.decode(CompanionCapabilitiesModulesDiscovery.self, forKey: .field1)
+        self.library = try container.decode(CompanionCapabilitiesModulesLibrary.self, forKey: .field2)
+        self.workflow = try container.decode(CompanionCapabilitiesModulesWorkflow.self, forKey: .field3)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.discovery, forKey: .field0)
-        try container.encode(self.library, forKey: .field1)
-        try container.encode(self.workflow, forKey: .field2)
+        try container.encodeIfPresent(self.acquisition, forKey: .field0)
+        try container.encode(self.discovery, forKey: .field1)
+        try container.encode(self.library, forKey: .field2)
+        try container.encode(self.workflow, forKey: .field3)
     }
 }
 
@@ -1609,6 +1641,7 @@ public enum CompanionItemType: String, Codable, Sendable, Equatable {
 
 public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let album: String?
+    public let albumId: String?
     public let artist: String?
     public let artistId: String?
     public let artworkUrl: String?
@@ -1617,6 +1650,7 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let durationSec: Double?
     public let externalId: String
     public let inLibrary: Bool
+    public let librarySongId: String?
     public let previewPath: String?
     public let provider: String
     public let qualityHint: String?
@@ -1629,8 +1663,9 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
     public let trackNumber: Int64?
     public let type: CompanionItemType
 
-    public init(album: String?, artist: String?, artistId: String? = nil, artworkUrl: String?, rpcDescription: String? = nil, downloadWorkflowIds: [String]? = nil, durationSec: Double?, externalId: String, inLibrary: Bool, previewPath: String?, provider: String, qualityHint: String?, recommendedWorkflowId: String?, releaseDate: String? = nil, sourceUrl: String?, supportsInstantPreview: Bool, title: String, trackCount: Int64? = nil, trackNumber: Int64? = nil, type: CompanionItemType) {
+    public init(album: String?, albumId: String? = nil, artist: String?, artistId: String? = nil, artworkUrl: String?, rpcDescription: String? = nil, downloadWorkflowIds: [String]? = nil, durationSec: Double?, externalId: String, inLibrary: Bool, librarySongId: String? = nil, previewPath: String?, provider: String, qualityHint: String?, recommendedWorkflowId: String?, releaseDate: String? = nil, sourceUrl: String?, supportsInstantPreview: Bool, title: String, trackCount: Int64? = nil, trackNumber: Int64? = nil, type: CompanionItemType) {
         self.album = album
+        self.albumId = albumId
         self.artist = artist
         self.artistId = artistId
         self.artworkUrl = artworkUrl
@@ -1639,6 +1674,7 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
         self.durationSec = durationSec
         self.externalId = externalId
         self.inLibrary = inLibrary
+        self.librarySongId = librarySongId
         self.previewPath = previewPath
         self.provider = provider
         self.qualityHint = qualityHint
@@ -1654,73 +1690,79 @@ public struct CompanionDiscoveryResult: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "album"
-        case field1 = "artist"
-        case field2 = "artistId"
-        case field3 = "artworkUrl"
-        case field4 = "description"
-        case field5 = "downloadWorkflowIds"
-        case field6 = "durationSec"
-        case field7 = "externalId"
-        case field8 = "inLibrary"
-        case field9 = "previewPath"
-        case field10 = "provider"
-        case field11 = "qualityHint"
-        case field12 = "recommendedWorkflowId"
-        case field13 = "releaseDate"
-        case field14 = "sourceUrl"
-        case field15 = "supportsInstantPreview"
-        case field16 = "title"
-        case field17 = "trackCount"
-        case field18 = "trackNumber"
-        case field19 = "type"
+        case field1 = "albumId"
+        case field2 = "artist"
+        case field3 = "artistId"
+        case field4 = "artworkUrl"
+        case field5 = "description"
+        case field6 = "downloadWorkflowIds"
+        case field7 = "durationSec"
+        case field8 = "externalId"
+        case field9 = "inLibrary"
+        case field10 = "librarySongId"
+        case field11 = "previewPath"
+        case field12 = "provider"
+        case field13 = "qualityHint"
+        case field14 = "recommendedWorkflowId"
+        case field15 = "releaseDate"
+        case field16 = "sourceUrl"
+        case field17 = "supportsInstantPreview"
+        case field18 = "title"
+        case field19 = "trackCount"
+        case field20 = "trackNumber"
+        case field21 = "type"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.album = try container.decode(String?.self, forKey: .field0)
-        self.artist = try container.decode(String?.self, forKey: .field1)
-        self.artistId = try container.decodeIfPresent(String.self, forKey: .field2)
-        self.artworkUrl = try container.decode(String?.self, forKey: .field3)
-        self.rpcDescription = try container.decodeIfPresent(String.self, forKey: .field4)
-        self.downloadWorkflowIds = try container.decodeIfPresent([String].self, forKey: .field5)
-        self.durationSec = try container.decode(Double?.self, forKey: .field6)
-        self.externalId = try container.decode(String.self, forKey: .field7)
-        self.inLibrary = try container.decode(Bool.self, forKey: .field8)
-        self.previewPath = try container.decode(String?.self, forKey: .field9)
-        self.provider = try container.decode(String.self, forKey: .field10)
-        self.qualityHint = try container.decode(String?.self, forKey: .field11)
-        self.recommendedWorkflowId = try container.decode(String?.self, forKey: .field12)
-        self.releaseDate = try container.decodeIfPresent(String.self, forKey: .field13)
-        self.sourceUrl = try container.decode(String?.self, forKey: .field14)
-        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field15)
-        self.title = try container.decode(String.self, forKey: .field16)
-        self.trackCount = try container.decodeIfPresent(Int64.self, forKey: .field17)
-        self.trackNumber = try container.decodeIfPresent(Int64.self, forKey: .field18)
-        self.type = try container.decode(CompanionItemType.self, forKey: .field19)
+        self.albumId = try container.decodeIfPresent(String.self, forKey: .field1)
+        self.artist = try container.decode(String?.self, forKey: .field2)
+        self.artistId = try container.decodeIfPresent(String.self, forKey: .field3)
+        self.artworkUrl = try container.decode(String?.self, forKey: .field4)
+        self.rpcDescription = try container.decodeIfPresent(String.self, forKey: .field5)
+        self.downloadWorkflowIds = try container.decodeIfPresent([String].self, forKey: .field6)
+        self.durationSec = try container.decode(Double?.self, forKey: .field7)
+        self.externalId = try container.decode(String.self, forKey: .field8)
+        self.inLibrary = try container.decode(Bool.self, forKey: .field9)
+        self.librarySongId = try container.decodeIfPresent(String.self, forKey: .field10)
+        self.previewPath = try container.decode(String?.self, forKey: .field11)
+        self.provider = try container.decode(String.self, forKey: .field12)
+        self.qualityHint = try container.decode(String?.self, forKey: .field13)
+        self.recommendedWorkflowId = try container.decode(String?.self, forKey: .field14)
+        self.releaseDate = try container.decodeIfPresent(String.self, forKey: .field15)
+        self.sourceUrl = try container.decode(String?.self, forKey: .field16)
+        self.supportsInstantPreview = try container.decode(Bool.self, forKey: .field17)
+        self.title = try container.decode(String.self, forKey: .field18)
+        self.trackCount = try container.decodeIfPresent(Int64.self, forKey: .field19)
+        self.trackNumber = try container.decodeIfPresent(Int64.self, forKey: .field20)
+        self.type = try container.decode(CompanionItemType.self, forKey: .field21)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.album, forKey: .field0)
-        try container.encode(self.artist, forKey: .field1)
-        try container.encodeIfPresent(self.artistId, forKey: .field2)
-        try container.encode(self.artworkUrl, forKey: .field3)
-        try container.encodeIfPresent(self.rpcDescription, forKey: .field4)
-        try container.encodeIfPresent(self.downloadWorkflowIds, forKey: .field5)
-        try container.encode(self.durationSec, forKey: .field6)
-        try container.encode(self.externalId, forKey: .field7)
-        try container.encode(self.inLibrary, forKey: .field8)
-        try container.encode(self.previewPath, forKey: .field9)
-        try container.encode(self.provider, forKey: .field10)
-        try container.encode(self.qualityHint, forKey: .field11)
-        try container.encode(self.recommendedWorkflowId, forKey: .field12)
-        try container.encodeIfPresent(self.releaseDate, forKey: .field13)
-        try container.encode(self.sourceUrl, forKey: .field14)
-        try container.encode(self.supportsInstantPreview, forKey: .field15)
-        try container.encode(self.title, forKey: .field16)
-        try container.encodeIfPresent(self.trackCount, forKey: .field17)
-        try container.encodeIfPresent(self.trackNumber, forKey: .field18)
-        try container.encode(self.type, forKey: .field19)
+        try container.encodeIfPresent(self.albumId, forKey: .field1)
+        try container.encode(self.artist, forKey: .field2)
+        try container.encodeIfPresent(self.artistId, forKey: .field3)
+        try container.encode(self.artworkUrl, forKey: .field4)
+        try container.encodeIfPresent(self.rpcDescription, forKey: .field5)
+        try container.encodeIfPresent(self.downloadWorkflowIds, forKey: .field6)
+        try container.encode(self.durationSec, forKey: .field7)
+        try container.encode(self.externalId, forKey: .field8)
+        try container.encode(self.inLibrary, forKey: .field9)
+        try container.encodeIfPresent(self.librarySongId, forKey: .field10)
+        try container.encode(self.previewPath, forKey: .field11)
+        try container.encode(self.provider, forKey: .field12)
+        try container.encode(self.qualityHint, forKey: .field13)
+        try container.encode(self.recommendedWorkflowId, forKey: .field14)
+        try container.encodeIfPresent(self.releaseDate, forKey: .field15)
+        try container.encode(self.sourceUrl, forKey: .field16)
+        try container.encode(self.supportsInstantPreview, forKey: .field17)
+        try container.encode(self.title, forKey: .field18)
+        try container.encodeIfPresent(self.trackCount, forKey: .field19)
+        try container.encodeIfPresent(self.trackNumber, forKey: .field20)
+        try container.encode(self.type, forKey: .field21)
     }
 }
 
@@ -5001,6 +5043,151 @@ public enum CoordinationEvent: Codable, Sendable, Equatable {
     }
 }
 
+public struct CoordinationHistoryEntry: Codable, Sendable, Equatable {
+    public let eventId: String
+    public let playedAt: Int64
+    public let song: String
+
+    public init(eventId: String, playedAt: Int64, song: String) {
+        self.eventId = eventId
+        self.playedAt = playedAt
+        self.song = song
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "eventId"
+        case field1 = "playedAt"
+        case field2 = "song"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.eventId = try container.decode(String.self, forKey: .field0)
+        self.playedAt = try container.decode(Int64.self, forKey: .field1)
+        self.song = try container.decode(String.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.eventId, forKey: .field0)
+        try container.encode(self.playedAt, forKey: .field1)
+        try container.encode(self.song, forKey: .field2)
+    }
+}
+
+public struct CoordinationHistory: Codable, Sendable, Equatable {
+    public let rpcEntries: [CoordinationHistoryEntry]
+    public let limit: Int64
+
+    public init(rpcEntries: [CoordinationHistoryEntry], limit: Int64) {
+        self.rpcEntries = rpcEntries
+        self.limit = limit
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "entries"
+        case field1 = "limit"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.rpcEntries = try container.decode([CoordinationHistoryEntry].self, forKey: .field0)
+        self.limit = try container.decode(Int64.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.rpcEntries, forKey: .field0)
+        try container.encode(self.limit, forKey: .field1)
+    }
+}
+
+public struct CoordinationHistoryImportEntriesItem: Codable, Sendable, Equatable {
+    public let eventId: String?
+    public let playedAt: Int64?
+    public let song: String
+
+    public init(eventId: String?, playedAt: Int64?, song: String) {
+        self.eventId = eventId
+        self.playedAt = playedAt
+        self.song = song
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "eventId"
+        case field1 = "playedAt"
+        case field2 = "song"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.eventId = try container.decode(String?.self, forKey: .field0)
+        self.playedAt = try container.decode(Int64?.self, forKey: .field1)
+        self.song = try container.decode(String.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.eventId, forKey: .field0)
+        try container.encode(self.playedAt, forKey: .field1)
+        try container.encode(self.song, forKey: .field2)
+    }
+}
+
+public struct CoordinationHistoryImport: Codable, Sendable, Equatable {
+    public let rpcEntries: [CoordinationHistoryImportEntriesItem]
+    public let limit: Int64
+
+    public init(rpcEntries: [CoordinationHistoryImportEntriesItem], limit: Int64) {
+        self.rpcEntries = rpcEntries
+        self.limit = limit
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "entries"
+        case field1 = "limit"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.rpcEntries = try container.decode([CoordinationHistoryImportEntriesItem].self, forKey: .field0)
+        self.limit = try container.decode(Int64.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.rpcEntries, forKey: .field0)
+        try container.encode(self.limit, forKey: .field1)
+    }
+}
+
+public struct CoordinationHistorySong: Codable, Sendable, Equatable {
+    public let eventId: String
+    public let song: String
+
+    public init(eventId: String, song: String) {
+        self.eventId = eventId
+        self.song = song
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "eventId"
+        case field1 = "song"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.eventId = try container.decode(String.self, forKey: .field0)
+        self.song = try container.decode(String.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.eventId, forKey: .field0)
+        try container.encode(self.song, forKey: .field1)
+    }
+}
+
 public struct CoordinationProjection: Codable, Sendable, Equatable {
     public let deviceId: String
     public let generation: Int64
@@ -8044,6 +8231,294 @@ public struct SyncProgress: Codable, Sendable, Equatable {
     }
 }
 
+public struct CompanionAcquirePayload: Codable, Sendable, Equatable {
+    public let album: String?
+    public let artist: String?
+    public let durationSec: Double?
+    public let externalId: String
+    public let provider: String
+    public let title: String
+    public let type: CompanionDiscoveryType
+
+    public init(album: String?, artist: String?, durationSec: Double?, externalId: String, provider: String, title: String, type: CompanionDiscoveryType) {
+        self.album = album
+        self.artist = artist
+        self.durationSec = durationSec
+        self.externalId = externalId
+        self.provider = provider
+        self.title = title
+        self.type = type
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "album"
+        case field1 = "artist"
+        case field2 = "durationSec"
+        case field3 = "externalId"
+        case field4 = "provider"
+        case field5 = "title"
+        case field6 = "type"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.album = try container.decode(String?.self, forKey: .field0)
+        self.artist = try container.decode(String?.self, forKey: .field1)
+        self.durationSec = try container.decode(Double?.self, forKey: .field2)
+        self.externalId = try container.decode(String.self, forKey: .field3)
+        self.provider = try container.decode(String.self, forKey: .field4)
+        self.title = try container.decode(String.self, forKey: .field5)
+        self.type = try container.decode(CompanionDiscoveryType.self, forKey: .field6)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.album, forKey: .field0)
+        try container.encode(self.artist, forKey: .field1)
+        try container.encode(self.durationSec, forKey: .field2)
+        try container.encode(self.externalId, forKey: .field3)
+        try container.encode(self.provider, forKey: .field4)
+        try container.encode(self.title, forKey: .field5)
+        try container.encode(self.type, forKey: .field6)
+    }
+}
+
+public struct CompanionAcquireSuccessError: Codable, Sendable, Equatable {
+    public let code: String
+    public let message: String
+
+    public init(code: String, message: String) {
+        self.code = code
+        self.message = message
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "code"
+        case field1 = "message"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.code = try container.decode(String.self, forKey: .field0)
+        self.message = try container.decode(String.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.code, forKey: .field0)
+        try container.encode(self.message, forKey: .field1)
+    }
+}
+
+public enum CompanionAcquireSuccessState: String, Codable, Sendable, Equatable {
+    case cancelled = "cancelled"
+    case downloading = "downloading"
+    case failed = "failed"
+    case importing = "importing"
+    case indexing = "indexing"
+    case needsAttention = "needs_attention"
+    case queued = "queued"
+    case ready = "ready"
+}
+
+public struct CompanionAcquireSuccess: Codable, Sendable, Equatable {
+    public let album: String?
+    public let artist: String?
+    public let createdAt: String
+    public let error: CompanionAcquireSuccessError?
+    public let externalId: String
+    public let id: String
+    public let librarySongIds: [String]
+    public let pendingTitles: [String]?
+    public let progress: Double?
+    public let provider: String
+    public let runId: String?
+    public let state: CompanionAcquireSuccessState
+    public let title: String
+    public let type: CompanionDiscoveryType
+    public let updatedAt: String
+
+    public init(album: String?, artist: String?, createdAt: String, error: CompanionAcquireSuccessError?, externalId: String, id: String, librarySongIds: [String], pendingTitles: [String]? = nil, progress: Double?, provider: String, runId: String?, state: CompanionAcquireSuccessState, title: String, type: CompanionDiscoveryType, updatedAt: String) {
+        self.album = album
+        self.artist = artist
+        self.createdAt = createdAt
+        self.error = error
+        self.externalId = externalId
+        self.id = id
+        self.librarySongIds = librarySongIds
+        self.pendingTitles = pendingTitles
+        self.progress = progress
+        self.provider = provider
+        self.runId = runId
+        self.state = state
+        self.title = title
+        self.type = type
+        self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "album"
+        case field1 = "artist"
+        case field2 = "createdAt"
+        case field3 = "error"
+        case field4 = "externalId"
+        case field5 = "id"
+        case field6 = "librarySongIds"
+        case field7 = "pendingTitles"
+        case field8 = "progress"
+        case field9 = "provider"
+        case field10 = "runId"
+        case field11 = "state"
+        case field12 = "title"
+        case field13 = "type"
+        case field14 = "updatedAt"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.album = try container.decode(String?.self, forKey: .field0)
+        self.artist = try container.decode(String?.self, forKey: .field1)
+        self.createdAt = try container.decode(String.self, forKey: .field2)
+        self.error = try container.decode(CompanionAcquireSuccessError?.self, forKey: .field3)
+        self.externalId = try container.decode(String.self, forKey: .field4)
+        self.id = try container.decode(String.self, forKey: .field5)
+        self.librarySongIds = try container.decode([String].self, forKey: .field6)
+        self.pendingTitles = try container.decodeIfPresent([String].self, forKey: .field7)
+        self.progress = try container.decode(Double?.self, forKey: .field8)
+        self.provider = try container.decode(String.self, forKey: .field9)
+        self.runId = try container.decode(String?.self, forKey: .field10)
+        self.state = try container.decode(CompanionAcquireSuccessState.self, forKey: .field11)
+        self.title = try container.decode(String.self, forKey: .field12)
+        self.type = try container.decode(CompanionDiscoveryType.self, forKey: .field13)
+        self.updatedAt = try container.decode(String.self, forKey: .field14)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.album, forKey: .field0)
+        try container.encode(self.artist, forKey: .field1)
+        try container.encode(self.createdAt, forKey: .field2)
+        try container.encode(self.error, forKey: .field3)
+        try container.encode(self.externalId, forKey: .field4)
+        try container.encode(self.id, forKey: .field5)
+        try container.encode(self.librarySongIds, forKey: .field6)
+        try container.encodeIfPresent(self.pendingTitles, forKey: .field7)
+        try container.encode(self.progress, forKey: .field8)
+        try container.encode(self.provider, forKey: .field9)
+        try container.encode(self.runId, forKey: .field10)
+        try container.encode(self.state, forKey: .field11)
+        try container.encode(self.title, forKey: .field12)
+        try container.encode(self.type, forKey: .field13)
+        try container.encode(self.updatedAt, forKey: .field14)
+    }
+}
+
+public enum CompanionAcquireError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
+public struct CompanionAcquisitionsSuccess: Codable, Sendable, Equatable {
+    public let acquisitions: [CompanionAcquireSuccess]
+
+    public init(acquisitions: [CompanionAcquireSuccess]) {
+        self.acquisitions = acquisitions
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "acquisitions"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.acquisitions = try container.decode([CompanionAcquireSuccess].self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.acquisitions, forKey: .field0)
+    }
+}
+
+public enum CompanionAcquisitionsError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
 public enum CompanionAdminSettingsError: Error, Codable, Sendable, Equatable {
     case companionError(code: String, detailsJson: String?, message: String, status: Int64)
 
@@ -8156,6 +8631,70 @@ public enum CompanionAdminWorkflowError: Error, Codable, Sendable, Equatable {
 }
 
 public enum CompanionAdminWorkflowsError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
+public struct CompanionCancelAcquisitionPayload: Codable, Sendable, Equatable {
+    public let id: String
+
+    public init(id: String) {
+        self.id = id
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "id"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.id, forKey: .field0)
+    }
+}
+
+public enum CompanionCancelAcquisitionError: Error, Codable, Sendable, Equatable {
     case companionError(code: String, detailsJson: String?, message: String, status: Int64)
 
     private enum CodingKeys: String, CodingKey {
@@ -8760,6 +9299,48 @@ public struct CompanionFileMetadataPayload: Codable, Sendable, Equatable {
 }
 
 public enum CompanionFileMetadataError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
+public enum CompanionFindAddedSongsError: Error, Codable, Sendable, Equatable {
     case companionError(code: String, detailsJson: String?, message: String, status: Int64)
 
     private enum CodingKeys: String, CodingKey {
@@ -9633,6 +10214,70 @@ public struct CompanionRestartPluginPayload: Codable, Sendable, Equatable {
 }
 
 public enum CompanionRestartPluginError: Error, Codable, Sendable, Equatable {
+    case companionError(code: String, detailsJson: String?, message: String, status: Int64)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+        case field1 = "detailsJson"
+        case field2 = "message"
+        case field3 = "status"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CompanionError":
+            self = .companionError(
+                code: try container.decode(String.self, forKey: .field0),
+                detailsJson: try container.decode(String?.self, forKey: .field1),
+                message: try container.decode(String.self, forKey: .field2),
+                status: try container.decode(Int64.self, forKey: .field3)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .companionError(value0, value1, value2, value3):
+            try container.encode("CompanionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+            try container.encode(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
+        }
+    }
+}
+
+public struct CompanionRetryAcquisitionPayload: Codable, Sendable, Equatable {
+    public let id: String
+
+    public init(id: String) {
+        self.id = id
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "id"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(String.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.id, forKey: .field0)
+    }
+}
+
+public enum CompanionRetryAcquisitionError: Error, Codable, Sendable, Equatable {
     case companionError(code: String, detailsJson: String?, message: String, status: Int64)
 
     private enum CodingKeys: String, CodingKey {
@@ -11413,6 +12058,39 @@ public enum CoordinationAcknowledgeCommandError: Error, Codable, Sendable, Equat
     }
 }
 
+public enum CoordinationAddHistoryError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public struct CoordinationCancelHandoffPayload: Codable, Sendable, Equatable {
     public let transactionId: String?
 
@@ -11436,6 +12114,39 @@ public struct CoordinationCancelHandoffPayload: Codable, Sendable, Equatable {
 }
 
 public enum CoordinationCancelHandoffError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum CoordinationClearHistoryError: Error, Codable, Sendable, Equatable {
     case coordinationError(code: CoordinationEventHandoffFailedCode)
 
     private enum CodingKeys: String, CodingKey {
@@ -11754,6 +12465,39 @@ public enum CoordinationGetStateError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public enum CoordinationImportHistoryError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public enum CoordinationPublishSnapshotError: Error, Codable, Sendable, Equatable {
     case coordinationError(code: CoordinationEventHandoffFailedCode)
 
@@ -11880,6 +12624,61 @@ public enum CoordinationRelinquishError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public struct CoordinationRemoveHistoryPayload: Codable, Sendable, Equatable {
+    public let eventIds: [String]
+
+    public init(eventIds: [String]) {
+        self.eventIds = eventIds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "eventIds"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.eventIds = try container.decode([String].self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.eventIds, forKey: .field0)
+    }
+}
+
+public enum CoordinationRemoveHistoryError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public struct CoordinationRenameDevicePayload: Codable, Sendable, Equatable {
     public let deviceId: String
     public let rpcName: String
@@ -11908,6 +12707,61 @@ public struct CoordinationRenameDevicePayload: Codable, Sendable, Equatable {
 }
 
 public enum CoordinationRenameDeviceError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public struct CoordinationReplaceHistorySongsPayload: Codable, Sendable, Equatable {
+    public let songs: [CoordinationHistorySong]
+
+    public init(songs: [CoordinationHistorySong]) {
+        self.songs = songs
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "songs"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.songs = try container.decode([CoordinationHistorySong].self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.songs, forKey: .field0)
+    }
+}
+
+public enum CoordinationReplaceHistorySongsError: Error, Codable, Sendable, Equatable {
     case coordinationError(code: CoordinationEventHandoffFailedCode)
 
     private enum CodingKeys: String, CodingKey {
@@ -12185,6 +13039,61 @@ public enum CoordinationSetAlbumTrackCoverError: Error, Codable, Sendable, Equat
     }
 }
 
+public struct CoordinationSetHistoryLimitPayload: Codable, Sendable, Equatable {
+    public let limit: Int64
+
+    public init(limit: Int64) {
+        self.limit = limit
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "limit"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.limit = try container.decode(Int64.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.limit, forKey: .field0)
+    }
+}
+
+public enum CoordinationSetHistoryLimitError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public struct CoordinationSetShuffleExclusionsPayload: Codable, Sendable, Equatable {
     public let enabled: Bool
     public let ids: [String]
@@ -12344,6 +13253,39 @@ public enum CoordinationWatchAlbumTrackCoversError: Error, Codable, Sendable, Eq
 }
 
 public enum CoordinationWatchEventsError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum CoordinationWatchHistoryError: Error, Codable, Sendable, Equatable {
     case coordinationError(code: CoordinationEventHandoffFailedCode)
 
     private enum CodingKeys: String, CodingKey {

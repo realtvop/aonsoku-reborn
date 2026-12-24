@@ -97,70 +97,83 @@ impl SessionStatus {
     }
 }
 
-/// History entry row (design §7.4, §8).
+/// One listen of an account's play history.
 #[derive(Debug, Clone)]
 pub struct HistoryEntry {
-    pub event_id: Uuid,
-    pub account_id: Uuid,
-    pub history_generation: i64,
-    pub revision: i64,
-    pub logical_playback_session_id: Uuid,
-    pub song_id: String,
-    pub song_title: Option<String>,
-    pub song_artist: Option<String>,
-    pub song_album: Option<String>,
-    pub song_duration: Option<f64>,
-    pub client_entered_at: DateTime<Utc>,
-    pub server_clock_offset: Option<i64>,
-    pub server_received_at: DateTime<Utc>,
-    pub deleted: bool,
+    pub event_id: String,
+    /// When it started, in ms since the Unix epoch.
+    pub played_at: i64,
+    /// The song as its device sent it.
+    pub song: serde_json::Value,
 }
 
-/// History operation (design §7.4).
+/// The listens stored after a revision, and the state of the whole history.
 #[derive(Debug, Clone)]
-pub struct HistoryOperation {
-    pub operation_id: Uuid,
-    pub account_id: Uuid,
-    pub kind: HistoryOperationKind,
-    pub revision: i64,
-    pub created_at: DateTime<Utc>,
+pub struct HistoryPage {
+    pub entries: Vec<HistoryEntry>,
+    /// Every listen the account has.
+    pub event_ids: Vec<String>,
+    pub limit: u32,
+    pub latest_revision: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HistoryOperationKind {
-    Add,
-    DeleteOne,
-    Clear,
-    SetLimit,
+/// A device's changes, applied in this order.
+#[derive(Debug, Clone, Default)]
+pub struct HistoryPush {
+    pub limit: Option<u32>,
+    /// Raises a lower limit, for a device that joins with more listens.
+    pub limit_at_least: Option<u32>,
+    /// Listens up to this time (ms) are gone.
+    pub cleared_at: Option<i64>,
+    pub removed: Vec<String>,
+    pub added: Vec<HistoryAdd>,
 }
 
-impl HistoryOperationKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            HistoryOperationKind::Add => "add",
-            HistoryOperationKind::DeleteOne => "delete_one",
-            HistoryOperationKind::Clear => "clear",
-            HistoryOperationKind::SetLimit => "set_limit",
-        }
-    }
-    pub fn parse(s: &str) -> Option<Self> {
-        match s {
-            "add" => Some(HistoryOperationKind::Add),
-            "delete_one" => Some(HistoryOperationKind::DeleteOne),
-            "clear" => Some(HistoryOperationKind::Clear),
-            "set_limit" => Some(HistoryOperationKind::SetLimit),
-            _ => None,
-        }
-    }
-}
-
-/// Tombstone for a deleted history event (design §8.3).
 #[derive(Debug, Clone)]
-pub struct HistoryTombstone {
-    pub event_id: Uuid,
-    pub account_id: Uuid,
-    pub revision: i64,
-    pub created_at: DateTime<Utc>,
+pub struct HistoryAdd {
+    pub event_id: String,
+    pub played_at: i64,
+    /// Compact JSON; `None` refuses the listen.
+    pub song: Option<String>,
+    /// Puts the song in the place of the one stored for the listen.
+    pub replaces: bool,
+}
+
+/// The server's side of a push. Times are in ms.
+#[derive(Debug, Clone)]
+pub struct HistoryPolicy {
+    pub now: i64,
+    pub min_limit: u32,
+    pub max_limit: u32,
+    /// How long a removed listen cannot be added again.
+    pub removed_retention_ms: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryAddStatus {
+    Stored,
+    /// Removed or cleared by another device meanwhile.
+    Removed,
+    Refused,
+}
+
+/// Outcome of one listen, in request order.
+#[derive(Debug, Clone)]
+pub struct HistoryAddResult {
+    pub event_id: String,
+    pub status: HistoryAddStatus,
+    /// As stored: never later than the server's clock.
+    pub played_at: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct HistoryPushOutcome {
+    pub added: Vec<HistoryAddResult>,
+    pub limit: u32,
+    pub latest_revision: i64,
+    /// Whether the other devices have something to pull.
+    pub changed: bool,
 }
 
 /// Device presence / connection metadata kept in SQLite (design §9.2,

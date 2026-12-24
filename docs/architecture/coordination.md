@@ -172,3 +172,51 @@ mixed versions only lose the sync. Web and Electron run this in
 `src/coordination/preferences-sync.ts` from `CoordinationManager` (retrying
 on its 10-second tick); native hosts get it from the core (see
 unified-core.md).
+
+## Play history
+
+Both servers keep an account's play history behind capability `HISTORY_SYNC`
+(`1 << 5`). It replaces an earlier operation protocol on the same path, which
+no client ever used and whose capability `HISTORY` (`1 << 0`) stays
+advertised. A listen is `{eventId, playedAt, song}`: a UUID made by the
+device that played it, when it started (ms), and what another device needs to
+show the song and find it again (`HistorySong`: ID, title, cover, duration,
+and the artists and album with their IDs).
+
+- `POST /v1/history` takes `{limit, limitAtLeast, clearedAt, removed, added}`
+  and applies them in that order in one transaction. `limit` is how many
+  listens the account keeps, on every device; `limitAtLeast` only raises it,
+  for a device that joins with a longer history. `clearedAt` removes the
+  listens up to that time, so what another device played later stays however
+  late the server hears of it. A listen in `added` answers `stored`,
+  `removed` (another device removed or cleared it meanwhile) or `refused`
+  (over 16 KiB, or no song ID); sending it again changes nothing, unless
+  `replaces` puts another song in its place. Times after the server's clock
+  are set back to it. Then the oldest listens over the limit are dropped.
+- `GET /v1/history?after_revision=` answers the listens stored after that
+  revision **and the IDs of all** the account has (at most 1000). A device
+  drops what it had synced and is no longer listed, so removals, clears and
+  dropped listens need no log. Removed IDs are kept only so that a device
+  whose push went unanswered cannot add them again (30 days by default).
+- `history_changed {latestRevision}` goes to the account's other devices that
+  negotiated the capability.
+
+Rust stores `play_history`, `play_history_removed` and `accounts.history_*`,
+and deletes the listens on `DELETE /v1/account`; the Worker keeps `listen:`
+and `tombstone:` records with the rest in `meta`.
+
+The rules a client follows are the pure ones in
+`packages/core/src/coordination/history.ts` (`coordination-shared`): one
+`HistoryDocument` per account holds the listens with their state, the limit,
+the cursor, and what the server must still learn. A new scope (server and
+account) marks every listen pending, so a device's history joins the
+account's; a clear or removal from before does not follow it there. A sync
+pushes until nothing is pending, then pulls. Web and Electron drive it in
+`src/coordination/history-sync.ts` from `CoordinationManager`; native hosts
+get it from the core (`Coordination.*History*`, see unified-core.md).
+
+A Companion source's song is the one preview that leaves the device, and only
+here: its ID and cover are server paths without an address or token. A device
+without that Companion server shows its text and cannot play it. Once the
+song was added to the library, the first device that knows its copy replaces
+it for all.

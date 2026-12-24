@@ -7,6 +7,7 @@ import { useNetworkStatusObserver } from "@/app/hooks/use-network-status";
 
 import { AndroidBackButtonObserver } from "@/app/observers/android-back-button-observer";
 import { AppMenuObserver } from "@/app/observers/app-menu-observer";
+import { CompanionAcquisitionObserver } from "@/app/observers/companion-acquisition-observer";
 import { CompanionRunObserver } from "@/app/observers/companion-run-observer";
 import { CompanionStationObserver } from "@/app/observers/companion-station-observer";
 import { CoordinationObserver } from "@/app/observers/coordination-observer";
@@ -84,6 +85,7 @@ function App() {
       <NetworkMonitorObserver />
       <MetadataSyncObserver />
       <SmartDownloadObserver />
+      <CompanionAcquisitionObserver />
       <CompanionRunObserver />
       <CompanionStationObserver />
       <AppMenuObserver />

@@ -158,7 +158,7 @@ fun LyricsView(
                 lyrics.loading -> LyricsMessage(t("fullscreen.loadingLyrics"))
                 else -> LyricsMessage(
                     text = t(if (lyrics.disabled) "lyrics.customSelect.lyricsDisabled" else "fullscreen.noLyrics"),
-                    canChoose = !state.isCompanionPreview,
+                    canChoose = true,
                 )
             }
         }

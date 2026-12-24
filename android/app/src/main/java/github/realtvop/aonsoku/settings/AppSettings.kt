@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.settings
 
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -136,6 +137,15 @@ data class AlbumListPreferences(
     val favoritesOnly: Boolean = false,
 )
 
+/** What Discover's landing showed last. */
+@Serializable
+data class DiscoverPreferences(
+    /** A tab's feed id, or "stations". */
+    val tab: String = "for-you",
+    /** The provider shown alone; null for all of them. */
+    val provider: String? = null,
+)
+
 /** Every user preference of the native app. Persisted as one JSON document. */
 @Serializable
 data class AppSettings(
@@ -159,6 +169,7 @@ data class AppSettings(
     val server: ServerUrlSettings = ServerUrlSettings(),
     val albumList: AlbumListPreferences = AlbumListPreferences(),
     val songSort: String = "lastAdded",
+    val discover: DiscoverPreferences = DiscoverPreferences(),
 )
 
 /**
@@ -167,4 +178,5 @@ data class AppSettings(
  * account's [trackCoverAlbumIds] ("always use track covers").
  */
 fun AppSettings.usesAlbumCover(albumId: String?, trackCoverAlbumIds: Set<String>): Boolean =
-    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && albumId !in trackCoverAlbumIds
+    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && !CompanionPreviewIds.isPreviewId(albumId) &&
+        albumId !in trackCoverAlbumIds

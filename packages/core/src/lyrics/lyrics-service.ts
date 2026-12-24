@@ -1,4 +1,5 @@
 import { Clock, Context, Effect, Layer, Schema } from "effect";
+import { isCompanionPreviewId } from "../companion/preview-song.ts";
 import { HostHttp, type HostHttpResponse, HostLyricsStorage } from "./host.ts";
 import {
   type LyricsChoice,
@@ -391,20 +392,24 @@ function makeLyricsService() {
         const accountScope = subsonic
           ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null]
           : null;
-        const structured = yield* lookup(
-          JSON.stringify(["structured", accountScope, song.id]),
-          storage.getStructured(songId),
-          fetchSubsonic(subsonic, "getLyricsBySongId", { id: song.id }).pipe(
-            Effect.map((data) =>
-              readStructured(record(data?.lyricsList)?.structuredLyrics),
+        // A Companion preview is not on the server, so only the sources that
+        // go by its title and artist are asked.
+        const structured = isCompanionPreviewId(song.id)
+          ? []
+          : yield* lookup(
+            JSON.stringify(["structured", accountScope, song.id]),
+            storage.getStructured(songId),
+            fetchSubsonic(subsonic, "getLyricsBySongId", { id: song.id }).pipe(
+              Effect.map((data) =>
+                readStructured(record(data?.lyricsList)?.structuredLyrics),
+              ),
             ),
-          ),
-          (tracks) => storage.saveStructured({ ...songId, tracks }),
-          (tracks) =>
-            resolve({ structured: tracks, text: null })._tag !== "none",
-          [],
-          cacheOnly,
-        );
+            (tracks) => storage.saveStructured({ ...songId, tracks }),
+            (tracks) =>
+              resolve({ structured: tracks, text: null })._tag !== "none",
+            [],
+            cacheOnly,
+          );
         if (structured.length) return response({ structured, text: null });
 
         const sources = resolveLyricsSourceOrder(

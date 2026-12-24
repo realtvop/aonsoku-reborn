@@ -287,7 +287,8 @@ async fn handle_inbound(
                 .union(CapabilitySet::OBSERVE)
                 .union(CapabilitySet::CONTROL)
                 .union(CapabilitySet::HANDOFF)
-                .union(CapabilitySet::PREFERENCES);
+                .union(CapabilitySet::PREFERENCES)
+                .union(CapabilitySet::HISTORY_SYNC);
             let negotiated = server_caps.intersect(*capabilities);
             // Remembered so HTTP handlers can address only the connections
             // that understand a capability's messages.

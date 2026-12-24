@@ -81,6 +81,19 @@ public final class CompanionStore {
     /// The workflow files on the server, presets first, for the admin pages.
     public private(set) var workflowFiles = CompanionLoad<CompanionWorkflowFileList>()
 
+    /// The library's copies of the songs the server named, by ID
+    /// (`librarySong(for:)`).
+    var librarySongs: [String: Song] = [:]
+    /// Library songs last looked up for the play history, with their titles.
+    @PerceptionIgnored var copiesAskedFor: [String: String] = [:]
+    /// What is being added to the library and what was added lately.
+    var acquisitions: [CompanionAcquisition] = []
+    /// Items whose request is on its way to the server.
+    var addsUnderWay: Set<String> = []
+    /// Counts the times something added reached the library, for pages to
+    /// ask the server again what the library has.
+    public internal(set) var libraryArrivals = 0
+
     /// A server address is saved on this device.
     public var isConfigured: Bool { connection?.url != nil }
     public var isConnected: Bool { status == .connected }
@@ -90,11 +103,24 @@ public final class CompanionStore {
     @PerceptionIgnored private let client: @Sendable () async throws -> CompanionClient
     @PerceptionIgnored private let storage: @Sendable () async throws -> any CoreSecureStorage
     @PerceptionIgnored private let network: NetworkService
-    @PerceptionIgnored private let toasts: ToastCenter
+    @PerceptionIgnored let toasts: ToastCenter
+    /// Reads library songs by ID; set by `AppModel`.
+    @PerceptionIgnored var loadLibrarySongs: (@Sendable ([String]) async throws -> [Song])?
+    /// Something added has reached the library, which then needs a sync.
+    @PerceptionIgnored var libraryArrived: (() -> Void)?
+    /// The items last seen; nil before the connection's first list.
+    @PerceptionIgnored var knownAcquisitions: [String: CompanionAcquisition]?
+    /// Added or tried again on this device, so only it reports their problems.
+    @PerceptionIgnored var addsStartedHere: Set<String> = []
+    @PerceptionIgnored var acquisitionEdits = 0
+    @PerceptionIgnored var acquisitionPoll: Task<Void, Never>?
+    /// Looks for the added songs the server cannot find by itself, and what
+    /// it looks for.
+    @PerceptionIgnored var addedSongsSearch: (pending: [String: Int], task: Task<Void, Never>)?
     /// The server address and token, for media URLs only. Never logged,
     /// persisted by this store or handed to other surfaces.
     @PerceptionIgnored private var credential: (url: URL, token: String?)?
-    @PerceptionIgnored private var generation: UInt64 = 0
+    @PerceptionIgnored var generation: UInt64 = 0
     @PerceptionIgnored private var openRuns: [String: Int] = [:]
     @PerceptionIgnored private var watchers: [String: Task<Void, Never>] = [:]
     @PerceptionIgnored private var nextLogID = 0
@@ -150,6 +176,7 @@ public final class CompanionStore {
             status = capabilities.auth.required && capabilities.auth.authenticated == false
                 ? .failed(CompanionFailure(code: "UNAUTHORIZED", message: "Unauthorized", status: 401))
                 : .connected
+            Task { await loadAcquisitions() }
         } catch {
             guard current == generation else { return }
             let failure = CompanionFailure(error)
@@ -208,6 +235,16 @@ public final class CompanionStore {
         adminSettings = .init()
         plugins = .init()
         workflowFiles = .init()
+        librarySongs = [:]
+        copiesAskedFor = [:]
+        acquisitionPoll?.cancel()
+        acquisitionPoll = nil
+        acquisitions = []
+        addedSongsSearch?.task.cancel()
+        addedSongsSearch = nil
+        knownAcquisitions = nil
+        addsUnderWay = []
+        addsStartedHere = []
         artwork.removeAllObjects()
     }
 
@@ -271,9 +308,13 @@ public final class CompanionStore {
             return
         }
         await load(\.search) { try await $0.search(.init(limit: nil, providers: providers, query: trimmed, type: type)) }
+        findLibrarySongs(search.value?.results ?? [])
     }
 
     public func clearSearch() { search = .init() }
+
+    /// Something was added, so the landing's marks are out of date.
+    func expireExplore() { exploreLoadedAt = nil }
 
     /// Loads Explore's landing unless it is under 15 minutes old, or
     /// whatever its age with `refresh`, which also skips the server's cache.
@@ -284,6 +325,7 @@ public final class CompanionStore {
         }
         await load(\.explore) { try await $0.explore(.init(refresh: refresh)) }
         if explore.failure == nil, explore.value != nil { exploreLoadedAt = Date() }
+        findLibrarySongs(explore.value?.sections.flatMap(\.items) ?? [])
     }
 
     /// Loads the stations unless they are loaded, or again with `refresh`.
@@ -302,14 +344,18 @@ public final class CompanionStore {
         let payload = CompanionFeedPayload(
             cursor: cursor ?? more.cursor, feed: more.feed, limit: nil, provider: more.provider
         )
-        return try await call { try await $0.feed(payload) }
+        let page = try await call { try await $0.feed(payload) }
+        findLibrarySongs(page.sections.flatMap(\.items))
+        return page
     }
 
     /// A provider's album, artist or playlist page.
     public func itemPage(provider: String, kind: CompanionLookupKind, externalId: String) async throws
         -> CompanionItemPage {
         let payload = CompanionItemPayload(externalId: externalId, kind: kind, provider: provider)
-        return try await call { try await $0.item(payload) }
+        let page = try await call { try await $0.item(payload) }
+        findLibrarySongs(page.sections.flatMap(\.items))
+        return page
     }
 
     public func loadServices() async {
@@ -838,7 +884,7 @@ public final class CompanionStore {
     // MARK: Calls
 
     @discardableResult
-    private func call<Value: Sendable>(
+    func call<Value: Sendable>(
         _ operation: @escaping @Sendable (CompanionClient) async throws -> Value
     ) async throws -> Value {
         do {

@@ -33,6 +33,9 @@ class LibrarySyncCoordinator(
     private var startedForSession = false
     private var lastAutomaticSyncAt = 0L
 
+    /** Songs arrived on the server while a sync was under way, which may have missed them. */
+    private var syncsArrivals = false
+
     val state: StateFlow<LibrarySyncState> = _state.asStateFlow()
 
     fun onSessionStarted() {
@@ -55,6 +58,7 @@ class LibrarySyncCoordinator(
         startedForSession = false
         syncJob?.cancelAndJoin()
         syncJob = null
+        syncsArrivals = false
         _state.value = idle
     }
 
@@ -70,7 +74,13 @@ class LibrarySyncCoordinator(
         return start(if (full) SyncRunPayloadMode.Full else SyncRunPayloadMode.Incremental)
     }
 
+    /** Fetches songs that were just added on the server, once more after a sync under way. */
+    fun syncArrivals() {
+        if (!syncNow() && syncJob?.isCompleted == false) syncsArrivals = true
+    }
+
     fun cancel() {
+        syncsArrivals = false
         syncJob?.cancel()
     }
 
@@ -103,6 +113,11 @@ class LibrarySyncCoordinator(
                 android.util.Log.w("LibrarySync", "Core metadata sync failed (${error.javaClass.simpleName})")
                 _state.value = idle.copy(phase = "error")
             }
+        }
+        syncJob?.invokeOnCompletion {
+            if (!syncsArrivals) return@invokeOnCompletion
+            syncsArrivals = false
+            scope.launch { syncNow() }
         }
         return true
     }

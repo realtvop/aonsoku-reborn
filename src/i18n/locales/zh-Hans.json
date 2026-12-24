@@ -1275,7 +1275,7 @@
     },
     "notConfigured": {
       "title": "尚未连接 Companion 服务器",
-      "description": "连接 Companion 服务器后，即可搜索其他来源、通过工作流下载并管理音乐文件夹。",
+      "description": "连接 Companion 服务器后，即可搜索其他来源、将歌曲添加到资料库并管理音乐文件夹。",
       "action": "打开设置"
     },
     "unauthorized": "Companion 服务器拒绝了此设备的令牌。",
@@ -1283,7 +1283,7 @@
     "moduleDisabled": "Companion 服务器未启用此功能。",
     "settings": {
       "title": "Companion 服务器",
-      "description": "与 Navidrome 并行的可选服务，提供音乐探索、下载工作流与文件管理。不配置时 Aonsoku 照常使用。",
+      "description": "与 Navidrome 并行的可选服务，提供音乐探索、添加到资料库与文件管理。不配置时 Aonsoku 照常使用。",
       "url": "服务器地址",
       "urlInfo": "例如 http://192.168.1.10:4545",
       "token": "访问令牌",
@@ -1333,7 +1333,6 @@
       "noResults": "没有结果。试试其他关键词、其他类型或所有来源。",
       "inLibrary": "已在资料库",
       "preview": "试听",
-      "download": "下载",
       "providerError": "{{provider}}：{{message}}",
       "type": {
         "track": "单曲",
@@ -1441,8 +1440,28 @@
       "readOnly": "音乐文件夹为只读。",
       "noMatches": "没有与“{{query}}”匹配的文件"
     },
+    "add": {
+      "add": "添加到资料库",
+      "working": "正在添加到资料库…",
+      "cancel": "停止添加",
+      "attention": "需要你确认",
+      "retry": "重试",
+      "more": "更多选项",
+      "options": "自定义添加…",
+      "needsAttention": "“{{title}}”需要你确认后才能添加。",
+      "failed": "无法添加“{{title}}”：{{message}}",
+      "unavailable": "Companion 服务器还不能添加到资料库，请先在服务器上设置音乐文件夹和 Navidrome 账号。（{{reason}}）",
+      "unsupported": "Companion 服务器版本过旧，无法添加到资料库，请先更新。"
+    },
+    "search": {
+      "title": "更多来源",
+      "searching": "正在搜索其他来源…",
+      "failed": "无法搜索其他来源。",
+      "retry": "重试"
+    },
     "preview": {
       "label": "试听",
+      "from": "来自 {{name}}",
       "close": "停止试听",
       "notice": "试听不会进入播放队列或播放记录。",
       "error": "无法播放此试听"
@@ -1725,7 +1744,6 @@
     "explore": {
       "seeAll": "查看全部",
       "loadMore": "加载更多",
-      "back": "返回",
       "play": "播放",
       "songs_one": "{{count}} 首歌曲",
       "songs_other": "{{count}} 首歌曲",
@@ -1733,13 +1751,14 @@
       "nothing": "这里还没有内容。",
       "feeds": {
         "for-you": "为你推荐",
-        "new-releases": "新发行",
-        "charts": "排行榜"
+        "new-releases": "新发行"
       },
       "_station": "电台",
       "stations": "电台",
       "stationEmpty": "这个电台暂时没有可播放的歌曲。",
-      "stationFailed": "电台无法开始：{{message}}"
+      "stationFailed": "电台无法开始：{{message}}",
+      "openIn": "在 {{name}} 中打开",
+      "notPlayable": "这首歌要添加到资料库后才能播放。"
     }
   },
   "appMenu": {

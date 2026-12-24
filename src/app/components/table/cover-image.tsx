@@ -1,4 +1,5 @@
 import { Pause, PlayIcon } from "lucide-react";
+import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { EqualizerBars } from "@/app/components/icons/equalizer-bars";
 import { useHasHover } from "@/app/hooks/use-input-mode";
@@ -14,6 +15,8 @@ interface CoverImageProps {
   altText: string;
   onPlayPause?: () => void;
   isCurrentPlaying?: boolean;
+  /** The song it shows, to mark a Companion preview with its source. */
+  songId?: string;
 }
 
 export function CoverImage({
@@ -25,6 +28,7 @@ export function CoverImage({
   altText,
   onPlayPause,
   isCurrentPlaying = false,
+  songId,
 }: CoverImageProps) {
   const hasHover = useHasHover();
 
@@ -86,6 +90,7 @@ export function CoverImage({
             <PlayIcon size={iconSize} className="text-white fill-white" />
           )}
         </div>
+        <CompanionPreviewBadge songId={songId} />
       </div>
     );
   }
@@ -112,6 +117,7 @@ export function CoverImage({
           <EqualizerBars size={iconSize} className="text-white" />
         </div>
       )}
+      <CompanionPreviewBadge songId={songId} />
     </div>
   );
 }

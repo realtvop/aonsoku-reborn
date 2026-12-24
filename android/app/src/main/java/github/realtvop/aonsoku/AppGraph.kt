@@ -10,37 +10,40 @@ import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.PlayHistory
 import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.api.ApiException
+import github.realtvop.aonsoku.data.companion.CompanionLibrary
 import github.realtvop.aonsoku.data.companion.CompanionRepository
 import github.realtvop.aonsoku.data.companion.CompanionStationPlayer
-import github.realtvop.aonsoku.data.runSuspendCatching
+import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
-import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.image.ArtworkStore
 import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsStore
 import github.realtvop.aonsoku.data.offline.OfflineManager
+import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.I18n
 import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.coordination.LegacyCoordinationRegistration
-import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
-import github.realtvop.aonsoku.sdk.generated.AccountScope
-import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
-import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
-import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import github.realtvop.aonsoku.plugins.core.StreamCache
-import org.json.JSONObject
+import github.realtvop.aonsoku.sdk.generated.AccountScope
+import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
+import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.settings.SettingsRepository
 import github.realtvop.aonsoku.ui.components.Toaster
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -48,12 +51,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.io.File
-import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
 /**
  * Application-scoped object graph of the native app. It sits on top of the
@@ -142,6 +148,12 @@ class AppGraph(
 
     /** Songs and albums of the account left out of shuffles. */
     val shuffleExclusions = ShuffleExclusions(client = ::accountClient, scope = scope)
+    val playHistory = PlayHistory(
+        client = ::accountClient,
+        preferences = services.preferences,
+        settings = settings,
+        scope = scope,
+    )
     val library = LibraryRepository(
         core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
@@ -183,6 +195,16 @@ class AppGraph(
             offline.onLibrarySynced()
         },
     )
+
+    /** Adds the Companion sources' songs to the library and finds the library's own copies. */
+    val companionLibrary = CompanionLibrary(
+        companion = companion,
+        loadSongs = { library.songsByIds(it).values },
+        toaster = toaster,
+        strings = ::strings,
+        onArrived = sync::syncArrivals,
+        scope = scope,
+    )
     val player = PlayerController(
         context = application,
         scope = scope,
@@ -194,6 +216,7 @@ class AppGraph(
         client = ::accountClient,
         trackCoverAlbumIds = trackCovers.albumIds,
         shuffleExclusions = shuffleExclusions,
+        history = playHistory,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -233,6 +256,27 @@ class AppGraph(
         // The notification and media session load preview covers with the
         // device's Companion connection, never from the Subsonic server.
         services.companionPreviewArtwork = companion::previewArtwork
+        keepCopiesInHistory()
+    }
+
+    /**
+     * Puts the library's own copy in the place of a source's song in the play
+     * history, once the song was added and its copy is known. It is saved
+     * there, as the server lists only its latest requests.
+     */
+    private fun keepCopiesInHistory() {
+        scope.launch {
+            combine(
+                companionLibrary.state.distinctUntilChangedBy { it.acquisitions to it.songs },
+                playHistory.songs,
+                player.local.map { it.current?.id }.distinctUntilChanged(),
+            ) { library, songs, currentId -> Triple(library, songs, currentId) }.collectLatest { (library, songs, currentId) ->
+                if (library.acquisitions.isNullOrEmpty()) return@collectLatest
+                // The queue hides the playing song's entry by its ID.
+                val past = if (songs.firstOrNull()?.id == currentId) songs.drop(1) else songs
+                playHistory.replace(companionLibrary.libraryCopies(past) - setOfNotNull(currentId))
+            }
+        }
     }
 
     private val _initialized = MutableStateFlow(false)
@@ -289,6 +333,7 @@ class AppGraph(
         sync.onSessionStarted()
         trackCovers.start()
         shuffleExclusions.start()
+        playHistory.start()
         offline.start()
         player.connect()
         coordination.start()
@@ -404,13 +449,14 @@ class AppGraph(
         companionStation.stop()
         companion.reset()
         player.shutdown()
+        playHistory.stop()
     }
 
     private suspend fun clearAccountData() {
         needsServerRestart = true
         network.clearReachability()
         clearLegacyCoordination()
-        player.clearPlayHistory()
+        playHistory.erase()
         library.resetAccount()
         artwork.reset()
         offline.end()

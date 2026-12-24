@@ -8,9 +8,10 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { AddStateIcon } from "@/app/components/companion/add-button";
 import RepeatOne from "@/app/components/icons/repeat-one";
 import { Button } from "@/app/components/ui/button";
-import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { LoopState } from "@/types/playerContext";
 import { useMiniPlayerContext } from "./context";
@@ -117,7 +118,9 @@ export function MiniPlayerControls() {
   );
 }
 
+/** The heart, or Add to library for a source's song. */
 export function MiniPlayerLikeButton() {
+  const { t } = useTranslation();
   const { state, actions } = useMiniPlayerContext();
 
   if (!state) return null;
@@ -131,16 +134,22 @@ export function MiniPlayerLikeButton() {
         buttonsStyle.removeRing,
         "mini-player:hidden",
       )}
-      onClick={() => actions.starCurrentSong()}
-      // A Companion preview is not in the library.
-      disabled={isCompanionPreviewId(state.currentSong?.id)}
+      onClick={() =>
+        state.add ? actions.addCurrentSong() : actions.starCurrentSong()
+      }
+      disabled={!state.add && !state.canStar}
       style={{ ...buttonsStyle.style }}
+      aria-label={state.add ? t("companion.add.add") : undefined}
       unfocusable
     >
-      <Heart
-        className={clsx(state.isSongStarred && "text-red-500 fill-red-500")}
-        size={18}
-      />
+      {state.add ? (
+        <AddStateIcon state={state.add} />
+      ) : (
+        <Heart
+          className={clsx(state.isSongStarred && "text-red-500 fill-red-500")}
+          size={18}
+        />
+      )}
     </Button>
   );
 }

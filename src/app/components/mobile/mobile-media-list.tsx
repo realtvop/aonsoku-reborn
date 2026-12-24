@@ -1,6 +1,7 @@
 import { Disc2Icon, EllipsisVertical, Heart } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, startTransition } from "react";
 import { useTranslation } from "react-i18next";
+import { SourceSongAddButton } from "@/app/components/companion/source-track";
 import { SongMenuOptions } from "@/app/components/song/menu-options";
 import { CachedIndicator } from "@/app/components/table/cached-indicator";
 import { CoverImage } from "@/app/components/table/cover-image";
@@ -12,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import {
   useIsCurrentPlaying,
@@ -228,6 +230,7 @@ function MobileSongRow({
         altText={`${song.artist} - ${song.title}`}
         size={40}
         isCurrentPlaying={isCurrentPlaying}
+        songId={song.id}
       />
 
       <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -245,6 +248,7 @@ function MobileSongRow({
         onTouchEnd={(e) => e.stopPropagation()}
       >
         <CachedIndicator songId={song.id} />
+        {isCompanionPreviewId(song.id) && <SourceSongAddButton song={song} />}
         <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
             <Button

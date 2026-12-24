@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { PreviewHeartSlot } from "@/app/components/companion/preview-heart-slot";
 import { Button } from "@/app/components/ui/button";
 import { SimpleTooltip } from "@/app/components/ui/simple-tooltip";
 import { isCompanionPreviewId } from "@/companion/preview-song";
@@ -17,23 +18,29 @@ interface PlayerLikeButtonProps {
 export function PlayerLikeButton({ disabled }: PlayerLikeButtonProps) {
   const { t } = useTranslation();
   const isSongStarred = usePlayerSongStarred();
-  const {
-    id,
-    title: song,
-    artist,
-  } = usePlayerStore((state) => state.songlist.currentSong) || {};
+  const currentSong = usePlayerStore((state) => state.songlist.currentSong);
+  const { title: song, artist } = currentSong || {};
   const { starCurrentSong } = usePlayerActions();
 
   const translationLabel = `player.tooltips.${isSongStarred ? "dislike" : "like"}`;
   const likeTooltip = t(translationLabel, { song, artist });
+
+  if (currentSong && isCompanionPreviewId(currentSong.id)) {
+    return (
+      <PreviewHeartSlot
+        song={currentSong}
+        className="size-10 text-secondary-foreground"
+        iconClassName="size-5"
+      />
+    );
+  }
 
   return (
     <SimpleTooltip text={likeTooltip}>
       <Button
         variant="ghost"
         className="rounded-full w-10 h-10 p-3 text-secondary-foreground"
-        // A Companion preview is not in the library.
-        disabled={disabled || isCompanionPreviewId(id)}
+        disabled={disabled}
         onClick={starCurrentSong}
         data-testid="player-like-button"
         unfocusable

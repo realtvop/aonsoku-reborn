@@ -237,6 +237,50 @@ export const CoordinationShuffleExclusions = Schema.Struct({
 export type CoordinationShuffleExclusions =
   typeof CoordinationShuffleExclusions.Type;
 
+/** One listen of the play history (history.ts). */
+export const CoordinationHistoryEntry = Schema.Struct({
+  eventId: Schema.String,
+  /** When it started, in ms since the Unix epoch. */
+  playedAt: Schema.Int,
+  /**
+   * The song as JSON under the Subsonic names: what this device handed over,
+   * or the fields of `HistorySong` from another one.
+   */
+  song: Schema.String,
+});
+export type CoordinationHistoryEntry = typeof CoordinationHistoryEntry.Type;
+
+/**
+ * The account's play history, newest first. Account-scoped; synced when the
+ * server supports it.
+ */
+export const CoordinationHistory = Schema.Struct({
+  /** Listens kept, on every device of the account. */
+  limit: Schema.Int,
+  entries: Schema.Array(CoordinationHistoryEntry),
+});
+export type CoordinationHistory = typeof CoordinationHistory.Type;
+
+/** A history the host kept itself, newest first. */
+export const CoordinationHistoryImport = Schema.Struct({
+  /** Applies only to an account without a history. */
+  limit: Schema.Int,
+  entries: Schema.Array(
+    Schema.Struct({
+      eventId: Schema.NullOr(Schema.String),
+      playedAt: Schema.NullOr(Schema.Int),
+      song: Schema.String,
+    }),
+  ),
+});
+export type CoordinationHistoryImport = typeof CoordinationHistoryImport.Type;
+
+export const CoordinationHistorySong = Schema.Struct({
+  eventId: Schema.String,
+  song: Schema.String,
+});
+export type CoordinationHistorySong = typeof CoordinationHistorySong.Type;
+
 export const CoordinationEvent = Schema.Union([
   Schema.TaggedStruct("remoteCommand", {
     messageId: Schema.String,

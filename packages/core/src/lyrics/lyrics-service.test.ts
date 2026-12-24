@@ -444,6 +444,30 @@ describe("LyricsService", () => {
     );
   });
 
+  it("asks for a Companion preview by title and artist only", async () => {
+    const host = mockHost(() => missing);
+    await run(
+      host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        const preview = {
+          ...song,
+          id: "companion-preview:/v1/discovery/preview?provider=a&externalId=b",
+          path: "",
+        };
+        yield* lyrics.load({ song: preview, settings, subsonic });
+        expect(host.requests.map(({ url }) => new URL(url).pathname)).toEqual([
+          "/library/rest/getLyrics",
+          "/api/get",
+          "/api",
+        ]);
+        expect(host.requests.map(({ url }) => url).join()).not.toContain(
+          "companion",
+        );
+      }),
+    );
+  });
+
   it("searches custom arrays, single JSON objects, and plain text", async () => {
     const host = mockHost(({ url }) => {
       switch (new URL(url).searchParams.get("title")) {

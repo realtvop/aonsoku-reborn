@@ -423,11 +423,10 @@ final class MacNowPlayingTitleRow: NSView {
     private let texts = MacPlayerContainerView()
     private let title: MacMarqueeLabel
     private let artist: MacArtistLine
-    private let favorite = MacPlayerButton()
+    private let favorite: MacHeartButton
     private let more = MacPlayerButton(symbol: "ellipsis", size: 22)
     private let menus: MacSongMenu
     private var showsFavorite = false
-    private var isFavorite = false
 
     var isMarqueeActive = false {
         didSet {
@@ -441,6 +440,7 @@ final class MacNowPlayingTitleRow: NSView {
         title = MacMarqueeLabel(font: PlatformFont.display(.player), color: .white)
         artist = MacArtistLine(context: context)
         menus = MacSongMenu(context: context)
+        favorite = MacHeartButton(context: context, size: 22, tint: .white)
         super.init(frame: .zero)
         wantsLayer = true
         texts.wantsLayer = true
@@ -454,28 +454,20 @@ final class MacNowPlayingTitleRow: NSView {
         title.setAccessibilityRole(.staticText)
         more.tint = .white
         let player = context.player
-        let favorites = context.favorites
         let t = context.t
         more.onPress = { [weak self] in
             guard let self else { return }
             more.popUpMenuBelow(menus.nowPlayingMenu())
         }
-        favorite.onPress = {
-            guard let song = peek({ player.currentSong }) else { return }
-            Task { await favorites.toggle(.song, id: song.id) }
-        }
         observe { [weak self] in
             let text = PlayerTitles.title(player, t)
             let song = player.currentSong
             let hasMedia = player.hasMedia
-            let isFavorite = song.map { favorites.isFavorite(.song, id: $0.id) } ?? false
             let options = PlayerTitles.optionsLabel(player, t)
             guard let self else { return }
             title.text = text
-            // A Companion preview is not a library song: it has no favorite.
-            showsFavorite = song.map { !$0.isCompanionPreview } ?? false
+            showsFavorite = PlayerHeartSlot(song, context: context) != nil
             favorite.isHidden = !showsFavorite
-            setFavorite(isFavorite)
             more.isEnabled = hasMedia
             more.setLabel(options)
             needsLayout = true
@@ -492,17 +484,6 @@ final class MacNowPlayingTitleRow: NSView {
     /// The row's height: the title over the artist, or the buttons.
     var height: CGFloat {
         max(title.lineHeight + 2 + artist.lineHeight, 44)
-    }
-
-    private func setFavorite(_ isFavorite: Bool) {
-        let changed = isFavorite != self.isFavorite
-        self.isFavorite = isFavorite
-        favorite.setSymbol(isFavorite ? "heart.fill" : "heart", size: 22, transition: changed)
-        favorite.tint = isFavorite ? .systemRed : .white
-        favorite.setLabel(context.t(isFavorite ? "options.unlike" : "options.like"))
-        if changed, !MacAnimation.reduceMotion {
-            favorite.imageView.addSymbolEffect(.bounce, options: .nonRepeating)
-        }
     }
 
     override func layout() {

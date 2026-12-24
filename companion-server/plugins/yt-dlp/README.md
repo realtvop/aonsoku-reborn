@@ -71,6 +71,15 @@ point `$schema` at it and editors complete and check the fields:
   `ALLOWED_IDENTITY_ORIGINS`, `DATA_DIR` and `MUSIC_DIR` are never passed.
 - `settings` and `actions` are described below; `requiresServices`,
   `recommendedWorkflowId` and `callTimeoutMs` in the schema.
+- `icon` names a square PNG in the folder (128 to 512 px, at most 256 KiB).
+  The apps show it on the covers of the plugin's songs.
+- A setting's `sharedWith` lists plugins that get its value while their own
+  setting of the same key and type is empty: the yt-dlp plugin shares its
+  `cookies` with `ytmusic`.
+- `mediaFrom` is for a plugin that only finds music: the id of the plugin
+  that plays and downloads its items, whose external ids and source URLs it
+  must use. The bundled `ytmusic` plugin names `yt-dlp` and has no
+  `preview` or `download` of its own.
 
 ## The protocol
 
@@ -85,10 +94,14 @@ log. Calls run concurrently.
 |---|---|---|
 | `initialize` | `{ protocolVersion, dataDir, settings }` | none (no reply) |
 | `health` | `{}` | `{ status: "healthy" \| "degraded" \| "unavailable", message }` |
-| `search` | `{ query, type: "track" \| "album" \| "playlist", limit, services }` | `{ items: [{ externalId, title, type?, artist?, album?, durationSec?, artworkUrl?, sourceUrl?, qualityHint?, supportsInstantPreview? }] }` |
+| `search` | `{ query, type: "track" \| "album" \| "playlist", limit, services }` | `{ items: [{ externalId, title, type?, artist?, album?, durationSec?, artworkUrl?, sourceUrl?, qualityHint?, supportsInstantPreview?, isrc? }] }` |
 | `preview` | `{ externalId, services }` | `{ url, headers?, mimeType? }` or `{ path }` |
 | `artwork` | `{ externalId, services }` | `{ url }`, `{ path }` or `null` |
-| `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }` |
+| `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl?, isrc? }] }` |
+| `feed` | `{ feed, cursor, limit, services }` | `{ title?, sections: [{ id, title, subtitle?, layout?, items, more? }], nextCursor? }` |
+| `lookup` | `{ kind, externalId, services }` | `{ item, sections }` |
+| `stations` | `{ services }` | `{ stations: [item] }` |
+| `stationNext` | `{ stationId, session, history, feedback, limit, services }` | `{ tracks: [item], session }` |
 | `action` | `{ action, services }` | `{ ok, message }` |
 
 - `cancel` is a notification (`{ "method": "cancel", "params": { "callId" } }`)
@@ -100,6 +113,10 @@ log. Calls run concurrently.
   minutes); `reportStatus(status, message)` in `src/protocol.ts` sends it.
   yt-dlp does when an install or update of its yt-dlp ends.
 - `services` maps the ids in `requiresServices` to `{ url }`.
+- A `lookup` of an album or playlist gives `trackCount` on its item only
+  when it is the real number of songs: once the first section of tracks
+  holds that many and has no `more`, the server uses the list to tell
+  whether the library has them all.
 - A `download` receives the workflow step's `with:` values as `params` and
   writes into `workDir`. Returned paths must lie inside `workDir`, and
   `preview` / `artwork` paths inside the plugin folder; anything else is

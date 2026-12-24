@@ -1,9 +1,6 @@
 import AonsokuKit
 import Perception
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// Home, laid out like the web's: what other devices are playing, the
 /// featured album carousel, the albums and playlists the user pinned, then
@@ -92,7 +89,6 @@ struct HomeView: View {
                 .padding(.bottom, 24)
             }
             .padSidebarPageHeading(t("sidebar.home"))
-            .modifier(HomeChromeScroll())
             .overlay { states }
             .offlineBanner()
             .themedBackground()
@@ -166,76 +162,6 @@ struct HomeView: View {
                 )
             }
         }
-    }
-}
-
-private struct HomeChromeScroll: ViewModifier {
-    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
-    @Environment(Router.self) private var router
-    @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var lastPosition: ScrollPosition?
-    @State private var baselineTopInset: CGFloat?
-
-    private struct ScrollPosition: Equatable {
-        let offset: CGFloat
-        let topInset: CGFloat
-    }
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        #if os(macOS)
-        content
-        #else
-        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
-            WithPerceptionTracking {
-                content
-                    .appOnScrollGeometryChange(for: ScrollPosition.self) { geometry in
-                        ScrollPosition(offset: geometry.contentOffset.y, topInset: geometry.contentInsets.top)
-                    } action: { _, position in
-                        lastPosition = position
-                        updateChrome(for: position)
-                    }
-                    .appOnChange(of: sizeClass) {
-                        baselineTopInset = nil
-                    }
-                    .appOnChange(of: canHideChrome) { _, canHide in
-                        if !canHide {
-                            resetChrome()
-                        } else if let lastPosition {
-                            updateChrome(for: lastPosition)
-                        }
-                    }
-                    .onDisappear { resetChrome() }
-            }
-        } else {
-            content
-        }
-        #endif
-    }
-
-    private var canHideChrome: Bool {
-        sizeClass == .regular && padChrome?.isTopBarMode == true
-            && router.selectedTab == .home && router.currentPath.isEmpty
-    }
-
-    private func updateChrome(for position: ScrollPosition) {
-        guard let padChrome, canHideChrome else { return }
-        if baselineTopInset == nil || padChrome.homeScrollOffset == 0 {
-            baselineTopInset = position.topInset
-        }
-        let topInset = baselineTopInset ?? position.topInset
-        let distance = max(0, position.offset + topInset)
-        let clamped = min(distance, PadNavigationChromeState.homeScrollCollapseDistance)
-        let current = padChrome.homeScrollOffset
-        if abs(current - clamped) > 0.25
-            || (clamped == 0 && current != 0)
-            || (clamped == PadNavigationChromeState.homeScrollCollapseDistance && current != clamped) {
-            padChrome.homeScrollOffset = clamped
-        }
-    }
-
-    private func resetChrome() {
-        if padChrome?.homeScrollOffset != 0 { padChrome?.homeScrollOffset = 0 }
     }
 }
 
@@ -395,6 +321,18 @@ private struct OtherDevicesSection: View {
 
 // MARK: - Featured
 
+/// Whether the carousel moves, and when it last did. Not observed, so that the
+/// start of a drag does not rebuild the cards under the finger.
+private final class CarouselMotion {
+    var isScrolling = false {
+        didSet { changedAt = .now }
+    }
+    private var changedAt = Date.distantPast
+
+    /// How long it has been still.
+    var restTime: TimeInterval { isScrolling ? 0 : -changedAt.timeIntervalSinceNow }
+}
+
 /// Featured albums one at a time, like the web's Home header. It advances
 /// every ten seconds and wraps around, unless the user is scrolling it,
 /// pointing at it (macOS) or prefers less motion.
@@ -402,8 +340,13 @@ private struct FeaturedCarousel: View {
     let albums: [Album]
 
     @State private var selection: Int? = 1
-    @State private var isScrolling = false
+    /// The albums `selection` counts in. `onChange`'s initial action also runs
+    /// each time Home reappears, which must not go back to the first album.
+    @State private var pagedAlbumIDs: [String]?
+    @State private var motion = CarouselMotion()
     @State private var isHovered = false
+
+    private static let advanceInterval: TimeInterval = 10
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -417,14 +360,11 @@ private struct FeaturedCarousel: View {
             Group {
                 if #available(iOS 17, *) {
                     // The end copies let both swipes and autoplay cross the seam.
-                    AppCarousel(pageCount: pageCount, selection: $selection, margin: margin) { page in
+                    AppCarousel(
+                        pageCount: pageCount, selection: $selection, margin: margin,
+                        onScrollingChange: scrollingChanged
+                    ) { page in
                         FeaturedCard(album: albums[albumIndex(for: page)])
-                    }
-                    .appOnScrollPhaseChange { _, phase in
-                        isScrolling = phase != .idle
-                        if phase == .idle {
-                            recenterSelection()
-                        }
                     }
                 } else {
                     TabView(selection: $selection) {
@@ -438,14 +378,11 @@ private struct FeaturedCarousel: View {
                     }
                     .appPageTabViewStyle()
                     .frame(height: sizeClass == .regular ? 250 : 150)
-                    .appOnScrollPhaseChange { _, phase in
-                        isScrolling = phase != .idle
-                        if phase == .idle { recenterSelection() }
-                    }
+                    .appOnScrollPhaseChange { _, phase in scrollingChanged(phase != .idle) }
                     .task(id: selection) {
                         // A programmatic page change has no drag/deceleration callback.
                         try? await Task.sleep(for: .milliseconds(650))
-                        guard !Task.isCancelled, !isScrolling else { return }
+                        guard !Task.isCancelled, !motion.isScrolling else { return }
                         recenterSelection()
                     }
                 }
@@ -454,14 +391,25 @@ private struct FeaturedCarousel: View {
             // Its paging buttons show then, and a tick must not add to a click.
             .onHover { isHovered = $0 }
             #endif
-            .appOnChange(of: albums.map(\.id), initial: true) { _, _ in
+            .appOnChange(of: albums.map(\.id), initial: true) { _, ids in
+                guard pagedAlbumIDs != ids else {
+                    // Home may have been left on an end copy.
+                    recenterSelection()
+                    return
+                }
+                pagedAlbumIDs = ids
                 setSelectionWithoutAnimation(albums.count > 1 ? 1 : 0)
             }
             .task(id: canAutoAdvance ? albums.map(\.id) : []) {
                 guard canAutoAdvance else { return }
+                var wait = Self.advanceInterval
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(10))
+                    try? await Task.sleep(for: .seconds(wait))
                     guard !Task.isCancelled, canAutoAdvance else { return }
+                    // A card the user has just moved to stays as long.
+                    wait = Self.advanceInterval - motion.restTime
+                    guard wait <= 0 else { continue }
+                    wait = Self.advanceInterval
                     withAnimation(.smooth(duration: 0.6)) {
                         selection = min((selection ?? 1) + 1, albums.count + 1)
                     }
@@ -479,11 +427,16 @@ private struct FeaturedCarousel: View {
     }
 
     private var canAutoAdvance: Bool {
-        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isScrolling && !isHovered
+        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isHovered
     }
 
     private func albumIndex(for page: Int) -> Int {
         albums.count > 1 ? (page + albums.count - 1) % albums.count : page
+    }
+
+    private func scrollingChanged(_ isScrolling: Bool) {
+        motion.isScrolling = isScrolling
+        if !isScrolling { recenterSelection() }
     }
 
     private func recenterSelection() {

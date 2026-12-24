@@ -39,6 +39,7 @@ import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.plugins.audio.QueueSong
+import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.settings.usesAlbumCover
 import kotlinx.coroutines.flow.combine
@@ -82,7 +83,9 @@ fun songCoverArt(song: Song): CoverArt {
 }
 
 fun songCoverArt(coverArt: String?, albumId: String?, useAlbumCover: Boolean): CoverArt {
-    val ordered = if (useAlbumCover) listOf(albumId, coverArt) else listOf(coverArt, albumId)
+    // A Companion preview's album ID leads to a page and is no cover.
+    val albumCover = albumId?.takeUnless(CompanionPreviewIds::isPreviewId)
+    val ordered = if (useAlbumCover) listOf(albumCover, coverArt) else listOf(coverArt, albumCover)
     return CoverArt(ordered.filterNotNull().filter { it.isNotEmpty() }.distinct())
 }
 

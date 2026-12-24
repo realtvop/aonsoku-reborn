@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.PlaylistEntry
+import github.realtvop.aonsoku.data.companion.CompanionAddItem
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
@@ -37,6 +38,8 @@ import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.sdk.generated.CoordinationShuffleExclusionKind
 import github.realtvop.aonsoku.settings.PinnedHomeItem
 import github.realtvop.aonsoku.theme.LikedColor
+import github.realtvop.aonsoku.ui.companion.CompanionAddAction
+import github.realtvop.aonsoku.ui.companion.SourceLinkActions
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
 import github.realtvop.aonsoku.ui.components.ActionSheet
@@ -65,7 +68,7 @@ private fun rememberUserQueueEmpty(): Boolean {
 }
 
 @Composable
-private fun rememberStarred(id: String, loaded: Boolean): Boolean {
+internal fun rememberStarred(id: String, loaded: Boolean): Boolean {
     val library = LocalAppGraph.current.library
     val overrides by library.starredOverrides.collectAsStateWithLifecycle()
     return overrides[id] ?: loaded
@@ -90,7 +93,6 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
     val isCurrent = !playerState.isRadio && playerState.current?.id == song.id
     val starredInLibrary = rememberStarred(song.id, song.isStarred)
     val starred = if (isCurrent) playerState.isCurrentStarred else starredInLibrary
-    val userQueueEmpty = playerState.userQueue.isEmpty()
 
     ActionSheet(
         onDismiss = controller::dismiss,
@@ -110,17 +112,7 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
             onClick = { graph.player.setSongStarred(song, !starred) },
         )
         ActionDivider()
-        ActionItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-            label = t("options.playNext"),
-            onClick = { graph.player.addToQueueNext(listOf(song)) },
-        )
-        ActionItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-            label = t("options.addLast"),
-            enabled = !userQueueEmpty,
-            onClick = { graph.player.addToQueueLast(listOf(song)) },
-        )
+        EnqueueActions(listOf(song))
         if (overlay.queueRemove != null) {
             ActionItem(
                 icon = Icons.Rounded.PlaylistRemove,
@@ -180,17 +172,10 @@ fun SongMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
     }
 }
 
-/**
- * A Companion preview in the queue: it has no favorite, playlist, download,
- * link or details, so only "remove from queue" is left.
- */
+/** A Companion preview: it has no favorite, playlist, download or details, and its links lead to its source. */
 @Composable
 private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayController) {
-    val remove = overlay.queueRemove
-    if (remove == null) {
-        LaunchedEffect(Unit) { controller.dismiss() }
-        return
-    }
+    val graph = LocalAppGraph.current
     val song = overlay.song
     ActionSheet(
         onDismiss = controller::dismiss,
@@ -203,12 +188,38 @@ private fun PreviewMenuSheet(overlay: Overlay.SongMenu, controller: OverlayContr
             )
         },
     ) {
-        ActionItem(
-            icon = Icons.Rounded.PlaylistRemove,
-            label = t("options.removeFromQueue"),
-            onClick = remove,
-        )
+        EnqueueActions(listOf(song))
+        if (overlay.queueRemove != null) {
+            ActionItem(
+                icon = Icons.Rounded.PlaylistRemove,
+                label = t("options.removeFromQueue"),
+                onClick = overlay.queueRemove,
+            )
+        }
+        CompanionAddItem.of(song)?.let { item ->
+            ActionDivider()
+            CompanionAddAction(item)
+        }
+        SourceLinkActions(song)
     }
+}
+
+/** Play next and last for [songs]. */
+@Composable
+internal fun EnqueueActions(songs: List<Song>) {
+    val player = LocalAppGraph.current.player
+    val state by player.state.collectAsStateWithLifecycle()
+    ActionItem(
+        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+        label = t("options.playNext"),
+        onClick = { player.addToQueueNext(songs) },
+    )
+    ActionItem(
+        icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+        label = t("options.addLast"),
+        enabled = state.userQueue.isNotEmpty(),
+        onClick = { player.addToQueueLast(songs) },
+    )
 }
 
 /**

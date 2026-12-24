@@ -18,8 +18,7 @@ import github.realtvop.aonsoku.i18n.t
 
 /**
  * Asks what to do with manually queued songs before a new selection replaces
- * the queue: replace it, or play the selection after the current song
- * (not for Companion previews, which only replace it).
+ * the queue: replace it, or play the selection after the current song.
  */
 @Composable
 fun QueueReplacementDialog() {
@@ -42,13 +41,11 @@ fun QueueReplacementDialog() {
                 ) {
                     Text(t("queue.replacementConfirmation.replace"))
                 }
-                if (request?.allowsPlayNext != false) {
-                    FilledTonalButton(
-                        onClick = { player.confirmReplacement(replaceQueue = false) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(t("queue.replacementConfirmation.playNext"))
-                    }
+                FilledTonalButton(
+                    onClick = { player.confirmReplacement(replaceQueue = false) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(t("queue.replacementConfirmation.playNext"))
                 }
                 TextButton(
                     onClick = player::dismissReplacement,

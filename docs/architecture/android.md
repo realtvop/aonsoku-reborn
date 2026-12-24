@@ -242,6 +242,13 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   pushes both sets and the setting to `Queue.setShuffleSkip` whenever they
   change and after every session start (each account queue starts with
   nothing skipped); the core leaves the marked songs out at each shuffle.
+- Play history: `AppGraph.playHistory` (`data/PlayHistory.kt`) mirrors the
+  core's `watchHistory` for the session. Every edit shows at once and goes to
+  the core in order; what the core reports shows when none is on its way.
+  `startSession` first hands over what older versions kept in the preferences
+  (`Coordination.importHistory`) and clears it there. The limit is the
+  account's: `playHistoryMaxSize` follows it both ways. Erasing the account
+  here never clears the history of its other devices; only Clear does.
 - `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
   the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and
@@ -558,8 +565,9 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 
 ## Companion Server
 
-Discover only (search, Explore, See all, provider pages, stations and
-previews); `data/companion/` mirrors the iOS store.
+Discover (search, Explore, See all, provider pages, stations and previews)
+and Add to Library; no runs, workflow form, files or admin pages.
+`data/companion/` mirrors the iOS store.
 
 - `CompanionRepository` (`AppGraph.companion`) calls the core's
   `Companion.*` RPCs. The connection belongs to the device (the core's
@@ -577,14 +585,39 @@ previews); `data/companion/` mirrors the iOS store.
   through `ArtworkStore.preview`, `PlaybackService` through
   `AppServices.companionPreviewArtwork`; `ImageCacheManager` refuses
   preview IDs.
+- `CompanionLibrary` (`AppGraph.companionLibrary`, one
+  `CompanionLibraryState` flow) adds source items to the library
+  (`Companion.acquire`, retry and cancel) and reads the acquisitions every
+  two seconds only while one is under way. On arrival it runs an incremental
+  sync (`LibrarySyncCoordinator.syncArrivals()`, once more after a sync
+  already under way), lets Explore load again and raises `arrivals`, on
+  which the open provider page reloads. It also looks up the library's own
+  copies of results with a `librarySongId`; `song(result)` is that copy or
+  the preview, and `list(results, title)` the queue a page plays. While the
+  server has files whose songs it cannot find, it calls
+  `Companion.findAddedSongs` at once and every five minutes.
+  `CompanionAddButton` and `CompanionAddAction` (`CompanionAdd.kt`) show
+  one state: a plus, the progress (a press stops it), a check, a warning
+  (it needs a review, which has no page here, so a press says so), a retry.
+  Where the server cannot add, the plus is dimmed and a press says why.
+  The player's `LikeButton` is this button for a source's song, and the
+  heart of the library's own copy (`librarySong(item)`) once it arrived.
 - Previews are queue songs of the core's scheme (`CompanionPreviewIds` in
   `:core`, `CompanionPreviewSong`, `Song.isCompanionPreview`).
-  `PlayerController.playCompanionPreviews` replaces the queue through the
-  standard confirmation without its play-next choice, toggles the current
-  song and ends remote control first; `appendCompanionPreviews` extends a
-  station. They stay on the device: no history, lyrics lookup, like,
-  playlist, download, legacy cache, go-to or info (the queue menu keeps
-  Remove, the player's menu the sleep timer), queueing drops them, and
+  `PlayerController.playCompanionPreviews` replaces the queue with a list
+  that may mix previews and library songs, optionally shuffled, through the
+  standard confirmation, and toggles the current song. A list or a queued
+  song that is a preview ends remote control first. `appendCompanionPreviews` extends a
+  station. Their lyrics load like any song's (the core leaves out the lookup
+  by ID). Their album and artist IDs lead to the source's pages
+  (`CompanionPreviewIds.itemPage`, which `AppNavigator.open` follows) and are
+  never covers. They stay on the device, except that a source's song enters
+  the account's play history (`AppGraph.playHistory`;
+  `AppGraph.keepCopiesInHistory` puts the library's copy in its place once
+  there is one). There is no like, playlist,
+  download, legacy cache or info (the queue menu keeps Play next, Play last
+  and Remove, the player's menu the sleep timer and lyrics, both with Add to
+  Library and `SourceLinkActions`: artist, album and web page), and
   `CoordinationManager` withdraws the snapshot while the queue holds one
   (`holdsCompanionPreview`), refusing remote commands and handoffs.
 - `CompanionStationPlayer` (`AppGraph.companionStation`) starts a station
@@ -596,29 +629,35 @@ previews); `data/companion/` mirrors the iOS store.
   shows in the floating bar only while a server is configured; when the
   server is removed, `AppNavigator.closeTab` drops its back stack and goes
   Home. `DiscoverScreen` is the web's Explore: the search field (submitted
-  with the keyboard's search key; the type and provider chips show only
-  while it has text) over the landing (`companionSection`: a shelf as a
+  with the keyboard's search key; the type and provider chips of a search
+  show only while it has text) over the landing: one tab at a time (For You,
+  New Releases, Stations) with each provider's part together, or one
+  provider's alone (`ExploreTabs.kt`, the rules of the core's
+  `companion/explore.ts`; the last choice is `AppSettings.discover`), six
+  sections each until See more (`companionSection`: a shelf as a
   `LazyRow` of tiles, artists round, a grid as rows of tiles, a list or
-  chart as rows, charts numbered, See all when the section has `more`;
-  then the Stations shelf), with pull to refresh; `CompanionUnavailable`
+  chart as rows, charts numbered, See all when the section has `more`), with pull to refresh; `CompanionUnavailable`
   covers "not configured", "checking" and "unreachable or unauthorized".
   `CompanionFeedRoute` (See all) appends each page's items to the sections
-  with the same id; `CompanionItemRoute` is a provider page in the detail
-  pages' style (`DetailPage`, `DetailHeader`; Play is the first track
-  list's previews; an album's tracks numbered without covers; no
-  Download). Result rows are laid out like `SongRow` (two lines, the
-  playing preview marked on its cover or number, a menu button). A tap opens
+  with the same id; `CompanionItemRoute` is an ordinary detail page
+  (`DetailPage`, `DetailHeader` with the source's icon on the cover,
+  Shuffle, Play and Add to Library in `DetailActions`); its first track
+  list is `SongRow`s, dimmed when a song cannot play yet. Result rows are
+  laid out like `SongRow` (two lines, the
+  playing song marked on its cover, Add to Library, a menu button). A tap opens
   a result's page when its provider has one, otherwise plays its page's
   `CompanionPreviewList` from it; the menu button or holding it opens
-  `Overlay.CompanionResultMenu` (go to artist, the source link). Page loads
+  `Overlay.CompanionResultMenu` (Play next and last, Add to Library, go to
+  artist and album, the source link), or the song menu for a song the library has. Page loads
   go through `companionResult`, which treats an answer dropped for an old
   connection as no answer.
 - `CompanionPreviewButton` (on tiles) plays its page's `CompanionPreviewList`
   and shows the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
-  marks a preview's cover in the mini player, the full player's artwork, the
-  queue header (`CurrentSongRow`) and queue rows: the Discover icon in a
-  theme-primary circle, a fifth of the cover's width kept within 14–36 dp,
-  named by `companion.preview.label`.
+  (`CompanionSourceBadge` for a result, on rows, tiles and detail headers)
+  marks a preview's cover in song rows, the mini player, the full player's artwork, the
+  queue header (`CurrentSongRow`) and queue rows: its source's icon in a
+  circle, a fifth of the cover's width kept within 14–36 dp, or the Discover
+  icon when the source is unknown or has none (`companion-server.md` §9).
 - Settings → Companion Server (`CompanionSettings`, `SettingsRoute("companion")`)
   edits the address and token (the token is never kept in saved state; an
   empty one keeps the saved token), with Connect, the status, Test, and

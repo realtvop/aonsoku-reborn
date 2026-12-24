@@ -8,12 +8,15 @@ Usage (always one JSON object on stdout):
   tags.py set-cover <file> <image>
 
 `write` payload: {"tags": {title, artist, album, albumArtist, trackNumber,
-discNumber, year, genre}, "lyrics": str|null, "replaygain": {...}|null}.
+discNumber, year, genre}, "lyrics": str|null, "replaygain": {...}|null,
+"origin": {"source": str|null, "isrc": str|null}}.
 Keys that are absent are left unchanged; null removes the tag. A track or
 disc number keeps the file's total, and a year keeps the file's full date in
 that year. A sort tag equal to the old value follows the new one, and a
 multi-value artist list the new artist no longer names is removed, so a
-rename leaves no stale copy of the old name behind.
+rename leaves no stale copy of the old name behind. `origin` says where a
+download came from: `source` goes into AONSOKU_SOURCE, and `isrc` into the
+format's ISRC tag unless the file has one.
 """
 
 import base64
@@ -24,7 +27,7 @@ import sys
 try:
     import mutagen
     from mutagen.flac import FLAC, Picture
-    from mutagen.id3 import APIC, ID3, TXXX, USLT
+    from mutagen.id3 import APIC, ID3, TSRC, TXXX, USLT
     from mutagen.mp3 import MP3
     from mutagen.mp4 import MP4, MP4Cover, MP4FreeForm
     from mutagen.oggopus import OggOpus
@@ -297,6 +300,24 @@ def raw_set_list(audio, name, values):
             tags[name] = values
 
 
+def write_origin(audio, origin):
+    """Writes where a download came from; False when nothing changed."""
+    changed = False
+    source = origin.get("source")
+    if source and raw_list(audio, "AONSOKU_SOURCE") != [source]:
+        raw_set_list(audio, "AONSOKU_SOURCE", [source])
+        changed = True
+    isrc = origin.get("isrc")
+    if isrc and isinstance(audio.tags, ID3):
+        if not audio.tags.getall("TSRC"):
+            audio.tags.add(TSRC(encoding=3, text=[isrc]))
+            changed = True
+    elif isrc and not raw_list(audio, "ISRC"):
+        raw_set_list(audio, "ISRC", [isrc])
+        changed = True
+    return changed
+
+
 def follow_renames(audio, renamed):
     """Brings artist lists and copies in line with renamed artists."""
     changed = False
@@ -316,13 +337,39 @@ def follow_renames(audio, renamed):
 
 def cmd_write(path):
     payload = json.load(sys.stdin)
+    renamed = write_names(path, payload["tags"]) if payload.get("tags") else {}
+    origin = payload.get("origin")
+
+    needs_raw = "lyrics" in payload or payload.get("replaygain") or renamed or origin
+    if needs_raw:
+        audio = mutagen.File(path)
+        if audio is None:
+            fail("unsupported file", 2)
+        if audio.tags is None:
+            audio.add_tags()
+        changed = follow_renames(audio, renamed)
+        if "lyrics" in payload:
+            write_lyrics(audio, payload.get("lyrics"))
+            changed = True
+        if payload.get("replaygain"):
+            write_replaygain(audio, payload["replaygain"])
+            changed = True
+        if origin and write_origin(audio, origin):
+            changed = True
+        if changed:
+            audio.save()
+    print(json.dumps({"ok": True}))
+
+
+def write_names(path, tags):
+    """Writes the plain tags; returns the artists it renamed."""
     easy = mutagen.File(path, easy=True)
     if easy is None:
         fail("unsupported file", 2)
     if easy.tags is None:
         easy.add_tags()
     renamed = {}
-    for key, value in (payload.get("tags") or {}).items():
+    for key, value in tags.items():
         easy_key = EASY_KEYS.get(key)
         if easy_key is None:
             continue
@@ -338,22 +385,7 @@ def cmd_write(path):
         if key in ARTIST_LISTS:
             renamed[key] = (old, new)
     easy.save()
-
-    needs_raw = "lyrics" in payload or payload.get("replaygain") or renamed
-    if needs_raw:
-        audio = mutagen.File(path)
-        if audio.tags is None:
-            audio.add_tags()
-        changed = follow_renames(audio, renamed)
-        if "lyrics" in payload:
-            write_lyrics(audio, payload.get("lyrics"))
-            changed = True
-        if payload.get("replaygain"):
-            write_replaygain(audio, payload["replaygain"])
-            changed = True
-        if changed:
-            audio.save()
-    print(json.dumps({"ok": True}))
+    return renamed
 
 
 def cover_bytes(audio):

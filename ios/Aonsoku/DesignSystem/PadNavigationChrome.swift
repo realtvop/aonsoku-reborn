@@ -6,16 +6,21 @@ import UIKit
 @MainActor
 @Perceptible
 final class PadNavigationChromeState {
-    static let homeScrollCollapseDistance: CGFloat = 80
-
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
+    var titleSafeEdges: ClosedRange<CGFloat>?
     var sidebarTitleBand: ClosedRange<CGFloat>?
-    var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
     var isTopBarMode: Bool { isPadRegular && !isSidebarShown }
+    var usesSoftTopEdge: Bool {
+        if #available(iOS 26, macOS 26, *) {
+            return !isPadRegular || isTopBarMode
+        }
+        return false
+    }
+
     var hidesPageTitleBar: Bool { isPadRegular }
 
     func pageTitle(for route: AppRoute) -> String? {
@@ -32,7 +37,15 @@ struct PadPageDestination {
     let route: AppRoute
 }
 
+/// Each stack measures its own bar, including while switching tabs.
+@MainActor
+@Perceptible
+final class ScrollingRootHeader {
+    var compactTitleBand: ClosedRange<CGFloat>?
+}
+
 extension EnvironmentValues {
+    @Entry var scrollingRootHeader: ScrollingRootHeader?
     @Entry var padPageDestination: PadPageDestination?
 }
 
@@ -97,7 +110,7 @@ extension View {
         modifier(AppStatusBarBlurModifier(drawsBlur: true))
     }
 
-    /// The top scroll edge of a shell page: soft under the iPad's top bar,
+    /// The top scroll edge of a shell page: soft in compact windows and under the iPad's top bar,
     /// otherwise hidden beneath the stack's status bar blur.
     func appStatusBarScrollEdges() -> some View {
         modifier(AppStatusBarBlurModifier(drawsBlur: false))
@@ -161,18 +174,35 @@ private struct PadSidebarPageHeading: ViewModifier {
     @Environment(Router.self) private var router: Router?
     @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scrollingRootHeader) private var scrollingRootHeader
     @State private var scrollDistance: CGFloat = 0
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular {
-                let showsHeading = chrome?.isSidebarShown == true
-                let band = showsHeading ? chrome?.sidebarTitleBand : nil
+            // Keep the root scroll observer mounted while an iPad window resizes.
+            if scrollingRootHeader != nil || (UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular) {
+                let compactRoot = scrollingRootHeader != nil && chrome?.isPadRegular == false
+                let showsHeading = compactRoot || chrome?.isSidebarShown == true
+                let band = compactRoot ? scrollingRootHeader?.compactTitleBand : chrome?.sidebarTitleBand
+                let showsAvatar = scrollingRootHeader != nil && (compactRoot || chrome?.isSidebarShown != true)
                 content
                     .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
                         min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)
                     } action: { _, distance in
                         scrollDistance = distance
+                    }
+                    .toolbar {
+                        if showsAvatar, scrollDistance < 44 {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                // Keep UIKit's trailing placement, including window controls.
+                                AccountButton()
+                                    .offset(y: -scrollDistance)
+                                    .frame(width: 44, height: 44)
+                                    .clipped()
+                            }
+                            .appHideSharedBackground()
+                        }
                     }
                     .overlay(alignment: .topLeading) {
                         if showsHeading {
@@ -190,14 +220,20 @@ private struct PadSidebarPageHeading: ViewModifier {
             let usesInlineTitle = destination != nil || router.map {
                 $0.canReturnFromSidebarTab($0.selectedTab)
             } == true
+            let edges = chrome?.titleSafeEdges
             GeometryReader { geometry in
                 let frame = geometry.frame(in: .global)
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
                 let top = band.map { $0.lowerBound - frame.minY } ?? -height - pinnedBarHeight
-                // Poppins' visible capitals sit low beside the native sidebar buttons.
+                // Poppins' visible capitals sit low beside the native buttons.
                 let titleOffset: CGFloat = band != nil ? -6 : 0
                 let leadingInset = max(0, geometry.safeAreaInsets.leading - frame.minX)
-                let trailingPadding = 72 + CGFloat(trailingItems - 1) * 56
+                // The sidebar or the page frame may already clear the window controls.
+                let left = max(0, (edges?.lowerBound ?? frame.minX) - frame.minX)
+                let right = max(0, frame.maxX - (edges?.upperBound ?? frame.maxX))
+                let rtl = layoutDirection == .rightToLeft
+                let titleLeading = max(leadingInset, rtl ? right : left)
+                let trailingPadding = max(72 + CGFloat(trailingItems - 1) * 56, rtl ? left : right)
                 ZStack(alignment: .topLeading) {
                     if usesInlineTitle || keepsTitle, scrollDistance > 0 {
                         fade
@@ -215,7 +251,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: height, alignment: .leading)
                             .pageMargins()
-                            .padding(.leading, leadingInset)
+                            .padding(.leading, titleLeading)
                             .padding(.trailing, trailingPadding)
                             .offset(y: -scrollDistance)
                             .frame(height: height, alignment: .topLeading)
@@ -226,7 +262,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                         Text(title)
                             .displayFont(.inline)
                             .lineLimit(1)
-                            .padding(.horizontal, trailingPadding)
+                            .padding(.horizontal, max(trailingPadding, titleLeading - leadingInset))
                             .frame(maxWidth: .infinity)
                             .padding(.leading, leadingInset)
                             .frame(height: height)
@@ -271,21 +307,20 @@ private struct PadTransparentNavigationChrome: ViewModifier {
 
 private struct AppStatusBarBlurModifier: ViewModifier {
     let drawsBlur: Bool
+    @Environment(\.scrollingRootHeader) private var scrollingRootHeader
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let usesTopBarBlur: Bool = {
-                if #available(iOS 26, *) {
-                    return chrome?.isTopBarMode == true
-                }
-                return false
-            }()
+            // Home and Library only need the window blur when the stack hides it.
+            let stackHidesBlur = chrome?.usesSoftTopEdge == true
+            let usesTopBarBlur = stackHidesBlur && scrollingRootHeader == nil
+            let needsWindowBlur = scrollingRootHeader != nil ? stackHidesBlur : drawsBlur && !usesTopBarBlur
             content
                 .appHideScrollEdgeEffects(for: .top, isHidden: !usesTopBarBlur)
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: usesTopBarBlur)
                 .overlay(alignment: .top) {
-                    if drawsBlur, !usesTopBarBlur {
+                    if needsWindowBlur {
                         StatusBarBlur()
                     }
                 }
@@ -300,12 +335,7 @@ struct TopBarsBlurModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let systemDrawsBlur: Bool = {
-                if #available(iOS 26, *) {
-                    return chrome?.isTopBarMode == true
-                }
-                return false
-            }()
+            let systemDrawsBlur = chrome?.usesSoftTopEdge == true
             content
                 .overlay(alignment: .top) {
                     if !systemDrawsBlur {

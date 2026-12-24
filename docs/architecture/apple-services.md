@@ -162,7 +162,12 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   buffering, preloading of the next item, the end-of-stream tail rule
   (`QueueEndOfStreamPolicy`) and stream recovery (it reports the end of a
   load once, and a seek re-arms that, since repeat-one seeks the same load
-  back to the start); it uses a usable cached or
+  back to the start). A stream shorter than its estimated length leaves
+  AVPlayer waiting at the end instead of reporting it: when playback itself
+  runs dry within a second of the end, the executor ends the song once the
+  audio left would have played and never reports that wait as buffering
+  (`playOutTail`). Waits a seek led to, or with more loaded ahead, go through
+  the slower one-second checks. The executor uses a usable cached or
   downloaded file from `NativeSourceResolver` for a song when one exists and
   asks `AudioService` to reject a cached file that fails to play. Cache
   resolution skips empty files and files rejected by playback. Downloads reject
@@ -270,6 +275,14 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   stores). `SongArtwork`, the player palette, queued songs (`QueueSong`),
   CarPlay (through an `AlbumTrackCoverSnapshot`), the Now Playing widget and
   cover pre-caching use it; items already queued keep their baked cover id.
+- The play history (`ListeningHistoryStore`) mirrors the core's
+  `watchHistory` the same way. Every edit shows at once and goes to the core
+  in order; what the core reports shows when none is on its way. `start()`
+  first hands over what the native `playHistory` table holds (older versions,
+  the desktop app's migration) with `Coordination.importHistory` and clears
+  the table. The limit is the account's: `HistorySettings.maxSize` follows it
+  both ways. `erase()` drops this device's part when the account's data is
+  erased; only `clear()` clears the account's other devices too.
 - "Skip when shuffling" marks (`ShuffleExclusionStore`,
   `Stores/ShuffleExclusionStore.swift`) mirror the core's
   `watchShuffleExclusions` the same way (started in `activate()`, reset with
@@ -330,17 +343,31 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   `CompanionPreviewSong` (`Companion/CompanionPreviewSong.swift`) mirrors the
   core's preview-song scheme: song ID `companion-preview:<media path>`, cover
   art ID `companion-preview:<artwork path or provider URL>`, neither ever
-  holding the address or token, and `Song.isCompanionPreview`.
+  holding the address or token, and `Song.isCompanionPreview`. Album and
+  artist IDs (`itemId`, read by `itemPage(of:)`) lead to the source's pages;
+  `SongCoverPolicy` and the Siri donation leave them out. `webPage(of:)` is
+  the item's page at the source. `LyricsStore` loads a preview's lyrics like
+  any song's; the core leaves out the lookup by ID.
   `PlayerStore.playCompanionPreviews` replaces the queue with a page's list
-  through the standard replacement confirmation (whose Play Next answer
-  `QueueReplacementRequest.allowsPlayNext` withholds), toggles the song
+  through the standard replacement confirmation, toggles the song
   already current, and first stops controlling another device
-  (`RemotePlaybackSource.stopControlling`); `enqueue` drops previews. The
+  (`RemotePlaybackSource.stopControlling`) when the list holds a preview.
+  The list may mix previews and library songs; `shuffleCompanionPreviews`
+  shuffles one, and `enqueue` takes previews. The
   core builds the token URL when it loads the song; `AudioService` routes it
   like any stream (the Tailscale resource loader when the host needs it,
   logs that name only the host) and never serves it from the legacy cache.
-- Previews stay on the device. `AppModel` writes no history for them;
-  `LyricsStore` asks no source and shows the no-lyrics state; favorites,
+- `CompanionStore+Library.swift` adds source items to the library:
+  `addToLibrary` starts a `Companion.acquire`, `acquisitions` are polled
+  every 2 seconds only while one is under way, and `addState(of:)` is what
+  every button shows. When one arrives, `libraryArrived` runs an incremental
+  sync (`LibrarySyncStore.syncArrivals()`, once more after a sync already
+  under way) and Explore's cache expires. `librarySong(for:)` looks up the
+  song of a result's `librarySongId` through `LibraryService`.
+- Previews stay on the device, except that a source's song enters the
+  account's play history (`ListeningHistoryStore`), where
+  `AppModel.keepCopiesInHistory` puts the library's copy in its place once
+  there is one (`CompanionStore.libraryCopies`); favorites,
   downloads (`DownloadsStore.enqueue`), queue enrichment, `coreSongs` and the
   Siri album donation skip them. `CoordinationStore.updateCoreSnapshot`
   withdraws the published snapshot while the queue holds a preview: the

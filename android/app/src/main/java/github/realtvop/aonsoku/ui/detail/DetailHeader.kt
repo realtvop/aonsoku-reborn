@@ -62,6 +62,7 @@ import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.theme.blend
 import github.realtvop.aonsoku.theme.contentColor
+import github.realtvop.aonsoku.ui.companion.CompanionSourceBadge
 import github.realtvop.aonsoku.ui.components.CoverImage
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.averageColor
@@ -155,6 +156,8 @@ fun DetailHeader(
     subtitle: String? = null,
     badges: List<HeaderBadge> = emptyList(),
     secondaryBadges: List<HeaderBadge> = emptyList(),
+    /** The Companion source it comes from, whose icon the artwork carries. */
+    provider: String? = null,
 ) {
     val overlays = LocalOverlays.current
     val scope = rememberCoroutineScope()
@@ -188,6 +191,7 @@ fun DetailHeader(
                 art = art,
                 kind = kind,
                 title = title,
+                provider = provider,
                 onClick = { overlays.show(Overlay.Artwork(art, kind, title)) }
                     .takeUnless { art.isEmpty || isFavorites },
                 onBitmap = { bitmap ->
@@ -250,6 +254,7 @@ private fun DetailArtwork(
     art: CoverArt,
     kind: CoverKind,
     title: String?,
+    provider: String? = null,
     onClick: (() -> Unit)? = null,
     onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
 ) {
@@ -273,6 +278,7 @@ private fun DetailArtwork(
             placeholder = zoom?.tappedCover?.takeIf { sameArt },
             onCover = { if (sameArt) zoom.pageCover = it },
         )
+        if (provider != null) CompanionSourceBadge(provider, Modifier.matchParentSize())
     }
 }
 
@@ -368,7 +374,7 @@ private fun BadgeLine(badges: List<HeaderBadge>) {
 /**
  * Shuffle, play, and "more" below a [DetailHeader], on a strip that fades the
  * header tint into the page. A missing side action keeps its place so the
- * play button stays centered.
+ * play button stays centered. [extra] goes between play and "more".
  */
 @Composable
 fun DetailActions(
@@ -379,6 +385,7 @@ fun DetailActions(
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val background = MaterialTheme.colorScheme.background
     val colors = rememberDetailColors(state)
@@ -392,7 +399,7 @@ fun DetailActions(
             .background(brush),
         contentAlignment = Alignment.TopCenter,
     ) {
-        if (onPlay == null) return@Box
+        if (onPlay == null && extra == null) return@Box
         Row(
             modifier = Modifier.padding(top = 12.dp, bottom = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -406,14 +413,14 @@ fun DetailActions(
                     enabled = enabled,
                 )
                 FilledIconButton(
-                    onClick = onPlay,
+                    onClick = { onPlay?.invoke() },
                     shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(
                         IconButtonDefaults.mediumContainerSize(
                             IconButtonDefaults.IconButtonWidthOption.Wide,
                         ),
                     ),
-                    enabled = enabled,
+                    enabled = enabled && onPlay != null,
                 ) {
                     Icon(
                         Icons.Rounded.PlayArrow,
@@ -421,6 +428,7 @@ fun DetailActions(
                         modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                     )
                 }
+                extra?.invoke()
                 SideAction(
                     icon = Icons.Rounded.MoreVert,
                     description = t("playlist.buttons.options", "name" to name),

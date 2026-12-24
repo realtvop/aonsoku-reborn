@@ -127,43 +127,53 @@ class PlayerSymbolButton: UIButton {
 }
 
 /// The current song's heart: red and filled while it is a favorite, a
-/// light tap of feedback when it changes.
+/// light tap of feedback when it changes. A source's song that is not in the
+/// library has Add to Library here (`PlayerHeartSlot`).
 final class PlayerFavoriteButton: PlayerSymbolButton {
     private let context: AppContext
-    private var songId: String?
-    private var isFavorite: Bool?
+    private let tintWhenOff: UIColor
+    private let ring = PlayerProgressRing()
+    private let ringDiameter: CGFloat
+    private var shownSongId: String?
+    private var isFavorite = false
 
     init(context: AppContext, pointSize: CGFloat, look: Look, tint: UIColor) {
         self.context = context
+        tintWhenOff = tint
+        ringDiameter = pointSize
         super.init(
             symbol: "heart",
             configuration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold),
             look: look, tint: tint
         )
-        addAction(UIAction { [weak self] _ in self?.toggle() }, for: .primaryActionTriggered)
+        layer.addSublayer(ring)
+        addAction(UIAction { [weak self] _ in self?.press() }, for: .primaryActionTriggered)
         observe { [weak self] in self?.follow() }
     }
 
-    var songID: String? {
-        get { songId }
-        set {
-            guard newValue != songId else { return }
-            songId = newValue
-            isFavorite = nil
-            follow()
-        }
-    }
-
     private func follow() {
-        guard let songId else { return }
-        let favorite = context.favorites.isFavorite(.song, id: songId)
-        let changed = isFavorite != nil && isFavorite != favorite
-        isFavorite = favorite
-        setSymbol(favorite ? "heart.fill" : "heart")
-        symbolView.tintColor = favorite ? .systemRed : tintColorWhenOff
-        let label = context.t(favorite ? "options.unlike" : "options.like")
+        let songId = context.player.currentSong?.id
+        guard let slot = PlayerHeartSlot(context.player.currentSong, context: context) else { return }
+        let changed = songId == shownSongId && slot.isFavorite != isFavorite
+        shownSongId = songId
+        isFavorite = slot.isFavorite
+        setSymbol(slot.symbol)
+        // Its alpha belongs to the press look, so the color dims it.
+        symbolView.tintColor = slot.isDimmed ? tintWhenOff.withAlphaComponent(0.5) : slot.tint ?? tintWhenOff
+        ring.show(slot.progress, color: tintWhenOff.resolvedColor(with: traitCollection).cgColor)
+        let label = slot.label(context.t)
         accessibilityLabel = label
         toolTip = label
+        // A press while it is being added offers to stop it.
+        if slot.stop == nil {
+            menu = nil
+        } else if menu == nil {
+            menu = UIMenu(children: [UIAction(
+                title: context.t("companion.add.cancel"), image: UIImage(systemName: "stop.circle"),
+                attributes: .destructive
+            ) { [weak self] _ in self?.slot?.stop?() }])
+        }
+        showsMenuAsPrimaryAction = menu != nil
         if changed {
             context.haptic(.lightImpact)
             if #available(iOS 17, *) {
@@ -172,14 +182,23 @@ final class PlayerFavoriteButton: PlayerSymbolButton {
         }
     }
 
-    var tintColorWhenOff: UIColor = .white {
-        didSet { if isFavorite == false { symbolView.tintColor = tintColorWhenOff } }
+    private var slot: PlayerHeartSlot? {
+        peek { PlayerHeartSlot(context.player.currentSong, context: context) }
     }
 
-    private func toggle() {
-        guard let songId else { return }
-        let favorites = context.favorites
-        Task { await favorites.toggle(.song, id: songId) }
+    private func press() {
+        peek { slot?.press(context) }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        ring.place(at: CGPoint(x: bounds.midX, y: bounds.midY), diameter: ringDiameter)
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else { return }
+        ring.show(slot?.progress, color: tintWhenOff.resolvedColor(with: traitCollection).cgColor)
     }
 }
 
