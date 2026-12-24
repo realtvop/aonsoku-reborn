@@ -355,6 +355,10 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("CoordinationConnectInput", CoordinationConnectInput.self)
         try golden.schema("CoordinationDevice", CoordinationDevice.self)
         try golden.schema("CoordinationEvent", CoordinationEvent.self)
+        try golden.schema("CoordinationHistory", CoordinationHistory.self)
+        try golden.schema("CoordinationHistoryEntry", CoordinationHistoryEntry.self)
+        try golden.schema("CoordinationHistoryImport", CoordinationHistoryImport.self)
+        try golden.schema("CoordinationHistorySong", CoordinationHistorySong.self)
         try golden.schema("CoordinationProjection", CoordinationProjection.self)
         try golden.schema("CoordinationShuffleExclusionKind", CoordinationShuffleExclusionKind.self)
         try golden.schema("CoordinationShuffleExclusions", CoordinationShuffleExclusions.self)
@@ -393,6 +397,13 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("SubsonicSong", SubsonicSong.self)
         try golden.schema("SyncProgress", SyncProgress.self)
         try golden.rpc("Coordination.acknowledgeCommand", CoordinationAcknowledgeCommandPayload.self, RpcVoid.self, error: CoordinationAcknowledgeCommandError.self)
+        try golden.rpc("Coordination.addHistory", CoordinationHistoryEntry.self, RpcVoid.self, error: CoordinationAddHistoryError.self)
+        try golden.rpc("Coordination.clearHistory", RpcVoid.self, RpcVoid.self, error: CoordinationClearHistoryError.self)
+        try golden.rpc("Coordination.importHistory", CoordinationHistoryImport.self, RpcVoid.self, error: CoordinationImportHistoryError.self)
+        try golden.rpc("Coordination.removeHistory", CoordinationRemoveHistoryPayload.self, RpcVoid.self, error: CoordinationRemoveHistoryError.self)
+        try golden.rpc("Coordination.replaceHistorySongs", CoordinationReplaceHistorySongsPayload.self, RpcVoid.self, error: CoordinationReplaceHistorySongsError.self)
+        try golden.rpc("Coordination.setHistoryLimit", CoordinationSetHistoryLimitPayload.self, RpcVoid.self, error: CoordinationSetHistoryLimitError.self)
+        try golden.rpc("Coordination.watchHistory", RpcVoid.self, CoordinationHistory.self, error: CoordinationWatchHistoryError.self)
         try golden.rpc("Coordination.cancelHandoff", CoordinationCancelHandoffPayload.self, RpcVoid.self, error: CoordinationCancelHandoffError.self)
         try golden.rpc("Coordination.connect", CoordinationConnectInput.self, RpcVoid.self, error: CoordinationConnectError.self)
         try golden.rpc("Coordination.controlDevice", CoordinationControlDevicePayload.self, RpcVoid.self, error: CoordinationControlDeviceError.self)
@@ -717,7 +728,7 @@ private struct Phase1GoldenVectors {
     ) throws {
         let channel = tag.hasPrefix("Host") ? vectors.host : vectors.core
         let rpc = try XCTUnwrap(channel.rpcs[tag])
-        XCTAssertEqual(rpc.stream, ["Coordination.watchAlbumTrackCovers", "Coordination.watchEvents", "Coordination.watchShuffleExclusions", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect", "Offline.watchState", "Playback.watchState", "HostAudioPlayer.events", "HostLifecycle.events", "HostSystemMedia.commands", "Companion.watchRun"].contains(tag))
+        XCTAssertEqual(rpc.stream, ["Coordination.watchAlbumTrackCovers", "Coordination.watchEvents", "Coordination.watchHistory", "Coordination.watchShuffleExclusions", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect", "Offline.watchState", "Playback.watchState", "HostAudioPlayer.events", "HostLifecycle.events", "HostSystemMedia.commands", "Companion.watchRun"].contains(tag))
         let optionalPayloadKeys: Set<String>
         switch tag {
         case "Queue.setContextQueue": optionalPayloadKeys = ["sourceId", "sourceName"]

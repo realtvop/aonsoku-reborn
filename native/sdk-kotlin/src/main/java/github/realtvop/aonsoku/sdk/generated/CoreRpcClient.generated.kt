@@ -544,6 +544,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun addHistory(payload: CoordinationHistoryEntry): Unit {
+        client.callUnary(
+            tag = "Coordination.addHistory",
+            payload = payload,
+            payloadSerializer = CoordinationHistoryEntry.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationAddHistoryErrorException.Serializer,
+        )
+    }
+
     suspend fun cancelHandoff(payload: CoordinationCancelHandoffPayload): Unit {
         client.callUnary(
             tag = "Coordination.cancelHandoff",
@@ -551,6 +561,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
             payloadSerializer = CoordinationCancelHandoffPayload.serializer(),
             successSerializer = RpcVoid.serializer(),
             errorSerializer = CoordinationCancelHandoffErrorException.Serializer,
+        )
+    }
+
+    suspend fun clearHistory(): Unit {
+        client.callUnary(
+            tag = "Coordination.clearHistory",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationClearHistoryErrorException.Serializer,
         )
     }
 
@@ -631,6 +651,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
             errorSerializer = CoordinationGetStateErrorException.Serializer,
         )
 
+    suspend fun importHistory(payload: CoordinationHistoryImport): Unit {
+        client.callUnary(
+            tag = "Coordination.importHistory",
+            payload = payload,
+            payloadSerializer = CoordinationHistoryImport.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationImportHistoryErrorException.Serializer,
+        )
+    }
+
     suspend fun publishSnapshot(payload: PlaybackSnapshot): Unit {
         client.callUnary(
             tag = "Coordination.publishSnapshot",
@@ -661,6 +691,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun removeHistory(payload: CoordinationRemoveHistoryPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.removeHistory",
+            payload = payload,
+            payloadSerializer = CoordinationRemoveHistoryPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationRemoveHistoryErrorException.Serializer,
+        )
+    }
+
     suspend fun renameDevice(payload: CoordinationRenameDevicePayload): Unit {
         client.callUnary(
             tag = "Coordination.renameDevice",
@@ -668,6 +708,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
             payloadSerializer = CoordinationRenameDevicePayload.serializer(),
             successSerializer = RpcVoid.serializer(),
             errorSerializer = CoordinationRenameDeviceErrorException.Serializer,
+        )
+    }
+
+    suspend fun replaceHistorySongs(payload: CoordinationReplaceHistorySongsPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.replaceHistorySongs",
+            payload = payload,
+            payloadSerializer = CoordinationReplaceHistorySongsPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationReplaceHistorySongsErrorException.Serializer,
         )
     }
 
@@ -711,6 +761,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun setHistoryLimit(payload: CoordinationSetHistoryLimitPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.setHistoryLimit",
+            payload = payload,
+            payloadSerializer = CoordinationSetHistoryLimitPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationSetHistoryLimitErrorException.Serializer,
+        )
+    }
+
     suspend fun setShuffleExclusions(payload: CoordinationSetShuffleExclusionsPayload): Unit {
         client.callUnary(
             tag = "Coordination.setShuffleExclusions",
@@ -747,6 +807,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
             payloadSerializer = RpcVoid.serializer(),
             itemSerializer = CoordinationEvent.serializer(),
             errorSerializer = CoordinationWatchEventsErrorException.Serializer,
+        )
+
+    fun watchHistory(): Flow<CoordinationHistory> =
+        client.callStream(
+            tag = "Coordination.watchHistory",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = CoordinationHistory.serializer(),
+            errorSerializer = CoordinationWatchHistoryErrorException.Serializer,
         )
 
     fun watchShuffleExclusions(): Flow<CoordinationShuffleExclusions> =

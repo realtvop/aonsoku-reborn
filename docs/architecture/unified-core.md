@@ -507,7 +507,17 @@ Each namespace is one `kv_snapshots` row
 `preference-store.ts`); they move with kept account data and are erased with
 the account. The core never feeds the exclusions to the queue itself: hosts
 watch them and push them with `Queue.setShuffleSkip` (see "Queue domain").
-The service always adds `PREFERENCES` to `hello`, decodes
+The play history is one more row (`coordination.preferences.playHistory.v1`),
+moved and erased with them, whether or not coordination is configured.
+`Coordination.importHistory` takes in what a host kept itself (its limit
+counts only for an account without a history); `addHistory`,
+`removeHistory`, `clearHistory`, `replaceHistorySongs` and `setHistoryLimit`
+edit it, and the `watchHistory` stream gives `{limit, entries}`, newest
+first. A song crosses as a JSON string under the Subsonic names: the host's
+own on this device, the fields of `HistorySong` from another one. It syncs
+over `/v1/history` with `HISTORY_SYNC` by the rules of
+`coordination/history.ts` (coordination.md, "Play history").
+The service always adds `PREFERENCES` and `HISTORY_SYNC` to `hello`, decodes
 `welcome.negotiated` and `preferences_changed`, and runs one preference
 sync at a time in the account scope, pushing then pulling each namespace in
 turn (coordination.md, "Account

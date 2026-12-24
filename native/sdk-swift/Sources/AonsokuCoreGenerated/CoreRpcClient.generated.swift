@@ -267,8 +267,16 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.acknowledgeCommand", payload: payload, errorType: CoordinationAcknowledgeCommandError.self)
     }
 
+    public func addHistory(_ payload: CoordinationHistoryEntry) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.addHistory", payload: payload, errorType: CoordinationAddHistoryError.self)
+    }
+
     public func cancelHandoff(_ payload: CoordinationCancelHandoffPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.cancelHandoff", payload: payload, errorType: CoordinationCancelHandoffError.self)
+    }
+
+    public func clearHistory() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.clearHistory", payload: RpcVoid(), errorType: CoordinationClearHistoryError.self)
     }
 
     public func connect(_ payload: CoordinationConnectInput) async throws -> Void {
@@ -303,6 +311,10 @@ public struct CoordinationClient: Sendable {
         return try await client.callUnary(tag: "Coordination.getState", payload: RpcVoid(), errorType: CoordinationGetStateError.self)
     }
 
+    public func importHistory(_ payload: CoordinationHistoryImport) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.importHistory", payload: payload, errorType: CoordinationImportHistoryError.self)
+    }
+
     public func publishSnapshot(_ payload: PlaybackSnapshot) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.publishSnapshot", payload: payload, errorType: CoordinationPublishSnapshotError.self)
     }
@@ -315,8 +327,16 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.relinquish", payload: payload, errorType: CoordinationRelinquishError.self)
     }
 
+    public func removeHistory(_ payload: CoordinationRemoveHistoryPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.removeHistory", payload: payload, errorType: CoordinationRemoveHistoryError.self)
+    }
+
     public func renameDevice(_ payload: CoordinationRenameDevicePayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.renameDevice", payload: payload, errorType: CoordinationRenameDeviceError.self)
+    }
+
+    public func replaceHistorySongs(_ payload: CoordinationReplaceHistorySongsPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.replaceHistorySongs", payload: payload, errorType: CoordinationReplaceHistorySongsError.self)
     }
 
     public func requestHandoff(_ payload: CoordinationRequestHandoffPayload) async throws -> Void {
@@ -335,6 +355,10 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.setAlbumTrackCover", payload: payload, errorType: CoordinationSetAlbumTrackCoverError.self)
     }
 
+    public func setHistoryLimit(_ payload: CoordinationSetHistoryLimitPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.setHistoryLimit", payload: payload, errorType: CoordinationSetHistoryLimitError.self)
+    }
+
     public func setShuffleExclusions(_ payload: CoordinationSetShuffleExclusionsPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.setShuffleExclusions", payload: payload, errorType: CoordinationSetShuffleExclusionsError.self)
     }
@@ -349,6 +373,10 @@ public struct CoordinationClient: Sendable {
 
     public func watchEvents() -> AsyncThrowingStream<CoordinationEvent, Error> {
         return client.callStream(tag: "Coordination.watchEvents", payload: RpcVoid(), errorType: CoordinationWatchEventsError.self)
+    }
+
+    public func watchHistory() -> AsyncThrowingStream<CoordinationHistory, Error> {
+        return client.callStream(tag: "Coordination.watchHistory", payload: RpcVoid(), errorType: CoordinationWatchHistoryError.self)
     }
 
     public func watchShuffleExclusions() -> AsyncThrowingStream<CoordinationShuffleExclusions, Error> {

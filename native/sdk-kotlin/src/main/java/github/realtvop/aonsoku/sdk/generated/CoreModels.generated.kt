@@ -2147,6 +2147,50 @@ sealed interface CoordinationEvent {
 }
 
 @Serializable
+data class CoordinationHistoryEntry(
+    @SerialName("eventId")
+    val eventId: kotlin.String,
+    @SerialName("playedAt")
+    val playedAt: kotlin.Long,
+    @SerialName("song")
+    val song: kotlin.String,
+)
+
+@Serializable
+data class CoordinationHistory(
+    @SerialName("entries")
+    val rpcEntries: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationHistoryEntry>,
+    @SerialName("limit")
+    val limit: kotlin.Long,
+)
+
+@Serializable
+data class CoordinationHistoryImportEntriesItem(
+    @SerialName("eventId")
+    val eventId: kotlin.String?,
+    @SerialName("playedAt")
+    val playedAt: kotlin.Long?,
+    @SerialName("song")
+    val song: kotlin.String,
+)
+
+@Serializable
+data class CoordinationHistoryImport(
+    @SerialName("entries")
+    val rpcEntries: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationHistoryImportEntriesItem>,
+    @SerialName("limit")
+    val limit: kotlin.Long,
+)
+
+@Serializable
+data class CoordinationHistorySong(
+    @SerialName("eventId")
+    val eventId: kotlin.String,
+    @SerialName("song")
+    val song: kotlin.String,
+)
+
+@Serializable
 data class CoordinationProjection(
     @SerialName("deviceId")
     val deviceId: kotlin.String,
@@ -4848,6 +4892,17 @@ sealed interface CoordinationAcknowledgeCommandError {
 }
 
 @Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationAddHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationAddHistoryError
+}
+
+@Serializable
 data class CoordinationCancelHandoffPayload(
     @SerialName("transactionId")
     val transactionId: kotlin.String?,
@@ -4862,6 +4917,17 @@ sealed interface CoordinationCancelHandoffError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationCancelHandoffError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationClearHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationClearHistoryError
 }
 
 @Serializable
@@ -4960,6 +5026,17 @@ sealed interface CoordinationGetStateError {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface CoordinationImportHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationImportHistoryError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface CoordinationPublishSnapshotError {
     @Serializable
     @SerialName("CoordinationError")
@@ -5000,6 +5077,23 @@ sealed interface CoordinationRelinquishError {
 }
 
 @Serializable
+data class CoordinationRemoveHistoryPayload(
+    @SerialName("eventIds")
+    val eventIds: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationRemoveHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationRemoveHistoryError
+}
+
+@Serializable
 data class CoordinationRenameDevicePayload(
     @SerialName("deviceId")
     val deviceId: kotlin.String,
@@ -5016,6 +5110,23 @@ sealed interface CoordinationRenameDeviceError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationRenameDeviceError
+}
+
+@Serializable
+data class CoordinationReplaceHistorySongsPayload(
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationHistorySong>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationReplaceHistorySongsError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationReplaceHistorySongsError
 }
 
 @Serializable
@@ -5097,6 +5208,23 @@ sealed interface CoordinationSetAlbumTrackCoverError {
 }
 
 @Serializable
+data class CoordinationSetHistoryLimitPayload(
+    @SerialName("limit")
+    val limit: kotlin.Long,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationSetHistoryLimitError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationSetHistoryLimitError
+}
+
+@Serializable
 data class CoordinationSetShuffleExclusionsPayload(
     @SerialName("enabled")
     val enabled: kotlin.Boolean,
@@ -5156,6 +5284,17 @@ sealed interface CoordinationWatchEventsError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationWatchEventsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWatchHistoryError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWatchHistoryError
 }
 
 @Serializable
@@ -8172,6 +8311,18 @@ class CoordinationAcknowledgeCommandErrorException(val error: CoordinationAcknow
     }
 }
 
+@Serializable(with = CoordinationAddHistoryErrorException.Serializer::class)
+class CoordinationAddHistoryErrorException(val error: CoordinationAddHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationAddHistoryErrorException> {
+        private val delegate = CoordinationAddHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationAddHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationAddHistoryErrorException =
+            CoordinationAddHistoryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationCancelHandoffErrorException.Serializer::class)
 class CoordinationCancelHandoffErrorException(val error: CoordinationCancelHandoffError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationCancelHandoffErrorException> {
@@ -8181,6 +8332,18 @@ class CoordinationCancelHandoffErrorException(val error: CoordinationCancelHando
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationCancelHandoffErrorException =
             CoordinationCancelHandoffErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationClearHistoryErrorException.Serializer::class)
+class CoordinationClearHistoryErrorException(val error: CoordinationClearHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationClearHistoryErrorException> {
+        private val delegate = CoordinationClearHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationClearHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationClearHistoryErrorException =
+            CoordinationClearHistoryErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -8280,6 +8443,18 @@ class CoordinationGetStateErrorException(val error: CoordinationGetStateError) :
     }
 }
 
+@Serializable(with = CoordinationImportHistoryErrorException.Serializer::class)
+class CoordinationImportHistoryErrorException(val error: CoordinationImportHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationImportHistoryErrorException> {
+        private val delegate = CoordinationImportHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationImportHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationImportHistoryErrorException =
+            CoordinationImportHistoryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationPublishSnapshotErrorException.Serializer::class)
 class CoordinationPublishSnapshotErrorException(val error: CoordinationPublishSnapshotError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationPublishSnapshotErrorException> {
@@ -8316,6 +8491,18 @@ class CoordinationRelinquishErrorException(val error: CoordinationRelinquishErro
     }
 }
 
+@Serializable(with = CoordinationRemoveHistoryErrorException.Serializer::class)
+class CoordinationRemoveHistoryErrorException(val error: CoordinationRemoveHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationRemoveHistoryErrorException> {
+        private val delegate = CoordinationRemoveHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationRemoveHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationRemoveHistoryErrorException =
+            CoordinationRemoveHistoryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationRenameDeviceErrorException.Serializer::class)
 class CoordinationRenameDeviceErrorException(val error: CoordinationRenameDeviceError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationRenameDeviceErrorException> {
@@ -8325,6 +8512,18 @@ class CoordinationRenameDeviceErrorException(val error: CoordinationRenameDevice
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationRenameDeviceErrorException =
             CoordinationRenameDeviceErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationReplaceHistorySongsErrorException.Serializer::class)
+class CoordinationReplaceHistorySongsErrorException(val error: CoordinationReplaceHistorySongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationReplaceHistorySongsErrorException> {
+        private val delegate = CoordinationReplaceHistorySongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationReplaceHistorySongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationReplaceHistorySongsErrorException =
+            CoordinationReplaceHistorySongsErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -8376,6 +8575,18 @@ class CoordinationSetAlbumTrackCoverErrorException(val error: CoordinationSetAlb
     }
 }
 
+@Serializable(with = CoordinationSetHistoryLimitErrorException.Serializer::class)
+class CoordinationSetHistoryLimitErrorException(val error: CoordinationSetHistoryLimitError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationSetHistoryLimitErrorException> {
+        private val delegate = CoordinationSetHistoryLimitError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationSetHistoryLimitErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationSetHistoryLimitErrorException =
+            CoordinationSetHistoryLimitErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationSetShuffleExclusionsErrorException.Serializer::class)
 class CoordinationSetShuffleExclusionsErrorException(val error: CoordinationSetShuffleExclusionsError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationSetShuffleExclusionsErrorException> {
@@ -8421,6 +8632,18 @@ class CoordinationWatchEventsErrorException(val error: CoordinationWatchEventsEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationWatchEventsErrorException =
             CoordinationWatchEventsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWatchHistoryErrorException.Serializer::class)
+class CoordinationWatchHistoryErrorException(val error: CoordinationWatchHistoryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWatchHistoryErrorException> {
+        private val delegate = CoordinationWatchHistoryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWatchHistoryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWatchHistoryErrorException =
+            CoordinationWatchHistoryErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
