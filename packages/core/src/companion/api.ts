@@ -3,6 +3,7 @@ import {
   CompanionAcquisition,
   CompanionAcquisitionList,
   type CompanionAcquisitionRequest,
+  type CompanionOfferedSong,
 } from "./acquisition.ts";
 import {
   type CompanionActionRequest,
@@ -287,6 +288,14 @@ export const companionApi = {
       "POST",
       `/v1/acquisitions/${enc(id)}/retry`,
       undefined,
+      CompanionAcquisition,
+    ),
+  /** Library songs that may be the files of an acquisition. */
+  offerSongs: (id: string, songs: readonly CompanionOfferedSong[]) =>
+    send(
+      "POST",
+      `/v1/acquisitions/${enc(id)}/songs`,
+      { songs },
       CompanionAcquisition,
     ),
   cancelAcquisition: (id: string) =>

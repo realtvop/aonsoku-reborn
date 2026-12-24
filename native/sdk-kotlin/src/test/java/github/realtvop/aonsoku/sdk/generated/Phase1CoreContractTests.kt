@@ -189,6 +189,7 @@ class Phase1CoreContractTests {
         golden.schema("ArtistQuery", ArtistQuery.serializer())
         golden.rpc("Companion.acquire", CompanionAcquirePayload.serializer(), CompanionAcquireSuccess.serializer(), CompanionAcquireErrorException.Serializer)
         golden.rpc("Companion.acquisitions", RpcVoid.serializer(), CompanionAcquisitionsSuccess.serializer(), CompanionAcquisitionsErrorException.Serializer)
+        golden.rpc("Companion.findAddedSongs", RpcVoid.serializer(), CompanionAcquisitionsSuccess.serializer(), CompanionFindAddedSongsErrorException.Serializer)
         golden.rpc("Companion.adminSettings", RpcVoid.serializer(), CompanionAdminSettings.serializer(), CompanionAdminSettingsErrorException.Serializer)
         golden.rpc("Companion.adminWorkflow", CompanionAdminWorkflowPayload.serializer(), CompanionWorkflowText.serializer(), CompanionAdminWorkflowErrorException.Serializer)
         golden.rpc("Companion.adminWorkflows", RpcVoid.serializer(), CompanionWorkflowFileList.serializer(), CompanionAdminWorkflowsErrorException.Serializer)

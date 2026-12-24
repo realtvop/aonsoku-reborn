@@ -219,6 +219,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("ArtistQuery", ArtistQuery.self)
         try golden.rpc("Companion.acquire", CompanionAcquirePayload.self, CompanionAcquireSuccess.self, error: CompanionAcquireError.self)
         try golden.rpc("Companion.acquisitions", RpcVoid.self, CompanionAcquisitionsSuccess.self, error: CompanionAcquisitionsError.self)
+        try golden.rpc("Companion.findAddedSongs", RpcVoid.self, CompanionAcquisitionsSuccess.self, error: CompanionFindAddedSongsError.self)
         try golden.rpc("Companion.adminSettings", RpcVoid.self, CompanionAdminSettings.self, error: CompanionAdminSettingsError.self)
         try golden.rpc("Companion.adminWorkflow", CompanionAdminWorkflowPayload.self, CompanionWorkflowText.self, error: CompanionAdminWorkflowError.self)
         try golden.rpc("Companion.adminWorkflows", RpcVoid.self, CompanionWorkflowFileList.self, error: CompanionAdminWorkflowsError.self)

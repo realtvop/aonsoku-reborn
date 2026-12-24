@@ -517,7 +517,7 @@ welcome, other failures retry on the heartbeat tick.
 `packages/core/src/companion` serves the optional Companion Server to native
 hosts as `Companion.*` RPCs on channel 0 (`index.ts`, `rpcs.ts`).
 `companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`,
-`acquisition.ts`)
+`acquisition.ts`, `added-songs.ts`)
 is browser-safe and shared with the web client: request builders, schemas
 that mirror the server's answers, error mapping, pure run and plugin
 helpers, and the preview song ID scheme.
@@ -568,7 +568,13 @@ helpers, and the preview song ID scheme.
   the item a preview names, and whether two titles agree. `companionApi` has the
   requests; natively they are `Companion.acquisitions`, `acquire` (an item's
   provider, external ID, type and names), `retryAcquisition` and
-  `cancelAcquisition` (companion-server.md §5.8).
+  `cancelAcquisition` (companion-server.md §5.8). `added-songs.ts` finds the
+  library songs for a server without a Navidrome account: it searches by
+  `pendingTitles` with the device's sign-in, asks for one scan per item and
+  waits for it, and offers the songs to the server, which matches them.
+  Natively this is `Companion.findAddedSongs`, the one Companion RPC that
+  uses the account's `SessionScope` (without a session it finds nothing);
+  the web runs `findAddedSongsAsync` with its own requests.
 - **Stations.** `companionApi.stations` and `stationNext` (RPCs
   `Companion.stations`, `Companion.stationNext`) list every provider's
   stations and fetch the next tracks of one (companion-server.md §5.3).

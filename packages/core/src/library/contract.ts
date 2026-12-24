@@ -162,7 +162,11 @@ export function layerPhase3Handlers(options: SessionScopeOptions) {
   ).pipe(Layer.provide(layerPhase3Session(options)));
 }
 
-export function layerPhase3PlaybackHandlers(options: SessionScopeOptions) {
+/** `extra`: handlers outside the account scope that use its session. */
+export function layerPhase3PlaybackHandlers<A = never, E = never, R = never>(
+  options: SessionScopeOptions,
+  extra?: Layer.Layer<A, E, R>,
+) {
   return Layer.mergeAll(
     phase2Handlers,
     OfflineRpcHandlers,
@@ -172,6 +176,7 @@ export function layerPhase3PlaybackHandlers(options: SessionScopeOptions) {
       PlaybackOrchestrator,
       (playback) => CoordinationService.layerWithEpisodeOwnership(playback.setEpisodeOwnership),
     )))),
+    extra ?? (Layer.empty as unknown as Layer.Layer<A, E, R>),
   ).pipe(
     Layer.provide(PlaybackOrchestrator.layer),
     Layer.provide(OfflineService.layer),

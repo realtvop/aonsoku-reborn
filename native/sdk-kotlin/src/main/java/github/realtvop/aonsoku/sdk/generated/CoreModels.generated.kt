@@ -3486,6 +3486,8 @@ data class CompanionAcquireSuccess(
     val id: kotlin.String,
     @SerialName("librarySongIds")
     val librarySongIds: kotlin.collections.List<kotlin.String>,
+    @SerialName("pendingTitles")
+    val pendingTitles: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("progress")
     val progress: kotlin.Double?,
     @SerialName("provider")
@@ -3846,6 +3848,23 @@ sealed interface CompanionFileMetadataError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionFileMetadataError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionFindAddedSongsError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionFindAddedSongsError
 }
 
 @Serializable
@@ -7656,6 +7675,18 @@ class CompanionFileMetadataErrorException(val error: CompanionFileMetadataError)
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionFileMetadataErrorException =
             CompanionFileMetadataErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionFindAddedSongsErrorException.Serializer::class)
+class CompanionFindAddedSongsErrorException(val error: CompanionFindAddedSongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionFindAddedSongsErrorException> {
+        private val delegate = CompanionFindAddedSongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionFindAddedSongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionFindAddedSongsErrorException =
+            CompanionFindAddedSongsErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

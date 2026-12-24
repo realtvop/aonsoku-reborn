@@ -7,8 +7,9 @@ import {
 
 /**
  * "Add to library" (`/v1/acquisitions`): the server takes a source's item
- * through a download, the import and Navidrome's scan, and names the library
- * songs it became.
+ * through a download and the import, and names the library songs it became:
+ * by itself with a Navidrome account, else with a client's help
+ * (`added-songs.ts`).
  */
 
 const Str = Schema.String;
@@ -41,6 +42,11 @@ export const CompanionAcquisition = Schema.Struct({
   runId: NullStr,
   /** Subsonic song IDs, filled when it is ready. */
   librarySongIds: Schema.Array(Str),
+  /**
+   * Titles of imported files whose library songs the server cannot find by
+   * itself; older servers leave it out.
+   */
+  pendingTitles: Schema.optional(Schema.Array(Str)),
   error: Schema.NullOr(Schema.Struct({ code: Str, message: Str })),
   createdAt: Str,
   updatedAt: Str,
@@ -51,6 +57,17 @@ export const CompanionAcquisitionList = Schema.Struct({
   acquisitions: Schema.Array(CompanionAcquisition),
 });
 export type CompanionAcquisitionList = typeof CompanionAcquisitionList.Type;
+
+/** A library song a client found by one of the `pendingTitles`. */
+export interface CompanionOfferedSong {
+  readonly id: string;
+  readonly title: string;
+  readonly artist: string | null;
+  readonly album: string | null;
+  readonly durationSec: number | null;
+  readonly sizeBytes: number | null;
+  readonly suffix: string | null;
+}
 
 /** What a client says about an item; names help a server that forgot it. */
 export interface CompanionAcquisitionRequest {

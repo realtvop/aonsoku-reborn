@@ -169,6 +169,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionFileMetadataErrorException.Serializer,
         )
 
+    suspend fun findAddedSongs(): CompanionAcquisitionsSuccess =
+        client.callUnary(
+            tag = "Companion.findAddedSongs",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionAcquisitionsSuccess.serializer(),
+            errorSerializer = CompanionFindAddedSongsErrorException.Serializer,
+        )
+
     suspend fun githubReleases(payload: CompanionGithubReleasesPayload): CompanionGitHubReleases =
         client.callUnary(
             tag = "Companion.githubReleases",

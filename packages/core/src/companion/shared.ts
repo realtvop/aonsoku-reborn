@@ -4,6 +4,7 @@
  * Electron app import directly and the native domain reuses.
  */
 export * from "./acquisition.ts";
+export * from "./added-songs.ts";
 export * from "./api.ts";
 export * from "./explore.ts";
 export * from "./helpers.ts";
