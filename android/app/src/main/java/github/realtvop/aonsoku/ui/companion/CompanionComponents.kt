@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Explore
@@ -487,6 +488,18 @@ fun CompanionTile(
             kind = result.coverKind,
             centered = isArtist,
             onLongClick = actions.menu,
+            mark = if (result.inLibrary && !isArtist) {
+                {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = t("companion.discover.inLibrary"),
+                        tint = StatusColors.Done,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            } else {
+                null
+            },
         )
         // The cover is as wide as the tile.
         CompanionSourceBadge(result.provider, Modifier.size(maxWidth))

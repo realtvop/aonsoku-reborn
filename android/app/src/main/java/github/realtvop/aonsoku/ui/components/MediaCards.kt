@@ -42,7 +42,7 @@ val PreviewCardWidth = 132.dp
 /**
  * Square artwork with a title and a secondary line, as used in grids and rows.
  * With [opens], the album or playlist route that [onClick] opens, the page
- * zooms out of the artwork and back into it.
+ * zooms out of the artwork and back into it. [mark] follows the secondary line.
  */
 @Composable
 fun MediaCard(
@@ -55,6 +55,7 @@ fun MediaCard(
     centered: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     opens: Any? = null,
+    mark: (@Composable () -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium
@@ -91,16 +92,25 @@ fun MediaCard(
             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.padding(horizontal = 2.dp),
         )
-        if (!subtitle.isNullOrEmpty()) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+        if (!subtitle.isNullOrEmpty() || mark != null) {
+            Row(
                 modifier = Modifier.padding(horizontal = 2.dp),
-            )
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!subtitle.isNullOrEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+                mark?.invoke()
+            }
         }
         Spacer(Modifier.height(4.dp))
     }
