@@ -12,35 +12,37 @@ import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.api.ApiException
+import github.realtvop.aonsoku.data.companion.CompanionLibrary
 import github.realtvop.aonsoku.data.companion.CompanionRepository
 import github.realtvop.aonsoku.data.companion.CompanionStationPlayer
-import github.realtvop.aonsoku.data.runSuspendCatching
+import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
-import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.image.ArtworkStore
 import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsStore
 import github.realtvop.aonsoku.data.offline.OfflineManager
+import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.i18n.I18n
 import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.coordination.LegacyCoordinationRegistration
-import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
-import github.realtvop.aonsoku.sdk.generated.AccountScope
-import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
-import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
-import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import github.realtvop.aonsoku.plugins.core.StreamCache
-import org.json.JSONObject
+import github.realtvop.aonsoku.sdk.generated.AccountScope
+import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
+import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.settings.SettingsRepository
 import github.realtvop.aonsoku.ui.components.Toaster
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +54,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.io.File
-import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
 /**
  * Application-scoped object graph of the native app. It sits on top of the
@@ -182,6 +183,16 @@ class AppGraph(
             library.notifyChanged(LibraryChange.Library)
             offline.onLibrarySynced()
         },
+    )
+
+    /** Adds the Companion sources' songs to the library and finds the library's own copies. */
+    val companionLibrary = CompanionLibrary(
+        companion = companion,
+        loadSongs = { library.songsByIds(it).values },
+        toaster = toaster,
+        strings = ::strings,
+        onArrived = sync::syncArrivals,
+        scope = scope,
     )
     val player = PlayerController(
         context = application,

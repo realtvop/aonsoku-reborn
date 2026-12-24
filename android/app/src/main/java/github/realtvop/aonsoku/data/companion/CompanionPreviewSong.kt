@@ -5,11 +5,7 @@ import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryResult
-import github.realtvop.aonsoku.sdk.generated.CompanionFeedPage
-import github.realtvop.aonsoku.sdk.generated.CompanionItemPage
 import github.realtvop.aonsoku.sdk.generated.CompanionItemType
-import github.realtvop.aonsoku.sdk.generated.CompanionSearch
-import github.realtvop.aonsoku.sdk.generated.CompanionSection
 import kotlin.math.roundToInt
 
 /**
@@ -77,50 +73,19 @@ val CompanionDiscoveryResult.previewSong: Song?
     }
 
 /**
- * The previews a Companion page lists, which the main player plays as its
- * queue (`PlayerController.playCompanionPreviews`): previewable results in
- * page order, each once. [title] names the queue (the search, the section,
- * the provider page); the screens fall back to `sidebar.companion`.
+ * What a Companion page plays as the main player's queue
+ * (`PlayerController.playCompanionPreviews`): the songs that can play, in
+ * page order and each once, the library's own copy where it has one
+ * ([CompanionLibraryState.list]). [title] names the queue (the search, the
+ * section, the provider page); the screens fall back to `sidebar.companion`.
  */
 data class CompanionPreviewList(
     val songs: List<Song> = emptyList(),
     val title: String? = null,
 ) {
-    val isEmpty: Boolean get() = songs.isEmpty()
-
-    /** Where the preview of [songId] is in the list; -1 when it is not. */
+    /** Where the song of [songId] is in the list; -1 when it is not. */
     fun indexOf(songId: String): Int = songs.indexOfFirst { it.id == songId }
-
-    /** Where [result]'s preview is in the list; -1 when it has none. */
-    fun indexOf(result: CompanionDiscoveryResult): Int =
-        result.previewSong?.let { indexOf(it.id) } ?: -1
-
-    companion object {
-        /** The previewable [results], in order and without repeats. */
-        fun of(results: List<CompanionDiscoveryResult>, title: String?): CompanionPreviewList =
-            CompanionPreviewList(results.mapNotNull { it.previewSong }.distinctBy { it.id }, title)
-
-        /** Every previewable item of [sections], in page order. */
-        fun ofSections(sections: List<CompanionSection>, title: String?): CompanionPreviewList =
-            of(sections.flatMap { it.items }, title)
-    }
 }
-
-/** A search's previewable results, named after the query. */
-fun CompanionSearch.previewList(title: String? = query): CompanionPreviewList =
-    CompanionPreviewList.of(results, title)
-
-/** One section's previewable items, named after the section. */
-fun CompanionSection.previewList(title: String? = this.title): CompanionPreviewList =
-    CompanionPreviewList.of(items, title)
-
-/** A See all page's previewable items, named after the page. */
-fun CompanionFeedPage.previewList(title: String? = this.title): CompanionPreviewList =
-    CompanionPreviewList.ofSections(sections, title)
-
-/** A provider page's previewable tracks, named after its album, artist or playlist. */
-fun CompanionItemPage.previewList(title: String? = item.title): CompanionPreviewList =
-    CompanionPreviewList.ofSections(sections, title)
 
 /** The playable tracks of a station page (`stationNext`), as the station plays them. */
 fun stationPreviews(tracks: List<CompanionDiscoveryResult>): List<Pair<CompanionDiscoveryResult, Song>> =

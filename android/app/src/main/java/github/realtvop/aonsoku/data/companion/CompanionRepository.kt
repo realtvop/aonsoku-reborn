@@ -203,6 +203,9 @@ class CompanionRepository(
      */
     val generation: StateFlow<Long> = _generation.asStateFlow()
 
+    /** Gets the results of every answer; [CompanionLibrary] looks for the library's copies. */
+    internal var onResults: ((List<CompanionDiscoveryResult>) -> Unit)? = null
+
     private var exploreLoadedAt: Long? = null
 
     /** The server address and token, for artwork URLs only. */
@@ -421,6 +424,7 @@ class CompanionRepository(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return CompanionSearch(providerErrors = emptyList(), query = "", results = emptyList())
         return call { it.search(CompanionSearchPayload(limit = null, providers = providers, query = trimmed, type = type)) }
+            .also { onResults?.invoke(it.results) }
     }
 
     /**
@@ -437,7 +441,13 @@ class CompanionRepository(
         }
         if (load(_explore) { it.explore(CompanionExplorePayload(refresh = refresh.takeIf { it })) }) {
             exploreLoadedAt = SystemClock.elapsedRealtime()
+            _explore.value.value?.let { explore -> onResults?.invoke(explore.sections.flatMap { it.items }) }
         }
+    }
+
+    /** Loads Explore again at its next visit: the library has something new. */
+    internal fun expireExplore() {
+        exploreLoadedAt = null
     }
 
     /** Loads the stations into [stations] unless they are loaded, or again with [refresh]. */
@@ -449,6 +459,7 @@ class CompanionRepository(
     /** A page of a section's See all: [cursor] is its `more.cursor`, then the page's `nextCursor`. */
     suspend fun feed(provider: String, feed: String, cursor: String): CompanionFeedPage =
         call { it.feed(CompanionFeedPayload(cursor = cursor, feed = feed, limit = null, provider = provider)) }
+            .also { page -> onResults?.invoke(page.sections.flatMap { it.items }) }
 
     /** The first page of a section's See all, or a later one with [cursor]. */
     suspend fun feed(more: CompanionSectionMore, cursor: String? = null): CompanionFeedPage =
@@ -457,6 +468,7 @@ class CompanionRepository(
     /** A provider's album, artist or playlist page. */
     suspend fun item(provider: String, kind: CompanionLookupKind, externalId: String): CompanionItemPage =
         call { it.item(CompanionItemPayload(externalId = externalId, kind = kind, provider = provider)) }
+            .also { page -> onResults?.invoke(page.sections.flatMap { it.items }) }
 
     suspend fun item(page: CompanionPageRef): CompanionItemPage = item(page.provider, page.kind, page.externalId)
 
@@ -474,7 +486,7 @@ class CompanionRepository(
      * Runs a Companion RPC: failures become [CompanionFailure]s, and an
      * answer for a connection that changed meanwhile is dropped.
      */
-    private suspend fun <T> call(operation: suspend (CompanionClient) -> T): T {
+    internal suspend fun <T> call(operation: suspend (CompanionClient) -> T): T {
         val current = _generation.value
         val value = try {
             operation(client())

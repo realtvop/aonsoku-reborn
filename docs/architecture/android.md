@@ -558,8 +558,9 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 
 ## Companion Server
 
-Discover only (search, Explore, See all, provider pages, stations and
-previews); `data/companion/` mirrors the iOS store.
+Discover (search, Explore, See all, provider pages, stations and previews)
+and Add to Library; no runs, download form, files or admin pages.
+`data/companion/` mirrors the iOS store.
 
 - `CompanionRepository` (`AppGraph.companion`) calls the core's
   `Companion.*` RPCs. The connection belongs to the device (the core's
@@ -577,14 +578,28 @@ previews); `data/companion/` mirrors the iOS store.
   through `ArtworkStore.preview`, `PlaybackService` through
   `AppServices.companionPreviewArtwork`; `ImageCacheManager` refuses
   preview IDs.
+- `CompanionLibrary` (`AppGraph.companionLibrary`, one
+  `CompanionLibraryState` flow) adds source items to the library
+  (`Companion.acquire`, retry and cancel) and reads the acquisitions every
+  two seconds only while one is under way. On arrival it runs an incremental
+  sync (`LibrarySyncCoordinator.syncArrivals()`, once more after a sync
+  already under way), lets Explore load again and raises `arrivals`, on
+  which the open provider page reloads. It also looks up the library's own
+  copies of results with a `librarySongId`; `song(result)` is that copy or
+  the preview, and `list(results, title)` the queue a page plays.
+  `CompanionAddButton` and `CompanionAddAction` (`CompanionAdd.kt`) show
+  one state: a plus, the progress (a press stops it), a check, a warning
+  (it needs a review, which has no page here, so a press says so), a retry.
 - Previews are queue songs of the core's scheme (`CompanionPreviewIds` in
   `:core`, `CompanionPreviewSong`, `Song.isCompanionPreview`).
-  `PlayerController.playCompanionPreviews` replaces the queue through the
-  standard confirmation without its play-next choice, toggles the current
-  song and ends remote control first; `appendCompanionPreviews` extends a
+  `PlayerController.playCompanionPreviews` replaces the queue with a list
+  that may mix previews and library songs, optionally shuffled, through the
+  standard confirmation, and toggles the current song. A list or a queued
+  song that is a preview ends remote control first. `appendCompanionPreviews` extends a
   station. They stay on the device: no history, lyrics lookup, like,
   playlist, download, legacy cache, go-to or info (the queue menu keeps
-  Remove, the player's menu the sleep timer), queueing drops them, and
+  Play next, Play last and Remove, the player's menu the sleep timer, both
+  with Add to Library), and
   `CoordinationManager` withdraws the snapshot while the queue holds one
   (`holdsCompanionPreview`), refusing remote commands and handoffs.
 - `CompanionStationPlayer` (`AppGraph.companionStation`) starts a station
@@ -603,19 +618,22 @@ previews); `data/companion/` mirrors the iOS store.
   then the Stations shelf), with pull to refresh; `CompanionUnavailable`
   covers "not configured", "checking" and "unreachable or unauthorized".
   `CompanionFeedRoute` (See all) appends each page's items to the sections
-  with the same id; `CompanionItemRoute` is a provider page in the detail
-  pages' style (`DetailPage`, `DetailHeader`; Play is the first track
-  list's previews; an album's tracks numbered without covers; no
-  Download). Result rows are laid out like `SongRow` (two lines, the
-  playing preview marked on its cover or number, a menu button). A tap opens
+  with the same id; `CompanionItemRoute` is an ordinary detail page
+  (`DetailPage`, `DetailHeader` with the source's icon on the cover,
+  Shuffle, Play and Add to Library in `DetailActions`); its first track
+  list is `SongRow`s, dimmed when a song cannot play yet. Result rows are
+  laid out like `SongRow` (two lines, the
+  playing song marked on its cover, Add to Library, a menu button). A tap opens
   a result's page when its provider has one, otherwise plays its page's
   `CompanionPreviewList` from it; the menu button or holding it opens
-  `Overlay.CompanionResultMenu` (go to artist, the source link). Page loads
+  `Overlay.CompanionResultMenu` (Play next and last, Add to Library, go to
+  artist, the source link), or the song menu for a song the library has. Page loads
   go through `companionResult`, which treats an answer dropped for an old
   connection as no answer.
 - `CompanionPreviewButton` (on tiles) plays its page's `CompanionPreviewList`
   and shows the main player's state (`PlayerState.playbackOf`). `CompanionPreviewBadge`
-  marks a preview's cover in the mini player, the full player's artwork, the
+  (`CompanionSourceBadge` for a result, on rows, tiles and detail headers)
+  marks a preview's cover in song rows, the mini player, the full player's artwork, the
   queue header (`CurrentSongRow`) and queue rows: its source's icon in a
   circle, a fifth of the cover's width kept within 14–36 dp, or the Discover
   icon when the source is unknown or has none (`companion-server.md` §9).

@@ -24,6 +24,7 @@ import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.SleepTimerState
+import github.realtvop.aonsoku.ui.companion.CompanionAddAction
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
 import github.realtvop.aonsoku.ui.components.ActionSheet
@@ -115,6 +116,12 @@ fun CurrentSongMenuSheet(controller: OverlayController) {
                 label = t("options.info"),
                 onClick = { controller.show(Overlay.SongInfo(song.id)) },
             )
+        } else {
+            val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
+            library.addItem(song)?.let { item ->
+                ActionDivider()
+                CompanionAddAction(item)
+            }
         }
     }
 }

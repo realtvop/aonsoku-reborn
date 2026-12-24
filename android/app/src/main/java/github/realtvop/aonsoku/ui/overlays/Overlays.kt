@@ -79,8 +79,11 @@ sealed interface Overlay {
     /** The devices of the cross-device account: control them, or continue their playback here. */
     data object Devices : Overlay
 
-    /** Options of a Companion result: its artist's page and its link. */
-    data class CompanionResultMenu(val result: CompanionDiscoveryResult) : Overlay
+    /** Options of a Companion result; [songs] is what it plays, none when that is not known. */
+    data class CompanionResultMenu(
+        val result: CompanionDiscoveryResult,
+        val songs: List<Song> = emptyList(),
+    ) : Overlay
 
     /** Asks before this device forgets its Companion Server. */
     data object CompanionDisconnect : Overlay

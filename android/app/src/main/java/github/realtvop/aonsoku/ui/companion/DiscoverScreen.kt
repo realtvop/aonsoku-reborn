@@ -52,10 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.companion.CompanionFailure
+import github.realtvop.aonsoku.data.companion.CompanionLibraryState
 import github.realtvop.aonsoku.data.companion.CompanionLoad
 import github.realtvop.aonsoku.data.companion.CompanionRepository
 import github.realtvop.aonsoku.data.companion.CompanionState
-import github.realtvop.aonsoku.data.companion.previewList
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType
 import github.realtvop.aonsoku.sdk.generated.CompanionExplore
@@ -253,6 +253,7 @@ private fun DiscoverContent(companion: CompanionState) {
     val columns = rememberCompanionGridColumns()
     val listState = rememberLazyListState()
     val refreshState = rememberPullToRefreshState()
+    val library by graph.companionLibrary.state.collectAsStateWithLifecycle()
     val queueTitle = t("sidebar.companion")
 
     LaunchedEffect(state.isSearching, companion.hasFeeds, companion.hasStations, generation) {
@@ -306,9 +307,9 @@ private fun DiscoverContent(companion: CompanionState) {
             }
             providerErrors(errors, companion)
             if (state.isSearching) {
-                searchResults(state, companion, queueTitle, onRetry = model::search)
+                searchResults(state, companion, library, queueTitle, onRetry = model::search)
             } else {
-                landing(explore, stations, companion, columns, queueTitle, onRetry = model::retryExplore)
+                landing(explore, stations, companion, library, columns, queueTitle, onRetry = model::retryExplore)
             }
         }
     }
@@ -422,6 +423,7 @@ private fun LazyListScope.providerErrors(
 private fun LazyListScope.searchResults(
     state: DiscoverState,
     companion: CompanionState,
+    library: CompanionLibraryState,
     queueTitle: String,
     onRetry: () -> Unit,
 ) {
@@ -436,7 +438,7 @@ private fun LazyListScope.searchResults(
         value.results.isEmpty() -> item(key = "search-empty") { ListMessage(t("companion.discover.noResults")) }
         else -> {
             // Named after the query, as on the web and iOS.
-            val previews = value.previewList(state.searched?.text).titled(queueTitle)
+            val previews = library.list(value.results, state.searched?.text).titled(queueTitle)
             itemsIndexed(
                 items = value.results,
                 key = { index, result -> "result-$index-${result.rowId}" },
@@ -457,6 +459,7 @@ private fun LazyListScope.landing(
     explore: CompanionLoad<CompanionExplore>,
     stations: CompanionLoad<CompanionStations>,
     companion: CompanionState,
+    library: CompanionLibraryState,
     columns: Int,
     queueTitle: String,
     onRetry: () -> Unit,
@@ -481,7 +484,7 @@ private fun LazyListScope.landing(
             section = section,
             key = "section-$index-${section.rowId}",
             companion = companion,
-            previews = section.previewList().titled(queueTitle),
+            previews = library.list(section.items, section.title).titled(queueTitle),
             columns = columns,
         )
     }

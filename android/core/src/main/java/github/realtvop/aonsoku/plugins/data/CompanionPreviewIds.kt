@@ -1,5 +1,7 @@
 package github.realtvop.aonsoku.plugins.data
 
+import java.net.URLDecoder
+
 /**
  * The preview ID scheme of `@aonsoku/core/companion-shared`
  * (`preview-song.ts`). Companion previews (Discover results, staged run
@@ -42,6 +44,20 @@ object CompanionPreviewIds {
         path(id)?.substringBefore('#')?.substringAfter('?', "")?.split('&')
             ?.firstOrNull { it.startsWith("provider=") }?.removePrefix("provider=")
             ?.takeIf(PROVIDER_ID::matches)
+
+    /**
+     * The source and the item there that a preview song plays; null for a
+     * run's file, a file of the music folder and any other ID.
+     */
+    fun item(id: String?): Pair<String, String>? {
+        val path = path(id)?.takeIf { it.startsWith("/v1/discovery/preview?") } ?: return null
+        val query = path.substringBefore('#').substringAfter('?').split('&')
+        fun value(name: String): String? =
+            query.firstOrNull { it.startsWith("$name=") }?.removePrefix("$name=")
+                ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+                ?.takeIf { it.isNotEmpty() }
+        return (value("provider") ?: return null) to (value("externalId") ?: return null)
+    }
 
     /**
      * The cover art ID of a source's icon, loaded like a preview's cover.

@@ -657,15 +657,8 @@ class PlayerController(
         sourceName: String? = null,
         bypassConfirmation: Boolean = false,
     ) {
-        if (songs.isNotEmpty() && songs.all { it.isCompanionPreview }) {
-            playCompanionPreviews(songs, (index ?: 0).coerceIn(0, songs.lastIndex), sourceName)
-            return
-        }
         if (songs.any { it.isCompanionPreview }) {
-            // A library list never carries previews along.
-            val kept = songs.filterNot { it.isCompanionPreview }
-            val start = index?.let { songs.getOrNull(it) }?.let { kept.indexOf(it) }?.takeIf { it >= 0 }
-            playSongs(kept, start ?: index?.let { 0 }, shuffle, source, sourceName, bypassConfirmation)
+            playCompanionPreviews(songs, index, sourceName, shuffle, bypassConfirmation)
             return
         }
         if (songs.isEmpty()) return
@@ -760,7 +753,6 @@ class PlayerController(
     /** Resolves the pending request: replace the queue, or queue it up next. */
     fun confirmReplacement(replaceQueue: Boolean) {
         val request = _pendingReplacement.value ?: return
-        if (!replaceQueue && !request.allowsPlayNext) return
         _pendingReplacement.value = null
         // Asked about another playback target than the current one.
         if (request.targetDeviceId != _remote.value?.deviceId) return
@@ -812,38 +804,64 @@ class PlayerController(
     }
 
     /**
-     * Plays Companion previews ([Song.isCompanionPreview]) as the queue,
-     * from [index], named [title]: the standard replacement confirmation
-     * asks first when queued songs would go, without a play-next choice. On
-     * the song already current it pauses or resumes instead. Previews play on
-     * this device only: controlling another device ends first.
+     * Plays the songs of a Companion page as the queue, from [index] (a
+     * random start when shuffling with a null index), named [title]:
+     * previews ([Song.isCompanionPreview]) and the library's own songs may
+     * mix. The standard replacement confirmation asks first when queued
+     * songs would go. On the song already current it pauses or resumes
+     * instead. Previews play on this device only: controlling another device
+     * ends first.
      */
-    fun playCompanionPreviews(songs: List<Song>, index: Int, title: String?) {
-        if (index !in songs.indices || !songs.all { it.isCompanionPreview }) return
-        if (_remote.value != null) stopControlling?.invoke() ?: hideRemote()
-        if (_remote.value != null) return
+    fun playCompanionPreviews(
+        songs: List<Song>,
+        index: Int?,
+        title: String?,
+        shuffle: Boolean = false,
+        bypassConfirmation: Boolean = false,
+    ) {
+        if (songs.isEmpty() || (index != null && index !in songs.indices) || !playsHere(songs)) return
         val current = _local.value
-        if (!current.isRadio && current.current?.id == songs[index].id) {
+        if (_remote.value == null && index != null && !shuffle && !current.isRadio &&
+            current.current?.id == songs[index].id
+        ) {
             togglePlayPause()
             return
         }
+        if (songs.none { it.isCompanionPreview }) {
+            playSongs(songs, index, shuffle, sourceName = title, bypassConfirmation = bypassConfirmation)
+            return
+        }
         remember(songs)
+        val queueSongs = songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }
         val request = ReplacementRequest(
-            songs = songs.map { it.toQueueSong() },
-            index = index,
-            shuffle = false,
+            songs = queueSongs,
+            index = when {
+                index != null -> index
+                shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory, shuffleSkip(null))
+                else -> 0
+            }.coerceIn(0, queueSongs.lastIndex),
+            shuffle = shuffle,
             source = null,
             sourceName = title,
-            allowsPlayNext = false,
         )
-        if (needsConfirmation()) {
+        if (!bypassConfirmation && needsConfirmation()) {
             _pendingReplacement.value = request
             return
         }
         startQueue(request)
     }
 
-    /** Plays [list] from the preview of [songId] (see the other overload). */
+    /**
+     * Previews only play on this device: with one in [songs], controlling
+     * another device ends. False when that did not work.
+     */
+    private fun playsHere(songs: List<Song>): Boolean {
+        if (_remote.value == null || songs.none { it.isCompanionPreview }) return true
+        stopControlling?.invoke() ?: hideRemote()
+        return _remote.value == null
+    }
+
+    /** Plays [list] from the song of [songId] (see the other overload). */
     fun playCompanionPreviews(list: CompanionPreviewList, songId: String) {
         val index = list.indexOf(songId)
         if (index >= 0) playCompanionPreviews(list.songs, index, list.title)
@@ -955,10 +973,8 @@ class PlayerController(
 
     fun addToQueueLast(songs: List<Song>) = addToQueue(songs, "last")
 
-    private fun addToQueue(queued: List<Song>, position: String) {
-        // Companion previews only play as a list of their own.
-        val songs = queued.filterNot { it.isCompanionPreview }
-        if (songs.isEmpty()) return
+    private fun addToQueue(songs: List<Song>, position: String) {
+        if (songs.isEmpty() || !playsHere(songs)) return
         remember(songs)
         val ids = songs.map { it.id }
         val command = if (position == "next") {
