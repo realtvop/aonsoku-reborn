@@ -750,6 +750,17 @@ releases call that workflow and attach a versioned unsigned iOS IPA to the
 GitHub release. Release versioning updates `MARKETING_VERSION` in the native
 Xcode project; Capacitor versioning remains Android-only.
 
+`.github/workflows/testflight-ios.yml` uploads a signed build to TestFlight for
+internal testers. The nightly workflow calls it when `main` has new commits,
+the release workflow calls it for every `v*` tag, and it can be run by hand.
+The build number is the UTC time (`YYYYMMDDHHMM`) unless one is given. The
+archive is built unsigned, then signed ad hoc with its entitlements, because
+the export reads them from the archived signatures. Xcode signs the export with
+a cloud-managed distribution certificate, so the App Store Connect team key in
+the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8_B64` secrets must have the
+Admin role; a lesser role fails with "Cloud signing permission error". The Mac
+DMG's Developer ID signing uses the same key.
+
 ### Observation compatibility
 
 `AonsokuKit` supports iOS 16 and uses the pinned Perception package for its

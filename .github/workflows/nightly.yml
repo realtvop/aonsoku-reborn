@@ -115,6 +115,19 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
 
+  # Not a dependency of create-release: a TestFlight failure must not hold
+  # back the nightly GitHub release.
+  upload-testflight:
+    needs: check-changes
+    if: needs.check-changes.outputs.has_changes == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/testflight-ios.yml
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+
   build-electron:
     needs: check-changes
     if: needs.check-changes.outputs.has_changes == 'true'

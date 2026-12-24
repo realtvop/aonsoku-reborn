@@ -16,6 +16,15 @@ jobs:
     with:
       publish_release: true
 
+  publish-testflight:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/testflight-ios.yml
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+
   publish-macos:
     permissions:
       contents: write
