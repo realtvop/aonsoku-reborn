@@ -19,14 +19,4 @@ object PlayHistoryCodec {
     }
 
     fun encode(history: List<String>): String = JSONArray(history).toString()
-
-    fun add(raw: String?, song: String, maxSize: Int): String {
-        val clampedSize = maxSize.coerceAtLeast(0)
-        if (clampedSize == 0) return encode(emptyList())
-
-        val next = mutableListOf(song)
-        next.addAll(decode(raw))
-
-        return encode(next.take(clampedSize))
-    }
 }

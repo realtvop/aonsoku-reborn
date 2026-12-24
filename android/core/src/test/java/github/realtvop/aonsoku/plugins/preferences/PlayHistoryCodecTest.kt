@@ -11,26 +11,8 @@ class PlayHistoryCodecTest {
     }
 
     @Test
-    fun addPrependsNewestSongAndTrimsToMaxSize() {
-        val existing = PlayHistoryCodec.encode(listOf("song-2", "song-1"))
-        val updated = PlayHistoryCodec.add(
-            raw = existing,
-            song = "song-3",
-            maxSize = 2,
-        )
-
-        assertEquals(listOf("song-3", "song-2"), PlayHistoryCodec.decode(updated))
-    }
-
-    @Test
-    fun addWithZeroMaxSizeClearsHistory() {
-        val existing = PlayHistoryCodec.encode(listOf("song-2", "song-1"))
-
-        assertEquals(
-            emptyList<String>(),
-            PlayHistoryCodec.decode(
-                PlayHistoryCodec.add(existing, "song-3", maxSize = 0),
-            ),
-        )
+    fun decodeReadsWhatEncodeWrote() {
+        val history = listOf("song-2", "song-1")
+        assertEquals(history, PlayHistoryCodec.decode(PlayHistoryCodec.encode(history)))
     }
 }

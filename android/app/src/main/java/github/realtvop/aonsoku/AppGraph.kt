@@ -10,6 +10,7 @@ import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.PlayHistory
 import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.api.ApiException
 import github.realtvop.aonsoku.data.companion.CompanionLibrary
@@ -147,6 +148,12 @@ class AppGraph(
 
     /** Songs and albums of the account left out of shuffles. */
     val shuffleExclusions = ShuffleExclusions(client = ::accountClient, scope = scope)
+    val playHistory = PlayHistory(
+        client = ::accountClient,
+        preferences = services.preferences,
+        settings = settings,
+        scope = scope,
+    )
     val library = LibraryRepository(
         core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
@@ -209,6 +216,7 @@ class AppGraph(
         client = ::accountClient,
         trackCoverAlbumIds = trackCovers.albumIds,
         shuffleExclusions = shuffleExclusions,
+        history = playHistory,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -260,14 +268,13 @@ class AppGraph(
         scope.launch {
             combine(
                 companionLibrary.state.distinctUntilChangedBy { it.acquisitions to it.songs },
-                player.historyVersion,
+                playHistory.songs,
                 player.local.map { it.current?.id }.distinctUntilChanged(),
-            ) { library, _, currentId -> library to currentId }.collectLatest { (library, currentId) ->
+            ) { library, songs, currentId -> Triple(library, songs, currentId) }.collectLatest { (library, songs, currentId) ->
                 if (library.acquisitions.isNullOrEmpty()) return@collectLatest
-                val songs = player.playHistory()
                 // The queue hides the playing song's entry by its ID.
                 val past = if (songs.firstOrNull()?.id == currentId) songs.drop(1) else songs
-                player.replaceInHistory(companionLibrary.libraryCopies(past) - setOfNotNull(currentId))
+                playHistory.replace(companionLibrary.libraryCopies(past) - setOfNotNull(currentId))
             }
         }
     }
@@ -326,6 +333,7 @@ class AppGraph(
         sync.onSessionStarted()
         trackCovers.start()
         shuffleExclusions.start()
+        playHistory.start()
         offline.start()
         player.connect()
         coordination.start()
@@ -441,13 +449,14 @@ class AppGraph(
         companionStation.stop()
         companion.reset()
         player.shutdown()
+        playHistory.stop()
     }
 
     private suspend fun clearAccountData() {
         needsServerRestart = true
         network.clearReachability()
         clearLegacyCoordination()
-        player.clearPlayHistory()
+        playHistory.erase()
         library.resetAccount()
         artwork.reset()
         offline.end()

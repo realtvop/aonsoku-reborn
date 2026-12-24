@@ -39,7 +39,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,7 +61,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.image.CoverArt
-import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.PlayerState
 import github.realtvop.aonsoku.player.RepeatMode
@@ -214,10 +212,7 @@ fun QueueView(
         return
     }
 
-    val historyVersion by player.historyVersion.collectAsStateWithLifecycle()
-    val storedHistory by produceState(emptyList<Song>(), historyVersion) {
-        value = player.playHistory()
-    }
+    val storedHistory by graph.playHistory.songs.collectAsStateWithLifecycle()
     // Oldest first, so the song played last sits right above the current one.
     val history = remember(storedHistory, current.id) {
         val past = if (storedHistory.firstOrNull()?.id == current.id) {
@@ -399,7 +394,7 @@ fun QueueView(
                 item(key = "history-header", contentType = "header") {
                     QueueSectionHeader(
                         title = t("fullscreen.queueHistory"),
-                        onClear = { scope.launch { player.clearPlayHistory() } },
+                        onClear = graph.playHistory::clear,
                     )
                 }
                 itemsIndexed(
@@ -411,7 +406,7 @@ fun QueueView(
                         title = song.title,
                         artist = song.artistLabel,
                         art = songCoverArt(song),
-                        onClick = { playAndShow { player.playNow(song) } },
+                        onClick = { playAndShow { player.playFromHistory(song) } },
                         onLongClick = { showMenu(Overlay.SongMenu(song)) },
                         songId = song.id,
                         modifier = Modifier.tabBody(),

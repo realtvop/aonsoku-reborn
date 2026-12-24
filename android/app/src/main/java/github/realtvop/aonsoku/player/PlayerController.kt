@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
+import github.realtvop.aonsoku.data.PlayHistory
 import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.companion.CompanionPreviewList
 import github.realtvop.aonsoku.data.companion.isCompanionPreview
@@ -86,6 +87,7 @@ class PlayerController(
     private val trackCoverAlbumIds: StateFlow<Set<String>>,
     /** Songs and albums of the account left out of shuffles. */
     private val shuffleExclusions: ShuffleExclusions,
+    private val history: PlayHistory,
 ) {
     // What the playback service reports.
     private val _local = MutableStateFlow(PlayerState())
@@ -99,7 +101,6 @@ class PlayerController(
     private val _remote = MutableStateFlow<RemotePlayback?>(null)
     private val _sleepTimer = MutableStateFlow(SleepTimerState())
     private val _pendingReplacement = MutableStateFlow<ReplacementRequest?>(null)
-    private val _historyVersion = MutableStateFlow(0)
 
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
@@ -112,9 +113,6 @@ class PlayerController(
     val remote: StateFlow<RemotePlayback?> = _remote.asStateFlow()
     val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
     val pendingReplacement: StateFlow<ReplacementRequest?> = _pendingReplacement.asStateFlow()
-
-    /** Bumped whenever the play history changes. */
-    val historyVersion: StateFlow<Int> = _historyVersion.asStateFlow()
 
     /**
      * Whether this device's queue holds a Companion preview: it then
@@ -161,14 +159,6 @@ class PlayerController(
      * say what is liked, and the library here learns it at its next sync.
      */
     private val remoteLikes = HashMap<String, Boolean>()
-
-    init {
-        scope.launch {
-            settings.state.map { it.playHistoryMaxSize }.distinctUntilChanged().collect {
-                trimPlayHistory(it)
-            }
-        }
-    }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
@@ -336,7 +326,6 @@ class PlayerController(
         preferences.deletePreference(DISPLAY_KEY)
         github.realtvop.aonsoku.plugins.audio.LegacyPlaybackFiles.deletePendingScrobbles(context)
         knownSongs.evictAll()
-        historyWrite?.join()
         if (bindRequested) {
             runCatching { context.unbindService(connection) }
             context.stopService(Intent(context, PlaybackService::class.java))
@@ -945,8 +934,16 @@ class PlayerController(
         run(AudioCommand.PlayUserQueueAt(index))
     }
 
+    /** Plays [song] from the play history. Another device may have sent little more of it than its names. */
+    fun playFromHistory(song: Song) {
+        if (song.suffix != null || song.isCompanionPreview || _remote.value != null) return playNow(song)
+        scope.launch {
+            playNow(runSuspendCatching { library.songsByIds(listOf(song.id))[song.id] }.getOrNull() ?: song)
+        }
+    }
+
     /** Selects [song] from play history while keeping the queue and playback intent. */
-    fun playNow(song: Song) {
+    private fun playNow(song: Song) {
         if (!playsHere(listOf(song))) return
         if (_remote.value != null) {
             remember(listOf(song))
@@ -1153,38 +1150,6 @@ class PlayerController(
         return { shuffleExclusions.isMarked(it.id, it.albumId) }
     }
 
-    /** Songs played for at least ten seconds, newest first. */
-    suspend fun playHistory(): List<Song> {
-        val limit = settings.current.playHistoryMaxSize
-        return preferences.getPlayHistory(limit).mapNotNull(PlayHistoryEntries::decode)
-    }
-
-    /**
-     * Puts the library's copies in the place of the previews of these IDs.
-     * The playing song keeps its entry, which the queue hides by its ID.
-     */
-    fun replaceInHistory(copies: Map<String, Song>) {
-        if (copies.isEmpty()) return
-        writeHistory {
-            val stored = preferences.getPlayHistory(Int.MAX_VALUE)
-            val next = stored.map { PlayHistoryEntries.replace(it, copies) }
-            if (next != stored) preferences.setPlayHistory(next)
-        }
-    }
-
-    suspend fun clearPlayHistory() {
-        preferences.clearPlayHistory()
-        _historyVersion.update { it + 1 }
-    }
-
-    /** Drops the oldest entries once the history limit is lowered. */
-    private suspend fun trimPlayHistory(maxSize: Int) {
-        val stored = runCatching { preferences.getPlayHistory(Int.MAX_VALUE) }.getOrNull() ?: return
-        if (stored.size <= maxSize) return
-        runCatching { preferences.setPlayHistory(stored.take(maxSize)) }
-        _historyVersion.update { it + 1 }
-    }
-
     private fun updateHistoryTracking() {
         val current = _local.value
         // A source's song is remembered like the library's; a run's file and
@@ -1228,22 +1193,7 @@ class PlayerController(
         }
     }
 
-    private var historyWrite: Job? = null
-
-    private fun recordHistory(entry: TrackedPlay) {
-        val listen = PlayHistoryEntries.encode(songFor(entry.song), entry.startedAt)
-        val maxSize = settings.current.playHistoryMaxSize
-        writeHistory { preferences.addToPlayHistory(listen, maxSize) }
-    }
-
-    /** Runs [write] once the earlier ones are done. */
-    private fun writeHistory(write: suspend () -> Unit) {
-        val previous = historyWrite
-        historyWrite = scope.launch {
-            previous?.join()
-            runSuspendCatching { write() }.onSuccess { _historyVersion.update { it + 1 } }
-        }
-    }
+    private fun recordHistory(entry: TrackedPlay) = history.record(songFor(entry.song), entry.startedAt)
 
     // endregion
 

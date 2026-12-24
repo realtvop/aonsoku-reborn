@@ -56,16 +56,6 @@ class NativePreferencesStore(context: Context) {
         return history.take(limit.coerceAtLeast(0))
     }
 
-    suspend fun addToPlayHistory(song: String, maxSize: Int) {
-        dataStore.edit { mutablePreferences ->
-            mutablePreferences[PLAY_HISTORY_KEY] = PlayHistoryCodec.add(
-                raw = mutablePreferences[PLAY_HISTORY_KEY],
-                song = song,
-                maxSize = maxSize,
-            )
-        }
-    }
-
     /** Replaces the whole history; [songs] are ordered newest first. */
     suspend fun setPlayHistory(songs: List<String>) {
         dataStore.edit { mutablePreferences ->

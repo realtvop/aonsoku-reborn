@@ -242,6 +242,13 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   pushes both sets and the setting to `Queue.setShuffleSkip` whenever they
   change and after every session start (each account queue starts with
   nothing skipped); the core leaves the marked songs out at each shuffle.
+- Play history: `AppGraph.playHistory` (`data/PlayHistory.kt`) mirrors the
+  core's `watchHistory` for the session. Every edit shows at once and goes to
+  the core in order; what the core reports shows when none is on its way.
+  `startSession` first hands over what older versions kept in the preferences
+  (`Coordination.importHistory`) and clears it there. The limit is the
+  account's: `playHistoryMaxSize` follows it both ways. Erasing the account
+  here never clears the history of its other devices; only Clear does.
 - `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
   the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and
@@ -604,9 +611,10 @@ and Add to Library; no runs, workflow form, files or admin pages.
   station. Their lyrics load like any song's (the core leaves out the lookup
   by ID). Their album and artist IDs lead to the source's pages
   (`CompanionPreviewIds.itemPage`, which `AppNavigator.open` follows) and are
-  never covers. They stay on the device: a source's song enters its play
-  history (`PlayHistoryEntries`; `AppGraph.keepCopiesInHistory` puts the
-  library's copy in its place once there is one), but there is no like, playlist,
+  never covers. They stay on the device, except that a source's song enters
+  the account's play history (`AppGraph.playHistory`;
+  `AppGraph.keepCopiesInHistory` puts the library's copy in its place once
+  there is one). There is no like, playlist,
   download, legacy cache or info (the queue menu keeps Play next, Play last
   and Remove, the player's menu the sleep timer and lyrics, both with Add to
   Library and `SourceLinkActions`: artist, album and web page), and
