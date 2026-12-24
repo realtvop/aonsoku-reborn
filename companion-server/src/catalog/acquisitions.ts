@@ -13,7 +13,12 @@ import type { RunStore } from "../workflow/store";
 import type { ArtifactSource, TrackMetadata } from "../workflow/types";
 import type { Holdings } from "./holdings";
 import type { ItemStore } from "./items";
-import type { FileQuery, LibraryIndex } from "./library-index";
+import {
+  type FileQuery,
+  type LibraryIndex,
+  type OfferedSong,
+  pickOffered,
+} from "./library-index";
 
 const log = logger("acquisitions");
 
@@ -53,6 +58,12 @@ export interface Acquisition {
   progress: number | null;
   runId: string | null;
   librarySongIds: string[];
+  /**
+   * Titles of imported files whose library song is not known, as without a
+   * Navidrome account the server cannot ask. A client looks for them with
+   * its own sign-in and offers what it finds (`offer`).
+   */
+  pendingTitles: string[];
   error: AcquisitionError | null;
   createdAt: string;
   updatedAt: string;
@@ -110,7 +121,8 @@ const LOOKUPS = 20;
  * "Add to library": takes one item of a source through a workflow run, the
  * import and Navidrome's scan, until the library song is known. It holds no
  * work of its own in memory; every step is read back from the database, so
- * a restart continues it.
+ * a restart continues it. Without a Navidrome account it is done with the
+ * import, and the clients do the rest (`offer`).
  */
 export class AcquisitionManager {
   #timer: ReturnType<typeof setInterval> | null = null;
@@ -146,7 +158,6 @@ export class AcquisitionManager {
     if (!modules.workflow) return "The workflow module is disabled";
     if (!musicDir) return "MUSIC_DIR is not configured";
     if (library.readOnly) return "The library is read-only";
-    if (!this.library.configured) return "Navidrome is not configured";
     return null;
   }
 
@@ -252,12 +263,12 @@ export class AcquisitionManager {
       .run(id, provider, externalId, type, JSON.stringify(item), now, now);
     const known =
       type === "track"
-        ? this.holdings.songs(provider, [item]).get(item.externalId)?.songId
+        ? this.holdings.songs(provider, [item]).get(item.externalId)
         : null;
-    if (known) {
+    if (known?.songId) {
       // The library has it already: nothing to download.
       const file: AcquiredFile = {
-        path: "",
+        path: known.path ?? "",
         title: item.title,
         artist: item.artist,
         album: item.album,
@@ -265,7 +276,7 @@ export class AcquisitionManager {
         sizeBytes: 0,
         suffix: "",
         source: {},
-        songId: known,
+        songId: known.songId,
       };
       this.#update(this.#row(id), {
         state: "ready",
@@ -318,6 +329,23 @@ export class AcquisitionManager {
       }
     }
     await this.#startRun(this.#row(id));
+    return this.get(id);
+  }
+
+  /**
+   * Library songs a client found by `pendingTitles`; the ones that are the
+   * imported files become its library songs.
+   */
+  offer(id: string, songs: OfferedSong[]): Acquisition {
+    const row = this.#row(id);
+    if (row.state !== "ready") return this.#view(row);
+    const files = this.#files(row);
+    for (const file of files) {
+      file.songId ??= pickOffered(songs, file);
+    }
+    if (this.#update(row, { files: JSON.stringify(files) })) {
+      this.#recordSongs(row, files);
+    }
     return this.get(id);
   }
 
@@ -514,6 +542,13 @@ export class AcquisitionManager {
   }
 
   async #findSongs(row: Row) {
+    if (!this.library.configured) {
+      // Nobody to ask here: a client finds the songs.
+      if (this.#update(row, { state: "ready" })) {
+        log.info(`${row.id} is imported (${this.#files(row).length} files)`);
+      }
+      return;
+    }
     const now = Date.now();
     if (now - (this.#lookedUp.get(row.id) ?? 0) < this.#lookupMs) return;
     this.#lookedUp.set(row.id, now);
@@ -546,6 +581,12 @@ export class AcquisitionManager {
     }
     if (!this.#update(row, { ...patch, state: "ready" })) return;
     this.#lookedUp.delete(row.id);
+    this.#recordSongs(row, files);
+    log.info(`${row.id} is in the library (${files.length} files)`);
+  }
+
+  /** Remembers which library song each source's song became. */
+  #recordSongs(row: Row, files: AcquiredFile[]) {
     for (const { source, path: file, songId } of files) {
       if (songId && source.provider && source.externalId) {
         this.store.recordLibrarySong(
@@ -557,7 +598,7 @@ export class AcquisitionManager {
       }
     }
     const [first] = files;
-    if (row.type === "track" && first.songId) {
+    if (row.type === "track" && first?.songId) {
       this.store.recordLibrarySong(
         row.provider,
         row.external_id,
@@ -565,7 +606,6 @@ export class AcquisitionManager {
         first.songId,
       );
     }
-    log.info(`${row.id} is in the library (${files.length} files)`);
   }
 
   #fail(row: Row, code: string, message: string) {
@@ -652,6 +692,7 @@ export class AcquisitionManager {
 
   #view(row: Row): Acquisition {
     const item = JSON.parse(row.item) as SearchItem;
+    const files = this.#files(row);
     return {
       id: row.id,
       provider: row.provider,
@@ -663,9 +704,17 @@ export class AcquisitionManager {
       state: row.state,
       progress: this.#progress(row),
       runId: row.run_id,
-      librarySongIds: this.#files(row).flatMap((file) =>
-        file.songId ? [file.songId] : [],
-      ),
+      librarySongIds: files.flatMap(({ songId }) => (songId ? [songId] : [])),
+      pendingTitles:
+        row.state === "ready"
+          ? [
+              ...new Set(
+                files.flatMap(({ songId, title }) =>
+                  !songId && title.trim() ? [title.trim()] : [],
+                ),
+              ),
+            ]
+          : [],
       error: row.error ? (JSON.parse(row.error) as AcquisitionError) : null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

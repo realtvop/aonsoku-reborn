@@ -1,11 +1,14 @@
 import { Hono } from "hono";
 import type { AppContext } from "../app";
 import type { AcquisitionRequest } from "../catalog/acquisitions";
+import type { OfferedSong } from "../catalog/library-index";
 import { invalidInput } from "../http/errors";
 import { jsonBody } from "../http/json";
 import type { SearchType } from "../providers/types";
 
 const TYPES: SearchType[] = ["track", "album", "playlist"];
+/** Songs in one offer. */
+const MAX_SONGS = 1000;
 
 /** Add to library: `/v1/acquisitions`. */
 export function acquisitionRoutes(ctx: AppContext) {
@@ -32,10 +35,49 @@ export function acquisitionRoutes(ctx: AppContext) {
   app.post("/acquisitions/:id/retry", async (c) =>
     c.json(await acquisitions.retry(c.req.param("id")), 202),
   );
+  app.post("/acquisitions/:id/songs", async (c) =>
+    c.json(
+      acquisitions.offer(
+        c.req.param("id"),
+        parseSongs(await jsonBody(c.req.raw)),
+      ),
+    ),
+  );
   app.delete("/acquisitions/:id", async (c) =>
     c.json(await acquisitions.cancel(c.req.param("id"))),
   );
   return app;
+}
+
+/** Songs a client offers; ones without an ID or title are left out. */
+function parseSongs({ songs }: Record<string, unknown>): OfferedSong[] {
+  if (!Array.isArray(songs) || songs.length > MAX_SONGS) {
+    throw invalidInput(`songs must be a list of up to ${MAX_SONGS}`);
+  }
+  return songs.flatMap((song: Record<string, unknown> | null) => {
+    const text = (key: string) => {
+      const value = song?.[key];
+      return typeof value === "string" && value.length <= 1000 ? value : null;
+    };
+    const number = (key: string) => {
+      const value = song?.[key];
+      return typeof value === "number" && value > 0 ? value : null;
+    };
+    const id = text("id");
+    const title = text("title");
+    if (!id || !title) return [];
+    return [
+      {
+        id,
+        title,
+        artist: text("artist"),
+        album: text("album"),
+        durationSec: number("durationSec"),
+        sizeBytes: number("sizeBytes") ?? 0,
+        suffix: text("suffix") ?? "",
+      },
+    ];
+  });
 }
 
 function parseRequest(body: Record<string, unknown>): AcquisitionRequest {

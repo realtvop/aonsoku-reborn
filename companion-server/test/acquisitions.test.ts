@@ -290,6 +290,39 @@ describe("add to library", () => {
     expect(holds()).toBe(false);
   });
 
+  test("without a Navidrome account a client names the songs", async () => {
+    const { navidrome: account } = ctx.config;
+    ctx.config.navidrome = null;
+    try {
+      const { body } = await add({
+        externalId: "own",
+        fallback: { title: "Own", artist: "Tester" },
+      });
+      const imported = await until(body.id, ["ready", "failed"]);
+      expect(imported).toMatchObject({
+        state: "ready",
+        librarySongIds: [],
+        pendingTitles: ["Own"],
+      });
+      const offer = (songs: Json[]) =>
+        send("POST", `/acquisitions/${body.id}/songs`, { songs });
+      const own = { id: "nd-5", title: "Own", artist: "Tester" };
+      const other = { id: "nd-6", title: "Own", artist: "Someone" };
+      expect((await offer([other])).body.pendingTitles).toEqual(["Own"]);
+      expect((await offer([other, own])).body).toMatchObject({
+        librarySongIds: ["nd-5"],
+        pendingTitles: [],
+      });
+      // The answer serves every device, while the file is there.
+      expect((await add({ externalId: "own" })).body.librarySongIds).toEqual([
+        "nd-5",
+      ]);
+      expect((await offer(null as Json)).status).toBe(400);
+    } finally {
+      ctx.config.navidrome = account;
+    }
+  });
+
   test("refuses what it cannot name", async () => {
     expect((await add({ externalId: "unknown" })).status).toBe(404);
     expect((await add({ provider: "nope" })).status).toBe(404);

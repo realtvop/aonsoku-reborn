@@ -11,6 +11,8 @@ export interface Holding {
   /** The library song it is, or null while that is unknown. */
   songId: string | null;
   inLibrary: boolean;
+  /** Where in the music folder this server put it, if it did. */
+  path: string | null;
 }
 
 /**
@@ -39,13 +41,23 @@ export class Holdings {
     return new Map(
       tracks.map((track) => {
         const record = imported.get(track.externalId);
+        const hasPath = record ? this.#hasPath(record.path) : false;
+        // Without an index a client named the song, and the file vouches
+        // for it.
+        const isThere = (id: string) =>
+          this.library.configured ? this.library.has(id) : hasPath;
         const songId =
-          record?.songId && this.library.has(record.songId)
+          record?.songId && isThere(record.songId)
             ? record.songId
             : this.library.match(track);
-        const inLibrary =
-          songId !== null || (record ? this.#hasPath(record.path) : false);
-        return [track.externalId, { songId, inLibrary }];
+        return [
+          track.externalId,
+          {
+            songId,
+            inLibrary: songId !== null || hasPath,
+            path: record?.path ?? null,
+          },
+        ];
       }),
     );
   }

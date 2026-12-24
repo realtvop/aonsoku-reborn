@@ -19,8 +19,8 @@
       "tagEditing": false
     },
     "acquisition": {
-      "enabled": false,
-      "reason": "Navidrome is not configured"
+      "enabled": true,
+      "reason": null
     }
   },
   "navidrome": {

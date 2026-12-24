@@ -40,6 +40,11 @@ interface SongRow {
   suffix: string | null;
 }
 
+/** A library song as a client read it from its own Navidrome sign-in. */
+export interface OfferedSong extends FileQuery {
+  id: string;
+}
+
 interface SubsonicSong {
   id?: unknown;
   title?: unknown;
@@ -273,15 +278,7 @@ export class LibraryIndex {
   async findFile(file: FileQuery): Promise<string | null> {
     if (!this.configured) return null;
     if (file.title.trim()) this.#store(await this.#search(file.title, 100));
-    const named = this.#byKey(file).filter(
-      (row) =>
-        row.duration === null ||
-        file.durationSec === null ||
-        sameDuration(row.duration, file.durationSec),
-    );
-    const exact = (row: SongRow) =>
-      row.size === file.sizeBytes && row.suffix === file.suffix.toLowerCase();
-    const found = named.find(exact) ?? preferAlbum(named, file.album);
+    const found = pickFile(this.#byKey(file), file);
     if (found) return found.id;
     // Tags this server could not write differ from the names it knows.
     const sized = this.db
@@ -314,6 +311,41 @@ export class LibraryIndex {
       )
       .run(key, value);
   }
+}
+
+/** The song a file became, of those with its title and artist. */
+function pickFile(rows: SongRow[], file: FileQuery): SongRow | undefined {
+  const named = rows.filter(
+    (row) =>
+      row.duration === null ||
+      file.durationSec === null ||
+      sameDuration(row.duration, file.durationSec),
+  );
+  return (
+    named.find(
+      (row) =>
+        row.size === file.sizeBytes && row.suffix === file.suffix.toLowerCase(),
+    ) ?? preferAlbum(named, file.album)
+  );
+}
+
+/** The song a file became among those a client offers, or null. */
+export function pickOffered(
+  songs: OfferedSong[],
+  file: FileQuery,
+): string | null {
+  const key = songKey(file.title, file.artist);
+  if (!key) return null;
+  const rows = songs
+    .filter((song) => songKey(song.title, song.artist) === key)
+    .map((song) => ({
+      id: song.id,
+      album_key: normalizeName(song.album),
+      duration: song.durationSec,
+      size: song.sizeBytes || null,
+      suffix: song.suffix.toLowerCase() || null,
+    }));
+  return pickFile(rows, file)?.id ?? null;
 }
 
 /** The song on the same album, else the first (rows come by ID). */
