@@ -327,6 +327,7 @@ function ResultTile({
   capabilities: CompanionCapabilities;
   onPlay: (entry: SourceSong) => void;
 }) {
+  const { t } = useTranslation();
   const { result, song, playable } = entry;
   const hasHover = useHasHover();
   const page = itemRoute(result, capabilities) ?? undefined;
@@ -357,10 +358,25 @@ function ResultTile({
       </div>
       <PreviewCard.InfoWrapper>
         <PreviewCard.Title link={page}>{result.title}</PreviewCard.Title>
-        {result.type !== "artist" && (result.artist || year) && (
-          <PreviewCard.Subtitle link={result.artist ? artistPage : undefined}>
-            {result.artist ?? year}
-          </PreviewCard.Subtitle>
+        {result.type !== "artist" && (
+          <div className="flex items-center gap-1">
+            {(result.artist || year) && (
+              <div className="min-w-0">
+                <PreviewCard.Subtitle
+                  link={result.artist ? artistPage : undefined}
+                >
+                  {result.artist ?? year}
+                </PreviewCard.Subtitle>
+              </div>
+            )}
+            {result.inLibrary && (
+              <CheckCircle2
+                role="img"
+                aria-label={t("companion.discover.inLibrary")}
+                className="-mt-1 size-3 shrink-0 text-emerald-600 dark:text-emerald-400"
+              />
+            )}
+          </div>
         )}
       </PreviewCard.InfoWrapper>
     </PreviewCard.Root>
