@@ -1,6 +1,5 @@
 import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import type { Draft } from "immer";
-import { toggleCompanionHeart } from "@/companion/hearts";
 import { queryClient } from "@/lib/queryClient";
 import { star } from "@/service/star";
 import { libraryDb, withStarredAt } from "@/store/library-db";
@@ -67,11 +66,8 @@ export function createStarActions(shared: SharedDeps) {
 
       const currentSong = get().songlist.currentSong;
       if (!currentSong) return;
-      // Not in the library yet: the heart adds it, then favorites it.
-      if (isCompanionPreviewId(currentSong.id)) {
-        await toggleCompanionHeart(currentSong);
-        return;
-      }
+      // Only a song of the library can be a favorite.
+      if (isCompanionPreviewId(currentSong.id)) return;
 
       const { id, starred } = currentSong;
       const isSongStarred = typeof starred === "string";

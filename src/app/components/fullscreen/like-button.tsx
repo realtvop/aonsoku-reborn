@@ -1,10 +1,12 @@
 import { clsx } from "clsx";
 import { Heart } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { PreviewHeartSlot } from "@/app/components/companion/preview-heart-slot";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
 import { Button } from "@/app/components/ui/button";
-import { useCanHeart } from "@/app/hooks/use-can-heart";
 import { useFullscreenContrast } from "@/app/hooks/use-fullscreen-contrast";
+import { isCompanionPreviewId } from "@/companion/preview-song";
+import { cn } from "@/lib/utils";
 import {
   usePlayerActions,
   usePlayerSongStarred,
@@ -28,9 +30,7 @@ export function LikeButton({
   const remoteProjection = useRemotePlaybackProjection();
   const { t } = useTranslation();
   const { hoverBg } = useFullscreenContrast();
-  const canHeart = useCanHeart(
-    usePlayerStore((state) => state.songlist.currentSong?.id),
-  );
+  const currentSong = usePlayerStore((state) => state.songlist.currentSong);
 
   const isOverride = className?.includes("size-");
   const effectiveIsStarred = remoteProjection.active
@@ -48,6 +48,20 @@ export function LikeButton({
       starCurrentSong();
     });
 
+  if (
+    !remoteProjection.active &&
+    currentSong &&
+    isCompanionPreviewId(currentSong.id)
+  ) {
+    return (
+      <PreviewHeartSlot
+        song={currentSong}
+        className={cn("text-foreground/70", hoverBg, className)}
+        iconClassName={cn(isOverride ? "size-4" : "size-6", iconClassName)}
+      />
+    );
+  }
+
   return (
     <Button
       size="icon"
@@ -59,7 +73,6 @@ export function LikeButton({
         className,
       )}
       onClick={handleClick}
-      disabled={!remoteProjection.active && !canHeart}
       style={isOverride ? undefined : { backfaceVisibility: "hidden" }}
       aria-label={
         effectiveIsStarred

@@ -175,53 +175,6 @@ export function companionPreviewItem(
   return provider && externalId ? { provider, externalId } : null;
 }
 
-/** A heart pressed on a source's song before the library has it. */
-export interface CompanionHeart {
-  /** The library account that pressed it (`libraryAccountKey`). */
-  readonly account: string;
-  /** The Companion Server that adds the song. */
-  readonly server: string;
-  readonly provider: string;
-  readonly externalId: string;
-  /** The heart started the download, so taking it back stops it. */
-  readonly started: boolean;
-  readonly at: number;
-}
-
-export interface DueCompanionHearts<H extends CompanionHeart> {
-  /** Songs to favorite now: their library song, and the title they had. */
-  readonly ready: readonly { heart: H; songId: string; title: string }[];
-  /** Hearts whose download a person stopped. */
-  readonly dropped: readonly H[];
-}
-
-/**
- * What to do with the hearts of one account on one server. A failed download
- * keeps its heart, as it can be retried.
- */
-export function dueCompanionHearts<H extends CompanionHeart>(
-  hearts: readonly H[],
-  acquisitions: readonly CompanionAcquisition[],
-  scope: { readonly account: string; readonly server: string },
-): DueCompanionHearts<H> {
-  const byKey = new Map(
-    acquisitions.map((item) => [acquisitionKey(item), item]),
-  );
-  const ready: { heart: H; songId: string; title: string }[] = [];
-  const dropped: H[] = [];
-  for (const heart of hearts) {
-    if (heart.account !== scope.account || heart.server !== scope.server) {
-      continue;
-    }
-    const item = byKey.get(acquisitionKey({ ...heart, type: "track" }));
-    const songId = item?.librarySongIds[0];
-    if (item?.state === "ready" && songId) {
-      ready.push({ heart, songId, title: item.title });
-    } else if (item?.state === "cancelled") dropped.push(heart);
-  }
-  return { ready, dropped };
-}
-
 const plainTitle = (title: string) =>
   title
     .normalize("NFKC")

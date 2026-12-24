@@ -5,11 +5,7 @@ import { companionMediaUrl } from "@/companion/client";
 import { canDownload, resultKey } from "@/companion/results";
 import type { DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
-import {
-  useCanAcquire,
-  useCompanionReady,
-  useDiscoverySearch,
-} from "@/queries/companion";
+import { useCompanionReady, useDiscoverySearch } from "@/queries/companion";
 import { useIsOnline } from "@/store/cache.store";
 import type { ISong } from "@/types/responses/song";
 
@@ -24,7 +20,6 @@ const TRACKS = { providers: [], type: "track" as const, limit: LIMIT };
 export function useOutsideSongs(query: string, enabled: boolean) {
   const { ready, capabilities } = useCompanionReady();
   const isOnline = useIsOnline();
-  const canAdd = useCanAcquire();
   const active = Boolean(
     enabled &&
       isOnline &&
@@ -54,7 +49,7 @@ export function useOutsideSongs(query: string, enabled: boolean) {
       previews.get(resultKey(result)),
     play,
     canAdd: (result: DiscoveryResult) =>
-      Boolean(canAdd && capabilities && canDownload(result, capabilities)),
+      Boolean(capabilities && canDownload(result, capabilities)),
   };
 }
 

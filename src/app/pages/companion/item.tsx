@@ -1,12 +1,15 @@
 import type { CompanionLookupKind } from "@aonsoku/core/companion-shared";
 import { companionPreviewCoverArtId } from "@aonsoku/core/companion-shared";
-import { Download } from "lucide-react";
+
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { Actions } from "@/app/components/actions";
 import ImageHeader from "@/app/components/album/image-header";
-import { AddToLibraryButton } from "@/app/components/companion/add-button";
+import {
+  AddOptionsMenuItem,
+  AddToLibraryButton,
+} from "@/app/components/companion/add-button";
 import {
   SectionHeading,
   SectionView,
@@ -16,7 +19,6 @@ import { SourceBadge } from "@/app/components/companion/preview-badge";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
 import { SourceSongList } from "@/app/components/companion/source-song-list";
 import {
-  DownloadOptionsMenuItem,
   OpenSourceMenuItem,
   sourcePage,
 } from "@/app/components/companion/source-track";
@@ -35,7 +37,7 @@ import { CompanionSubPage } from "@/app/pages/companion/shell";
 import { companionErrorMessage } from "@/companion/errors";
 import { artistRoute, canDownload } from "@/companion/results";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
-import { useCanAcquire, useCompanionItem } from "@/queries/companion";
+import { useCompanionItem } from "@/queries/companion";
 import { useAppPages } from "@/store/app.store";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 
@@ -255,7 +257,6 @@ function ItemActions({
   onDownload: (item: DiscoveryResult) => void;
 }) {
   const { t } = useTranslation();
-  const canAcquire = useCanAcquire();
   const { showInfoPanel, toggleShowInfoPanel } = useAppPages();
   const downloads = canDownload(item, capabilities);
   const url = sourcePage(item);
@@ -284,20 +285,12 @@ function ItemActions({
           <Actions.PlayIcon />
         </Actions.Button>
       )}
-      {downloads && canAcquire && (
+      {downloads && (
         <AddToLibraryButton
           item={item}
           labeled
           className="mx-2 h-11 rounded-full px-5"
         />
-      )}
-      {downloads && !canAcquire && (
-        <Actions.Button
-          tooltip={t("companion.discover.download")}
-          onClick={() => onDownload(item)}
-        >
-          <Download className="w-5 h-5 drop-shadow-md" strokeWidth={2} />
-        </Actions.Button>
       )}
       {item.description && (
         <Actions.Button
@@ -310,13 +303,13 @@ function ItemActions({
           <Actions.InfoIcon />
         </Actions.Button>
       )}
-      {((downloads && canAcquire) || url) && (
+      {(downloads || url) && (
         <Actions.Dropdown
           tooltip={t("playlist.buttons.options", { name })}
           options={
             <>
-              {downloads && canAcquire && (
-                <DownloadOptionsMenuItem onSelect={() => onDownload(item)} />
+              {downloads && (
+                <AddOptionsMenuItem onSelect={() => onDownload(item)} />
               )}
               {url && <OpenSourceMenuItem url={url} name={providerName} />}
             </>

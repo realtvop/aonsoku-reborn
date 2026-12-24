@@ -64,13 +64,7 @@ interface SongMenuOptionsProps {
 
 export function SongMenuOptions(props: SongMenuOptionsProps) {
   if (isCompanionPreviewId(props.song.id)) {
-    return (
-      <SourceSongMenuOptions
-        variant={props.variant}
-        song={props.song}
-        showLikeOption={props.showLikeOption ?? false}
-      />
-    );
+    return <SourceSongMenuOptions variant={props.variant} song={props.song} />;
   }
   return <LibrarySongMenuOptions {...props} />;
 }

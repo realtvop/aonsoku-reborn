@@ -565,7 +565,7 @@ helpers, and the preview song ID scheme.
   like a search result.
 - **Add to library.** `acquisition.ts` has the acquisition schemas and the
   pure rules the clients share: the request for an item, the button's state,
-  the item a preview names, and which hearts are due. `companionApi` has the
+  the item a preview names, and whether two titles agree. `companionApi` has the
   requests; natively they are `Companion.acquisitions`, `acquire` (an item's
   provider, external ID, type and names), `retryAcquisition` and
   `cancelAcquisition` (companion-server.md §5.8).

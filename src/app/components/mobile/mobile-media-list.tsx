@@ -13,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
-import { useCompanionHeart } from "@/companion/hearts";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import {
@@ -146,9 +145,7 @@ export function FavoriteMark({
   const { t } = useTranslation();
   const isCurrentSong = usePlayerCurrentSong()?.id === song.id;
   const currentSongStarred = usePlayerSongStarred();
-  const isHearted = useCompanionHeart(song.id);
-  const isStarred =
-    isHearted || (isCurrentSong ? currentSongStarred : !!song.starred);
+  const isStarred = isCurrentSong ? currentSongStarred : !!song.starred;
 
   if (!isStarred) return null;
 

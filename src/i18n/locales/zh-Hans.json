@@ -1275,7 +1275,7 @@
     },
     "notConfigured": {
       "title": "尚未连接 Companion 服务器",
-      "description": "连接 Companion 服务器后，即可搜索其他来源、通过工作流下载并管理音乐文件夹。",
+      "description": "连接 Companion 服务器后，即可搜索其他来源、将歌曲添加到资料库并管理音乐文件夹。",
       "action": "打开设置"
     },
     "unauthorized": "Companion 服务器拒绝了此设备的令牌。",
@@ -1283,7 +1283,7 @@
     "moduleDisabled": "Companion 服务器未启用此功能。",
     "settings": {
       "title": "Companion 服务器",
-      "description": "与 Navidrome 并行的可选服务，提供音乐探索、下载工作流与文件管理。不配置时 Aonsoku 照常使用。",
+      "description": "与 Navidrome 并行的可选服务，提供音乐探索、添加到资料库与文件管理。不配置时 Aonsoku 照常使用。",
       "url": "服务器地址",
       "urlInfo": "例如 http://192.168.1.10:4545",
       "token": "访问令牌",
@@ -1333,7 +1333,6 @@
       "noResults": "没有结果。试试其他关键词、其他类型或所有来源。",
       "inLibrary": "已在资料库",
       "preview": "试听",
-      "download": "下载",
       "providerError": "{{provider}}：{{message}}",
       "type": {
         "track": "单曲",
@@ -1448,10 +1447,9 @@
       "attention": "需要你确认",
       "retry": "重试",
       "more": "更多选项",
-      "options": "自定义下载…",
+      "options": "自定义添加…",
       "needsAttention": "“{{title}}”需要你确认后才能添加。",
       "failed": "无法添加“{{title}}”：{{message}}",
-      "favoriteFailed": "歌曲已添加，但无法加入收藏。",
       "unavailable": "Companion 服务器还不能添加到资料库，请先在服务器上设置音乐文件夹和 Navidrome 账号。（{{reason}}）",
       "unsupported": "Companion 服务器版本过旧，无法添加到资料库，请先更新。"
     },

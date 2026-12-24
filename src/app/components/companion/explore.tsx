@@ -14,7 +14,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
-  Download,
   EllipsisVertical,
   Pause,
   Play,
@@ -23,7 +22,10 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import { AddToLibraryButton } from "@/app/components/companion/add-button";
+import {
+  AddOptionsMenuItem,
+  AddToLibraryButton,
+} from "@/app/components/companion/add-button";
 import { Chip } from "@/app/components/companion/chip";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { SourceBadge } from "@/app/components/companion/preview-badge";
@@ -39,7 +41,6 @@ import { CarouselButton } from "@/app/components/ui/carousel-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { useHasHover } from "@/app/hooks/use-input-mode";
@@ -67,11 +68,7 @@ import {
 } from "@/companion/station-playback";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
-import {
-  useCanAcquire,
-  useCompanionExplore,
-  useCompanionStations,
-} from "@/queries/companion";
+import { useCompanionExplore, useCompanionStations } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import { useCompanionExploreStore } from "@/store/companion-explore.store";
 import type { ISong } from "@/types/responses/song";
@@ -187,7 +184,7 @@ function PreviewButton({
 }
 
 /** The form behind Add to library, for another workflow or format. */
-function DownloadOptions({ onSelect }: { onSelect: () => void }) {
+function AddOptions({ onSelect }: { onSelect: () => void }) {
   const { t } = useTranslation();
   return (
     <DropdownMenu>
@@ -203,10 +200,7 @@ function DownloadOptions({ onSelect }: { onSelect: () => void }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onSelect}>
-          <Download className="mr-2 size-4" />
-          {t("companion.add.options")}
-        </DropdownMenuItem>
+        <AddOptionsMenuItem onSelect={onSelect} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -234,7 +228,7 @@ export function ResultRow({
 }) {
   const { t } = useTranslation();
   const page = itemRoute(result, capabilities);
-  const canAdd = useCanAcquire() && canDownload(result, capabilities);
+  const canAdd = canDownload(result, capabilities);
   const artistPage = artistRoute(result, capabilities);
   const providerName =
     capabilities.providers.find((p) => p.id === result.provider)?.name ??
@@ -300,24 +294,11 @@ export function ResultRow({
         </div>
       </div>
       {preview && <PreviewButton song={preview} onPlay={onPreview} />}
-      {canAdd ? (
+      {canAdd && (
         <>
           <AddToLibraryButton item={result} />
-          <DownloadOptions onSelect={() => onDownload(result)} />
+          <AddOptions onSelect={() => onDownload(result)} />
         </>
-      ) : (
-        canDownload(result, capabilities) && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-9 shrink-0 rounded-full"
-            onClick={() => onDownload(result)}
-            aria-label={t("companion.discover.download")}
-            title={t("companion.discover.download")}
-          >
-            <Download className="size-4" />
-          </Button>
-        )
       )}
       {page && !preview && (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

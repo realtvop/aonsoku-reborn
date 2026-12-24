@@ -1,7 +1,16 @@
-import { canHeart, isCompanionHearted } from "@/companion/hearts";
+import {
+  type CompanionAddState,
+  isCompanionPreviewId,
+} from "@aonsoku/core/companion-shared";
+import {
+  addStateNow,
+  pressAdd,
+  previewAddItem,
+} from "@/companion/acquisitions";
 import { seekPlaybackTarget } from "@/player/playback";
 import { getNativeQueueController } from "@/player/queue-controller";
-import { useCompanionHeartsStore } from "@/store/companion-hearts.store";
+import { router } from "@/routes/router";
+import { ROUTES } from "@/routes/routesList";
 import { usePlayerStore } from "@/store/player.store";
 import { LoopState } from "@/types/playerContext";
 import {
@@ -24,7 +33,8 @@ export type ControlAction =
   | "toggleLoop"
   | "seek"
   | "setVolume"
-  | "starCurrentSong";
+  | "starCurrentSong"
+  | "addCurrentSong";
 
 export interface MiniPlayerState {
   isPlaying: boolean;
@@ -35,8 +45,10 @@ export interface MiniPlayerState {
   hasPrev: boolean;
   hasNext: boolean;
   isSongStarred: boolean;
-  /** False for a preview the library cannot take. */
+  /** False for a song that is not in the library. */
   canStar: boolean;
+  /** How far adding a source's song is, shown in place of the heart. */
+  add: CompanionAddState | null;
   currentSong: {
     id: string;
     title: string;
@@ -56,7 +68,6 @@ export interface MiniPlayerState {
 
 let channel: BroadcastChannel | null = null;
 let unsubscribeStore: (() => void) | null = null;
-let unsubscribeHearts: (() => void) | null = null;
 let lastCurrentLine: string | null = null;
 
 export function setCurrentLine(line: string | null) {
@@ -66,6 +77,7 @@ export function setCurrentLine(line: string | null) {
 function getStateFromStore(): MiniPlayerState {
   const state = usePlayerStore.getState();
   const song = state.songlist.currentSong;
+  const addItem = song ? previewAddItem(song) : null;
 
   return {
     isPlaying: state.playerState.isPlaying,
@@ -75,9 +87,9 @@ function getStateFromStore(): MiniPlayerState {
     loopState: state.playerState.loopState,
     hasPrev: Boolean(song),
     hasNext: state.playerState.hasNext,
-    isSongStarred:
-      state.playerState.isSongStarred || isCompanionHearted(song?.id),
-    canStar: canHeart(song?.id),
+    isSongStarred: state.playerState.isSongStarred,
+    canStar: !isCompanionPreviewId(song?.id),
+    add: addItem ? addStateNow(addItem) : null,
     currentSong: song
       ? {
           id: song.id,
@@ -117,9 +129,6 @@ export function initMiniPlayerSync() {
   unsubscribeStore = usePlayerStore.subscribe(() => {
     broadcastState();
   });
-  unsubscribeHearts = useCompanionHeartsStore.subscribe(() => {
-    broadcastState();
-  });
 
   broadcastState();
 }
@@ -129,8 +138,6 @@ export function destroyMiniPlayerSync() {
     unsubscribeStore();
     unsubscribeStore = null;
   }
-  unsubscribeHearts?.();
-  unsubscribeHearts = null;
   if (channel) {
     channel.close();
     channel = null;
@@ -194,6 +201,16 @@ export function listenControlActions(
   };
 }
 
+/** The mini player's Add to library. */
+export function addCurrentSong() {
+  const song = usePlayerStore.getState().songlist.currentSong;
+  const item = song ? previewAddItem(song) : null;
+  if (!item) return;
+  pressAdd(item, addStateNow(item), (runId) => {
+    router.navigate(ROUTES.COMPANION.RUN.PAGE(runId));
+  });
+}
+
 export function handleControlAction(action: ControlAction, value?: number) {
   const { actions } = usePlayerStore.getState();
   const audioRef = usePlayerStore.getState().playerState.audioPlayerRef;
@@ -229,6 +246,9 @@ export function handleControlAction(action: ControlAction, value?: number) {
       break;
     case "starCurrentSong":
       actions.starCurrentSong();
+      break;
+    case "addCurrentSong":
+      addCurrentSong();
       break;
   }
 }

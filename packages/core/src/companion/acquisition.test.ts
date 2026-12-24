@@ -3,7 +3,6 @@ import {
   type CompanionAcquisition,
   companionAddState,
   companionPreviewItem,
-  dueCompanionHearts,
   isSameTitle,
 } from "./acquisition.ts";
 
@@ -28,39 +27,6 @@ const acquisition = (
 });
 
 describe("companion acquisitions", () => {
-  it("picks the hearts that are due for this account and server", () => {
-    const scope = { account: "me", server: "https://a" };
-    const heart = (externalId: string, more = {}) => ({
-      ...scope,
-      provider: "example",
-      externalId,
-      started: true,
-      at: 0,
-      ...more,
-    });
-    const hearts = [
-      heart("ready"),
-      heart("ready", { account: "you" }),
-      heart("ready", { server: "https://b" }),
-      heart("failed"),
-      heart("cancelled"),
-      heart("unknown"),
-    ];
-    const due = dueCompanionHearts(
-      hearts,
-      [
-        acquisition("ready", "ready"),
-        acquisition("failed", "failed"),
-        acquisition("cancelled", "cancelled"),
-      ],
-      scope,
-    );
-    expect(due.ready).toEqual([
-      { heart: hearts[0], songId: "library-ready", title: "Song" },
-    ]);
-    expect(due.dropped).toEqual([hearts[4]]);
-  });
-
   it("compares the titles of the source and the library", () => {
     expect(isSameTitle("Blue (Official Video)", "Blue")).toBe(true);
     expect(isSameTitle("夜曲", "夜曲 - Live")).toBe(true);

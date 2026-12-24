@@ -1,16 +1,13 @@
 import {
-  acquisitionRequest,
   type CompanionAddState,
   companionAddState,
-  companionPreviewItem,
-  companionPreviewPath,
 } from "@aonsoku/core/companion-shared";
 import {
   Check,
   CirclePlus,
-  Download,
   Plus,
   RotateCw,
+  SlidersHorizontal,
   TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
@@ -26,12 +23,12 @@ import {
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import {
-  acquire,
+  type AddItem,
   cancelAcquisition,
-  retryAcquisition,
+  pressAdd,
+  previewAddItem,
 } from "@/companion/acquisitions";
 import { companionErrorMessage } from "@/companion/errors";
-import type { DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import {
   useCanAcquire,
@@ -41,19 +38,6 @@ import {
 import { ROUTES } from "@/routes/routesList";
 import { openCompanionDownload } from "@/store/companion-download.store";
 import type { ISong } from "@/types/responses/song";
-
-export type AddItem = Pick<
-  DiscoveryResult,
-  | "provider"
-  | "externalId"
-  | "type"
-  | "title"
-  | "artist"
-  | "album"
-  | "durationSec"
-  | "inLibrary"
-  | "librarySongId"
->;
 
 const LABELS: Record<CompanionAddState["kind"], string> = {
   add: "companion.add.add",
@@ -69,12 +53,13 @@ function useAddToLibrary(item: AddItem, onLeave?: () => void) {
   const navigate = useNavigate();
   const acquisition = useCompanionAcquisition(item);
   const [pending, setPending] = useState(false);
+  const available = useCanAcquire();
   const state = companionAddState(item, acquisition);
 
-  async function run(task: () => Promise<unknown>) {
+  async function run(task: Promise<unknown>) {
     setPending(true);
     try {
-      await task();
+      await task;
     } catch (error) {
       toast.error(companionErrorMessage(error, t));
     } finally {
@@ -84,19 +69,16 @@ function useAddToLibrary(item: AddItem, onLeave?: () => void) {
 
   function press() {
     if (pending) return;
-    if (state.kind === "add") {
-      const request = acquisitionRequest(item);
-      if (request) run(() => acquire(request));
-    } else if (state.kind === "failed" && acquisition) {
-      run(() => retryAcquisition(acquisition.id));
-    } else if (state.kind === "attention" && state.runId) {
-      onLeave?.();
-      navigate(ROUTES.COMPANION.RUN.PAGE(state.runId));
-    }
+    run(
+      pressAdd(item, state, (runId) => {
+        onLeave?.();
+        navigate(ROUTES.COMPANION.RUN.PAGE(runId));
+      }),
+    );
   }
 
   function cancel() {
-    if (acquisition) run(() => cancelAcquisition(acquisition.id));
+    if (acquisition) run(cancelAcquisition(acquisition.id));
   }
 
   // The ring shows from the press on, not from the server's answer.
@@ -106,6 +88,8 @@ function useAddToLibrary(item: AddItem, onLeave?: () => void) {
   const label = t(LABELS[shown.kind]);
   return {
     state: shown,
+    /** The server cannot add: a press says why. */
+    dimmed: !available && shown.kind === "add",
     label:
       shown.kind === "failed" && shown.message
         ? `${label} (${shown.message})`
@@ -118,14 +102,24 @@ function useAddToLibrary(item: AddItem, onLeave?: () => void) {
 const RADIUS = 7;
 const LENGTH = 2 * Math.PI * RADIUS;
 
-function ProgressRing({ progress }: { progress: number | null }) {
+function ProgressRing({
+  progress,
+  className,
+}: {
+  progress: number | null;
+  className?: string;
+}) {
   // Without a number, and near its ends, it turns so that it looks alive.
   const known = progress !== null && progress > 5 && progress < 100;
   return (
     <svg
       viewBox="0 0 18 18"
       aria-hidden="true"
-      className={cn("size-[18px] -rotate-90", !known && "animate-spin")}
+      className={cn(
+        "size-[18px] -rotate-90",
+        !known && "animate-spin",
+        className,
+      )}
       fill="none"
       strokeWidth={2}
     >
@@ -143,42 +137,68 @@ function ProgressRing({ progress }: { progress: number | null }) {
   );
 }
 
-function StateIcon({ state }: { state: CompanionAddState }) {
+export function AddStateIcon({
+  state,
+  className,
+}: {
+  state: CompanionAddState;
+  className?: string;
+}) {
   switch (state.kind) {
     case "add":
-      return <Plus className="size-[18px]" />;
+      return <Plus className={cn("size-[18px]", className)} />;
     case "working":
-      return <ProgressRing progress={state.progress} />;
+      return <ProgressRing progress={state.progress} className={className} />;
     case "ready":
       return (
-        <Check className="size-[18px] text-emerald-600 dark:text-emerald-400" />
+        <Check
+          className={cn(
+            "size-[18px] text-emerald-600 dark:text-emerald-400",
+            className,
+          )}
+        />
       );
     case "attention":
-      return <TriangleAlert className="size-[18px] text-amber-500" />;
+      return (
+        <TriangleAlert
+          className={cn("size-[18px] text-amber-500", className)}
+        />
+      );
     case "failed":
-      return <RotateCw className="size-4 text-destructive" />;
+      return <RotateCw className={cn("size-4 text-destructive", className)} />;
   }
 }
 
 /**
  * Adds a source's item to the library with one press, and shows how far it
- * is. Place it only where `useCanAcquire` is true. With `labeled` it is a
- * full button, for a page's header.
+ * is. Where the server cannot add, it is dimmed and says why. With `labeled`
+ * it is a full button, for a page's header.
  */
 export function AddToLibraryButton({
   item,
   labeled = false,
   onLeave,
   className,
+  iconClassName,
 }: {
   item: AddItem;
   labeled?: boolean;
   /** Runs before it opens the run that needs a review. */
   onLeave?: () => void;
   className?: string;
+  iconClassName?: string;
 }) {
   const { t } = useTranslation();
-  const { state, label, press, cancel } = useAddToLibrary(item, onLeave);
+  const { state, dimmed, label, press, cancel } = useAddToLibrary(
+    item,
+    onLeave,
+  );
+  const icon = (
+    <AddStateIcon
+      state={state}
+      className={cn(iconClassName, dimmed && "opacity-50")}
+    />
+  );
   const button = (
     <Button
       type="button"
@@ -198,7 +218,7 @@ export function AddToLibraryButton({
       aria-label={label}
       title={label}
     >
-      <StateIcon state={state} />
+      {icon}
       {labeled && <span>{t(LABELS[state.kind])}</span>}
     </Button>
   );
@@ -221,7 +241,7 @@ export function AddToLibraryButton({
           aria-label={label}
           title={label}
         >
-          <StateIcon state={state} />
+          {icon}
           {labeled && <span>{label}</span>}
         </Button>
       </DropdownMenuTrigger>
@@ -239,26 +259,29 @@ export function AddToLibraryButton({
   );
 }
 
-/** What a preview of a source's song adds; null for any other song. */
-export function previewAddItem(song: ISong): AddItem | null {
-  const item = companionPreviewItem(companionPreviewPath(song.id));
-  if (!item) return null;
-  return {
-    ...item,
-    type: "track",
-    title: song.title,
-    artist: song.artist || null,
-    album: song.album || null,
-    durationSec: song.duration || null,
-    inLibrary: false,
-  };
+/** Add to library's form, for another workflow or format. */
+export function AddOptionsMenuItem({
+  onSelect,
+  variant = "dropdown",
+}: {
+  onSelect: () => void;
+  variant?: "context" | "dropdown";
+}) {
+  const { t } = useTranslation();
+  return (
+    <MenuItemFactory
+      variant={variant}
+      icon={<SlidersHorizontal className="mr-2 size-4" />}
+      label={t("companion.add.options")}
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect();
+      }}
+    />
+  );
 }
 
-/**
- * How a song's menu gets a preview of a source's song into the library. Where
- * the server cannot add to it, Add to library says why, and the download
- * form stays, whose files wait on the run's page.
- */
+/** How the menu of a source's song gets it into the library. */
 export function AddPreviewMenuItems({
   song,
   variant = "dropdown",
@@ -266,37 +289,16 @@ export function AddPreviewMenuItems({
   song: ISong;
   variant?: "context" | "dropdown";
 }) {
-  const { t } = useTranslation();
-  const available = useCanAcquire();
   const { data: capabilities } = useCompanionCapabilities();
   const item = previewAddItem(song);
-  if (!item || !capabilities) return null;
-  if (available) return <AddToLibraryMenuItem item={item} variant={variant} />;
-  const { acquisition, workflow } = capabilities.modules;
+  if (!item) return null;
   return (
     <>
-      <MenuItemFactory
-        variant={variant}
-        icon={<CirclePlus className="mr-2 size-4 opacity-50" />}
-        label={t("companion.add.add")}
-        onClick={(event) => {
-          event.stopPropagation();
-          toast.info(
-            acquisition
-              ? t("companion.add.unavailable", {
-                  reason: acquisition.reason ?? "—",
-                })
-              : t("companion.add.unsupported"),
-          );
-        }}
-      />
-      {workflow.enabled && (
-        <MenuItemFactory
+      <AddToLibraryMenuItem item={item} variant={variant} />
+      {capabilities?.modules.workflow.enabled && (
+        <AddOptionsMenuItem
           variant={variant}
-          icon={<Download className="mr-2 size-4" />}
-          label={t("companion.add.options")}
-          onClick={(event) => {
-            event.stopPropagation();
+          onSelect={() =>
             openCompanionDownload({
               provider: item.provider,
               externalId: item.externalId,
@@ -304,8 +306,8 @@ export function AddPreviewMenuItems({
               recommendedWorkflowId: capabilities.providers.find(
                 ({ id }) => id === item.provider,
               )?.recommendedWorkflowId,
-            });
-          }}
+            })
+          }
         />
       )}
     </>
@@ -319,7 +321,7 @@ export function AddToLibraryMenuItem({
   item: AddItem;
   variant?: "context" | "dropdown";
 }) {
-  const { state, label, press } = useAddToLibrary(item);
+  const { state, dimmed, label, press } = useAddToLibrary(item);
   return (
     <MenuItemFactory
       variant={variant}
@@ -330,10 +332,10 @@ export function AddToLibraryMenuItem({
       }}
       icon={
         state.kind === "add" ? (
-          <CirclePlus className="mr-2 size-4" />
+          <CirclePlus className={cn("mr-2 size-4", dimmed && "opacity-50")} />
         ) : (
           <span className="mr-2 flex size-4 items-center justify-center">
-            <StateIcon state={state} />
+            <AddStateIcon state={state} />
           </span>
         )
       }

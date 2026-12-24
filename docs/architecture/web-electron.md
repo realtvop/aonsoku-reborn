@@ -278,8 +278,8 @@ wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs
 (no scrobble, history, lyrics, cache or coordination snapshot; their source's
-icon on the cover), Add to library, the search page's More sources group and
-the heart on a source's song are described in `docs/architecture/companion-server.md` §9.
+icon on the cover), Add to library, which takes the place of their heart, and
+the search page's More sources group are described in `docs/architecture/companion-server.md` §9.
 
 ## Component Patterns
 
@@ -458,10 +458,10 @@ Web and Electron follow the native iPad layout where the platforms allow it
   `src/index.css`). Container queries on `.player-bar` leave out Favorite
   below 700px and the mini player button below 800px. The "…" button beside
   Favorite (`PlayerMoreButton`), as on the Mac, opens the full player's menu
-  (`CurrentSongMenuOptions`), or the sleep timer alone for a station. Devices stays, because
-  its panel opens from the button, and the volume is always a popover, with
-  a mute button beside its slider. `--player-height` (96px) remains the room pages keep
-  below their content; the sidebars and the right panel reach the bottom of
+  (`CurrentSongMenuOptions`), or the sleep timer alone for a station. Devices
+  stays, because its panel opens from the button, and the volume is always a
+  popover, with a mute button beside its slider. `--player-height` (96px)
+  remains the room pages keep below their content; the sidebars and the right panel reach the bottom of
   the window.
 - Toasts show one at a time with the iOS spring (`toast-container.tsx`),
   tiles shrink to 0.97 while pressed, shelf tiles are sized so that the next

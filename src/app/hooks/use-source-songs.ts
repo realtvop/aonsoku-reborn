@@ -58,7 +58,12 @@ async function loadLibrarySongs(wanted: Wanted) {
   return found;
 }
 
-function useLibrarySongs(results: readonly DiscoveryResult[] | undefined) {
+/** The library's copies of these songs by ID, once they are loaded. */
+export function useLibrarySongs(
+  results:
+    | readonly Pick<DiscoveryResult, "librarySongId" | "title">[]
+    | undefined,
+) {
   const wanted = useMemo(() => {
     const titles = new Map<string, string>();
     for (const { librarySongId, title } of results ?? []) {

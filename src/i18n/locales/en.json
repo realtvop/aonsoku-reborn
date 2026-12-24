@@ -1284,7 +1284,7 @@
     },
     "notConfigured": {
       "title": "Companion server not connected",
-      "description": "Connect a Companion Server to search other sources, download through workflows and manage your music folder.",
+      "description": "Connect a Companion Server to search other sources, add songs to your library and manage your music folder.",
       "action": "Open settings"
     },
     "unauthorized": "The Companion Server rejected this device's token.",
@@ -1292,7 +1292,7 @@
     "moduleDisabled": "This part of the Companion Server is turned off.",
     "settings": {
       "title": "Companion Server",
-      "description": "An optional server beside Navidrome for discovery, download workflows and file management. Aonsoku works the same without it.",
+      "description": "An optional server beside Navidrome for discovering music, adding it to your library and managing files. Aonsoku works the same without it.",
       "url": "Server address",
       "urlInfo": "For example http://192.168.1.10:4545",
       "token": "Access token",
@@ -1342,7 +1342,6 @@
       "noResults": "No results. Try other words, another type, or all providers.",
       "inLibrary": "In library",
       "preview": "Preview",
-      "download": "Download",
       "providerError": "{{provider}}: {{message}}",
       "type": {
         "track": "Tracks",
@@ -1457,10 +1456,9 @@
       "attention": "Needs your review",
       "retry": "Try again",
       "more": "More options",
-      "options": "Download with options…",
+      "options": "Add with options…",
       "needsAttention": "“{{title}}” needs your review before it can be added.",
       "failed": "Couldn't add “{{title}}”: {{message}}",
-      "favoriteFailed": "The song was added, but it couldn't be added to your favorites.",
       "unavailable": "Your Companion server can't add to the library yet. Set its music folder and Navidrome account. ({{reason}})",
       "unsupported": "Your Companion server is too old to add to the library. Update it first."
     },

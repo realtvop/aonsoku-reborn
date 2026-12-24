@@ -1,32 +1,28 @@
-import { Download, ExternalLink, Heart } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
+  AddOptionsMenuItem,
   AddPreviewMenuItems,
   AddToLibraryButton,
   AddToLibraryMenuItem,
-  previewAddItem,
 } from "@/app/components/companion/add-button";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { MenuItemFactory } from "@/app/components/options/menu-item-factory";
 import { TableActionButton } from "@/app/components/table/action-button";
-import { Button } from "@/app/components/ui/button";
 import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
-import { useCanHeart } from "@/app/hooks/use-can-heart";
 import { useHasHover } from "@/app/hooks/use-input-mode";
-import { toggleCompanionHeart, useCompanionHeart } from "@/companion/hearts";
+import { previewAddItem } from "@/companion/acquisitions";
 import { queueCompanionPreview } from "@/companion/preview-playback";
 import { artistRoute, canDownload } from "@/companion/results";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
-import { cn } from "@/lib/utils";
-import { useCanAcquire } from "@/queries/companion";
 import { usePlayerStore } from "@/store/player.store";
 import type { ISong } from "@/types/responses/song";
 
 /**
  * What the library's song rows show for a song that is not in the library:
- * its menu, Add to library and its heart. A list of a source's songs says
+ * its menu, and Add to library in the place of the heart. A list of a source's songs says
  * through `SourceTracksContext` which results its rows are, which adds what
  * the song alone does not know (its artist page and download form).
  */
@@ -40,18 +36,16 @@ export const SourceTracksContext = createContext<SourceTracks | null>(null);
 
 function useSourceTrack(song: ISong) {
   const list = useContext(SourceTracksContext);
-  const canAcquire = useCanAcquire();
   const result = list?.find(song.id);
   const downloads = !list || !result || canDownload(result, list.capabilities);
   return {
     result,
     artistPage: list && result ? artistRoute(result, list.capabilities) : null,
-    /** What Add to library adds; null when it cannot. */
-    addItem: canAcquire && downloads ? (result ?? previewAddItem(song)) : null,
+    /** What Add to library adds; null when nothing can add it. */
+    addItem: downloads ? (result ?? previewAddItem(song)) : null,
     /** Opens the download form; null when there is none. */
     download:
       list && result && downloads ? () => list.onDownload(result) : null,
-    canAcquire,
   };
 }
 
@@ -95,64 +89,23 @@ export function OpenSourceMenuItem({
   );
 }
 
-export function DownloadOptionsMenuItem({
-  onSelect,
-  variant = "dropdown",
-}: {
-  onSelect: () => void;
-  variant?: "context" | "dropdown";
-}) {
-  const { t } = useTranslation();
-  const canAcquire = useCanAcquire();
-  return (
-    <MenuItemFactory
-      variant={variant}
-      icon={<Download className="mr-2 size-4" />}
-      label={t(
-        canAcquire ? "companion.add.options" : "companion.discover.download",
-      )}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect();
-      }}
-    />
-  );
-}
-
 /** The menu of a song that is not in the library. */
 export function SourceSongMenuOptions({
   variant,
   song,
-  showLikeOption,
 }: {
   variant: "context" | "dropdown";
   song: ISong;
-  showLikeOption: boolean;
 }) {
   const navigate = useNavigate();
-  const { result, artistPage, addItem, download, canAcquire } =
-    useSourceTrack(song);
+  const { result, artistPage, addItem, download } = useSourceTrack(song);
   const provider = useProviderName(result?.provider);
-  const canHeart = useCanHeart(song.id);
-  const isHearted = useCompanionHeart(song.id);
   const isUserQueueEmpty = usePlayerStore(
     (state) => state.songlist.userQueue.songs.length === 0,
   );
   const page = sourcePage(result);
 
   const groups: ReactNode[] = [];
-  if (showLikeOption && canHeart) {
-    groups.push(
-      <OptionsButtons.Like
-        variant={variant}
-        isStarred={isHearted}
-        onClick={(event) => {
-          event.stopPropagation();
-          toggleCompanionHeart(song);
-        }}
-      />,
-    );
-  }
   if (!result || result.supportsInstantPreview) {
     groups.push(
       <>
@@ -174,17 +127,16 @@ export function SourceSongMenuOptions({
       </>,
     );
   }
-  if (addItem || download) {
+  if (result && addItem) {
     groups.push(
       <>
-        {addItem && <AddToLibraryMenuItem item={addItem} variant={variant} />}
+        <AddToLibraryMenuItem item={addItem} variant={variant} />
         {download && (
-          <DownloadOptionsMenuItem variant={variant} onSelect={download} />
+          <AddOptionsMenuItem variant={variant} onSelect={download} />
         )}
       </>,
     );
-  }
-  if (!canAcquire && !result && previewAddItem(song)) {
+  } else if (addItem) {
     groups.push(<AddPreviewMenuItems song={song} variant={variant} />);
   }
   if (artistPage || page) {
@@ -214,7 +166,7 @@ export function SourceSongMenuOptions({
   ));
 }
 
-/** Add to library in a song row; nothing where the server cannot add. */
+/** Add to library in a song row, in the place of its heart. */
 export function SourceSongAddButton({
   song,
   className,
@@ -227,31 +179,6 @@ export function SourceSongAddButton({
   return <AddToLibraryButton item={addItem} className={className} />;
 }
 
-function SourceSongHeart({ song }: { song: ISong }) {
-  const canHeart = useCanHeart(song.id);
-  const isHearted = useCompanionHeart(song.id);
-  if (!canHeart) return null;
-  return (
-    <Button
-      variant="ghost"
-      className={cn(
-        "w-8 h-8 p-1 rounded-full transition-opacity",
-        !isHearted && "opacity-0 group-hover-supported/tablerow:opacity-100",
-      )}
-      onClick={(event) => {
-        event.stopPropagation();
-        toggleCompanionHeart(song);
-      }}
-      unfocusable
-    >
-      <Heart
-        className={cn("w-4 h-4", isHearted && "text-red-500 fill-red-500")}
-        strokeWidth={2}
-      />
-    </Button>
-  );
-}
-
 /** The last cell of the song table, for a song that is not in the library. */
 export function SourceSongTableActions({ song }: { song: ISong }) {
   const hasHover = useHasHover();
@@ -259,19 +186,10 @@ export function SourceSongTableActions({ song }: { song: ISong }) {
     <>
       <TableActionButton
         optionsMenuItems={
-          <SourceSongMenuOptions
-            variant="dropdown"
-            song={song}
-            showLikeOption={!hasHover}
-          />
+          <SourceSongMenuOptions variant="dropdown" song={song} />
         }
       />
-      {hasHover && (
-        <>
-          <SourceSongAddButton song={song} className="size-8" />
-          <SourceSongHeart song={song} />
-        </>
-      )}
+      {hasHover && <SourceSongAddButton song={song} className="size-8" />}
     </>
   );
 }
