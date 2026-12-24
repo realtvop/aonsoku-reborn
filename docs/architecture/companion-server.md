@@ -448,7 +448,7 @@ An **acquisition** takes one item of a source to a finished library song in one 
 | `POST /v1/acquisitions/:id/songs` | `{ songs: [{ id, title, artist?, album?, durationSec?, sizeBytes?, suffix? }] }`, up to 1000: library songs a client found by `pendingTitles` |
 | `DELETE /v1/acquisitions/:id` | Cancels it; never deletes an imported file |
 
-`type` is `track`, `album` or `playlist`. Requests are idempotent by provider, external ID and type, so two devices give one download. The server keeps the items it returned from searches, feeds and pages for 30 days (`items.ts`) and takes the source URL from there, never from the request; `fallback` (title, artist, album, durationSec) serves an item it has forgotten.
+`type` is `track`, `album` or `playlist`. Requests are idempotent by provider, external ID and type, so two devices give one download. The server keeps the items it returned from searches, feeds and pages for 30 days (`items.ts`) and takes the source URL from there, never from the request; `fallback` (title, artist, album, durationSec) serves an item it has forgotten. A song that was played, and its album, stay a year: clients keep Discovery songs in their play history, and `/v1/discovery/artwork` answers from the remembered cover URL when the plugin no longer knows one.
 
 | State | Meaning |
 |---|---|

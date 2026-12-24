@@ -140,6 +140,8 @@ const MIGRATIONS: string[] = [
   ALTER TABLE discovery_items ADD COLUMN tracks_at INTEGER;
   CREATE INDEX library_songs_album ON library_songs(album_key);
   `,
+  // When an item was last played, as the clients' histories show it later.
+  "ALTER TABLE discovery_items ADD COLUMN played_at INTEGER;",
 ];
 
 /** Opens `companion.db` (WAL) and applies pending migrations. */

@@ -554,6 +554,7 @@ export function discoveryRoutes(ctx: AppContext) {
       );
     }
     const location = await provider.preview(externalId, c.req.raw.signal);
+    ctx.items.markPlayed(providerId, externalId);
     return serveLocation(c.req.raw, location);
   };
   app.get("/preview", (c) => previewHandler(c));
@@ -582,7 +583,18 @@ export function discoveryRoutes(ctx: AppContext) {
     if (!providerId || !externalId)
       throw invalidInput("provider and id are required");
     const provider = ctx.providers.get(providerId);
-    const location = await provider.artwork(externalId, c.req.raw.signal);
+    // A plugin may know covers only of what it listed since it started; a
+    // client's history asks for older ones.
+    const remembered = () => {
+      const url = ctx.items.artworkUrl(providerId, externalId);
+      return url ? { url } : null;
+    };
+    const location =
+      (await provider.artwork(externalId, c.req.raw.signal).catch((error) => {
+        const known = remembered();
+        if (known) return known;
+        throw error;
+      })) ?? remembered();
     if (!location) throw new ApiError(404, "NOT_FOUND", "No artwork");
     const response = await serveLocation(c.req.raw, location);
     const headers = new Headers(response.headers);
