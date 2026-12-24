@@ -1,9 +1,4 @@
-import type {
-  DeviceDto,
-  HistoryEntryDto,
-  HistoryTombstoneDto,
-  PlaybackSnapshot,
-} from "./protocol";
+import type { DeviceDto, HistorySong, PlaybackSnapshot } from "./protocol";
 
 export interface Device extends DeviceDto {
   refreshHash: string;
@@ -14,6 +9,8 @@ export interface Meta {
   historyLimit: number;
   historyGeneration: number;
   historyRevision: number;
+  /** Listens up to this time (ms) were cleared; absent until the first clear. */
+  historyClearedAt?: number;
   /** Account preference revision; absent until the first preference write. */
   preferenceRevision?: number;
 }
@@ -40,13 +37,13 @@ export interface Handoff {
 export interface Timed {
   expires: number;
 }
-export interface Operation extends Timed {
+/** One listen of the play history. */
+export interface Listen {
+  eventId: string;
+  playedAt: number;
+  song: HistorySong;
   revision: number;
 }
-export interface Tombstone extends HistoryTombstoneDto {
-  expires: number;
-}
-export type Entry = HistoryEntryDto;
 
 // Per-record SQLite rows avoid rewriting an account's entire history for a snapshot.
 // All compound transitions run in transactionSync; no network awaits inside a transaction.

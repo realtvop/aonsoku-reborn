@@ -106,27 +106,40 @@ export class Realtime {
       if (this.attachment(ws).joined)
         this.send(ws, { type: "devices_changed", devices });
   }
-  // After a preference write, tells the account's other devices that
-  // negotiated PREFERENCES to pull; the writer already has its results.
+  // `POST /v1/preferences` and `/v1/history` tell the account's other sockets
+  // that negotiated the capability to pull; the writer already has its results.
   broadcastPreferences(
     sourceDeviceId: string,
     latestRevision: number,
     namespaces: string[],
+  ) {
+    this.broadcast(sourceDeviceId, CoordinationCapability.PREFERENCES, {
+      type: "preferences_changed",
+      latestRevision,
+      namespaces,
+    });
+  }
+  broadcastHistory(sourceDeviceId: string, latestRevision: number) {
+    this.broadcast(sourceDeviceId, CoordinationCapability.HISTORY_SYNC, {
+      type: "history_changed",
+      latestRevision,
+    });
+  }
+  private broadcast(
+    sourceDeviceId: string,
+    capability: number,
+    payload: Payload,
   ) {
     for (const ws of this.sockets()) {
       const a = this.attachment(ws);
       if (
         !a.joined ||
         a.deviceId === sourceDeviceId ||
-        !(a.capabilities & CoordinationCapability.PREFERENCES)
+        !(a.capabilities & capability)
       )
         continue;
       try {
-        this.send(ws, {
-          type: "preferences_changed",
-          latestRevision,
-          namespaces,
-        });
+        this.send(ws, payload);
       } catch {
         // A closing socket catches up by pulling on its next welcome.
       }
@@ -292,8 +305,8 @@ export class Realtime {
         fail("forbidden", "hello device mismatch");
       integer(env.capabilities, 0, 0xffffffff);
       a.joined = true;
-      // HISTORY | OBSERVE | CONTROL | HANDOFF | PREFERENCES
-      a.capabilities = env.capabilities & 31;
+      // HISTORY | OBSERVE | CONTROL | HANDOFF | PREFERENCES | HISTORY_SYNC
+      a.capabilities = env.capabilities & 63;
       ws.serializeAttachment(a);
       this.send(ws, {
         type: "welcome",
@@ -327,8 +340,12 @@ export class Realtime {
       });
       for (const peer of this.sockets()) {
         const observer = this.attachment(peer);
-        if (peer === ws || (observer.joined && (observer.capabilities & 2)))
-          this.send(peer, { type: "snapshot_withdrawn", deviceId: a.deviceId }, { messageId: env.messageId });
+        if (peer === ws || (observer.joined && observer.capabilities & 2))
+          this.send(
+            peer,
+            { type: "snapshot_withdrawn", deviceId: a.deviceId },
+            { messageId: env.messageId },
+          );
       }
       return;
     }

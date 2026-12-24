@@ -9,11 +9,13 @@ export const COORDINATION_PROTOCOL_VERSION = 1;
 // Capability flags (design §9.1).
 export const CoordinationCapability = {
   NONE: 0,
+  /** An earlier history protocol that nothing used. */
   HISTORY: 1 << 0,
   OBSERVE: 1 << 1,
   CONTROL: 1 << 2,
   HANDOFF: 1 << 3,
   PREFERENCES: 1 << 4,
+  HISTORY_SYNC: 1 << 5,
 } as const;
 
 export type CoordinationCapabilities = number;
@@ -24,7 +26,6 @@ export type AccountId = string;
 export type SessionId = string;
 export type LogicalPlaybackSessionId = string;
 export type HistoryEventId = string;
-export type HistoryOperationId = string;
 export type MessageId = string;
 export type ConnectionId = string;
 
@@ -281,7 +282,10 @@ export type Payload =
       type: "preferences_changed";
       latestRevision: Revision;
       namespaces: string[];
-    };
+    }
+  // Likewise to sockets that negotiated HISTORY_SYNC, after another device
+  // changed the play history.
+  | { type: "history_changed"; latestRevision: Revision };
 
 export type CommandResult =
   | { status: "ok" }
@@ -354,78 +358,61 @@ export interface DeviceDto {
   isControlling?: boolean;
 }
 
-export interface HistoryEntryDto {
-  eventId: HistoryEventId;
-  revision: Revision;
-  logicalPlaybackSessionId: LogicalPlaybackSessionId;
-  songId: string;
-  songTitle: string | null;
-  songArtist: string | null;
-  songAlbum: string | null;
-  songDuration: number | null;
-  clientEnteredAt: string;
-  serverClockOffset: number | null;
-  serverReceivedAt: string;
-  deleted: boolean;
+/** What is kept of a song that was played, under the Subsonic names. */
+export interface HistorySong {
+  id: string;
+  title: string;
+  artist: string;
+  artistId: string | null;
+  album: string;
+  albumId: string | null;
+  coverArt: string | null;
+  duration: number;
+  artists: { id: string | null; name: string }[];
 }
 
-export interface HistoryTombstoneDto {
-  eventId: HistoryEventId;
-  revision: Revision;
-  createdAt: string;
-}
-
-export interface HistoryPullResponse {
-  entries: HistoryEntryDto[];
-  tombstones: HistoryTombstoneDto[];
-  historyGeneration: number;
-  latestRevision: number;
-  historyLimit: number;
-}
-
-export interface HistoryOperationInput {
-  operationId: HistoryOperationId;
-  kind: "add" | "delete_one" | "clear" | "set_limit";
-  eventId?: HistoryEventId;
-  logicalPlaybackSessionId?: LogicalPlaybackSessionId;
-  songId?: string;
-  songTitle?: string;
-  songArtist?: string;
-  songAlbum?: string;
-  songDuration?: number;
-  clientEnteredAt?: string;
-  serverClockOffset?: number;
-  historyLimit?: number;
+/** `POST /v1/history`: applied in this order, in one transaction. */
+export interface HistoryPushRequest {
+  /** Sets the account's limit. */
+  limit: number | null;
+  /** Raises the account's limit to this if it is lower. */
+  limitAtLeast: number | null;
+  /** Listens up to this time (ms) are gone. */
+  clearedAt: number | null;
+  removed: HistoryEventId[];
+  added: {
+    eventId: HistoryEventId;
+    playedAt: number;
+    song: HistorySong;
+    /** Takes the place of the song stored for the listen. */
+    replaces: boolean;
+  }[];
 }
 
 export interface HistoryPushResult {
-  operationId: HistoryOperationId;
-  revision: Revision;
-  accepted: boolean;
-  error: string | null;
+  eventId: HistoryEventId;
+  /** `removed`: removed or cleared on another device meanwhile. */
+  status: "stored" | "removed" | "refused";
+  /** As stored: never later than the server's clock. */
+  playedAt: number;
 }
 
 export interface HistoryPushResponse {
-  results: HistoryPushResult[];
+  added: HistoryPushResult[];
+  limit: number;
+  latestRevision: Revision;
 }
 
-export interface LegacyImportRequest {
-  entries: {
-    songId: string;
-    songTitle?: string;
-    songArtist?: string;
-    songAlbum?: string;
-    songDuration?: number;
-  }[];
-}
-export interface LegacyImportResponse {
-  mergedSongIds: string[];
-  isFirstDevice: boolean;
+/** `GET /v1/history?after_revision=` */
+export interface HistoryPullResponse {
+  /** The listens stored after that revision. */
+  entries: { eventId: HistoryEventId; playedAt: number; song: HistorySong }[];
+  /** Every listen the account has. */
+  eventIds: HistoryEventId[];
+  limit: number;
+  latestRevision: Revision;
 }
 
-// Account preferences: (namespace, key) -> JSON value, last writer wins by
-// (updatedAt, operationId). A null value is a tombstone. Mirrored from
-// packages/core/src/coordination/preferences.ts.
 export interface PreferenceEntry {
   namespace: string;
   key: string;
