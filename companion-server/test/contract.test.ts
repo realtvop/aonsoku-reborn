@@ -46,6 +46,11 @@ const dataDir = path.join(root, "data");
 const musicDir = path.join(root, "music");
 mkdirSync(path.join(dataDir, "plugins"), { recursive: true });
 mkdirSync(path.join(dataDir, "workflows"), { recursive: true });
+// The plugin that asks a real service stays off: tests use no network.
+writeFileSync(
+  path.join(dataDir, "plugin-state.json"),
+  JSON.stringify({ disabled: ["ytmusic"] }),
+);
 mkdirSync(path.join(musicDir, "Tester", "Album"), { recursive: true });
 writeFileSync(path.join(musicDir, "Tester", "Album", "Song.mp3"), "x");
 cpSync(

@@ -1,0 +1,53 @@
+{
+  "$schema": "../../plugin.schema.json",
+  "id": "ytmusic",
+  "name": "YouTube Music",
+  "version": "0.1.0",
+  "description": "Recommendations, charts, new releases, search and radio from YouTube Music, without an account. Playing and downloading go through the yt-dlp plugin.",
+  "homepage": "https://music.youtube.com",
+  "icon": "icon.png",
+  "engines": { "companion": ">=0.2.0" },
+  "protocolVersion": 1,
+  "command": ["bun", "src/main.ts"],
+  "capabilities": {
+    "search": true,
+    "lookup": ["album", "artist", "playlist"],
+    "feeds": ["for-you", "new-releases", "charts"],
+    "stations": true
+  },
+  "mediaFrom": "yt-dlp",
+  "recommendedWorkflowId": "yt-dlp-standard",
+  "callTimeoutMs": 30000,
+  "settings": [
+    {
+      "key": "region",
+      "type": "string",
+      "label": "Region",
+      "description": "Country code for recommendations and charts, such as US or JP.",
+      "default": "US",
+      "placeholder": "US"
+    },
+    {
+      "key": "language",
+      "type": "string",
+      "label": "Language",
+      "description": "Language of section titles and names, such as en, ja or zh-CN.",
+      "default": "en",
+      "placeholder": "en"
+    },
+    {
+      "key": "proxy",
+      "type": "secret",
+      "label": "Proxy",
+      "description": "HTTP proxy for YouTube Music requests. Audio uses the yt-dlp plugin's own proxy setting. Empty connects directly.",
+      "placeholder": "http://user:password@host:8080"
+    }
+  ],
+  "actions": [
+    {
+      "id": "check",
+      "label": "Check connection",
+      "description": "Asks YouTube Music for its home page."
+    }
+  ]
+}

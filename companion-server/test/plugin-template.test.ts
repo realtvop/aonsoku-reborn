@@ -11,18 +11,24 @@ const schema = JSON.parse(
 
 describe("plugin template and schema", () => {
   test("the template's protocol runtime is the reference one", () => {
-    expect(read("_template/src/protocol.ts")).toBe(
-      read("yt-dlp/src/protocol.ts"),
-    );
+    for (const copy of ["_template", "ytmusic"]) {
+      expect(read(`${copy}/src/protocol.ts`)).toBe(
+        read("yt-dlp/src/protocol.ts"),
+      );
+    }
   });
 
   test("the shipped manifests load and only use schema fields", () => {
-    for (const file of ["_template/plugin.json", "yt-dlp/plugin.json"]) {
+    for (const plugin of ["_template", "yt-dlp", "ytmusic"]) {
+      const file = `${plugin}/plugin.json`;
       const raw = JSON.parse(read(file));
       const manifest = parseManifest(raw);
       expect(incompatibility(manifest)).toBeNull();
       for (const key of Object.keys(raw)) {
         expect(schema.properties).toHaveProperty(key);
+      }
+      for (const key of Object.keys(raw.capabilities)) {
+        expect(schema.properties.capabilities.properties).toHaveProperty(key);
       }
       for (const setting of raw.settings ?? []) {
         for (const key of Object.keys(setting)) {
