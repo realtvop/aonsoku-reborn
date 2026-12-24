@@ -72,6 +72,10 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `.zoom` only while the page rests (`pageDidSettle`), which also installs
   the swipe's gesture, and clears it for a pop no gesture drives
   (`prepareToClose`).
+  UIKit's zoom learns that its page is in a stack only by running one of its
+  transitions, and the push is ours, so its first swipe back dismisses the
+  page instead of popping it: `HostedPage.dismiss` turns that call into the
+  pop (`stackForSwipeBack(of:)`). Without it the swipe does nothing.
   The stack shows UIKit its `animationControllerFor` method only for a push
   or pop that has such an animator (`offerAnimator`). While a navigation
   delegate has that method, even one that returns nil, UIKit's own swipe

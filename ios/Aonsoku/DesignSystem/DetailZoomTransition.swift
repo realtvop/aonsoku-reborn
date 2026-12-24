@@ -347,6 +347,21 @@ final class DetailZoomTransitions {
         if page.preferredTransition == nil { page.preferredTransition = transition(zoom) }
     }
 
+    /// The stack to pop when UIKit dismisses `page` because a swipe back
+    /// just began on it. UIKit's zoom learns that its page is in a stack
+    /// only by running one of its transitions. `DetailZoomAnimator` runs the
+    /// push, so the zoom takes the page for a presented one, and its first
+    /// swipe calls `dismiss` where it would pop. The pop it gets instead is
+    /// interactive all the same: the zoom's gesture is active by then.
+    func stackForSwipeBack(of page: UIViewController) -> UINavigationController? {
+        guard let zoom = zoomedPages.object(forKey: page), CACurrentMediaTime() - zoom.swipeBegan < 0.25,
+              page.presentedViewController == nil,
+              let stack = page.navigationController, stack.topViewController === page,
+              stack.viewControllers.count > 1, stack.transitionCoordinator == nil
+        else { return nil }
+        return stack
+    }
+
     /// The animator for a push of `page`, when a link opens it from artwork.
     func openingAnimator(for page: UIViewController) -> DetailZoomAnimator? {
         guard let zoom = zoomedPages.object(forKey: page), zoom.next == .opening else { return nil }
