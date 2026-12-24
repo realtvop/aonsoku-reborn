@@ -270,6 +270,14 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   stores). `SongArtwork`, the player palette, queued songs (`QueueSong`),
   CarPlay (through an `AlbumTrackCoverSnapshot`), the Now Playing widget and
   cover pre-caching use it; items already queued keep their baked cover id.
+- The play history (`ListeningHistoryStore`) mirrors the core's
+  `watchHistory` the same way. Every edit shows at once and goes to the core
+  in order; what the core reports shows when none is on its way. `start()`
+  first hands over what the native `playHistory` table holds (older versions,
+  the desktop app's migration) with `Coordination.importHistory` and clears
+  the table. The limit is the account's: `HistorySettings.maxSize` follows it
+  both ways. `erase()` drops this device's part when the account's data is
+  erased; only `clear()` clears the account's other devices too.
 - "Skip when shuffling" marks (`ShuffleExclusionStore`,
   `Stores/ShuffleExclusionStore.swift`) mirror the core's
   `watchShuffleExclusions` the same way (started in `activate()`, reset with
@@ -351,10 +359,10 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   sync (`LibrarySyncStore.syncArrivals()`, once more after a sync already
   under way) and Explore's cache expires. `librarySong(for:)` looks up the
   song of a result's `librarySongId` through `LibraryService`.
-- Previews stay on the device. Only a source's song enters its play history
-  (`ListeningHistoryStore`), where `AppModel.keepCopiesInHistory` puts the
-  library's copy in its place once there is one
-  (`CompanionStore.libraryCopies`); favorites,
+- Previews stay on the device, except that a source's song enters the
+  account's play history (`ListeningHistoryStore`), where
+  `AppModel.keepCopiesInHistory` puts the library's copy in its place once
+  there is one (`CompanionStore.libraryCopies`); favorites,
   downloads (`DownloadsStore.enqueue`), queue enrichment, `coreSongs` and the
   Siri album donation skip them. `CoordinationStore.updateCoreSnapshot`
   withdraws the published snapshot while the queue holds a preview: the

@@ -825,7 +825,17 @@ public final class PlayerStore {
     public func playFromHistory(_ song: Song) {
         guard playsHere([song]) else { return }
         selectionGeneration += 1
-        enqueueAndAdvance([song])
+        guard song.suffix == nil, !song.isCompanionPreview, !target.isRemote else {
+            enqueueAndAdvance([song])
+            return
+        }
+        // Another device played it and sent little more than its names.
+        let generation = selectionGeneration
+        Task {
+            let known = try? await repository.songs(ids: [song.id]).first
+            guard generation == selectionGeneration else { return }
+            enqueueAndAdvance([known ?? song])
+        }
     }
 
     public func remove(entries: [QueueEntry]) {

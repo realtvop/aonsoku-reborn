@@ -139,7 +139,10 @@ public final class AppModel {
         favorites = FavoritesStore(repository: repository)
         playlists = PlaylistsStore(repository: repository)
         radios = RadioStore(repository: repository)
-        history = ListeningHistoryStore(preferences: services.preferences)
+        history = ListeningHistoryStore(
+            preferences: services.preferences,
+            coreCoordination: session.afterCoreStartup(services.coreCoordination)
+        )
         player = PlayerStore(
             audio: services.audio,
             repository: repository,
@@ -215,6 +218,9 @@ public final class AppModel {
         settings.onChange { [weak self] old, new in
             self?.settingsChanged(from: old, to: new)
         }
+        history.onLimitChange = { [settings] limit in
+            settings.update { $0.history.maxSize = limit }
+        }
         shuffleExclusions.onChange = { [weak self] in
             self?.applyShuffleSkip()
         }
@@ -243,7 +249,7 @@ public final class AppModel {
         let current = settings.settings
         localizer.setLanguage(code: current.languageCode)
         favoritesTitleBox.value = localizer.t("native.favorites.playlistTitle")
-        history.maxSize = current.history.maxSize
+        history.setLimit(current.history.maxSize)
         applyReplayGain(current.replayGain)
         network.start()
         observeConnectionChanges()
@@ -498,7 +504,7 @@ public final class AppModel {
         pinned.load()
         trackCovers.start()
         shuffleExclusions.start()
-        history.load()
+        history.start()
         player.start()
         applyShuffleSkip()
         observePlayback()
@@ -743,7 +749,7 @@ public final class AppModel {
         services.preferences.remove("pinned.v1")
         services.preferences.remove(HomeStore.cacheKey)
         services.preferences.remove(LyricsStore.selectionsKey)
-        history.clear()
+        history.erase()
     }
 
     private func resetAccountStores() {
@@ -814,7 +820,7 @@ public final class AppModel {
             applyReplayGain(new.replayGain)
         }
         if old.history.maxSize != new.history.maxSize {
-            history.maxSize = new.history.maxSize
+            history.setLimit(new.history.maxSize)
         }
         guard isActive else { return }
         if old.playback.shuffleSkipInPlaylists != new.playback.shuffleSkipInPlaylists {
