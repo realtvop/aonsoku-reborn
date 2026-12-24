@@ -1,3 +1,7 @@
+import {
+  companionPreviewProvider,
+  companionPreviewWebPage,
+} from "@aonsoku/core/companion-shared";
 import { ExternalLink } from "lucide-react";
 import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,16 +18,18 @@ import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
 import { useHasHover } from "@/app/hooks/use-input-mode";
 import { previewAddItem } from "@/companion/acquisitions";
 import { queueCompanionPreview } from "@/companion/preview-playback";
-import { artistRoute, canDownload } from "@/companion/results";
+import { canDownload } from "@/companion/results";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
+import { useCompanionCapabilities } from "@/queries/companion";
+import { ROUTES } from "@/routes/routesList";
 import { usePlayerStore } from "@/store/player.store";
 import type { ISong } from "@/types/responses/song";
 
 /**
  * What the library's song rows show for a song that is not in the library:
- * its menu, and Add to library in the place of the heart. A list of a source's songs says
- * through `SourceTracksContext` which results its rows are, which adds what
- * the song alone does not know (its artist page and download form).
+ * its menu, and Add to library in the place of the heart. A list of a
+ * source's songs says through `SourceTracksContext` which results its rows
+ * are, which adds what the song alone does not know (its download form).
  */
 interface SourceTracks {
   find: (songId: string) => DiscoveryResult | undefined;
@@ -39,7 +45,6 @@ function useSourceTrack(song: ISong) {
   const downloads = !list || !result || canDownload(result, list.capabilities);
   return {
     result,
-    artistPage: list && result ? artistRoute(result, list.capabilities) : null,
     /** What Add to library adds; null when nothing can add it. */
     addItem: downloads ? (result ?? previewAddItem(song)) : null,
     /** Opens the download form; null when there is none. */
@@ -56,11 +61,9 @@ export function sourcePage(result: DiscoveryResult | undefined) {
 }
 
 export function useProviderName(provider: string | undefined) {
-  const list = useContext(SourceTracksContext);
+  const { data } = useCompanionCapabilities();
   return (
-    list?.capabilities.providers.find(({ id }) => id === provider)?.name ??
-    provider ??
-    ""
+    data?.providers.find(({ id }) => id === provider)?.name ?? provider ?? ""
   );
 }
 
@@ -88,6 +91,47 @@ export function OpenSourceMenuItem({
   );
 }
 
+/** Whether a song that is not in the library has any `SourceLinkMenuItems`. */
+export const hasSourceLinks = (song: ISong) =>
+  Boolean(song.albumId || song.artistId || companionPreviewWebPage(song.id));
+
+/** To the source's pages of a song: its artist, its album and the web page. */
+export function SourceLinkMenuItems({
+  song,
+  variant = "dropdown",
+}: {
+  song: ISong;
+  variant?: "context" | "dropdown";
+}) {
+  const navigate = useNavigate();
+  const name = useProviderName(companionPreviewProvider(song.id) ?? undefined);
+  const { artistId, albumId } = song;
+  const url = companionPreviewWebPage(song.id);
+  return (
+    <>
+      {artistId && (
+        <OptionsButtons.GotoArtist
+          variant={variant}
+          onClick={(event) => {
+            event.stopPropagation();
+            navigate(ROUTES.ARTIST.PAGE(artistId));
+          }}
+        />
+      )}
+      {albumId && (
+        <OptionsButtons.GotoAlbum
+          variant={variant}
+          onClick={(event) => {
+            event.stopPropagation();
+            navigate(ROUTES.ALBUM.PAGE(albumId));
+          }}
+        />
+      )}
+      {url && <OpenSourceMenuItem variant={variant} url={url} name={name} />}
+    </>
+  );
+}
+
 /** The menu of a song that is not in the library. */
 export function SourceSongMenuOptions({
   variant,
@@ -96,13 +140,10 @@ export function SourceSongMenuOptions({
   variant: "context" | "dropdown";
   song: ISong;
 }) {
-  const navigate = useNavigate();
-  const { result, artistPage, addItem, download } = useSourceTrack(song);
-  const provider = useProviderName(result?.provider);
+  const { result, addItem, download } = useSourceTrack(song);
   const isUserQueueEmpty = usePlayerStore(
     (state) => state.songlist.userQueue.songs.length === 0,
   );
-  const page = sourcePage(result);
 
   const groups: ReactNode[] = [];
   if (!result || result.supportsInstantPreview) {
@@ -136,23 +177,8 @@ export function SourceSongMenuOptions({
       </>,
     );
   }
-  if (artistPage || page) {
-    groups.push(
-      <>
-        {artistPage && (
-          <OptionsButtons.GotoArtist
-            variant={variant}
-            onClick={(event) => {
-              event.stopPropagation();
-              navigate(artistPage);
-            }}
-          />
-        )}
-        {page && (
-          <OpenSourceMenuItem variant={variant} url={page} name={provider} />
-        )}
-      </>,
-    );
+  if (hasSourceLinks(song)) {
+    groups.push(<SourceLinkMenuItems song={song} variant={variant} />);
   }
 
   return groups.map((group, index) => (

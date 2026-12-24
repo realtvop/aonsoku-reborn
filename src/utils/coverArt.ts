@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import { getCoverArtUrl } from "@/api/httpClient";
 // TODO: CachedImage provides lazy loading only — no application-level caching.
 // Consider adding a CacheFirst strategy for /rest/getCoverArt in the service worker,
@@ -18,7 +19,10 @@ export function songUsesAlbumCover(
   trackCoverAlbumIds: Readonly<Record<string, true>>,
 ): boolean {
   return (
-    useAlbumCoverForSongs && !!albumId && trackCoverAlbumIds[albumId] !== true
+    useAlbumCoverForSongs &&
+    !!albumId &&
+    !isCompanionPreviewId(albumId) &&
+    trackCoverAlbumIds[albumId] !== true
   );
 }
 
@@ -141,7 +145,8 @@ export function resolveCacheKeys(
   albumId: string | undefined,
   usesAlbumCover: boolean,
 ): string[] {
-  if (coverArtType === "song" && albumId) {
+  // A Companion preview's album ID leads to a page and is no cover.
+  if (coverArtType === "song" && albumId && !isCompanionPreviewId(albumId)) {
     if (usesAlbumCover) {
       const alternateId =
         coverArtId && coverArtId !== albumId ? coverArtId : undefined;

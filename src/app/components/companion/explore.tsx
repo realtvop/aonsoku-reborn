@@ -2,7 +2,6 @@ import {
   type CompanionExploreGroup,
   type CompanionExploreTab,
   type CompanionProvider,
-  companionPaths,
   companionPreviewCoverArtId,
   EXPLORE_GROUP_SECTIONS,
   exploreGroups,
@@ -53,7 +52,7 @@ import {
   useCompanionPreviewPlaying,
 } from "@/companion/preview-playback";
 import {
-  companionPreviewSong,
+  companionResultSong,
   isCompanionPreviewId,
 } from "@/companion/preview-song";
 import {
@@ -99,20 +98,7 @@ export function usePreviews(
       new Map(
         (results ?? [])
           .filter((result) => result.supportsInstantPreview)
-          .map((result) => [
-            resultKey(result),
-            companionPreviewSong({
-              mediaPath: companionPaths.preview(
-                result.provider,
-                result.externalId,
-              ),
-              title: result.title,
-              artist: result.artist,
-              album: result.album,
-              artworkPath: result.artworkUrl,
-              duration: result.durationSec,
-            }),
-          ]),
+          .map((result) => [resultKey(result), companionResultSong(result)]),
       ),
     [results],
   );

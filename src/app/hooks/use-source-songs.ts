@@ -1,4 +1,4 @@
-import { companionPaths, isSameTitle } from "@aonsoku/core/companion-shared";
+import { isSameTitle } from "@aonsoku/core/companion-shared";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +7,7 @@ import {
   playCompanionPreviews,
   shuffleCompanionPreviews,
 } from "@/companion/preview-playback";
-import { companionPreviewSong } from "@/companion/preview-song";
+import { companionResultSong } from "@/companion/preview-song";
 import type { DiscoveryResult } from "@/companion/types";
 import { songs as songsService } from "@/service/songs";
 import { libraryDb } from "@/store/library-db";
@@ -101,19 +101,7 @@ export function useSourceSongs(
           : undefined;
         return {
           result,
-          song:
-            owned ??
-            companionPreviewSong({
-              mediaPath: companionPaths.preview(
-                result.provider,
-                result.externalId,
-              ),
-              title: result.title,
-              artist: result.artist ?? album?.artist,
-              album: result.album ?? album?.title,
-              artworkPath: result.artworkUrl ?? album?.artworkUrl,
-              duration: result.durationSec,
-            }),
+          song: owned ?? companionResultSong(result, album),
           playable: Boolean(owned) || result.supportsInstantPreview,
         };
       }),

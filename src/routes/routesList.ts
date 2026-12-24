@@ -1,3 +1,4 @@
+import { companionItemRef } from "@aonsoku/core/companion-shared";
 import { AlbumListType } from "@/types/responses/album";
 import { AlbumsFilters, YearFilter } from "@/utils/albumsFilter";
 
@@ -11,13 +12,23 @@ const LIBRARY = {
   RADIOS: "/library/radios",
 };
 
+/** A source's own page for the album or artist ID of a Companion preview. */
+const sourcePage = (id: string) => {
+  const ref = companionItemRef(id);
+  return ref
+    ? COMPANION.ITEM.PAGE(ref.provider, ref.kind, ref.externalId)
+    : null;
+};
+
 const ARTIST = {
-  PAGE: (artistId: string) => `${LIBRARY.ARTISTS}/${artistId}`,
+  PAGE: (artistId: string) =>
+    sourcePage(artistId) ?? `${LIBRARY.ARTISTS}/${artistId}`,
   PATH: `${LIBRARY.ARTISTS}/:artistId`,
 };
 
 const ALBUM = {
-  PAGE: (albumId: string) => `${LIBRARY.ALBUMS}/${albumId}`,
+  PAGE: (albumId: string) =>
+    sourcePage(albumId) ?? `${LIBRARY.ALBUMS}/${albumId}`,
   PATH: `${LIBRARY.ALBUMS}/:albumId`,
 };
 

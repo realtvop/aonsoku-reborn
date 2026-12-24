@@ -1,5 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { AddPreviewMenuItem } from "@/app/components/companion/add-button";
+import {
+  hasSourceLinks,
+  SourceLinkMenuItems,
+} from "@/app/components/companion/source-track";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { SleepTimerMenuOptions } from "@/app/components/player/sleep-timer-menu-options";
@@ -21,12 +25,20 @@ export function CurrentSongMenuOptions({ song }: CurrentSongMenuOptionsProps) {
   const { createNewPlaylist, addToPlaylist, openSongInfo } = useOptions();
   const libraryCaching = useLibraryCaching();
 
-  // A Companion preview is not in the library: it can only be added to it.
+  // A Companion preview is not in the library: it can be added to it, and
+  // its links lead to its source.
   if (isCompanionPreviewId(song.id)) {
     return (
       <>
         <AddPreviewMenuItem song={song} />
+        <DropdownMenuSeparator />
         <SleepTimerMenuOptions />
+        {hasSourceLinks(song) && (
+          <>
+            <DropdownMenuSeparator />
+            <SourceLinkMenuItems song={song} />
+          </>
+        )}
       </>
     );
   }

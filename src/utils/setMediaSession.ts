@@ -105,7 +105,8 @@ async function setMediaSession(
 
   ensurePlaybackStatePlaying();
 
-  if (!song.coverArt && !song.albumId) {
+  // The album ID of a Companion preview is no cover.
+  if (!song.coverArt && (!song.albumId || isCompanionPreviewId(song.albumId))) {
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title,

@@ -24,7 +24,6 @@ import {
   TRACK_SWIPE_SPACING,
   type TrackSwipeStrip,
 } from "@/app/hooks/use-track-swipe";
-import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { openFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import { ROUTES } from "@/routes/routesList";
@@ -211,8 +210,8 @@ export function TrackInfo({ song, swipe }: TrackInfoProps) {
       <div className="flex flex-col justify-center w-full overflow-hidden ml-1">
         <TrackTitlesStrip swipe={swipe}>
           <ScrollingText loop={2} pauseOnHover>
-            {/* A Companion preview has no album to open. */}
-            {isMobile || isCompanionPreviewId(titleSong.id) ? (
+            {/* A Companion preview may have no album page to open. */}
+            {isMobile || !titleSong.albumId ? (
               <span
                 className="text-xs md:text-sm font-medium"
                 data-testid="track-title"
