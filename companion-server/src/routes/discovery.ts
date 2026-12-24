@@ -16,6 +16,7 @@ import {
   type FeedSection,
   LOOKUP_KINDS,
   type LookupKind,
+  type LookupPage,
   type MediaLocation,
   type Provider,
   type SearchItem,
@@ -112,6 +113,14 @@ async function isolated<T>(
   }
 }
 
+/** A page's songs, or null when it does not say that it lists them all. */
+function wholeTrackList({ item, sections }: LookupPage): SearchItem[] | null {
+  const list = sections.find(({ items }) => items[0]?.type === "track");
+  if (!list || list.more || item.trackCount === null) return null;
+  const tracks = list.items.filter(({ type }) => type === "track");
+  return tracks.length >= item.trackCount ? tracks : null;
+}
+
 export function discoveryRoutes(ctx: AppContext) {
   const app = new Hono();
   app.use("*", async (_c, next) => {
@@ -128,6 +137,10 @@ export function discoveryRoutes(ctx: AppContext) {
       provider,
       items.filter((item) => item.type === "track"),
     );
+    const isHeld = (item: SearchItem) =>
+      (item.type === "album" || item.type === "playlist") &&
+      (ctx.acquisitions.holds(provider, item.externalId, item.type) ||
+        ctx.holdings.hasAll(provider, item));
     ctx.items.remember(provider, items);
     const recommended = source.recommendedWorkflowId;
     const workflows = ctx.config.modules.workflow
@@ -153,7 +166,7 @@ export function discoveryRoutes(ctx: AppContext) {
           item.supportsInstantPreview && info.supportsInstantPreview,
         recommendedWorkflowId: recommended,
         downloadWorkflowIds: workflows(item),
-        inLibrary: song?.inLibrary ?? false,
+        inLibrary: song?.inLibrary ?? isHeld(item),
         librarySongId: song?.songId ?? null,
         artistId:
           item.artistId && info.lookup.includes("artist")
@@ -501,6 +514,8 @@ export function discoveryRoutes(ctx: AppContext) {
       externalId,
       c.req.raw.signal,
     );
+    const tracks = wholeTrackList(page);
+    if (tracks) ctx.items.rememberTracks(provider, page.item, tracks);
     const [item] = shape(provider, [page.item]);
     return c.json({
       provider,

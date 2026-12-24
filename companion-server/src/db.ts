@@ -133,6 +133,13 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX acquisitions_state ON acquisitions(state);
   `,
+  // The songs of an album or playlist whose page was opened, and when that
+  // list last changed.
+  `
+  ALTER TABLE discovery_items ADD COLUMN tracks TEXT;
+  ALTER TABLE discovery_items ADD COLUMN tracks_at INTEGER;
+  CREATE INDEX library_songs_album ON library_songs(album_key);
+  `,
 ];
 
 /** Opens `companion.db` (WAL) and applies pending migrations. */

@@ -154,7 +154,9 @@ export class AcquisitionManager {
   async resume() {
     this.db
       .query(
-        `DELETE FROM acquisitions WHERE state NOT IN (${sqlList(WATCHED)}) AND updated_at < ?`,
+        // An album or playlist keeps its mark by the one that added it.
+        `DELETE FROM acquisitions WHERE state NOT IN (${sqlList(WATCHED)})
+           AND NOT (state = 'ready' AND type != 'track') AND updated_at < ?`,
       )
       .run(new Date(Date.now() - KEEP_MS).toISOString());
     for (const row of this.#watched()) {
@@ -275,6 +277,16 @@ export class AcquisitionManager {
     return this.get(id);
   }
 
+  /** Whether the item was added and all it gave is still in the library. */
+  holds(provider: string, externalId: string, type: SearchType): boolean {
+    const row = this.db
+      .query(
+        "SELECT * FROM acquisitions WHERE provider = ? AND external_id = ? AND type = ? AND state = 'ready'",
+      )
+      .get(provider, externalId, type) as Row | null;
+    return row !== null && !this.#isStale(row);
+  }
+
   /** Continues a failed one from the step that failed. */
   async retry(id: string): Promise<Acquisition> {
     this.#assertAvailable();
@@ -334,14 +346,23 @@ export class AcquisitionManager {
   }
 
   /**
-   * A cancelled one starts again, as does one with a deleted song.
+   * A cancelled one starts again, as does one with a deleted song or a
+   * playlist that got songs the library lacks since it was added.
    */
   #isStale(row: Row): boolean {
     if (row.state === "cancelled") return true;
     if (row.state !== "ready") return false;
     const files = this.#files(row);
     if (files.length === 0) return true;
-    return !files.every((file) => this.holdings.hasFile(file));
+    if (!files.every((file) => this.holdings.hasFile(file))) return true;
+    if (row.type !== "playlist") return false;
+    const listed = this.items.tracks(row.provider, row.external_id, row.type);
+    // Songs that were listed then and gave no file do not count as new.
+    if (!listed || listed.changedAt <= Date.parse(row.updated_at)) return false;
+    return !this.holdings.hasAll(
+      row.provider,
+      JSON.parse(row.item) as SearchItem,
+    );
   }
 
   async #startRun(row: Row) {

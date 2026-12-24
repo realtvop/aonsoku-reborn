@@ -382,6 +382,15 @@ export function continuation(page: Json): string | null {
   return string(at(find(page, "nextContinuationData"), "continuation"));
 }
 
+/** Whether a playlist's page lists all its songs, not its first part. */
+export function isWholeList(page: Json): boolean {
+  const shelf = find(page, "musicPlaylistShelfRenderer");
+  if (!shelf) return false;
+  return (
+    !find(shelf, "continuationItemRenderer") && !continuation(shelf as Json)
+  );
+}
+
 export interface Header {
   title: string;
   artist: string | null;

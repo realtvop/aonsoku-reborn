@@ -239,6 +239,26 @@ export class LibraryIndex {
     return preferAlbum(rows, song.album)?.id ?? null;
   }
 
+  /** Whether the library has as many songs of the album as it holds. */
+  hasAlbum(album: {
+    title: string;
+    artist: string | null;
+    trackCount: number | null;
+  }): boolean {
+    const title = normalizeName(album.title);
+    const artist = normalizeName(album.artist);
+    if (!this.configured || !title || !artist || !album.trackCount) {
+      return false;
+    }
+    const { count } = this.db
+      .query(
+        `SELECT COUNT(DISTINCT song_key) AS count FROM library_songs
+         WHERE album_key = ? AND substr(song_key, instr(song_key, char(10)) + 1) = ?`,
+      )
+      .get(title, artist) as { count: number };
+    return count >= album.trackCount;
+  }
+
   /** Whether the library still has the song. */
   has(id: string): boolean {
     return (

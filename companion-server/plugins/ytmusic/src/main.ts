@@ -12,6 +12,7 @@ import {
   continuation,
   find,
   type Item,
+  isWholeList,
   item,
   parseHeader,
   parseList,
@@ -371,7 +372,8 @@ async function playlist(externalId: string, signal: AbortSignal) {
   });
   remember([result]);
   return {
-    item: result,
+    // The server tells by the count that no song is missing.
+    item: { ...result, trackCount: isWholeList(page) ? tracks.length : null },
     sections: await finish([trackList(tracks)], signal),
   };
 }

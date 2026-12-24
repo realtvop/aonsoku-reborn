@@ -102,7 +102,7 @@ export async function createContext(
   runs.recoverInterrupted();
   const library = new LibraryIndex(config, db);
   scanner.onScan = () => library.scanStarted();
-  const holdings = new Holdings(config, store, providers, library);
+  const holdings = new Holdings(config, store, providers, library, items);
   const acquisitions = new AcquisitionManager(
     config,
     db,

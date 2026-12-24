@@ -4,6 +4,7 @@ import type { Config } from "../config";
 import type { ProviderRegistry } from "../providers/registry";
 import type { SearchItem } from "../providers/types";
 import type { RunStore } from "../workflow/store";
+import type { ItemStore, ListedTrack } from "./items";
 import type { FileQuery, LibraryIndex } from "./library-index";
 
 export interface Holding {
@@ -22,10 +23,11 @@ export class Holdings {
     private readonly store: RunStore,
     private readonly providers: ProviderRegistry,
     private readonly library: LibraryIndex,
+    private readonly items: ItemStore,
   ) {}
 
   /** A provider's songs, by their external IDs. */
-  songs(provider: string, tracks: SearchItem[]): Map<string, Holding> {
+  songs(provider: string, tracks: ListedTrack[]): Map<string, Holding> {
     // Downloads are recorded under the provider that made them.
     const source = this.providers.has(provider)
       ? (this.providers.get(provider).mediaFrom ?? provider)
@@ -46,6 +48,20 @@ export class Holdings {
         return [track.externalId, { songId, inLibrary }];
       }),
     );
+  }
+
+  /**
+   * Whether the library has every song of an album or playlist, by its track
+   * list when its page was opened, or an album also by its name and size.
+   */
+  hasAll(provider: string, item: SearchItem): boolean {
+    if (item.type !== "album" && item.type !== "playlist") return false;
+    const listed = this.items.tracks(provider, item.externalId, item.type);
+    if (listed) {
+      const songs = this.songs(provider, listed.tracks);
+      return [...songs.values()].every((song) => song.inLibrary);
+    }
+    return item.type === "album" && this.library.hasAlbum(item);
   }
 
   /** Whether the library still has a file that was imported. */

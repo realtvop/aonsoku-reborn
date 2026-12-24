@@ -236,6 +236,60 @@ describe("add to library", () => {
     await send("DELETE", `/acquisitions/${again.body.id}`);
   });
 
+  test("an album is in the library while all its songs are", async () => {
+    // The fixture's album has "Track 1" and "Track 2".
+    const page = async () =>
+      (await send("GET", "/discovery/items/fake/album/al-1")).body.item;
+    const song = (n: number) => ({
+      id: `al-${n}`,
+      title: `Track ${n}`,
+      artist: "Tester",
+      album: "Another name",
+      duration: 180,
+    });
+    navidrome.songs.push(song(1));
+    await ctx.library.refresh();
+    expect(await page()).toMatchObject({ inLibrary: false });
+    navidrome.songs.push(song(2));
+    await ctx.library.refresh();
+    expect(await page()).toMatchObject({
+      inLibrary: true,
+      librarySongId: null,
+    });
+    navidrome.songs.pop();
+    await ctx.library.refresh();
+    expect(await page()).toMatchObject({ inLibrary: false });
+  });
+
+  test("a playlist that got a new song can be added again", async () => {
+    const { body } = await add({
+      externalId: "mix",
+      type: "playlist",
+      fallback: { title: "Mix", artist: "Tester" },
+    });
+    await until(body.id, ["indexing"]);
+    navidrome.songs.push({
+      id: "nd-4",
+      title: "Mix",
+      artist: "Tester",
+      duration: 3,
+    });
+    await until(body.id, ["ready"]);
+    const holds = () => ctx.acquisitions.holds("fake", "mix", "playlist");
+    expect(holds()).toBe(true);
+
+    const old = { ...(await find("mix")), externalId: "one" };
+    const list = { ...old, externalId: "mix", type: "playlist" };
+    await Bun.sleep(2);
+    ctx.items.rememberTracks("fake", list, [old]);
+    expect(holds()).toBe(true);
+    ctx.items.rememberTracks("fake", list, [
+      old,
+      { ...old, externalId: "new", title: "New" },
+    ]);
+    expect(holds()).toBe(false);
+  });
+
   test("refuses what it cannot name", async () => {
     expect((await add({ externalId: "unknown" })).status).toBe(404);
     expect((await add({ provider: "nope" })).status).toBe(404);
@@ -267,5 +321,10 @@ describe("library index", () => {
       }),
     ).toBe("s7");
     expect(ctx.library.has("nd-1")).toBe(false);
+    const album = { title: "ODD", artist: "Someone", trackCount: 250 };
+    expect(ctx.library.hasAlbum(album)).toBe(true);
+    expect(ctx.library.hasAlbum({ ...album, trackCount: 251 })).toBe(false);
+    expect(ctx.library.hasAlbum({ ...album, trackCount: null })).toBe(false);
+    expect(ctx.library.hasAlbum({ ...album, artist: "Other" })).toBe(false);
   });
 });

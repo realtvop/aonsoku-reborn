@@ -113,6 +113,10 @@ log. Calls run concurrently.
   minutes); `reportStatus(status, message)` in `src/protocol.ts` sends it.
   yt-dlp does when an install or update of its yt-dlp ends.
 - `services` maps the ids in `requiresServices` to `{ url }`.
+- A `lookup` of an album or playlist gives `trackCount` on its item only
+  when it is the real number of songs: once the first section of tracks
+  holds that many and has no `more`, the server uses the list to tell
+  whether the library has them all.
 - A `download` receives the workflow step's `with:` values as `params` and
   writes into `workDir`. Returned paths must lie inside `workDir`, and
   `preview` / `artwork` paths inside the plugin folder; anything else is
