@@ -84,6 +84,8 @@ public final class CompanionStore {
     /// The library's copies of the songs the server named, by ID
     /// (`librarySong(for:)`).
     var librarySongs: [String: Song] = [:]
+    /// Library songs last looked up for the play history, with their titles.
+    @PerceptionIgnored var copiesAskedFor: [String: String] = [:]
     /// What is being added to the library and what was added lately.
     var acquisitions: [CompanionAcquisition] = []
     /// Items whose request is on its way to the server.
@@ -234,6 +236,7 @@ public final class CompanionStore {
         plugins = .init()
         workflowFiles = .init()
         librarySongs = [:]
+        copiesAskedFor = [:]
         acquisitionPoll?.cancel()
         acquisitionPoll = nil
         acquisitions = []

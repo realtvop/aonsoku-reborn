@@ -119,6 +119,28 @@ extension CompanionStore {
         return librarySongs[id]
     }
 
+    /// The library's own copies of the previews among `songs` that were added,
+    /// by the previews' IDs. Looks up the ones it does not know yet.
+    func libraryCopies(of songs: [Song]) -> [String: Song] {
+        var copies: [String: Song] = [:]
+        var unknown: [String: String] = [:]
+        for song in songs {
+            guard let item = CompanionAddItem(preview: song), let acquisition = acquisition(for: item),
+                  acquisition.state == .ready, let id = acquisition.librarySongIds.first else { continue }
+            if let copy = librarySongs[id] {
+                copies[song.id] = copy
+            } else {
+                unknown[id] = acquisition.title
+            }
+        }
+        // The list is read every two seconds while something is on its way.
+        if unknown != copiesAskedFor {
+            copiesAskedFor = unknown
+            findLibrarySongs(titles: unknown.map { ($0.key, $0.value) })
+        }
+        return copies
+    }
+
     private func librarySongId(of result: CompanionDiscoveryResult) -> String? {
         if let id = result.librarySongId, !id.isEmpty { return id }
         // It arrived after the page did.

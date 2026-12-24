@@ -752,7 +752,11 @@ public final class ListeningHistoryStore {
     @PerceptionIgnored public let preferences: PreferencesService
     /// Entries kept; from `HistorySettings.maxSize`.
     @PerceptionIgnored public var maxSize = HistorySettings().maxSize
+    @PerceptionIgnored private var entries: [PlayHistoryEntry] = [] {
+        didSet { songs = entries.map(\.song) }
+    }
     @PerceptionIgnored private var trackedSong: Song?
+    @PerceptionIgnored private var startedAt: Date?
     @PerceptionIgnored private var accumulatedPlayback: TimeInterval = 0
     @PerceptionIgnored private var playingSince: Date?
 
@@ -762,40 +766,44 @@ public final class ListeningHistoryStore {
 
     public func load() {
         let values = (try? preferences.getPlayHistory(limit: max(0, maxSize))) ?? []
-        songs = values.compactMap { value in
-            guard let data = value.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data),
-                  let dictionary = object as? [String: Any] else {
-                return nil
-            }
-            return Song(historyObject: dictionary)
-        }
+        entries = values.compactMap(PlayHistoryEntry.init(json:))
     }
 
-    /// Adds `song` at the front and trims to `maxSize`.
-    public func record(_ song: Song) {
-        let limit = max(0, maxSize)
-        if songs.first?.id != song.id {
-            songs.insert(song, at: 0)
+    /// Adds a listen at the front and trims to `maxSize`.
+    public func record(_ song: Song, startedAt: Date = Date()) {
+        var next = entries
+        if next.first?.song.id != song.id {
+            next.insert(PlayHistoryEntry(song: song, startedAt: startedAt), at: 0)
         }
-        if songs.count > limit { songs = Array(songs.prefix(limit)) }
+        entries = Array(next.prefix(max(0, maxSize)))
+        save()
+    }
+
+    /// Puts the library's copies in the place of the previews of these IDs.
+    public func replace(with copies: [String: Song]) {
+        guard songs.contains(where: { copies[$0.id] != nil }) else { return }
+        entries = entries.map { entry in
+            var entry = entry
+            entry.song = copies[entry.song.id] ?? entry.song
+            return entry
+        }
         save()
     }
 
     public func remove(at index: Int) {
-        guard songs.indices.contains(index) else { return }
-        songs.remove(at: index)
+        guard entries.indices.contains(index) else { return }
+        entries.remove(at: index)
         save()
     }
 
     public func clear() {
-        songs = []
+        entries = []
         try? preferences.clearPlayHistory()
         resetTracking()
     }
 
     public func reset() {
-        songs = []
+        entries = []
         resetTracking()
     }
 
@@ -810,7 +818,7 @@ public final class ListeningHistoryStore {
         if trackedSong?.id != song?.id {
             finishInterval(at: now)
             if let trackedSong, accumulatedPlayback >= 10 {
-                record(trackedSong)
+                record(trackedSong, startedAt: startedAt ?? now)
             }
             trackedSong = nil
             accumulatedPlayback = 0
@@ -821,7 +829,10 @@ public final class ListeningHistoryStore {
             finishInterval(at: now)
             return
         }
-        if trackedSong == nil { trackedSong = song }
+        if trackedSong == nil {
+            trackedSong = song
+            startedAt = now
+        }
         if playingSince == nil { playingSince = now }
     }
 
@@ -840,9 +851,9 @@ public final class ListeningHistoryStore {
     private func save() {
         do {
             try preferences.clearPlayHistory()
-            for song in songs.reversed() {
+            for entry in entries.reversed() {
                 try preferences.addToPlayHistory(
-                    songJSON: try song.playHistoryJSON(),
+                    songJSON: try entry.json(),
                     maxSize: max(0, maxSize)
                 )
             }

@@ -823,6 +823,7 @@ public final class PlayerStore {
 
     /// Selects a history song without changing the current playback intent.
     public func playFromHistory(_ song: Song) {
+        guard playsHere([song]) else { return }
         selectionGeneration += 1
         enqueueAndAdvance([song])
     }

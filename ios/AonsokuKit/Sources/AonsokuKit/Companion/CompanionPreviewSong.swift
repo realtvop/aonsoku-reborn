@@ -16,9 +16,10 @@ import Foundation
 ///
 /// Neither ever holds the Companion address or token: the core adds them when
 /// it hands the player a URL, and `CompanionStore` when it loads artwork.
-/// Previews stay on this device: they are never scrobbled, written to
-/// history, downloaded or handed off, and the device publishes no
-/// coordination snapshot while its queue holds one.
+/// Previews stay on this device: they are never scrobbled, downloaded or
+/// handed off, and the device publishes no coordination snapshot while its
+/// queue holds one. A source's song (`item(of:)`) stays in the device's own
+/// play history; a run's file and one of the music folder do not.
 public enum CompanionPreviewSong {
     public static let idPrefix = "companion-preview:"
 

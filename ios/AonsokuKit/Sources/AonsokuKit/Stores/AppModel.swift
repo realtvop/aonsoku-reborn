@@ -502,6 +502,7 @@ public final class AppModel {
         player.start()
         applyShuffleSkip()
         observePlayback()
+        keepCopiesInHistory()
         sync.start()
         coordination.start()
         companion.start()
@@ -776,14 +777,32 @@ public final class AppModel {
 
     private func playbackChanged() {
         guard isActive else { return }
-        // A Companion preview is never written to the history.
-        let song = player.currentSong.flatMap { $0.isCompanionPreview ? nil : $0 }
+        // A source's song is remembered like the library's; a run's file and
+        // one of the music folder are not, as they are gone or renamed soon.
+        let song = player.currentSong.flatMap { song in
+            !song.isCompanionPreview || CompanionPreviewSong.item(of: song.id) != nil ? song : nil
+        }
         history.trackPlayback(
             song: song,
             isPlaying: player.isPlaying,
             isRemote: player.target.isRemote
         )
         observePlayback()
+    }
+
+    /// Puts the library's own copy in the place of a source's song in the
+    /// play history, once the song was added and its copy is known. It is
+    /// saved there, as the server lists only its latest requests.
+    private func keepCopiesInHistory() {
+        guard isActive else { return }
+        let copies = withPerceptionTracking {
+            companion.libraryCopies(of: history.songs)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.keepCopiesInHistory()
+            }
+        }
+        history.replace(with: copies)
     }
 
     private func settingsChanged(from old: AppSettings, to new: AppSettings) {

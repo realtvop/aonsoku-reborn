@@ -351,8 +351,10 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   sync (`LibrarySyncStore.syncArrivals()`, once more after a sync already
   under way) and Explore's cache expires. `librarySong(for:)` looks up the
   song of a result's `librarySongId` through `LibraryService`.
-- Previews stay on the device. `AppModel` writes no history for them;
-  `LyricsStore` asks no source and shows the no-lyrics state; favorites,
+- Previews stay on the device. Only a source's song enters its play history
+  (`ListeningHistoryStore`), where `AppModel.keepCopiesInHistory` puts the
+  library's copy in its place once there is one
+  (`CompanionStore.libraryCopies`); favorites,
   downloads (`DownloadsStore.enqueue`), queue enrichment, `coreSongs` and the
   Siri album donation skip them. `CoordinationStore.updateCoreSnapshot`
   withdraws the published snapshot while the queue holds a preview: the
