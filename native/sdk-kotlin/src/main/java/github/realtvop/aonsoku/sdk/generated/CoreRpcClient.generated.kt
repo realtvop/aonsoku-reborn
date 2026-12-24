@@ -23,6 +23,24 @@ class CoreRpcClient(client: EffectRpcClient) {
 }
 
 class CompanionClient(private val client: EffectRpcClient) {
+    suspend fun acquire(payload: CompanionAcquirePayload): CompanionAcquireSuccess =
+        client.callUnary(
+            tag = "Companion.acquire",
+            payload = payload,
+            payloadSerializer = CompanionAcquirePayload.serializer(),
+            successSerializer = CompanionAcquireSuccess.serializer(),
+            errorSerializer = CompanionAcquireErrorException.Serializer,
+        )
+
+    suspend fun acquisitions(): CompanionAcquisitionsSuccess =
+        client.callUnary(
+            tag = "Companion.acquisitions",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionAcquisitionsSuccess.serializer(),
+            errorSerializer = CompanionAcquisitionsErrorException.Serializer,
+        )
+
     suspend fun adminSettings(): CompanionAdminSettings =
         client.callUnary(
             tag = "Companion.adminSettings",
@@ -48,6 +66,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             payloadSerializer = RpcVoid.serializer(),
             successSerializer = CompanionWorkflowFileList.serializer(),
             errorSerializer = CompanionAdminWorkflowsErrorException.Serializer,
+        )
+
+    suspend fun cancelAcquisition(payload: CompanionCancelAcquisitionPayload): CompanionAcquireSuccess =
+        client.callUnary(
+            tag = "Companion.cancelAcquisition",
+            payload = payload,
+            payloadSerializer = CompanionCancelAcquisitionPayload.serializer(),
+            successSerializer = CompanionAcquireSuccess.serializer(),
+            errorSerializer = CompanionCancelAcquisitionErrorException.Serializer,
         )
 
     suspend fun cancelRun(payload: CompanionCancelRunPayload): CompanionRun =
@@ -259,6 +286,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             payloadSerializer = CompanionRestartPluginPayload.serializer(),
             successSerializer = CompanionPlugin.serializer(),
             errorSerializer = CompanionRestartPluginErrorException.Serializer,
+        )
+
+    suspend fun retryAcquisition(payload: CompanionRetryAcquisitionPayload): CompanionAcquireSuccess =
+        client.callUnary(
+            tag = "Companion.retryAcquisition",
+            payload = payload,
+            payloadSerializer = CompanionRetryAcquisitionPayload.serializer(),
+            successSerializer = CompanionAcquireSuccess.serializer(),
+            errorSerializer = CompanionRetryAcquisitionErrorException.Serializer,
         )
 
     suspend fun retryRun(payload: CompanionRetryRunPayload): CompanionRun =

@@ -1,6 +1,11 @@
 import { Effect, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import {
+  acquisitionRequest,
+  CompanionAcquisition,
+  CompanionAcquisitionList,
+} from "./acquisition.ts";
+import {
   type CompanionFileUpdate,
   clientFailure,
   companionApi,
@@ -149,6 +154,36 @@ export const CompanionRpcs = RpcGroup.make(
   Rpc.make("Companion.stationNext", {
     payload: CompanionStationRequest.fields,
     success: CompanionNativeStationNext,
+    error,
+  }),
+
+  /** Items being added to the library and the recent ones, newest first. */
+  Rpc.make("Companion.acquisitions", {
+    success: CompanionAcquisitionList,
+    error,
+  }),
+  Rpc.make("Companion.acquire", {
+    /** Adds an item, or answers with what is already known of it. */
+    payload: {
+      provider: Str,
+      externalId: Str,
+      type: CompanionDiscoveryType,
+      title: Str,
+      artist: NullStr,
+      album: NullStr,
+      durationSec: Schema.NullOr(Schema.Finite),
+    },
+    success: CompanionAcquisition,
+    error,
+  }),
+  Rpc.make("Companion.retryAcquisition", {
+    payload: { id: Str },
+    success: CompanionAcquisition,
+    error,
+  }),
+  Rpc.make("Companion.cancelAcquisition", {
+    payload: { id: Str },
+    success: CompanionAcquisition,
     error,
   }),
 
@@ -442,6 +477,22 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
           call(companionApi.stationNext(request)),
           toNativeStationNext,
         ),
+
+      "Companion.acquisitions": () => call(companionApi.acquisitions()),
+      "Companion.acquire": (item) => {
+        const request = acquisitionRequest(item);
+        return request
+          ? call(companionApi.acquire(request))
+          : Effect.fail(
+              companionError(
+                clientFailure("INVALID_INPUT", `Cannot add a ${item.type}`),
+              ),
+            );
+      },
+      "Companion.retryAcquisition": ({ id }) =>
+        call(companionApi.retryAcquisition(id)),
+      "Companion.cancelAcquisition": ({ id }) =>
+        call(companionApi.cancelAcquisition(id)),
 
       "Companion.workflows": () =>
         Effect.map(call(companionApi.workflows()), (list) => ({

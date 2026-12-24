@@ -566,7 +566,9 @@ helpers, and the preview song ID scheme.
 - **Add to library.** `acquisition.ts` has the acquisition schemas and the
   pure rules the clients share: the request for an item, the button's state,
   the item a preview names, and which hearts are due. `companionApi` has the
-  requests; there are no RPCs for them yet (companion-server.md §5.8).
+  requests; natively they are `Companion.acquisitions`, `acquire` (an item's
+  provider, external ID, type and names), `retryAcquisition` and
+  `cancelAcquisition` (companion-server.md §5.8).
 - **Stations.** `companionApi.stations` and `stationNext` (RPCs
   `Companion.stations`, `Companion.stationNext`) list every provider's
   stations and fetch the next tracks of one (companion-server.md §5.3).

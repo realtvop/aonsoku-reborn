@@ -33,6 +33,14 @@ public struct CompanionClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func acquire(_ payload: CompanionAcquirePayload) async throws -> CompanionAcquireSuccess {
+        return try await client.callUnary(tag: "Companion.acquire", payload: payload, errorType: CompanionAcquireError.self)
+    }
+
+    public func acquisitions() async throws -> CompanionAcquisitionsSuccess {
+        return try await client.callUnary(tag: "Companion.acquisitions", payload: RpcVoid(), errorType: CompanionAcquisitionsError.self)
+    }
+
     public func adminSettings() async throws -> CompanionAdminSettings {
         return try await client.callUnary(tag: "Companion.adminSettings", payload: RpcVoid(), errorType: CompanionAdminSettingsError.self)
     }
@@ -43,6 +51,10 @@ public struct CompanionClient: Sendable {
 
     public func adminWorkflows() async throws -> CompanionWorkflowFileList {
         return try await client.callUnary(tag: "Companion.adminWorkflows", payload: RpcVoid(), errorType: CompanionAdminWorkflowsError.self)
+    }
+
+    public func cancelAcquisition(_ payload: CompanionCancelAcquisitionPayload) async throws -> CompanionAcquireSuccess {
+        return try await client.callUnary(tag: "Companion.cancelAcquisition", payload: payload, errorType: CompanionCancelAcquisitionError.self)
     }
 
     public func cancelRun(_ payload: CompanionCancelRunPayload) async throws -> CompanionRun {
@@ -135,6 +147,10 @@ public struct CompanionClient: Sendable {
 
     public func restartPlugin(_ payload: CompanionRestartPluginPayload) async throws -> CompanionPlugin {
         return try await client.callUnary(tag: "Companion.restartPlugin", payload: payload, errorType: CompanionRestartPluginError.self)
+    }
+
+    public func retryAcquisition(_ payload: CompanionRetryAcquisitionPayload) async throws -> CompanionAcquireSuccess {
+        return try await client.callUnary(tag: "Companion.retryAcquisition", payload: payload, errorType: CompanionRetryAcquisitionError.self)
     }
 
     public func retryRun(_ payload: CompanionRetryRunPayload) async throws -> CompanionRun {

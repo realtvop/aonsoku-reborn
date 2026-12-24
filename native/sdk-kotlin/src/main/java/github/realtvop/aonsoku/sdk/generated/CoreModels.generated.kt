@@ -3425,6 +3425,124 @@ data class SyncProgress(
 )
 
 @Serializable
+data class CompanionAcquirePayload(
+    @SerialName("album")
+    val album: kotlin.String?,
+    @SerialName("artist")
+    val artist: kotlin.String?,
+    @SerialName("durationSec")
+    val durationSec: kotlin.Double?,
+    @SerialName("externalId")
+    val externalId: kotlin.String,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("title")
+    val title: kotlin.String,
+    @SerialName("type")
+    val type: github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType,
+)
+
+@Serializable
+data class CompanionAcquireSuccessError(
+    @SerialName("code")
+    val code: kotlin.String,
+    @SerialName("message")
+    val message: kotlin.String,
+)
+
+@Serializable
+enum class CompanionAcquireSuccessState {
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("downloading")
+    Downloading,
+    @SerialName("failed")
+    Failed,
+    @SerialName("importing")
+    Importing,
+    @SerialName("indexing")
+    Indexing,
+    @SerialName("needs_attention")
+    NeedsAttention,
+    @SerialName("queued")
+    Queued,
+    @SerialName("ready")
+    Ready,
+}
+
+@Serializable
+data class CompanionAcquireSuccess(
+    @SerialName("album")
+    val album: kotlin.String?,
+    @SerialName("artist")
+    val artist: kotlin.String?,
+    @SerialName("createdAt")
+    val createdAt: kotlin.String,
+    @SerialName("error")
+    val error: github.realtvop.aonsoku.sdk.generated.CompanionAcquireSuccessError?,
+    @SerialName("externalId")
+    val externalId: kotlin.String,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("librarySongIds")
+    val librarySongIds: kotlin.collections.List<kotlin.String>,
+    @SerialName("progress")
+    val progress: kotlin.Double?,
+    @SerialName("provider")
+    val provider: kotlin.String,
+    @SerialName("runId")
+    val runId: kotlin.String?,
+    @SerialName("state")
+    val state: github.realtvop.aonsoku.sdk.generated.CompanionAcquireSuccessState,
+    @SerialName("title")
+    val title: kotlin.String,
+    @SerialName("type")
+    val type: github.realtvop.aonsoku.sdk.generated.CompanionDiscoveryType,
+    @SerialName("updatedAt")
+    val updatedAt: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionAcquireError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionAcquireError
+}
+
+@Serializable
+data class CompanionAcquisitionsSuccess(
+    @SerialName("acquisitions")
+    val acquisitions: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionAcquireSuccess>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionAcquisitionsError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionAcquisitionsError
+}
+
+@Serializable
 @JsonClassDiscriminator("_tag")
 sealed interface CompanionAdminSettingsError {
     @Serializable
@@ -3481,6 +3599,29 @@ sealed interface CompanionAdminWorkflowsError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionAdminWorkflowsError
+}
+
+@Serializable
+data class CompanionCancelAcquisitionPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionCancelAcquisitionError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionCancelAcquisitionError
 }
 
 @Serializable
@@ -4026,6 +4167,29 @@ sealed interface CompanionRestartPluginError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionRestartPluginError
+}
+
+@Serializable
+data class CompanionRetryAcquisitionPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionRetryAcquisitionError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionRetryAcquisitionError
 }
 
 @Serializable
@@ -7303,6 +7467,30 @@ sealed interface SyncRunError {
 }
 
 
+@Serializable(with = CompanionAcquireErrorException.Serializer::class)
+class CompanionAcquireErrorException(val error: CompanionAcquireError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionAcquireErrorException> {
+        private val delegate = CompanionAcquireError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionAcquireErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionAcquireErrorException =
+            CompanionAcquireErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionAcquisitionsErrorException.Serializer::class)
+class CompanionAcquisitionsErrorException(val error: CompanionAcquisitionsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionAcquisitionsErrorException> {
+        private val delegate = CompanionAcquisitionsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionAcquisitionsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionAcquisitionsErrorException =
+            CompanionAcquisitionsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CompanionAdminSettingsErrorException.Serializer::class)
 class CompanionAdminSettingsErrorException(val error: CompanionAdminSettingsError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CompanionAdminSettingsErrorException> {
@@ -7336,6 +7524,18 @@ class CompanionAdminWorkflowsErrorException(val error: CompanionAdminWorkflowsEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionAdminWorkflowsErrorException =
             CompanionAdminWorkflowsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionCancelAcquisitionErrorException.Serializer::class)
+class CompanionCancelAcquisitionErrorException(val error: CompanionCancelAcquisitionError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionCancelAcquisitionErrorException> {
+        private val delegate = CompanionCancelAcquisitionError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionCancelAcquisitionErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionCancelAcquisitionErrorException =
+            CompanionCancelAcquisitionErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -7612,6 +7812,18 @@ class CompanionRestartPluginErrorException(val error: CompanionRestartPluginErro
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionRestartPluginErrorException =
             CompanionRestartPluginErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionRetryAcquisitionErrorException.Serializer::class)
+class CompanionRetryAcquisitionErrorException(val error: CompanionRetryAcquisitionError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionRetryAcquisitionErrorException> {
+        private val delegate = CompanionRetryAcquisitionError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionRetryAcquisitionErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionRetryAcquisitionErrorException =
+            CompanionRetryAcquisitionErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
