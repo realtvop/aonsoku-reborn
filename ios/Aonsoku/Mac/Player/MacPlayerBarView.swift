@@ -28,7 +28,7 @@ final class MacPlayerBarView: NSView {
     private let repeatButton: MacModeButton
     private let trackControls = NSView()
     private let songArea: MacBarSongArea
-    private let favorite: MacPlayerButton
+    private let favorite: MacHeartButton
     private let more: MacPlayerButton
     private let lyrics: MacPlayerButton
     private let queue: MacPlayerButton
@@ -44,7 +44,6 @@ final class MacPlayerBarView: NSView {
     private var canScrub = false
     private var showsFavorite = false
     private var isRemote = false
-    private var isFavorite = false
     private var isPlayingShown: Bool?
     private var pointer: CGPoint?
     private var isScrubbing = false
@@ -76,7 +75,7 @@ final class MacPlayerBarView: NSView {
         play = MacPlayerButton()
         next = MacPlayerButton(symbol: "forward.fill", size: 19 * s)
         songArea = MacBarSongArea(context: context, scale: s)
-        favorite = MacPlayerButton(symbol: "heart", size: 17 * s)
+        favorite = MacHeartButton(context: context, size: 17 * s)
         more = MacPlayerButton(symbol: "ellipsis", size: 17 * s)
         lyrics = MacPlayerButton(symbol: "quote.bubble", size: 17 * s)
         queue = MacPlayerButton(symbol: "list.bullet", size: 17 * s)
@@ -115,16 +114,11 @@ final class MacPlayerBarView: NSView {
     private func wire() {
         let player = context.player
         let router = context.router
-        let favorites = context.favorites
         shuffle.onPress = { player.toggleShuffle() }
         repeatButton.onPress = { player.cycleRepeat() }
         previous.onPress = { player.previous() }
         play.onPress = { player.togglePlayPause() }
         next.onPress = { player.next() }
-        favorite.onPress = {
-            guard let song = peek({ player.currentSong }) else { return }
-            Task { await favorites.toggle(.song, id: song.id) }
-        }
         more.onPress = { [weak self] in
             guard let self else { return }
             more.popUpMenuBelow(menus.nowPlayingMenu())
@@ -163,7 +157,6 @@ final class MacPlayerBarView: NSView {
 
     private func observeStores() {
         let player = context.player
-        let favorites = context.favorites
         let t = context.t
         observe { [weak self] in
             let hasMedia = player.hasMedia
@@ -174,12 +167,11 @@ final class MacPlayerBarView: NSView {
             let isShuffle = player.isShuffleActive
             let repeatMode = player.repeatMode
             let duration = player.clock.duration
-            let isFavorite = song.map { favorites.isFavorite(.song, id: $0.id) } ?? false
             let optionsLabel = PlayerTitles.optionsLabel(player, t)
             guard let self else { return }
             self.hasMedia = hasMedia
             canScrub = song != nil && !isRadio && duration > 0
-            showsFavorite = song.map { !$0.isCompanionPreview } ?? false
+            showsFavorite = PlayerHeartSlot(song, context: context) != nil
             self.isRemote = isRemote
             setPlaying(isPlaying)
             shuffle.update(isOn: isShuffle, repeatMode: repeatMode, t: t)
@@ -189,7 +181,6 @@ final class MacPlayerBarView: NSView {
             repeatButton.isEnabled = hasMedia && !isRadio
             previous.setLabel(t("player.tooltips.previous"))
             next.setLabel(t("player.tooltips.next"))
-            setFavorite(isFavorite)
             more.isEnabled = hasMedia
             more.setLabel(optionsLabel)
             lyrics.isEnabled = hasMedia && !isRadio
@@ -217,17 +208,6 @@ final class MacPlayerBarView: NSView {
         play.setSymbol(isPlaying ? "pause.fill" : "play.fill", size: 34 * Self.scale, weight: .bold)
         play.setLabel(context.t(isPlaying ? "player.tooltips.pause" : "player.tooltips.play"))
         needsLayout = true
-    }
-
-    private func setFavorite(_ isFavorite: Bool) {
-        let changed = isFavorite != self.isFavorite
-        self.isFavorite = isFavorite
-        favorite.setSymbol(isFavorite ? "heart.fill" : "heart", size: 17 * Self.scale, transition: changed)
-        favorite.tint = isFavorite ? .systemRed : .labelColor
-        favorite.setLabel(context.t(isFavorite ? "options.unlike" : "options.like"))
-        if changed, !MacAnimation.reduceMotion {
-            favorite.imageView.addSymbolEffect(.bounce, options: .nonRepeating)
-        }
     }
 
     // MARK: Layout

@@ -41,10 +41,19 @@ extension CompanionStore {
         CompanionPreviewList(songs: results.compactMap { song(for: $0) }, sourceName: sourceName)
     }
 
-    /// What Add to Library adds for a result; nil when it cannot.
+    /// What Add to Library adds for a result; nil when nothing can add it.
     func addItem(for result: CompanionDiscoveryResult) -> CompanionAddItem? {
-        guard canAddToLibrary, capabilities?.canDownload(result) == true else { return nil }
+        guard capabilities?.canDownload(result) == true else { return nil }
         return CompanionAddItem(result)
+    }
+
+    /// Why the server cannot add to the library; nil when it can.
+    func addUnavailableReason(_ t: Localizer) -> String? {
+        if canAddToLibrary { return nil }
+        guard isConnected, let capabilities else { return t("companion.unreachable") }
+        if capabilities.auth.authenticated == false { return t("companion.unauthorized") }
+        guard let acquisition = capabilities.modules.acquisition else { return t("companion.add.unsupported") }
+        return t("companion.add.unavailable", ["reason": acquisition.reason ?? "—"])
     }
 }
 
@@ -60,9 +69,9 @@ struct CompanionAddAction {
     let t: Localizer
 
     /// Add to Library for the source's song a preview plays, in the player's
-    /// menus; nil for any other song and a server that cannot add.
+    /// menus and in the place of its heart; nil for any other song.
     static func preview(_ song: Song, context: AppContext) -> CompanionAddAction? {
-        guard context.companion.canAddToLibrary, let item = CompanionAddItem(preview: song) else { return nil }
+        guard let item = CompanionAddItem(preview: song) else { return nil }
         return CompanionAddAction(
             item: item, companion: context.companion, router: context.router, toasts: context.toasts, t: context.t
         )
@@ -82,10 +91,14 @@ struct CompanionAddAction {
         }
     }
 
-    /// Adds it, tries again, or opens the run that needs the user.
+    /// Adds it, tries again, or opens the run that needs the user. Where the
+    /// server cannot add, it says why.
     func perform() {
         switch state {
         case .add, .failed:
+            if let reason = companion.addUnavailableReason(t) {
+                return toasts.show(.text(reason), duration: .seconds(4))
+            }
             run { try await companion.addToLibrary(item) }
         case let .attention(runId):
             if let runId { router.navigate(to: .companionRun(id: runId)) }
@@ -161,6 +174,7 @@ struct CompanionAddButton: View {
                     symbol("checkmark", style: AnyShapeStyle(.green))
                 case .add:
                     button("plus", style: AnyShapeStyle(.tint), action)
+                        .opacity(companion.canAddToLibrary ? 1 : 0.5)
                 case .attention:
                     button("exclamationmark.triangle", style: AnyShapeStyle(.orange), action)
                 case .failed:
@@ -216,7 +230,7 @@ struct CompanionAddMenuItem: View {
 // MARK: - Menus
 
 /// The actions of a source's item: Play Next and Last for `songs`, Add to
-/// Library, the download form, its artist and its page at the source.
+/// Library, its form with options, its artist and its page at the source.
 struct CompanionItemMenuItems: View {
     let result: CompanionDiscoveryResult
     /// What it plays; none for one whose songs are not known here.
@@ -256,10 +270,7 @@ struct CompanionItemMenuItems: View {
                     Button {
                         download(result)
                     } label: {
-                        Label(
-                            t(companion.canAddToLibrary ? "companion.add.options" : "companion.discover.download"),
-                            systemImage: "arrow.down.circle"
-                        )
+                        Label(t("companion.add.options"), systemImage: "slider.horizontal.3")
                     }
                 }
             }
@@ -374,6 +385,9 @@ struct CompanionSelectionMenuItems: View {
         if !missing.isEmpty {
             Section {
                 Button {
+                    if let reason = companion.addUnavailableReason(t) {
+                        return toasts.show(.text(reason), duration: .seconds(4))
+                    }
                     Task {
                         do {
                             for item in missing { try await companion.addToLibrary(item) }

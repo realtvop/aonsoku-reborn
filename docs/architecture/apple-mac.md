@@ -255,7 +255,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the song with its marquee (a click opens Now Playing, a horizontal drag pages
   songs), Favorite, More (with the sleep timer), Lyrics, Queue and Devices;
   narrow bars drop the mode buttons, then Favorite and Devices. A Companion
-  preview shows its badge and hides the library-only actions. The player's
+  preview shows its badge, has Add to Library in the place of Favorite
+  (`MacHeartButton`, `PlayerHeartSlot`) and hides the library-only actions. The player's
   labels (`MacTextLabel`) draw their text edge to edge, as SwiftUI's `Text`
   does, since `NSTextField` leaves its 2pt padding out of its intrinsic width,
   and symbols (`MacSymbolView`) keep their own size. AppKit draws the system

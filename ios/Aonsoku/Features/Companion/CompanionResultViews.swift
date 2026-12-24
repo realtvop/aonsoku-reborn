@@ -463,14 +463,11 @@ private struct CompanionListRowStyle: ViewModifier {
     }
 }
 
-/// Add to Library for a row's trailing swipe, or the download form of a
-/// server that cannot add.
+/// Add to Library for a row's trailing swipe.
 struct CompanionAddSwipeAction: View {
     let result: CompanionDiscoveryResult
 
     @Environment(CompanionStore.self) private var companion
-    @Environment(Localizer.self) private var t
-    @Environment(\.companionDownload) private var download
 
     var body: some View {
         WithPerceptionTracking {
@@ -479,13 +476,6 @@ struct CompanionAddSwipeAction: View {
                     CompanionAddMenuItem(item: item)
                         .tint(.accentColor)
                 }
-            } else if let download, companion.capabilities?.canDownload(result) == true {
-                Button {
-                    download(result)
-                } label: {
-                    Label(t("companion.discover.download"), systemImage: "arrow.down.circle")
-                }
-                .tint(.accentColor)
             }
         }
     }

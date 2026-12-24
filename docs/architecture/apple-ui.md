@@ -538,9 +538,14 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   full player), the queue rows and the menu preview all show it without
   another current-track image; it scales with the cover's side between 14
   and 32pt, keeps clear of the rounded corner, and has no animation of its
-  own. Previews hide the library-only actions: the heart, `SongMenuItems`'
+  own. Only a song of the library can be a favorite: `PlayerHeartSlot`
+  (`Shared/Player/`) gives the place of the current song's heart Add to
+  Library for a source's song (a plus, a ring whose press offers to stop, a
+  check, a warning, a retry; dimmed where the server cannot add, which a
+  press explains), and the heart of the library's own copy once it arrived.
+  Previews hide the other library-only actions: `SongMenuItems`'
   favorite, playlist, Play Next, album, artist, info and download, the iPad
-  bar's More menu (sleep timer only), lyrics selection, and the replacement
+  bar's More menu (sleep timer and Add to Library), lyrics selection, and the replacement
   dialog's Play Next.
   Only the artwork shares geometry between layouts. Full and compact
   controls have independent layouts anchored at the container's top;

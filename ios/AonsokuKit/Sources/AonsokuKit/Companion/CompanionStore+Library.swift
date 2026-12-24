@@ -107,6 +107,13 @@ extension CompanionStore {
         return librarySongs[id]
     }
 
+    /// The library's own copy of what a preview plays, once it was added.
+    public func librarySong(for item: CompanionAddItem) -> Song? {
+        guard item.type == .track, let acquisition = acquisition(for: item), acquisition.state == .ready,
+              let id = acquisition.librarySongIds.first else { return nil }
+        return librarySongs[id]
+    }
+
     private func librarySongId(of result: CompanionDiscoveryResult) -> String? {
         if let id = result.librarySongId, !id.isEmpty { return id }
         // It arrived after the page did.

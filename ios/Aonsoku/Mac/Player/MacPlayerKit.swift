@@ -326,6 +326,76 @@ class MacPlayerButton: NSView {
     }
 }
 
+/// The current song's heart: red and filled while it is a favorite. A
+/// source's song that is not in the library has Add to Library here
+/// (`PlayerHeartSlot`).
+final class MacHeartButton: MacPlayerButton {
+    private let context: AppContext
+    private let symbolSize: CGFloat
+    private let tintWhenOff: NSColor
+    private let ring = PlayerProgressRing()
+    private var shownSongId: String?
+    private var isFavorite = false
+
+    init(context: AppContext, size: CGFloat, tint: NSColor = .labelColor) {
+        self.context = context
+        symbolSize = size
+        tintWhenOff = tint
+        super.init(symbol: "heart", size: size)
+        layer?.addSublayer(ring)
+        onPress = { [weak self] in self?.press() }
+        observe { [weak self] in self?.follow() }
+    }
+
+    private var slot: PlayerHeartSlot? {
+        peek { PlayerHeartSlot(context.player.currentSong, context: context) }
+    }
+
+    private func follow() {
+        let songId = context.player.currentSong?.id
+        guard let slot = PlayerHeartSlot(context.player.currentSong, context: context) else { return }
+        let changed = songId == shownSongId && slot.isFavorite != isFavorite
+        shownSongId = songId
+        isFavorite = slot.isFavorite
+        if let symbol = slot.symbol { setSymbol(symbol, size: symbolSize, transition: changed) }
+        imageView.isHidden = slot.symbol == nil
+        imageView.alphaValue = slot.isDimmed ? 0.5 : 1
+        tint = slot.tint ?? tintWhenOff
+        showRing(slot)
+        setLabel(slot.label(context.t))
+        if changed, !MacAnimation.reduceMotion {
+            imageView.addSymbolEffect(.bounce, options: .nonRepeating)
+        }
+    }
+
+    private func showRing(_ slot: PlayerHeartSlot?) {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            ring.show(slot?.progress, color: tintWhenOff.cgColor)
+        }
+    }
+
+    private func press() {
+        guard let slot else { return }
+        // A press while it is being added offers to stop it.
+        guard slot.stop != nil else { return peek { slot.press(context) } }
+        let menu = NSMenu()
+        menu.addItem(MacMenuItem(context.t("companion.add.cancel"), symbol: "stop.circle") { [weak self] in
+            self?.slot?.stop?()
+        })
+        popUpMenuBelow(menu)
+    }
+
+    override func layout() {
+        super.layout()
+        ring.place(at: CGPoint(x: bounds.midX, y: bounds.midY), diameter: symbolSize)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        showRing(slot)
+    }
+}
+
 /// Shuffle or Repeat: secondary while off, the theme's primary color with a
 /// dot beneath while on, as in the web player.
 final class MacModeButton: MacPlayerButton {

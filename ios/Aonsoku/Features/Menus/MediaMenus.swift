@@ -28,7 +28,6 @@ struct SongMenuItems: View {
     @Environment(PlayerStore.self) private var player
     @Environment(DownloadsStore.self) private var downloads
     @Environment(ShuffleExclusionStore.self) private var shuffleExclusions
-    @Environment(CompanionStore.self) private var companion
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
@@ -93,7 +92,7 @@ struct SongMenuItems: View {
         }
         if !song.isCompanionPreview {
             libraryActions
-        } else if companion.canAddToLibrary, let item = CompanionAddItem(preview: song) {
+        } else if let item = CompanionAddItem(preview: song) {
             Section {
                 CompanionAddMenuItem(item: item)
             }
