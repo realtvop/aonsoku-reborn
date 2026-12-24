@@ -78,7 +78,7 @@ final class PadPlayerBarView: UIView {
         label(lyricsButton, t("fullscreen.lyrics"))
         label(queueButton, t("fullscreen.queue"))
         label(devicesButton, t("settings.crossDevice.title"))
-        more.menuElements = { [context] in PlayerMenus.padMore(context: context) }
+        more.menuElements = { [context] in PlayerMenus.nowPlaying(context: context) }
 
         songArea.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         pager.attach(to: songArea)

@@ -436,7 +436,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   The song context menu (`UIContextMenuInteraction` on the glass) uses the
   whole collapsed capsule as its source, including the glass, shared artwork
   and playback controls. Its preview (`PlayerMenuPreviewController`) is a
-  compact artwork and metadata card. In every now-playing menu, Lyrics
+  compact artwork and metadata card. Every now-playing menu on iOS and
+  iPadOS is `PlayerMenus.nowPlaying`: Like, Download and Add to Playlist in
+  one row; the sleep timer, Skip when shuffling and Lyrics settings; then
+  Get info and the links to the album and artist, with their names as
+  subtitles. A menu that opens upward shows this order reversed. Lyrics
   settings has the source of the loaded lyrics as its subtitle, with the
   service a custom server names, as in "Custom · 网易云音乐"
   (`PlayerTitles.lyricsSource`, also the line below the lyrics); lyrics load only while the player is open,
