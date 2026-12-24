@@ -169,6 +169,8 @@ public final class AppModel {
             toasts: toasts
         )
         companionStation = CompanionStationStore(companion: companion, player: player)
+        companion.loadLibrarySongs = { [repository] ids in try await repository.songs(ids: ids) }
+        companion.libraryArrived = { [weak sync] in sync?.syncArrivals() }
         // Preview covers load with the device's own Companion connection.
         CompanionPreviewArtwork.shared.register { [weak companion] path in
             await companion?.artworkData(path)

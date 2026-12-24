@@ -332,13 +332,21 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   art ID `companion-preview:<artwork path or provider URL>`, neither ever
   holding the address or token, and `Song.isCompanionPreview`.
   `PlayerStore.playCompanionPreviews` replaces the queue with a page's list
-  through the standard replacement confirmation (whose Play Next answer
-  `QueueReplacementRequest.allowsPlayNext` withholds), toggles the song
+  through the standard replacement confirmation, toggles the song
   already current, and first stops controlling another device
-  (`RemotePlaybackSource.stopControlling`); `enqueue` drops previews. The
+  (`RemotePlaybackSource.stopControlling`) when the list holds a preview.
+  The list may mix previews and library songs; `shuffleCompanionPreviews`
+  shuffles one, and `enqueue` takes previews. The
   core builds the token URL when it loads the song; `AudioService` routes it
   like any stream (the Tailscale resource loader when the host needs it,
   logs that name only the host) and never serves it from the legacy cache.
+- `CompanionStore+Library.swift` adds source items to the library:
+  `addToLibrary` starts a `Companion.acquire`, `acquisitions` are polled
+  every 2 seconds only while one is under way, and `addState(of:)` is what
+  every button shows. When one arrives, `libraryArrived` runs an incremental
+  sync (`LibrarySyncStore.syncArrivals()`, once more after a sync already
+  under way) and Explore's cache expires. `librarySong(for:)` looks up the
+  song of a result's `librarySongId` through `LibraryService`.
 - Previews stay on the device. `AppModel` writes no history for them;
   `LyricsStore` asks no source and shows the no-lyrics state; favorites,
   downloads (`DownloadsStore.enqueue`), queue enrichment, `coreSongs` and the

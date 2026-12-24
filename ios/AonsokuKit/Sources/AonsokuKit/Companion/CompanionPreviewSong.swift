@@ -51,6 +51,21 @@ public enum CompanionPreviewSong {
         return value.range(of: "^[a-z0-9][a-z0-9-]{0,63}$", options: .regularExpression) == nil ? nil : value
     }
 
+    /// The source's item a Discovery preview plays, read from its media path;
+    /// nil for a run's file, a file of the music folder and any other song.
+    public static func item(of id: String?) -> (provider: String, externalId: String)? {
+        guard let path = path(of: id), path.hasPrefix("/v1/discovery/preview?"),
+              let query = path.split(separator: "#").first?.split(separator: "?", maxSplits: 1).last else { return nil }
+        func value(_ name: String) -> String? {
+            query.split(separator: "&").first { $0.hasPrefix("\(name)=") }.flatMap {
+                $0.dropFirst(name.count + 1).replacingOccurrences(of: "+", with: " ").removingPercentEncoding
+            }
+        }
+        guard let provider = value("provider"), let externalId = value("externalId"),
+              !provider.isEmpty, !externalId.isEmpty else { return nil }
+        return (provider, externalId)
+    }
+
     /// The cover art ID of a source's icon, loaded like a preview's cover.
     /// Without one the server answers 404 and the badge shows the Discovery
     /// symbol.

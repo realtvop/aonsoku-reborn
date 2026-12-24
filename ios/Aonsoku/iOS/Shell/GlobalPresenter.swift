@@ -173,12 +173,9 @@ final class GlobalPresenter: NSObject, UIAdaptivePresentationControllerDelegate 
             alert.addAction(UIAlertAction(title: t("queue.replacementConfirmation.replace"), style: .destructive) { _ in
                 player.resolveReplacement(.replace)
             })
-            // Companion previews only play as the list they came from.
-            if player.pendingReplacement?.allowsPlayNext != false {
-                alert.addAction(UIAlertAction(title: t("queue.replacementConfirmation.playNext"), style: .default) { _ in
-                    player.resolveReplacement(.playNext)
-                })
-            }
+            alert.addAction(UIAlertAction(title: t("queue.replacementConfirmation.playNext"), style: .default) { _ in
+                player.resolveReplacement(.playNext)
+            })
             alert.addAction(UIAlertAction(title: t("generic.cancel"), style: .cancel) { _ in
                 player.resolveReplacement(.cancel)
             })
