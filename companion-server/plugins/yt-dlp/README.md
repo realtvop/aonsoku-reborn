@@ -122,7 +122,11 @@ log. Calls run concurrently.
   recordings by ISRC, with all credited artists in order. The server tells
   from it which of the library's artists and albums the plugin has, and the
   apps complete their pages with its `lookup`. Fail when the source did not
-  answer: a recording left out counts as not there for two weeks.
+  answer: a recording left out counts as not there for two weeks. When an
+  artist or album has several `externalId`s, such as one per region, its
+  `artistIds` and `albumId` may be other ids that `lookup` also takes, and
+  items name theirs in `canonicalId`, and tracks their album's in
+  `canonicalAlbumId`.
 - A section of an artist's `lookup` may say what it holds in `role`:
   `top-songs`, `albums`, `singles` or `live`. Only those complete the
   library's page of the artist.

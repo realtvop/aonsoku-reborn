@@ -76,6 +76,10 @@ export interface SearchItem {
   /** Its number on its album, in an album's track list. */
   trackNumber: number | null;
   discNumber?: number | null;
+  /** An artist or album as `identify` names it, when not by `externalId`. */
+  canonicalId?: string | null;
+  /** A track's album likewise. */
+  canonicalAlbumId?: string | null;
   /** A short editorial note. */
   description: string | null;
   /** A track's recording code, when the provider knows it. */

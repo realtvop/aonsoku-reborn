@@ -515,8 +515,12 @@ export class AcquisitionManager {
   async #joinAlbum(row: Row, files: ArtifactRow[]) {
     const { navidrome } = this.config;
     if (!navidrome || row.type !== "track") return;
-    const { albumId } = JSON.parse(row.item) as SearchItem;
-    const id = this.sources.libraryId(row.provider, "album", albumId);
+    const item = JSON.parse(row.item) as SearchItem;
+    const id = this.sources.libraryId(
+      row.provider,
+      "album",
+      item.canonicalAlbumId ?? item.albumId,
+    );
     if (!id) return;
     try {
       const { album } = (await subsonicRequest(navidrome, "getAlbum", {

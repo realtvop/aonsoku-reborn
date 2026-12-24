@@ -163,7 +163,11 @@ export function discoveryRoutes(ctx: AppContext) {
         item.type === "track" ? songs.get(item.externalId) : undefined;
       const songId = local?.songs.get(item.externalId) ?? song?.songId ?? null;
       const libraryId =
-        ctx.sources.libraryId(provider, item.type, item.externalId) ??
+        ctx.sources.libraryId(
+          provider,
+          item.type,
+          item.canonicalId ?? item.externalId,
+        ) ??
         (item.type === "album"
           ? (local?.albums.get(albumKey(item.title)) ?? null)
           : null);

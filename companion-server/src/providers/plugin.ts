@@ -1315,6 +1315,8 @@ function toSearchItem(raw: unknown, fallbackType: ItemType): SearchItem | null {
     trackCount: count("trackCount"),
     trackNumber: count("trackNumber"),
     discNumber: count("discNumber"),
+    canonicalId: text("canonicalId"),
+    canonicalAlbumId: text("canonicalAlbumId"),
     description: text("description"),
     isrc: text("isrc"),
   };
