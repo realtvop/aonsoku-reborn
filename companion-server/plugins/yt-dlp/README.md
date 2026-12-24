@@ -73,6 +73,9 @@ point `$schema` at it and editors complete and check the fields:
   `recommendedWorkflowId` and `callTimeoutMs` in the schema.
 - `icon` names a square PNG in the folder (128 to 512 px, at most 256 KiB).
   The apps show it on the covers of the plugin's songs.
+- A setting's `sharedWith` lists plugins that get its value while their own
+  setting of the same key and type is empty: the yt-dlp plugin shares its
+  `cookies` with `ytmusic`.
 - `mediaFrom` is for a plugin that only finds music: the id of the plugin
   that plays and downloads its items, whose external ids and source URLs it
   must use. The bundled `ytmusic` plugin names `yt-dlp` and has no

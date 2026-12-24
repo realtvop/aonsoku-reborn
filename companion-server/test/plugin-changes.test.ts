@@ -341,3 +341,56 @@ describe("updates that do not finish", () => {
     expect(await which("steady")).toBe("s1");
   });
 });
+
+describe("shared settings", () => {
+  test("reach only the plugins the owner names, until they set their own", async () => {
+    const secret = (sharedWith?: string[]) => [
+      { key: "cookies", type: "file", label: "Cookies", sharedWith },
+    ];
+    const add = (id: string, settings: unknown) => {
+      const dir = path.join(pluginsDir, id);
+      writePlugin(dir, { ...manifest(id, "1.0.0"), settings }, id);
+      writeFileSync(
+        path.join(dir, "main.ts"),
+        `import { runPlugin } from "./protocol";
+let cookies: unknown = null;
+await runPlugin({
+  initialize: ({ settings }) => {
+    cookies = settings.cookies;
+  },
+  health: () => ({ status: "healthy", message: "" }),
+  action: async () => ({
+    ok: true,
+    message: typeof cookies === "string" ? await Bun.file(cookies).text() : "none",
+  }),
+});
+`,
+      );
+    };
+    add("owner", secret(["friend"]));
+    add("friend", secret());
+    add(
+      "stranger",
+      secret(["friend"]).map(({ key, type }) => ({ key, type })),
+    );
+    await rescan();
+    const save = async (id: string, content: string | null) =>
+      expect(
+        (
+          await call(
+            `/v1/admin/plugins/${id}/settings`,
+            send("PUT", { values: { cookies: content && { content } } }),
+          )
+        ).status,
+      ).toBe(200);
+    expect(await which("friend")).toBe("none");
+    await save("owner", "from the owner");
+    expect(await which("friend")).toBe("from the owner");
+    expect(await which("stranger")).toBe("none");
+    await save("friend", "its own");
+    expect(await which("friend")).toBe("its own");
+    await save("friend", null);
+    await save("owner", null);
+    expect(await which("friend")).toBe("none");
+  });
+});

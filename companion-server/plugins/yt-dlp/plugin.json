@@ -23,8 +23,9 @@
       "key": "cookies",
       "type": "file",
       "label": "YouTube sign-in (cookies.txt)",
-      "description": "Sign in to youtube.com in a browser, export its cookies in Netscape cookies.txt format with a cookies.txt extension, and upload the file here. Needed for age-restricted and members-only videos, and helps when YouTube asks to confirm you are not a bot. Use a separate account if you can: YouTube may flag accounts used this way.",
-      "maxBytes": 1048576
+      "description": "Sign in to youtube.com in a browser, export its cookies in Netscape cookies.txt format with a cookies.txt extension, and upload the file here. Needed for age-restricted and members-only videos, and helps when YouTube asks to confirm you are not a bot. Use a separate account if you can: YouTube may flag accounts used this way. The YouTube Music plugin signs in with it too, unless it has a file of its own.",
+      "maxBytes": 1048576,
+      "sharedWith": ["ytmusic"]
     },
     {
       "key": "proxy",

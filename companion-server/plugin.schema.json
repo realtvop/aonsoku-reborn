@@ -194,6 +194,11 @@
           "type": "number",
           "minimum": 1,
           "maximum": 8388608
+        },
+        "sharedWith": {
+          "description": "Ids of plugins that get this value for their own setting of the same key and type while that one is empty.",
+          "type": "array",
+          "items": { "type": "string" }
         }
       },
       "additionalProperties": false,
