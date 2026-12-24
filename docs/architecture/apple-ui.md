@@ -33,7 +33,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   to it (a page pushed over it closing) reloads a second later, after that
   page has gone: only Recently Played within two minutes of its last full
   reload, everything otherwise. Pins refresh when they change and on a full
-  reload, not on every return.
+  reload, not on every return. The carousel keeps its page on a return and goes
+  back to the first album only when its albums change.
   `ios/Aonsoku/Compatibility` owns shared fallbacks for older-system materials,
   buttons, haptics and scroll observation. On iOS 16/17, scroll observation uses
   the existing UIScrollView's KVO and pan targets without replacing its delegate;

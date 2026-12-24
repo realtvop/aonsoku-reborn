@@ -328,6 +328,9 @@ private struct FeaturedCarousel: View {
     let albums: [Album]
 
     @State private var selection: Int? = 1
+    /// The albums `selection` counts in. `onChange`'s initial action also runs
+    /// each time Home reappears, which must not go back to the first album.
+    @State private var pagedAlbumIDs: [String]?
     @State private var isScrolling = false
     @State private var isHovered = false
 
@@ -380,7 +383,13 @@ private struct FeaturedCarousel: View {
             // Its paging buttons show then, and a tick must not add to a click.
             .onHover { isHovered = $0 }
             #endif
-            .appOnChange(of: albums.map(\.id), initial: true) { _, _ in
+            .appOnChange(of: albums.map(\.id), initial: true) { _, ids in
+                guard pagedAlbumIDs != ids else {
+                    // Home may have been left on an end copy.
+                    recenterSelection()
+                    return
+                }
+                pagedAlbumIDs = ids
                 setSelectionWithoutAnimation(albums.count > 1 ? 1 : 0)
             }
             .task(id: canAutoAdvance ? albums.map(\.id) : []) {
