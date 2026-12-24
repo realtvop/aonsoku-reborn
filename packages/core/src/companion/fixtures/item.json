@@ -16,11 +16,14 @@
     "downloadWorkflowIds": ["fake-download", "provider-download"],
     "inLibrary": false,
     "librarySongId": null,
+    "libraryId": null,
+    "librarySongCount": null,
     "artistId": "ar-1",
     "albumId": null,
     "releaseDate": "2024-05-01",
     "trackCount": 2,
     "trackNumber": null,
+    "discNumber": null,
     "description": "Notes"
   },
   "sections": [
@@ -31,6 +34,7 @@
       "title": "Tracks",
       "subtitle": null,
       "layout": "list",
+      "role": null,
       "items": [
         {
           "provider": "fake",
@@ -48,11 +52,14 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
+          "libraryId": null,
+          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 1,
+          "discNumber": null,
           "description": null
         },
         {
@@ -71,11 +78,14 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
+          "libraryId": null,
+          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 2,
+          "discNumber": null,
           "description": null
         }
       ],

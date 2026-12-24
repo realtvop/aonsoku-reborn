@@ -16,11 +16,14 @@
       "downloadWorkflowIds": [],
       "inLibrary": false,
       "librarySongId": null,
+      "libraryId": null,
+      "librarySongCount": null,
       "artistId": null,
       "albumId": null,
       "releaseDate": null,
       "trackCount": null,
       "trackNumber": null,
+      "discNumber": null,
       "description": null
     }
   ],

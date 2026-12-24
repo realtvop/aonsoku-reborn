@@ -2,6 +2,8 @@ import { mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Subprocess } from "bun";
 import { parseRepo, repoSlug } from "../admin/github";
+import type { SourceRelease } from "../catalog/identity";
+import { normalizeIsrc } from "../catalog/matching";
 import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
 import { randomToken } from "../util/ids";
@@ -33,6 +35,7 @@ import {
   type Provider,
   type ProviderInfo,
   type ProviderStatus,
+  SECTION_ROLES,
   type SearchItem,
   type SearchType,
   type SectionLayout,
@@ -90,6 +93,8 @@ export interface PluginManifest {
     feeds: string[];
     /** `stations` and `stationNext`. */
     stations: boolean;
+    /** Songs by recording code: `identify`. */
+    identify: boolean;
   };
   requiresServices: string[];
   recommendedWorkflowId: string | null;
@@ -210,6 +215,7 @@ export function parseManifest(raw: unknown): PluginManifest {
           ].slice(0, 16)
         : [],
       stations: caps.stations === true,
+      identify: caps.identify === true,
     },
     requiresServices: services,
     recommendedWorkflowId:
@@ -377,6 +383,7 @@ export class PluginProvider implements Provider {
       lookup: this.manifest.capabilities.lookup,
       feeds: this.manifest.capabilities.feeds,
       stations: this.manifest.capabilities.stations,
+      identify: this.manifest.capabilities.identify,
     };
   }
 
@@ -998,6 +1005,21 @@ export class PluginProvider implements Provider {
     };
   }
 
+  async identify(
+    isrcs: string[],
+    signal: AbortSignal,
+  ): Promise<Map<string, SourceRelease[]>> {
+    if (!this.manifest.capabilities.identify) {
+      throw new ApiError(404, "NOT_FOUND", "This provider cannot identify");
+    }
+    const result = (await this.call(
+      "identify",
+      { isrcs, services: this.options.serviceUrls() },
+      { signal },
+    )) as Record<string, unknown> | null;
+    return toReleases(result?.songs);
+  }
+
   async lookup(
     kind: LookupKind,
     externalId: string,
@@ -1212,11 +1234,51 @@ function toSections(raw: unknown): FeedSection[] {
         layout: LAYOUTS.has(value.layout as SectionLayout)
           ? (value.layout as SectionLayout)
           : "shelf",
+        role: SECTION_ROLES.find((role) => role === value.role) ?? null,
         items,
         more: cursorOf(value.more),
       },
     ];
   });
+}
+
+const MAX_RELEASES = 20;
+
+/** `identify`'s songs by their codes; ones without an id are left out. */
+function toReleases(raw: unknown): Map<string, SourceRelease[]> {
+  const found = new Map<string, SourceRelease[]>();
+  if (!Array.isArray(raw)) return found;
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const value = entry as Record<string, unknown>;
+    const text = (key: string) =>
+      typeof value[key] === "string" && value[key] !== ""
+        ? (value[key] as string)
+        : null;
+    const number = (key: string) =>
+      typeof value[key] === "number" && Number.isFinite(value[key])
+        ? (value[key] as number)
+        : null;
+    const isrc = normalizeIsrc(value.isrc);
+    const externalId = text("externalId");
+    if (!isrc || !externalId) continue;
+    const releases = found.get(isrc) ?? [];
+    if (releases.length >= MAX_RELEASES) continue;
+    releases.push({
+      externalId,
+      durationSec: number("durationSec"),
+      artistIds: Array.isArray(value.artistIds)
+        ? value.artistIds
+            .filter((id): id is string => typeof id === "string" && id !== "")
+            .slice(0, 50)
+        : [],
+      albumId: text("albumId"),
+      albumTitle: text("albumTitle"),
+      albumTrackCount: number("albumTrackCount"),
+    });
+    found.set(isrc, releases);
+  }
+  return found;
 }
 
 function toSearchItem(raw: unknown, fallbackType: ItemType): SearchItem | null {
@@ -1252,6 +1314,7 @@ function toSearchItem(raw: unknown, fallbackType: ItemType): SearchItem | null {
     releaseDate: text("releaseDate"),
     trackCount: count("trackCount"),
     trackNumber: count("trackNumber"),
+    discNumber: count("discNumber"),
     description: text("description"),
     isrc: text("isrc"),
   };

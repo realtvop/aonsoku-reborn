@@ -62,6 +62,13 @@ export interface PluginHandlers {
   feed?: Handler;
   /** `{ kind, externalId }` → `{ item, sections }` */
   lookup?: Handler;
+  /**
+   * `{ isrcs }` → `{ songs: [{ isrc, externalId, durationSec?, artistIds?,
+   * albumId?, albumTitle?, albumTrackCount? }] }`: every release of the
+   * recordings. Throw when the source did not answer, as one that is
+   * missing counts as not there.
+   */
+  identify?: Handler;
   /** `{}` → `{ stations: [item] }` */
   stations?: Handler;
   /**

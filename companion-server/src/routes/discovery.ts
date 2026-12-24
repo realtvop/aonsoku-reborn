@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import type { AppContext } from "../app";
+import { albumKey } from "../catalog/identity";
+import type { LocalPage, PageKind } from "../catalog/sources";
 import { rankResults } from "../discovery/ranking";
 import {
   applyListening,
@@ -128,8 +130,15 @@ export function discoveryRoutes(ctx: AppContext) {
     await next();
   });
 
-  /** A provider's items as the API lists them, the same in every answer. */
-  const shape = (provider: string, items: SearchItem[]) => {
+  /**
+   * A provider's items as the API lists them, the same in every answer. On
+   * the page of a library artist or album, `local` tells more of them.
+   */
+  const shape = (
+    provider: string,
+    items: SearchItem[],
+    local: LocalPage | null = null,
+  ) => {
     if (items.length === 0 || !ctx.providers.has(provider)) return [];
     const source = ctx.providers.get(provider);
     const info = source.info();
@@ -137,9 +146,12 @@ export function discoveryRoutes(ctx: AppContext) {
       provider,
       items.filter((item) => item.type === "track"),
     );
-    const isHeld = (item: SearchItem) =>
+    const isHeld = (item: SearchItem, owned: number | null) =>
       (item.type === "album" || item.type === "playlist") &&
-      (ctx.acquisitions.holds(provider, item.externalId, item.type) ||
+      ((owned !== null &&
+        item.trackCount !== null &&
+        owned >= item.trackCount) ||
+        ctx.acquisitions.holds(provider, item.externalId, item.type) ||
         ctx.holdings.hasAll(provider, item));
     ctx.items.remember(provider, items);
     const recommended = source.recommendedWorkflowId;
@@ -149,6 +161,16 @@ export function discoveryRoutes(ctx: AppContext) {
     return items.map((item) => {
       const song =
         item.type === "track" ? songs.get(item.externalId) : undefined;
+      const songId = local?.songs.get(item.externalId) ?? song?.songId ?? null;
+      const libraryId =
+        ctx.sources.libraryId(provider, item.type, item.externalId) ??
+        (item.type === "album"
+          ? (local?.albums.get(albumKey(item.title)) ?? null)
+          : null);
+      const owned =
+        libraryId && item.type === "album"
+          ? ctx.sources.songCount(libraryId)
+          : null;
       return {
         provider,
         externalId: item.externalId,
@@ -166,8 +188,10 @@ export function discoveryRoutes(ctx: AppContext) {
           item.supportsInstantPreview && info.supportsInstantPreview,
         recommendedWorkflowId: recommended,
         downloadWorkflowIds: workflows(item),
-        inLibrary: song?.inLibrary ?? isHeld(item),
-        librarySongId: song?.songId ?? null,
+        inLibrary: songId !== null || (song?.inLibrary ?? isHeld(item, owned)),
+        librarySongId: songId,
+        libraryId,
+        librarySongCount: owned,
         artistId:
           item.artistId && info.lookup.includes("artist")
             ? item.artistId
@@ -177,6 +201,7 @@ export function discoveryRoutes(ctx: AppContext) {
         releaseDate: item.releaseDate,
         trackCount: item.trackCount,
         trackNumber: item.trackNumber,
+        discNumber: item.discNumber ?? null,
         description: item.description,
       };
     });
@@ -187,6 +212,7 @@ export function discoveryRoutes(ctx: AppContext) {
     feed: string | null,
     sections: FeedSection[],
     limit: number | null,
+    local: LocalPage | null = null,
   ) =>
     sections.map((section) => ({
       provider,
@@ -195,13 +221,39 @@ export function discoveryRoutes(ctx: AppContext) {
       title: section.title,
       subtitle: section.subtitle,
       layout: section.layout,
+      role: section.role ?? null,
       items: shape(
         provider,
         limit === null ? section.items : section.items.slice(0, limit),
+        local,
       ),
       more:
         feed && section.more ? { provider, feed, cursor: section.more } : null,
     }));
+
+  const shapePage = (
+    provider: string,
+    page: LookupPage,
+    of: { kind: PageKind; id: string } | null = null,
+  ) => {
+    const tracks = wholeTrackList(page);
+    if (tracks) ctx.items.rememberTracks(provider, page.item, tracks);
+    const local = of
+      ? ctx.sources.localPage(
+          of.kind,
+          of.id,
+          page.sections.flatMap(({ items }) =>
+            items.filter(({ type }) => type === "track"),
+          ),
+        )
+      : null;
+    const [item] = shape(provider, [page.item], local);
+    return {
+      provider,
+      item,
+      sections: shapeSections(provider, null, page.sections, null, local),
+    };
+  };
 
   // Feed answers, by provider, generation, feed, cursor and limit.
   const feedCache = new Map<string, { expires: number; page: FeedPage }>();
@@ -528,14 +580,27 @@ export function discoveryRoutes(ctx: AppContext) {
       externalId,
       c.req.raw.signal,
     );
-    const tracks = wholeTrackList(page);
-    if (tracks) ctx.items.rememberTracks(provider, page.item, tracks);
-    const [item] = shape(provider, [page.item]);
-    return c.json({
-      provider,
-      item,
-      sections: shapeSections(provider, null, page.sections, null),
-    });
+    return c.json(shapePage(provider, page));
+  });
+
+  // The source's page of an artist or album of the library, by its Navidrome
+  // ID. `page` is null where no source is known to have it.
+  app.get("/library/:kind/:id", async (c) => {
+    const { kind, id } = c.req.param();
+    if (kind !== "artist" && kind !== "album") {
+      throw invalidInput("kind must be artist or album");
+    }
+    const found = await ctx.sources.find(
+      kind,
+      id,
+      c.req.query("provider") || null,
+    );
+    const source = found && ctx.providers.get(found.provider);
+    if (!found || !source?.lookup || !source.info().lookup.includes(kind)) {
+      return c.json({ page: null });
+    }
+    const page = await source.lookup(kind, found.externalId, c.req.raw.signal);
+    return c.json({ page: shapePage(source.id, page, { kind, id }) });
   });
 
   const previewHandler = async (c: {

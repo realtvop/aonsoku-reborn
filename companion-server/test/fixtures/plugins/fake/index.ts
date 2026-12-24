@@ -113,6 +113,29 @@ async function handle(
         },
       });
     }
+    case "identify":
+      // The lookup below lists the two songs of every album it is asked for.
+      return send({
+        id,
+        result: {
+          songs: (params.isrcs as string[]).flatMap((isrc) => {
+            const n = /^FAKE0000000(\d)$/.exec(isrc)?.[1];
+            return n
+              ? [
+                  {
+                    isrc,
+                    externalId: `t-${n}`,
+                    durationSec: 180,
+                    artistIds: ["ar-1"],
+                    albumId: "al-1",
+                    albumTitle: "An Album",
+                    albumTrackCount: 2,
+                  },
+                ]
+              : [];
+          }),
+        },
+      });
     case "stations":
       return send({
         id,

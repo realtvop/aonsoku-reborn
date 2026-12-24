@@ -10,6 +10,7 @@
       "title": "Top songs 2",
       "subtitle": null,
       "layout": "chart",
+      "role": null,
       "items": [
         {
           "provider": "fake",
@@ -27,11 +28,14 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
+          "libraryId": null,
+          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 13,
+          "discNumber": null,
           "description": null
         },
         {
@@ -50,11 +54,14 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
+          "libraryId": null,
+          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 14,
+          "discNumber": null,
           "description": null
         },
         {
@@ -73,11 +80,14 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
+          "libraryId": null,
+          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 15,
+          "discNumber": null,
           "description": null
         }
       ],
@@ -94,6 +104,7 @@
       "title": "Nothing",
       "subtitle": null,
       "layout": "shelf",
+      "role": null,
       "items": [],
       "more": null
     }

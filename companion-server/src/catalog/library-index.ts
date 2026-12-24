@@ -3,6 +3,7 @@ import type { Config } from "../config";
 import { errorMessage } from "../http/errors";
 import { logger } from "../log";
 import { subsonicRequest } from "../navidrome";
+import type { LibraryArtist, LibrarySong } from "./identity";
 import {
   normalizeIsrc,
   normalizeName,
@@ -54,6 +55,11 @@ interface SubsonicSong {
   size?: unknown;
   suffix?: unknown;
   isrc?: unknown;
+  albumId?: unknown;
+  artistId?: unknown;
+  artists?: unknown;
+  track?: unknown;
+  discNumber?: unknown;
 }
 
 /**
@@ -67,6 +73,10 @@ export class LibraryIndex {
   #afterScan: ReturnType<typeof setTimeout> | null = null;
   #refreshing: Promise<void> | null = null;
   #disposed = false;
+  /** Changes with the songs. */
+  revision = 0;
+  /** Called after the whole library was read. */
+  onRefresh: (() => void) | null = null;
 
   constructor(
     private readonly config: Config,
@@ -167,7 +177,9 @@ export class LibraryIndex {
     this.db
       .query("DELETE FROM library_songs WHERE updated_at < ?")
       .run(started);
+    this.revision++;
     log.info(`${seen.size} library songs`);
+    this.onRefresh?.();
   }
 
   async #search(
@@ -190,8 +202,9 @@ export class LibraryIndex {
   #store(songs: SubsonicSong[]) {
     const insert = this.db.query(
       `INSERT OR REPLACE INTO library_songs
-         (id, song_key, album_key, duration, size, suffix, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         (id, song_key, album_key, duration, size, suffix, updated_at,
+          album_id, artists, track, disc)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const clear = this.db.query("DELETE FROM library_isrcs WHERE song_id = ?");
     const code = this.db.query(
@@ -213,6 +226,10 @@ export class LibraryIndex {
           number(song.size),
           text(song.suffix)?.toLowerCase() ?? null,
           now,
+          text(song.albumId),
+          JSON.stringify(artistsOf(song)),
+          number(song.track),
+          number(song.discNumber),
         );
         clear.run(id);
         // OpenSubsonic lists them; older answers hold one string.
@@ -222,6 +239,31 @@ export class LibraryIndex {
         }
       }
     })();
+    this.revision++;
+  }
+
+  /** Every song, with what tells its artists and album in a source. */
+  songs(): LibrarySong[] {
+    const isrcs = new Map<string, string[]>();
+    for (const { song_id, isrc } of this.db
+      .query("SELECT song_id, isrc FROM library_isrcs")
+      .all() as { song_id: string; isrc: string }[]) {
+      isrcs.set(song_id, [...(isrcs.get(song_id) ?? []), isrc]);
+    }
+    const rows = this.db
+      .query(
+        `SELECT id, song_key AS key, duration, album_id AS albumId,
+           album_key AS albumKey, artists, track, disc
+         FROM library_songs ORDER BY id`,
+      )
+      .all() as (Omit<LibrarySong, "artists" | "isrcs"> & {
+      artists: string;
+    })[];
+    return rows.map((row) => ({
+      ...row,
+      artists: JSON.parse(row.artists) as LibraryArtist[],
+      isrcs: isrcs.get(row.id) ?? [],
+    }));
   }
 
   /** The library song a source's song is, or null. */
@@ -311,6 +353,23 @@ export class LibraryIndex {
       )
       .run(key, value);
   }
+}
+
+/** A song's artists; servers without OpenSubsonic name one. */
+function artistsOf(song: SubsonicSong): LibraryArtist[] {
+  const listed = Array.isArray(song.artists)
+    ? song.artists
+    : [{ id: song.artistId, name: song.artist }];
+  return listed.flatMap((artist: Record<string, unknown> | null) =>
+    typeof artist?.id === "string" && artist.id
+      ? [
+          {
+            id: artist.id,
+            name: typeof artist.name === "string" ? artist.name : "",
+          },
+        ]
+      : [],
+  );
 }
 
 /** The song a file became, of those with its title and artist. */

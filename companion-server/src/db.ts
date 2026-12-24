@@ -142,6 +142,23 @@ const MIGRATIONS: string[] = [
   `,
   // When an item was last played, as the clients' histories show it later.
   "ALTER TABLE discovery_items ADD COLUMN played_at INTEGER;",
+  // The album and artists of the library's songs, for which it is read
+  // again, and where the sources have their recordings (`SourceIndex`).
+  `
+  ALTER TABLE library_songs ADD COLUMN album_id TEXT;
+  ALTER TABLE library_songs ADD COLUMN artists TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE library_songs ADD COLUMN track INTEGER;
+  ALTER TABLE library_songs ADD COLUMN disc INTEGER;
+  DELETE FROM library_index_state WHERE key = 'scan';
+
+  CREATE TABLE source_recordings (
+    provider TEXT NOT NULL,
+    isrc TEXT NOT NULL,
+    looked_up_at INTEGER NOT NULL,
+    releases TEXT NOT NULL,
+    PRIMARY KEY (provider, isrc)
+  );
+  `,
 ];
 
 /** Opens `companion.db` (WAL) and applies pending migrations. */
