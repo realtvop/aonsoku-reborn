@@ -199,4 +199,4 @@ fun CompanionFeedScreen(route: CompanionFeedRoute) {
 }
 
 /** Feeds whose names the app translates; a provider's own `x-…` feeds are named by the server. */
-private val STANDARD_FEEDS = setOf("for-you", "new-releases", "charts")
+private val STANDARD_FEEDS = setOf("for-you", "new-releases")

@@ -155,7 +155,7 @@ describe("the server's responses decode", () => {
     const [chart, picks] = explore.sections;
     expect(chart?.more).toEqual({
       provider: "fake",
-      feed: "charts",
+      feed: "new-releases",
       cursor: "12",
     });
     expect(picks?.items[0]).toMatchObject({ type: "album", artistId: "ar-1" });
@@ -163,7 +163,7 @@ describe("the server's responses decode", () => {
     expect(page.sections[0]?.items.map((t) => t.trackNumber)).toEqual([1, 2]);
     const caps = decode(CompanionCapabilities, "capabilities");
     expect(caps.providers.find((p) => p.id === "fake")?.feeds).toEqual([
-      "charts",
+      "new-releases",
       "x-picks",
     ]);
     // A result as servers before P1 send it.

@@ -1,8 +1,9 @@
 /**
  * YouTube Music for the Aonsoku Companion Server: its home page, new
- * releases, charts, search, pages and radios, without an account or, with
- * uploaded cookies, as the listener's. It only finds music; the manifest's `mediaFrom` hands playing and downloading to the
- * yt-dlp plugin, whose ids for YouTube are the same.
+ * releases, search, pages and radios, without an account or, with uploaded
+ * cookies, as the listener's. It only finds music; the manifest's
+ * `mediaFrom` hands playing and downloading to the yt-dlp plugin, whose ids
+ * for YouTube are the same.
  */
 import { AccountFile } from "./account";
 import { Client } from "./client";
@@ -217,19 +218,6 @@ async function feed(params: Record<string, unknown>, context: CallContext) {
       ({ link }) =>
         link?.browseId === NEW_ALBUMS || link?.browseId === NEW_VIDEOS,
     );
-  } else if (params.feed === "charts") {
-    const [explore, charts] = await Promise.all([
-      client.browse("FEmusic_explore", null, signal).catch(() => null),
-      client.charts(signal),
-    ]);
-    // The songs of the moment are on the explore page, not the charts'.
-    const songs = explore
-      ? parseShelves(explore).filter(
-          ({ layout, items }) =>
-            layout === "chart" && items.every(({ type }) => type === "track"),
-        )
-      : [];
-    shelves = [...songs, ...parseShelves(charts)];
   } else {
     throw new PluginError("NOT_FOUND", "No such feed");
   }

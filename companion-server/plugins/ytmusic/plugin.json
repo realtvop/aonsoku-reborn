@@ -3,7 +3,7 @@
   "id": "ytmusic",
   "name": "YouTube Music",
   "version": "0.2.0",
-  "description": "Recommendations, charts, new releases, search and radio from YouTube Music, with or without your account. Playing and downloading go through the yt-dlp plugin.",
+  "description": "Recommendations, new releases, search and radio from YouTube Music, with or without your account. Playing and downloading go through the yt-dlp plugin.",
   "homepage": "https://music.youtube.com",
   "icon": "icon.png",
   "engines": { "companion": ">=0.2.0" },
@@ -12,7 +12,7 @@
   "capabilities": {
     "search": true,
     "lookup": ["album", "artist", "playlist"],
-    "feeds": ["for-you", "new-releases", "charts"],
+    "feeds": ["for-you", "new-releases"],
     "stations": true
   },
   "mediaFrom": "yt-dlp",
@@ -30,7 +30,7 @@
       "key": "region",
       "type": "string",
       "label": "Region",
-      "description": "Country code for recommendations and charts, such as US or JP.",
+      "description": "Country code for recommendations and stations, such as US or JP.",
       "default": "US",
       "placeholder": "US"
     },

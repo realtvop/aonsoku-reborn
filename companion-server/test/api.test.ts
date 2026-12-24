@@ -126,10 +126,10 @@ describe("discovery", () => {
       (await (await call(url, { headers: auth })).json()) as Json;
     const caps = await get("/v1/capabilities");
     const fake = caps.providers.find((p: Json) => p.id === "fake");
-    // An invalid feed id in the manifest is dropped.
+    // An invalid feed id, or one no longer known, is dropped.
     expect(fake).toMatchObject({
       lookup: ["album", "artist"],
-      feeds: ["charts", "x-picks"],
+      feeds: ["new-releases", "x-picks"],
     });
 
     const explore = await get("/v1/discovery/explore");
@@ -137,14 +137,14 @@ describe("discovery", () => {
     expect(
       explore.sections.map((s: Json) => [s.feed, s.id, s.items.length]),
     ).toEqual([
-      ["charts", "songs", 12],
+      ["new-releases", "songs", 12],
       ["x-picks", "picks", 1],
     ]);
     const chart = explore.sections[0];
     expect(chart).toMatchObject({
       provider: "fake",
       layout: "chart",
-      more: { provider: "fake", feed: "charts", cursor: "12" },
+      more: { provider: "fake", feed: "new-releases", cursor: "12" },
     });
     expect(chart.items[0]).toMatchObject({
       externalId: "chart-0",
@@ -162,10 +162,12 @@ describe("discovery", () => {
     const fresh = await get("/v1/discovery/explore?refresh=1");
     expect(fresh.sections[0].title).not.toBe(chart.title);
 
-    const page = await get("/v1/discovery/feeds/fake/charts?cursor=12&limit=5");
+    const page = await get(
+      "/v1/discovery/feeds/fake/new-releases?cursor=12&limit=5",
+    );
     expect(page).toMatchObject({
       provider: "fake",
-      feed: "charts",
+      feed: "new-releases",
       nextCursor: "17",
     });
     expect(page.sections[0].items[0].externalId).toBe("chart-12");
@@ -175,7 +177,7 @@ describe("discovery", () => {
       headers: auth,
     });
     expect(failed.status).toBeGreaterThanOrEqual(400);
-    const unknown = await call("/v1/discovery/feeds/fake/new-releases", {
+    const unknown = await call("/v1/discovery/feeds/fake/for-you", {
       headers: auth,
     });
     expect(unknown.status).toBe(404);

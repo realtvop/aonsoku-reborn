@@ -1,11 +1,11 @@
 {
   "provider": "fake",
-  "feed": "charts",
+  "feed": "new-releases",
   "title": null,
   "sections": [
     {
       "provider": "fake",
-      "feed": "charts",
+      "feed": "new-releases",
       "id": "songs",
       "title": "Top songs 2",
       "subtitle": null,
@@ -80,13 +80,13 @@
       ],
       "more": {
         "provider": "fake",
-        "feed": "charts",
+        "feed": "new-releases",
         "cursor": "15"
       }
     },
     {
       "provider": "fake",
-      "feed": "charts",
+      "feed": "new-releases",
       "id": "empty",
       "title": "Nothing",
       "subtitle": null,

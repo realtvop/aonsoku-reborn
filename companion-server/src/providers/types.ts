@@ -38,9 +38,8 @@ export const LOOKUP_KINDS: readonly LookupKind[] = [
   "playlist",
 ];
 /** The standard feeds, in Explore's order; plugins may add `x-<id>` feeds. */
-export const STANDARD_FEEDS = ["for-you", "new-releases", "charts"] as const;
-export const FEED_ID =
-  /^(for-you|new-releases|charts|x-[a-z0-9][a-z0-9-]{0,39})$/;
+export const STANDARD_FEEDS = ["for-you", "new-releases"] as const;
+export const FEED_ID = /^(for-you|new-releases|x-[a-z0-9][a-z0-9-]{0,39})$/;
 export type SectionLayout = "shelf" | "grid" | "list" | "chart";
 
 /** One item of a search, a feed section or a page. */

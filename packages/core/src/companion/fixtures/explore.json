@@ -2,7 +2,7 @@
   "sections": [
     {
       "provider": "fake",
-      "feed": "charts",
+      "feed": "new-releases",
       "id": "songs",
       "title": "Top songs 1",
       "subtitle": null,
@@ -275,7 +275,7 @@
       ],
       "more": {
         "provider": "fake",
-        "feed": "charts",
+        "feed": "new-releases",
         "cursor": "12"
       }
     },

@@ -361,7 +361,7 @@ describe("client contract fixtures", () => {
     check("explore", await call("/v1/discovery/explore"));
     check(
       "feed",
-      await call("/v1/discovery/feeds/fake/charts?cursor=12&limit=3"),
+      await call("/v1/discovery/feeds/fake/new-releases?cursor=12&limit=3"),
     );
     check("item", await call("/v1/discovery/items/fake/album/al-1"));
     check("stations", await call("/v1/discovery/stations"));

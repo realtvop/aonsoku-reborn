@@ -55,7 +55,7 @@ async function serveLocation(request: Request, location: MediaLocation) {
 /** Items on Explore's landing page, per section. */
 const EXPLORE_LIMIT = 12;
 const FEED_CACHE_ENTRIES = 200;
-/** For You follows the listener; charts and the rest change slowly. */
+/** For You follows the listener; the rest changes slowly. */
 const feedTtlMs = (feed: string) =>
   feed === "for-you" ? 15 * 60_000 : 30 * 60_000;
 /**
