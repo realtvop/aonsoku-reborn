@@ -9,6 +9,7 @@ final class PadNavigationChromeState {
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
+    var titleSafeEdges: ClosedRange<CGFloat>?
     var compactHomeTitleBand: ClosedRange<CGFloat>?
     var sidebarTitleBand: ClosedRange<CGFloat>?
     private var pageTitles: [AppRoute: String] = [:]
@@ -167,6 +168,7 @@ private struct PadSidebarPageHeading: ViewModifier {
     @Environment(Router.self) private var router: Router?
     @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.isHomeRoot) private var isHomeRoot
     @State private var scrollDistance: CGFloat = 0
 
@@ -199,6 +201,7 @@ private struct PadSidebarPageHeading: ViewModifier {
             let usesInlineTitle = destination != nil || router.map {
                 $0.canReturnFromSidebarTab($0.selectedTab)
             } == true
+            let edges = chrome?.titleSafeEdges
             GeometryReader { geometry in
                 let frame = geometry.frame(in: .global)
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
@@ -206,7 +209,12 @@ private struct PadSidebarPageHeading: ViewModifier {
                 // Poppins' visible capitals sit low beside the native buttons.
                 let titleOffset: CGFloat = band != nil ? -6 : 0
                 let leadingInset = max(0, geometry.safeAreaInsets.leading - frame.minX)
-                let trailingPadding = 72 + CGFloat(trailingItems - 1) * 56
+                // The sidebar or the page frame may already clear the window controls.
+                let left = max(0, (edges?.lowerBound ?? frame.minX) - frame.minX)
+                let right = max(0, frame.maxX - (edges?.upperBound ?? frame.maxX))
+                let rtl = layoutDirection == .rightToLeft
+                let titleLeading = max(leadingInset, rtl ? right : left)
+                let trailingPadding = max(72 + CGFloat(trailingItems - 1) * 56, rtl ? left : right)
                 ZStack(alignment: .topLeading) {
                     if usesInlineTitle || keepsTitle, scrollDistance > 0 {
                         fade
@@ -224,7 +232,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: height, alignment: .leading)
                             .pageMargins()
-                            .padding(.leading, leadingInset)
+                            .padding(.leading, titleLeading)
                             .padding(.trailing, trailingPadding)
                             .offset(y: -scrollDistance)
                             .frame(height: height, alignment: .topLeading)
@@ -235,7 +243,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                         Text(title)
                             .displayFont(.inline)
                             .lineLimit(1)
-                            .padding(.horizontal, trailingPadding)
+                            .padding(.horizontal, max(trailingPadding, titleLeading - leadingInset))
                             .frame(maxWidth: .infinity)
                             .padding(.leading, leadingInset)
                             .frame(height: height)

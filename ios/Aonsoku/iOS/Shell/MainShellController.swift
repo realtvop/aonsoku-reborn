@@ -101,6 +101,18 @@ final class MainShellController: UIViewController {
         followStores()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard #available(iOS 26, macOS 26, *), isPad, let window = view.window else { return }
+        // Read the window-wide region, before the tab shell adds its sidebar inset.
+        let insets = view.edgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
+        let region = view.convert(view.bounds.inset(by: insets), to: window)
+        let edges = region.minX...region.maxX
+        if environment.padChrome.titleSafeEdges != edges {
+            environment.padChrome.titleSafeEdges = edges
+        }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // The window's phase so far; the scene reports its changes.

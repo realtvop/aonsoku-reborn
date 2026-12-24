@@ -291,6 +291,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   uses the navigation bar frame measured by `RouteStackController`
   (`compactHomeTitleBand`). The account button stays
   in the bar, as does the Library root's title.
+  On iPadOS 26+, `MainShellController` measures the horizontal safe area
+  adapted to the window controls (`titleSafeEdges`). Custom headings account
+  for the space already cleared by the sidebar without moving the page.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
   fade of the page color behind the title and its pinned field or picker.
