@@ -6,8 +6,8 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::models::{
-    Account, Device, DevicePresence, HandoffCommit, HistoryEntry, HistoryOperation,
-    HistoryTombstone, PlaybackSession, PreferenceApplyOutcome, PreferencePage, PreferenceWrite,
+    Account, Device, DevicePresence, HandoffCommit, HistoryPage, HistoryPolicy, HistoryPush,
+    HistoryPushOutcome, PlaybackSession, PreferenceApplyOutcome, PreferencePage, PreferenceWrite,
     SessionStatus,
 };
 use crate::errors::CoordinationError;
@@ -21,7 +21,6 @@ pub trait AccountRepository: Send + Sync + 'static {
     ) -> Result<Account, CoordinationError>;
     async fn find_by_id(&self, id: Uuid) -> Result<Option<Account>, CoordinationError>;
     async fn find_by_lookup_key(&self, key: &str) -> Result<Option<Account>, CoordinationError>;
-    async fn set_history_limit(&self, id: Uuid, limit: u32) -> Result<Account, CoordinationError>;
     async fn delete_account(&self, id: Uuid) -> Result<(), CoordinationError>;
 }
 
@@ -43,7 +42,6 @@ pub trait DeviceRepository: Send + Sync + 'static {
     async fn rename(&self, id: Uuid, name: &str) -> Result<Device, CoordinationError>;
     async fn revoke(&self, id: Uuid) -> Result<Device, CoordinationError>;
     async fn mark_online(&self, id: Uuid, at: DateTime<Utc>) -> Result<(), CoordinationError>;
-    async fn mark_legacy_imported(&self, id: Uuid) -> Result<(), CoordinationError>;
     async fn rotate_refresh_token(
         &self,
         id: Uuid,
@@ -119,32 +117,24 @@ pub trait SessionRepository: Send + Sync + 'static {
 
 #[async_trait]
 pub trait HistoryRepository: Send + Sync + 'static {
-    async fn append(
-        &self,
-        op: &HistoryOperation,
-        entry: &HistoryEntry,
-    ) -> Result<i64, CoordinationError>;
-    async fn delete_one(
-        &self,
-        op: &HistoryOperation,
-        event_id: Uuid,
-    ) -> Result<(), CoordinationError>;
-    async fn clear(&self, op: &HistoryOperation) -> Result<(), CoordinationError>;
+    /// The listens with `revision > after_revision` and the IDs of all, read
+    /// in one snapshot. Fails with `not_found` when the account is missing
+    /// or deleted.
     async fn list_after(
         &self,
         account_id: Uuid,
         after_revision: i64,
-        limit: u32,
-    ) -> Result<Vec<HistoryEntry>, CoordinationError>;
-    async fn list_tombstones_after(
+    ) -> Result<HistoryPage, CoordinationError>;
+    /// Apply a device's changes inside one transaction, then drop the oldest
+    /// listens over the limit. Fails like [`Self::list_after`].
+    async fn apply(
         &self,
         account_id: Uuid,
-        after_revision: i64,
-        limit: u32,
-    ) -> Result<Vec<HistoryTombstone>, CoordinationError>;
-    async fn prune_to_limit(&self, account_id: Uuid, limit: u32) -> Result<u64, CoordinationError>;
-    async fn prune_tombstones(&self, older_than: DateTime<Utc>) -> Result<u64, CoordinationError>;
-    async fn operation_seen(&self, operation_id: Uuid) -> Result<bool, CoordinationError>;
+        push: &HistoryPush,
+        policy: &HistoryPolicy,
+    ) -> Result<HistoryPushOutcome, CoordinationError>;
+    /// Remove every listen of the account.
+    async fn delete_for_account(&self, account_id: Uuid) -> Result<(), CoordinationError>;
 }
 
 #[async_trait]

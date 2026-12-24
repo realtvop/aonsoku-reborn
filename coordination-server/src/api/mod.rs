@@ -8,9 +8,8 @@
 //! - `GET  /v1/devices` — list devices for the current account.
 //! - `PATCH /v1/devices/{id}` — rename a device.
 //! - `DELETE /v1/devices/{id}` — revoke a device.
-//! - `GET  /v1/history` — incremental history sync.
-//! - `POST /v1/history` — upload history operations.
-//! - `POST /v1/history/legacy-import` — one-time legacy history import.
+//! - `GET  /v1/history` — incremental play history sync.
+//! - `POST /v1/history` — a device's listens, removals, clear and limit.
 //! - `GET  /v1/preferences` — incremental account preference sync.
 //! - `POST /v1/preferences` — upload last-writer-wins preference writes.
 //! - `DELETE /v1/account` — delete coordination data for this account.
@@ -46,7 +45,6 @@ pub fn router() -> Router<AppState> {
             "/history",
             get(history::get_history).post(history::post_history),
         )
-        .route("/history/legacy-import", post(history::legacy_import))
         .route(
             "/preferences",
             get(preferences::get_preferences).post(preferences::post_preferences),

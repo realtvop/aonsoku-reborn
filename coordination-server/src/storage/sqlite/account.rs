@@ -5,7 +5,7 @@ use chrono::Utc;
 use sqlx::{sqlite::SqliteRow, Row, SqlitePool};
 use uuid::Uuid;
 
-use crate::errors::{CoordinationError, ErrorCode};
+use crate::errors::CoordinationError;
 use crate::storage::models::Account;
 use crate::storage::repository::AccountRepository;
 
@@ -86,20 +86,6 @@ impl AccountRepository for SqliteAccountRepository {
             .fetch_optional(&self.pool)
             .await
             .map_err(|e| CoordinationError::internal(e.to_string()))
-    }
-
-    async fn set_history_limit(&self, id: Uuid, limit: u32) -> Result<Account, CoordinationError> {
-        let now = Utc::now();
-        sqlx::query("UPDATE accounts SET history_limit = ?, updated_at = ? WHERE id = ?")
-            .bind(limit as i64)
-            .bind(now)
-            .bind(id.to_string())
-            .execute(&self.pool)
-            .await
-            .map_err(|e| CoordinationError::internal(e.to_string()))?;
-        self.find_by_id(id)
-            .await?
-            .ok_or_else(|| CoordinationError::new(ErrorCode::NotFound, "account not found"))
     }
 
     async fn delete_account(&self, id: Uuid) -> Result<(), CoordinationError> {

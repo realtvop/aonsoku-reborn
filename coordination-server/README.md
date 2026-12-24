@@ -109,9 +109,11 @@ transferred_gc_interval_seconds = 86400
 - `GET /v1/devices` — list bound devices
 - `PATCH /v1/devices/{id}` — rename device
 - `DELETE /v1/devices/{id}` — revoke device
-- `GET /v1/history` — incremental history sync
-- `POST /v1/history` — upload history operations
-- `POST /v1/history/legacy-import` — one-time legacy import
+- `GET /v1/history` — play history: the listens stored after
+  `after_revision`, and the IDs of all the account has
+- `POST /v1/history` — a device's limit, clear, removals and listens (at most
+  1000 each per request, 16 KiB per song); devices whose connection
+  negotiated capability `HISTORY_SYNC` (32) receive `history_changed`
 - `GET /v1/preferences` — incremental account preference sync
   (`namespace`, `after_revision`, `limit` 1–1000, default 500)
 - `POST /v1/preferences` — last-writer-wins preference writes (at most 1000

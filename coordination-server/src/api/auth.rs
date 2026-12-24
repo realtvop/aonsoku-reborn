@@ -11,11 +11,11 @@ use uuid::Uuid;
 use crate::api::extract::Authenticated;
 use crate::auth::sign_access_token;
 use crate::errors::{ApiError, CoordinationError, ErrorCode};
-use crate::identity::{canonicalise_username, normalise_identity_url, is_identity_allowed};
+use crate::identity::{canonicalise_username, is_identity_allowed, normalise_identity_url};
 use crate::server::AppState;
 use crate::storage::repository::{
-    AccountRepository, ChallengeRepository, DeviceRepository, PreferenceRepository,
-    TicketRepository,
+    AccountRepository, ChallengeRepository, DeviceRepository, HistoryRepository,
+    PreferenceRepository, TicketRepository,
 };
 use crate::storage::tokens::{
     account_lookup_key, generate_refresh_token, hash_refresh_token, new_uuid,
@@ -465,10 +465,16 @@ pub async fn delete_account(
         .await
         .map_err(map_err)?;
     // The account row is only soft-deleted, so its cascade never runs:
-    // remove the synced preferences (tombstones included) explicitly.
+    // remove the synced preferences and history explicitly.
     state
         .repos
         .preferences
+        .delete_for_account(claims.account_id)
+        .await
+        .map_err(map_err)?;
+    state
+        .repos
+        .history
         .delete_for_account(claims.account_id)
         .await
         .map_err(map_err)?;

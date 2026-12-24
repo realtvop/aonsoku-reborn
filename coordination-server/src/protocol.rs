@@ -20,12 +20,15 @@ pub struct CapabilitySet(pub u32);
 
 impl CapabilitySet {
     pub const NONE: Self = Self(0);
+    /// An earlier history protocol that nothing used.
     pub const HISTORY: Self = Self(1 << 0);
     pub const OBSERVE: Self = Self(1 << 1);
     pub const CONTROL: Self = Self(1 << 2);
     pub const HANDOFF: Self = Self(1 << 3);
     /// Account preferences over `/v1/preferences` and `preferences_changed`.
     pub const PREFERENCES: Self = Self(1 << 4);
+    /// Play history over `/v1/history` and `history_changed`.
+    pub const HISTORY_SYNC: Self = Self(1 << 5);
 
     pub fn has(self, other: Self) -> bool {
         (self.0 & other.0) == other.0
@@ -434,9 +437,13 @@ pub enum Payload {
     /// Client → server heartbeat.
     Heartbeat,
     /// Server → client heartbeat ack.
-    HeartbeatAck { server_time: i64 },
+    HeartbeatAck {
+        server_time: i64,
+    },
     /// Complete device projection, pushed after membership or presence changes.
-    DevicesChanged { devices: Vec<DeviceSummary> },
+    DevicesChanged {
+        devices: Vec<DeviceSummary>,
+    },
     /// Remove the authenticated device's current playback projection.
     WithdrawSnapshot,
     SnapshotWithdrawn {
@@ -518,7 +525,10 @@ pub enum Payload {
         source_generation: Option<SessionGeneration>,
     },
     /// Server → participant: the relinquish phase has its own deadline.
-    HandoffRelinquishPending { transaction_id: Uuid, deadline: i64 },
+    HandoffRelinquishPending {
+        transaction_id: Uuid,
+        deadline: i64,
+    },
     /// Server → A: relinquish is durable and A no longer owns playback.
     HandoffRelinquished {
         transaction_id: Uuid,
@@ -542,7 +552,9 @@ pub enum Payload {
         reason: String,
     },
     /// Server → client: requested feature disabled by negotiated capabilities.
-    CapabilityDisabled { feature: String },
+    CapabilityDisabled {
+        feature: String,
+    },
     /// Server → A: your session was transferred to another device while you
     /// were offline or away (design §11.3). Pause local playback, align your
     /// generation to `superseded_generation`, and stop publishing to this
@@ -556,7 +568,9 @@ pub enum Payload {
     /// B → server: B is starting remote control of `target_device_id` (design
     /// §10). The server marks B as an active controller so that other devices
     /// cannot remote control or handoff-take B while B is controlling A.
-    ControlSessionBegin { target_device_id: DeviceId },
+    ControlSessionBegin {
+        target_device_id: DeviceId,
+    },
     /// B → server: B has stopped remote control (design §10). The server
     /// clears the active-controller marker so B becomes available again.
     ControlSessionEnd,
@@ -573,6 +587,12 @@ pub enum Payload {
     PreferencesChanged {
         latest_revision: Revision,
         namespaces: Vec<String>,
+    },
+    /// Server → client: another device of the account changed the play
+    /// history through `POST /v1/history`. Sent only on connections that
+    /// negotiated [`CapabilitySet::HISTORY_SYNC`]; clients pull to catch up.
+    HistoryChanged {
+        latest_revision: Revision,
     },
 }
 
