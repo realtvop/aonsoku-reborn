@@ -68,6 +68,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `.zoom` only while the page rests (`pageDidSettle`), which also installs
   the swipe's gesture, and clears it for a pop no gesture drives
   (`prepareToClose`).
+  The stack shows UIKit its `animationControllerFor` method only for a push
+  or pop that has such an animator (`offerAnimator`). While a navigation
+  delegate has that method, even one that returns nil, UIKit's own swipe
+  back takes no touches once the last transition was not UIKit's push or
+  pop, so the page an album closed onto could not be swiped away.
   `detailZoomSource` and `detailZoomDestination` mark the two album artwork
   slots. The live SwiftUI artwork surface (image, clipping, border and shadow)
   moves into the detail slot as the page opens and back to the source slot

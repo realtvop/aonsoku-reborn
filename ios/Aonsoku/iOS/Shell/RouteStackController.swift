@@ -32,6 +32,8 @@ final class RouteStackController: UINavigationController, UINavigationController
     private var isFollowing = false
     /// How many pages the stack showed when it last settled.
     private var settledCount = 1
+    /// Whether UIKit sees the delegate's animator method; see `offerAnimator(_:)`.
+    private nonisolated(unsafe) var offersAnimator = false
     private let statusBarBlur = StatusBarBlurView()
     private var playerSlot: PlayerSlot = .none
 
@@ -150,9 +152,9 @@ final class RouteStackController: UINavigationController, UINavigationController
     private func push(_ page: UIViewController, animated: Bool) {
         if #available(iOS 18, *) {
             // A link to an album or playlist zooms the page out of its artwork.
-            NavigationSignposts.measure("Prepare zoom") {
+            offerAnimator(NavigationSignposts.measure("Prepare zoom") {
                 DetailZoomTransitions.shared.prepareZoom(for: page, pushedOnto: self, animated: animated)
-            }
+            })
         }
         NavigationSignposts.measure("Push call") { super.pushViewController(page, animated: animated) }
     }
@@ -160,7 +162,29 @@ final class RouteStackController: UINavigationController, UINavigationController
     /// An album or playlist opened from its artwork closes back into it.
     private func prepareToClose(animated: Bool) {
         guard #available(iOS 18, *), animated, viewControllers.count > 1, let page = topViewController else { return }
-        DetailZoomTransitions.shared.prepareToClose(page, in: self)
+        offerAnimator(DetailZoomTransitions.shared.prepareToClose(page, in: self))
+    }
+
+    /// Shows UIKit the delegate's animator method only for a push or pop
+    /// that has an animator. While a delegate has the method, whatever it
+    /// returns, UIKit's own swipe back takes no touches once the stack's last
+    /// transition was not UIKit's push or pop: a page an album closed onto
+    /// could not be swiped away.
+    private func offerAnimator(_ offers: Bool) {
+        guard offers != offersAnimator else { return }
+        offersAnimator = offers
+        // UIKit looks up the delegate's methods only as it is set.
+        delegate = nil
+        delegate = self
+    }
+
+    override nonisolated func responds(to aSelector: Selector!) -> Bool {
+        if aSelector == #selector(
+            UINavigationControllerDelegate.navigationController(_:animationControllerFor:from:to:)
+        ) {
+            return offersAnimator
+        }
+        return super.responds(to: aSelector)
     }
 
     // MARK: Pops the stack makes itself
@@ -232,6 +256,7 @@ final class RouteStackController: UINavigationController, UINavigationController
     ) {
         NavigationSignposts.endTransition()
         if #available(iOS 18, *) { DetailZoomTransitions.shared.pageDidSettle(viewController) }
+        offerAnimator(false)
         let didPop = viewControllers.count < settledCount
         settledCount = viewControllers.count
         let shown = Set(viewControllers.map(ObjectIdentifier.init))

@@ -310,29 +310,33 @@ final class DetailZoomTransitions {
 
     /// Gives the page a link is pushing the zoom out of the tapped artwork.
     /// The stack calls it for every page it pushes, just before the push.
+    /// Returns whether `openingAnimator(for:)` has an animator for it.
     func prepareZoom(
         for page: UIViewController, pushedOnto navigationController: UINavigationController, animated: Bool
-    ) {
-        guard let pending = pendingPush else { return }
+    ) -> Bool {
+        guard let pending = pendingPush else { return false }
         pendingPush = nil
         guard animated, CACurrentMediaTime() - pending.time < 1,
               let sourceController = navigationController.topViewController, sourceController !== page,
               let container = sourceController.viewIfLoaded,
               let source = tappedSource(for: pending.key, in: container)
-        else { return }
+        else { return false }
         let zoom = Zoom(key: pending.key, source: source.anchor, sourceFrame: source.frame)
         zoom.next = .opening
         zoomedPages.setObject(zoom, forKey: page)
+        return true
     }
 
     /// The stack is about to pop `page`, its top page. Unless a swipe back
-    /// drives the pop, the page closes with `DetailZoomAnimator`.
-    func prepareToClose(_ page: UIViewController, in navigationController: UINavigationController) {
+    /// drives the pop, the page closes with `DetailZoomAnimator`: returns
+    /// whether `closingAnimator(for:in:)` has one for it.
+    func prepareToClose(_ page: UIViewController, in navigationController: UINavigationController) -> Bool {
         guard let zoom = zoomedPages.object(forKey: page), navigationController.transitionCoordinator == nil,
               CACurrentMediaTime() - zoom.swipeBegan > 0.25, !Self.isSwipingBack(in: navigationController)
-        else { return }
+        else { return false }
         zoom.next = .closing
         page.preferredTransition = nil
+        return true
     }
 
     /// `page` is at rest on top of its stack: the swipe back zooms it back
