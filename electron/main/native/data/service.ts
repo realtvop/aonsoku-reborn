@@ -452,7 +452,22 @@ export class DesktopNativeDataService {
     };
     await Promise.all(Array.from({ length: 4 }, () => worker()));
     if (this.cancelled || generation !== this.accountGeneration) return;
-    this.store.set({ playlistDetails: details });
+
+    // The app may have changed, deleted or opened playlists meanwhile: what
+    // it dropped stays dropped, and a newer copy stays.
+    const listed = new Map(playlists.map(({ id, changed }) => [id, changed]));
+    const current = this.store.get("playlistDetails");
+    const merged: DataState["playlistDetails"] = {};
+    for (const { id, changed } of this.store.get("playlists")) {
+      const now = current[id];
+      const read = details[id];
+      const isUnchanged =
+        listed.has(id) && listed.get(id) === changed && (now || !saved[id]);
+      const isNewer = (now?.changed ?? "") > (read?.changed ?? "");
+      const detail = isUnchanged && read && !isNewer ? read : now;
+      if (detail) merged[id] = detail;
+    }
+    this.store.set({ playlistDetails: merged });
   }
 
   private async syncCoverArt({
