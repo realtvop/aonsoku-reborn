@@ -245,68 +245,20 @@ struct SettingsPageView: View {
 }
 
 extension View {
-    /// The web's root page header, for Home and Library: the large title at
-    /// the leading edge of the navigation bar, on the same row as the
-    /// account avatar. Home's scrolling heading supplies its own avatar.
-    /// Pushed pages set their own display mode, since
-    /// they would otherwise inherit this inline one.
+    /// Home and Library draw the heading and avatar together in
+    /// `padSidebarPageHeading`. Keep the bar for layout and the back title.
     func rootPageHeader(_ title: String) -> some View {
         #if os(macOS)
         padListNavigationChrome(title)
         #else
-        modifier(RootPageHeader(title: title))
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
+            .appHideNavigationBarBackground()
+            .appHideNavigationTitle(true)
         #endif
     }
 }
-
-#if !os(macOS)
-private struct RootPageHeader: ViewModifier {
-    @Environment(\.isHomeRoot) private var isHomeRoot
-    let title: String
-    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            let isPadRegular = chrome?.isPadRegular == true
-            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
-            let showsAccountButton = !isHomeRoot && !isSidebarMode
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if !isPadRegular && !isHomeRoot {
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            Text(title)
-                                .displayFont(.largeTitle)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .frame(width: headingSlotWidth, alignment: .leading)
-                                .accessibilityAddTraits(.isHeader)
-                        }
-                        .appHideSharedBackground()
-                    }
-                    if showsAccountButton {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            WithPerceptionTracking {
-                                AccountButton()
-                            }
-                        }
-                        .appHideSharedBackground()
-                    }
-                }
-                .toolbar(.visible, for: .navigationBar)
-                .appHideNavigationBarBackground()
-                .appHideNavigationTitle(true)
-        }
-    }
-
-    private var headingSlotWidth: CGFloat? {
-        // Keep the leading item's center still when the navigation bar transitions from Back.
-        if #available(iOS 26, *) { return 44 }
-        return nil
-    }
-}
-#endif
 
 /// The signed-in user's avatar, opening the account sheet.
 struct AccountButton: View {

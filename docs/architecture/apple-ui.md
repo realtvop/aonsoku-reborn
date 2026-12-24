@@ -142,7 +142,7 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   or sidebar row has its own `RouteStackController`, a
   `UINavigationController` that follows the router's path for that tab
   (`follow(_:animated:)`) and whose root and pages are hosted SwiftUI
-  (`ShellEnvironment.makeRoot(for:)`, `makePage(for:in:)`).
+  (`ShellEnvironment.makeRoot(for:header:)`, `makePage(for:in:)`).
   On iOS 26+, iPhone has Home, Library and a `UISearchTab`, minimizes the
   tab bar on scroll down and docks the mini player in the native bottom
   accessory. iPad uses the same controller in UIKit `.tabSidebar` mode with
@@ -286,12 +286,11 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   aligns on first open). Large headings align visually with the
   sidebar's top buttons. Each heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
-  `ShellEnvironment.makeRoot` marks Home with `isHomeRoot` so its scroll observer stays mounted
-  across iPad width changes. In compact windows (iPhone or narrow iPad), Home
-  uses the navigation bar frame measured by `RouteStackController`
-  (`compactHomeTitleBand`). Home's account button uses the heading's scroll
-  distance in the trailing toolbar slot and disappears when it scrolls out.
-  The Library root keeps its title and account button fixed.
+  The Home and Library overview stacks each give their root a
+  `ScrollingRootHeader`. Their scroll observers stay mounted across iPad
+  width changes. At compact width each uses its own navigation bar frame
+  measured by `RouteStackController` (`compactTitleBand`). The trailing
+  account button follows the title's scroll distance and scrolls out with it.
   On iPadOS 26+, `MainShellController` measures the horizontal safe area
   adapted to the window controls (`titleSafeEdges`). Custom headings account
   for the space already cleared by the sidebar without moving the page.
@@ -395,9 +394,9 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   Album, artist and
   playlist detail bars show only navigation controls in both modes and keep a
   header-aware toolbar color scheme.
-  Home keeps the iPad top bar visible while scrolling. Only the window's
-  top safe area blurs on Home: the page hides its native top edge and draws
-  `StatusBarBlur` when the stack does not. Pages pushed from Home retain
+  Home and Library keep the iPad top bar visible while scrolling. Only the
+  window's top safe area blurs on these roots. Each hides its native top edge
+  and draws `StatusBarBlur` when the stack does not. Pushed pages retain
   their normal scroll edges.
   The player is UIKit (`ios/Aonsoku/iOS/Player/`). `MainShellController`
   keeps one `NowPlayingContainerController` above the shell for the

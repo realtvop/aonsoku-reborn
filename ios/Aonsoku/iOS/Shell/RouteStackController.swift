@@ -34,6 +34,7 @@ final class RouteStackController: UINavigationController, UINavigationController
     private var settledCount = 1
     /// Whether UIKit sees the delegate's animator method; see `offerAnimator(_:)`.
     private nonisolated(unsafe) var offersAnimator = false
+    private let rootHeader: ScrollingRootHeader?
     private let statusBarBlur = StatusBarBlurView()
     private var playerSlot: PlayerSlot = .none
 
@@ -55,11 +56,12 @@ final class RouteStackController: UINavigationController, UINavigationController
 
     init(tab: AppTab, environment: ShellEnvironment) {
         appTab = tab
+        rootHeader = tab == .home || tab == .library ? ScrollingRootHeader() : nil
         self.environment = environment
         super.init(nibName: nil, bundle: nil)
         delegate = self
         navigationBar.prefersLargeTitles = true
-        setViewControllers([environment.makeRoot(for: tab)], animated: false)
+        setViewControllers([environment.makeRoot(for: tab, header: rootHeader)], animated: false)
     }
 
     @available(*, unavailable)
@@ -76,14 +78,14 @@ final class RouteStackController: UINavigationController, UINavigationController
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // Home draws its scrolling title in the same row as the account button.
-        if appTab == .home, traitCollection.horizontalSizeClass == .compact,
+        // Home and Library draw their scrolling title in the same row as the account button.
+        if let rootHeader, traitCollection.horizontalSizeClass == .compact,
            viewControllers.count == 1, let window = view.window, navigationBar.bounds.height > 0 {
             let bar = navigationBar.convert(navigationBar.bounds, to: window)
             let band = bar.minY...bar.maxY
-            if environment.padChrome.compactHomeTitleBand != band {
-                Task { @MainActor [weak self] in
-                    self?.environment.padChrome.compactHomeTitleBand = band
+            if rootHeader.compactTitleBand != band {
+                Task { @MainActor in
+                    rootHeader.compactTitleBand = band
                 }
             }
         }

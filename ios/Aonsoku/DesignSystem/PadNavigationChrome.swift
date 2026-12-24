@@ -10,7 +10,6 @@ final class PadNavigationChromeState {
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
     var titleSafeEdges: ClosedRange<CGFloat>?
-    var compactHomeTitleBand: ClosedRange<CGFloat>?
     var sidebarTitleBand: ClosedRange<CGFloat>?
     private var pageTitles: [AppRoute: String] = [:]
 
@@ -38,8 +37,15 @@ struct PadPageDestination {
     let route: AppRoute
 }
 
+/// Each stack measures its own bar, including while switching tabs.
+@MainActor
+@Perceptible
+final class ScrollingRootHeader {
+    var compactTitleBand: ClosedRange<CGFloat>?
+}
+
 extension EnvironmentValues {
-    @Entry var isHomeRoot = false
+    @Entry var scrollingRootHeader: ScrollingRootHeader?
     @Entry var padPageDestination: PadPageDestination?
 }
 
@@ -169,17 +175,17 @@ private struct PadSidebarPageHeading: ViewModifier {
     @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.isHomeRoot) private var isHomeRoot
+    @Environment(\.scrollingRootHeader) private var scrollingRootHeader
     @State private var scrollDistance: CGFloat = 0
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            // Keep Home's scroll observer mounted while an iPad window resizes.
-            if isHomeRoot || (UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular) {
-                let compactHome = isHomeRoot && chrome?.isPadRegular == false
-                let showsHeading = compactHome || chrome?.isSidebarShown == true
-                let band = compactHome ? chrome?.compactHomeTitleBand : chrome?.sidebarTitleBand
-                let showsAvatar = isHomeRoot && (compactHome || chrome?.isSidebarShown != true)
+            // Keep the root scroll observer mounted while an iPad window resizes.
+            if scrollingRootHeader != nil || (UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular) {
+                let compactRoot = scrollingRootHeader != nil && chrome?.isPadRegular == false
+                let showsHeading = compactRoot || chrome?.isSidebarShown == true
+                let band = compactRoot ? scrollingRootHeader?.compactTitleBand : chrome?.sidebarTitleBand
+                let showsAvatar = scrollingRootHeader != nil && (compactRoot || chrome?.isSidebarShown != true)
                 content
                     .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
                         min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)
@@ -301,16 +307,15 @@ private struct PadTransparentNavigationChrome: ViewModifier {
 
 private struct AppStatusBarBlurModifier: ViewModifier {
     let drawsBlur: Bool
-    @Environment(\.isHomeRoot) private var isHomeRoot
+    @Environment(\.scrollingRootHeader) private var scrollingRootHeader
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            // Home has no fixed heading to protect. Supply its own window-only
-            // blur when the stack has yielded to the page's native scroll edge.
+            // Home and Library only need the window blur when the stack hides it.
             let stackHidesBlur = chrome?.usesSoftTopEdge == true
-            let usesTopBarBlur = stackHidesBlur && !isHomeRoot
-            let needsWindowBlur = isHomeRoot ? stackHidesBlur : drawsBlur && !usesTopBarBlur
+            let usesTopBarBlur = stackHidesBlur && scrollingRootHeader == nil
+            let needsWindowBlur = scrollingRootHeader != nil ? stackHidesBlur : drawsBlur && !usesTopBarBlur
             content
                 .appHideScrollEdgeEffects(for: .top, isHidden: !usesTopBarBlur)
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: usesTopBarBlur)
