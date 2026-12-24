@@ -1,8 +1,8 @@
 import { coordinationWebSocketUrl, normalizeCoordinationUrl } from "@aonsoku/core/coordination-shared";
 // Coordination manager — the top-level orchestration layer (design §5.2).
 // Owns the HTTP client, the coordination client (TS WebSocket on web,
-// native transport on Electron/iOS/Android — §5.2 multi-stack consistency), history
-// outbox, and token/config store. Provides a single entry point for React
+// native transport on Electron/iOS/Android — §5.2 multi-stack consistency), account
+// sync (preferences, play history), and token/config store. Provides a single entry point for React
 // components and the player store.
 
 import {
@@ -21,7 +21,7 @@ import {
   type CoordinationRecoveryProvider,
   type StoredDeviceTokens,
 } from "./httpClient";
-import { HistoryOutbox } from "./outbox";
+import { HistorySync } from "./history-sync";
 import {
   albumTrackCoversPreferences,
   coordinationPreferenceScope,
@@ -40,8 +40,6 @@ import type {
   CommandResult,
   DeviceDto,
   DeviceId,
-  HistoryOperationInput,
-  HistoryPullResponse,
   PlaybackSnapshot,
   RemoteCommand,
   SessionGeneration,
@@ -130,12 +128,13 @@ export class CoordinationManager {
   /// Unified coordination client — either `CoordinationWsClient` (web)
   /// or `NativeCoordinationClient` (Electron/iOS/Android).
   private coordClient: CoordinationClient | null = null;
-  private outbox = new HistoryOutbox();
   /// Account preferences synced through servers that support them.
   private preferences = new PreferenceSync([
     albumTrackCoversPreferences,
     shuffleExclusionsPreferences,
   ]);
+  /// The play history, likewise.
+  private history = new HistorySync();
   private tokens: StoredDeviceTokens | null = null;
   private config: CoordinationConfig | null = null;
   private deviceId: DeviceId | null = null;
@@ -144,9 +143,9 @@ export class CoordinationManager {
     CoordinationCapability.OBSERVE |
     CoordinationCapability.CONTROL |
     CoordinationCapability.HANDOFF |
-    CoordinationCapability.PREFERENCES;
-  private outboxTimer: ReturnType<typeof setInterval> | null = null;
-  private flushPromise: Promise<void> | null = null;
+    CoordinationCapability.PREFERENCES |
+    CoordinationCapability.HISTORY_SYNC;
+  private syncTimer: ReturnType<typeof setInterval> | null = null;
   private sessionGeneration = 0;
   /// Per-device latest generation cache, fed by `onDeviceSnapshot`. Used
   /// by the stale-epoch retry path to refresh `expectedGeneration` without
@@ -190,10 +189,6 @@ export class CoordinationManager {
 
   getDeviceId(): DeviceId | null {
     return this.deviceId;
-  }
-
-  getHistoryLimit(): number | null {
-    return this.tokens?.historyLimit ?? null;
   }
 
   async loadState(): Promise<void> {
@@ -251,7 +246,7 @@ export class CoordinationManager {
       this.httpClient.setTokens(this.tokens);
     }
     await this.openWebSocket();
-    this.startOutboxProcessor();
+    this.startSyncTimer();
   }
 
   async saveConfig(config: CoordinationConfig): Promise<void> {
@@ -314,7 +309,7 @@ export class CoordinationManager {
 
     // 4. Open the WebSocket.
     await this.openWebSocket();
-    this.startOutboxProcessor();
+    this.startSyncTimer();
   }
 
   private async openWebSocket(): Promise<void> {
@@ -327,7 +322,7 @@ export class CoordinationManager {
       onStateChange: (s) => this.callbacks.onConnectionStateChange(s),
       onWelcome: (deviceId, _connectionId, negotiated) => {
         this.deviceId = deviceId;
-        this.startPreferenceSync(negotiated);
+        this.startAccountSync(negotiated);
         this.refreshDevices().catch(() => {});
         // Bootstrap: fetch current online peer snapshots so the cross-device
         // panel shows A's live playback as soon as B connects, without
@@ -409,6 +404,9 @@ export class CoordinationManager {
       },
       onPreferencesChanged: (env) => {
         if (env.type === "preferences_changed") this.preferences.changed(env);
+      },
+      onHistoryChanged: (env) => {
+        if (env.type === "history_changed") this.history.changed(env);
       },
       onSessionSuperseded: (env) => {
         if (env.type === "session_superseded") {
@@ -518,89 +516,38 @@ export class CoordinationManager {
   }
 
   /// Support is per connection: only a `welcome` that negotiated
-  /// PREFERENCES turns preference sync on (it stays local otherwise).
-  private startPreferenceSync(negotiated: number): void {
+  /// PREFERENCES or HISTORY_SYNC turns that sync on (it stays local
+  /// otherwise).
+  private startAccountSync(negotiated: number): void {
     const httpClient = this.httpClient;
     const serverUrl =
       this.config && normalizeCoordinationUrl(this.config.serverUrl);
     if (!httpClient || !serverUrl) {
       this.preferences.disconnected();
+      this.history.disconnected();
       return;
     }
-    this.preferences.connected(
-      negotiated,
-      coordinationPreferenceScope(serverUrl, this.tokens?.accountId),
-      {
-        pull: (namespace, afterRevision) =>
-          httpClient.pullPreferences(namespace, afterRevision),
-        push: (operations) => httpClient.pushPreferences(operations),
-      },
+    const scope = coordinationPreferenceScope(
+      serverUrl,
+      this.tokens?.accountId,
     );
+    this.preferences.connected(negotiated, scope, {
+      pull: (namespace, afterRevision) =>
+        httpClient.pullPreferences(namespace, afterRevision),
+      push: (operations) => httpClient.pushPreferences(operations),
+    });
+    this.history.connected(negotiated, scope, {
+      pull: (afterRevision) => httpClient.pullHistory(afterRevision),
+      push: (request) => httpClient.pushHistory(request),
+    });
   }
 
-  private startOutboxProcessor() {
-    if (this.outboxTimer) return;
-    this.outboxTimer = setInterval(() => {
+  private startSyncTimer() {
+    if (this.syncTimer) return;
+    this.syncTimer = setInterval(() => {
       this.preferences.tick();
-      return this.flushOutbox();
+      this.history.tick();
     }, 10_000);
-  }
-
-  async enqueueHistoryOperation(
-    operation: HistoryOperationInput,
-  ): Promise<void> {
-    await this.outbox.enqueue(operation);
-    // Try immediate flush.
-    this.flushOutbox().catch(() => {});
-  }
-
-  private async flushOutbox(): Promise<void> {
-    if (this.flushPromise) return this.flushPromise;
-    this.flushPromise = this.doFlushOutbox();
-    try {
-      await this.flushPromise;
-    } finally {
-      this.flushPromise = null;
-    }
-  }
-
-  private async doFlushOutbox(): Promise<void> {
-    if (!this.httpClient) return;
-    const pending = await this.outbox.getPending();
-    if (pending.length === 0) return;
-    const now = Date.now();
-    const due = pending.filter((e) => e.nextAttemptAt <= now);
-    if (due.length === 0) return;
-    try {
-      const resp = await this.httpClient.pushHistory(
-        due.map((e) => e.operation),
-      );
-      for (const result of resp.results) {
-        await this.outbox.markAttempt(result.operationId, result.accepted);
-      }
-    } catch {
-      for (const entry of due) {
-        await this.outbox.markAttempt(entry.id, false);
-      }
-    }
-  }
-
-  async pullHistory(afterRevision: number): Promise<HistoryPullResponse> {
-    if (!this.httpClient) throw new Error("coordination: not connected");
-    return this.httpClient.pullHistory(afterRevision);
-  }
-
-  async legacyImport(
-    entries: {
-      songId: string;
-      songTitle?: string;
-      songArtist?: string;
-      songAlbum?: string;
-      songDuration?: number;
-    }[],
-  ): Promise<{ mergedSongIds: string[]; isFirstDevice: boolean }> {
-    if (!this.httpClient) throw new Error("coordination: not connected");
-    return this.httpClient.legacyImport({ entries });
   }
 
   async renameDevice(id: DeviceId, name: string): Promise<void> {
@@ -619,7 +566,7 @@ export class CoordinationManager {
     await this.disconnect();
     this.deviceId = null;
     this.selectStorage();
-    await Promise.all([this.tokenStore.clearTokens(), this.outbox.clear()]);
+    await this.tokenStore.clearTokens();
   }
 
   async deleteAccount(): Promise<void> {
@@ -812,11 +759,12 @@ export class CoordinationManager {
   async disconnect(): Promise<void> {
     this.sessionGeneration++;
     this.preferences.disconnected();
+    this.history.disconnected();
     this.coordClient?.disconnect();
     this.coordClient = null;
-    if (this.outboxTimer) {
-      clearInterval(this.outboxTimer);
-      this.outboxTimer = null;
+    if (this.syncTimer) {
+      clearInterval(this.syncTimer);
+      this.syncTimer = null;
     }
     this.deviceGenerations.clear();
     this.deviceSnapshotRevisions.clear();

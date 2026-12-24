@@ -23,8 +23,6 @@ export type DeviceId = string;
 export type AccountId = string;
 export type SessionId = string;
 export type LogicalPlaybackSessionId = string;
-export type HistoryEventId = string;
-export type HistoryOperationId = string;
 export type MessageId = string;
 export type ConnectionId = string;
 
@@ -254,7 +252,10 @@ export type Payload =
       type: "preferences_changed";
       latestRevision: number;
       namespaces: string[];
-    };
+    }
+  // Likewise on connections that negotiated HISTORY_SYNC, after another
+  // device changed the play history.
+  | { type: "history_changed"; latestRevision: Revision };
 
 export type CommandResult =
   | { status: "ok" }
@@ -325,73 +326,4 @@ export interface DeviceDto {
   historySyncCursor: number;
   legacyHistoryImported: boolean;
   isControlling?: boolean;
-}
-
-export interface HistoryEntryDto {
-  eventId: HistoryEventId;
-  revision: Revision;
-  logicalPlaybackSessionId: LogicalPlaybackSessionId;
-  songId: string;
-  songTitle: string | null;
-  songArtist: string | null;
-  songAlbum: string | null;
-  songDuration: number | null;
-  clientEnteredAt: string;
-  serverClockOffset: number | null;
-  serverReceivedAt: string;
-  deleted: boolean;
-}
-
-export interface HistoryTombstoneDto {
-  eventId: HistoryEventId;
-  revision: Revision;
-  createdAt: string;
-}
-
-export interface HistoryPullResponse {
-  entries: HistoryEntryDto[];
-  tombstones: HistoryTombstoneDto[];
-  historyGeneration: number;
-  latestRevision: number;
-  historyLimit: number;
-}
-
-export interface HistoryOperationInput {
-  operationId: HistoryOperationId;
-  kind: "add" | "delete_one" | "clear" | "set_limit";
-  eventId?: HistoryEventId;
-  logicalPlaybackSessionId?: LogicalPlaybackSessionId;
-  songId?: string;
-  songTitle?: string;
-  songArtist?: string;
-  songAlbum?: string;
-  songDuration?: number;
-  clientEnteredAt?: string;
-  serverClockOffset?: number;
-  historyLimit?: number;
-}
-
-export interface HistoryPushResult {
-  operationId: HistoryOperationId;
-  revision: Revision;
-  accepted: boolean;
-  error: string | null;
-}
-
-export interface HistoryPushResponse {
-  results: HistoryPushResult[];
-}
-
-export interface LegacyImportRequest {
-  entries: {
-    songId: string;
-    songTitle?: string;
-    songArtist?: string;
-    songAlbum?: string;
-    songDuration?: number;
-  }[];
-}
-export interface LegacyImportResponse {
-  mergedSongIds: string[];
-  isFirstDevice: boolean;
 }

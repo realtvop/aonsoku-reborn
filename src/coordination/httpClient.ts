@@ -1,4 +1,7 @@
 import {
+  HISTORY_PATH,
+  type HistoryPushRequest,
+  historyPullPath,
   normalizeCoordinationUrl,
   PREFERENCES_PATH,
   preferencesPullPath,
@@ -15,11 +18,6 @@ import type {
   ChallengeResponse,
   DeviceDto,
   DeviceId,
-  HistoryOperationInput,
-  HistoryPullResponse,
-  HistoryPushResponse,
-  LegacyImportRequest,
-  LegacyImportResponse,
   PreferenceOperation,
   PreferencePushRequest,
   RegisterRequest,
@@ -280,23 +278,20 @@ export class CoordinationHttpClient {
     await this.request<void>("/v1/account", { method: "DELETE" });
   }
 
-  async pullHistory(
-    afterRevision: number,
-    limit = 100,
-  ): Promise<HistoryPullResponse> {
+  /// `GET /v1/history` (capability HISTORY_SYNC): the listens after
+  /// `afterRevision`. The caller validates the answer (`decodeHistoryPull`).
+  async pullHistory(afterRevision: number): Promise<unknown> {
     await this.ensureValidAccessToken();
-    return this.request<HistoryPullResponse>(
-      `/v1/history?after_revision=${afterRevision}&limit=${limit}`,
-    );
+    return this.request<unknown>(historyPullPath(afterRevision));
   }
 
-  async pushHistory(
-    operations: HistoryOperationInput[],
-  ): Promise<HistoryPushResponse> {
+  /// `POST /v1/history`. The caller validates the answer
+  /// (`decodeHistoryPush`).
+  async pushHistory(request: HistoryPushRequest): Promise<unknown> {
     await this.ensureValidAccessToken();
-    return this.request<HistoryPushResponse>("/v1/history", {
+    return this.request<unknown>(HISTORY_PATH, {
       method: "POST",
-      body: JSON.stringify({ operations }),
+      body: JSON.stringify(request),
     });
   }
 
@@ -319,14 +314,6 @@ export class CoordinationHttpClient {
     return this.request<unknown>(PREFERENCES_PATH, {
       method: "POST",
       body: JSON.stringify(body),
-    });
-  }
-
-  async legacyImport(req: LegacyImportRequest): Promise<LegacyImportResponse> {
-    await this.ensureValidAccessToken();
-    return this.request<LegacyImportResponse>("/v1/history/legacy-import", {
-      method: "POST",
-      body: JSON.stringify(req),
     });
   }
 }

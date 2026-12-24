@@ -209,7 +209,7 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
   plaintext values migrate on read. Without secure OS encryption (including
   Linux `basic_text`), new secrets stay in memory for the current process.
   Web/Electron sign-out disconnects coordination locally and erases its tokens
-  and history outbox before changing credentials. Android keeps registration
+  before changing credentials. Android keeps registration
   only for its recorded primary-server/user identity; missing or mismatched
   ownership drops tokens before reconnecting.
 - `electron/main/native/media-protocol.ts` resolves renderer-facing
@@ -278,7 +278,7 @@ wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs
 (no scrobble, cache or coordination snapshot; only a source's song enters the
-local play history; their source's
+play history, and syncs with it; their source's
 icon on the cover), Add to library, which takes the place of their heart, and
 the search page's More sources group are described in `docs/architecture/companion-server.md` §9.
 

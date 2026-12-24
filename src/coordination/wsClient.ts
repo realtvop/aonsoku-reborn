@@ -43,6 +43,8 @@ export interface ConnectionCallbacks {
   onSessionSuperseded: (env: Envelope) => void;
   /** `preferences_changed`: another device wrote account preferences. */
   onPreferencesChanged?: (env: Envelope) => void;
+  /** `history_changed`: another device changed the play history. */
+  onHistoryChanged?: (env: Envelope) => void;
   onError: (code: string, reason: string) => void;
 }
 
@@ -511,6 +513,9 @@ export class CoordinationWsClient implements CoordinationClient {
         break;
       case "preferences_changed":
         this.callbacks.onPreferencesChanged?.(env);
+        break;
+      case "history_changed":
+        this.callbacks.onHistoryChanged?.(env);
         break;
       case "error":
         this.callbacks.onError(env.code, env.reason);

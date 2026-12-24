@@ -55,6 +55,7 @@ import {
   useUserQueue,
 } from "@/store/player.store";
 import {
+  fullHistorySong,
   playHistorySong,
   usePlayHistory,
   usePlayHistoryActions,
@@ -260,12 +261,13 @@ function UnifiedQueueView({
   const [activeItem, setActiveItem] = useState<ISong | null>(null);
 
   const playFromHistory = useCallback(
-    (entry: ISong) => {
-      const song = playHistorySong(entry);
-      if (isCompanionPreviewId(song.id)) {
-        playPreviewFromHistory(song);
+    async (entry: ISong) => {
+      const kept = playHistorySong(entry);
+      if (isCompanionPreviewId(kept.id)) {
+        playPreviewFromHistory(kept);
         return;
       }
+      const song = await fullHistorySong(kept);
       setNextOnQueue([song]);
       // A remote device queues the song next; move on to it.
       if (isRemoteQueue) playNextSong();
