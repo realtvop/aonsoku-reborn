@@ -22,7 +22,6 @@ import {
   CompanionGitHubReleases,
   CompanionItemPage,
   CompanionLibraryListing,
-  CompanionLibraryPage,
   type CompanionLookupKind,
   CompanionMoveResult,
   CompanionPlugin,
@@ -252,21 +251,6 @@ export const companionApi = {
     get(
       `/v1/discovery/items/${enc(provider)}/${enc(kind)}/${enc(externalId)}`,
       CompanionItemPage,
-      60_000,
-    ),
-
-  /**
-   * The source's page of an artist or album of the library, by its Navidrome
-   * ID, from `provider` when that one has it.
-   */
-  libraryPage: (
-    kind: "artist" | "album",
-    id: string,
-    provider: string | null = null,
-  ) =>
-    get(
-      `/v1/discovery/library/${kind}/${enc(id)}${query({ provider })}`,
-      CompanionLibraryPage,
       60_000,
     ),
 

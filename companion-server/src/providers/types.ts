@@ -1,4 +1,3 @@
-import type { SourceRelease } from "../catalog/identity";
 import type { TrackMetadata } from "../workflow/types";
 
 export type ProviderStatus = "healthy" | "degraded" | "unavailable";
@@ -24,8 +23,6 @@ export interface ProviderInfo {
   feeds: string[];
   /** It lists stations and plays them (`stations`, `stationNext`). */
   stations: boolean;
-  /** It finds songs by their recording codes (`identify`). */
-  identify: boolean;
 }
 
 export type SearchType = "track" | "album" | "playlist";
@@ -44,14 +41,6 @@ export const LOOKUP_KINDS: readonly LookupKind[] = [
 export const STANDARD_FEEDS = ["for-you", "new-releases"] as const;
 export const FEED_ID = /^(for-you|new-releases|x-[a-z0-9][a-z0-9-]{0,39})$/;
 export type SectionLayout = "shelf" | "grid" | "list" | "chart";
-/** What a section of an artist's page holds, whatever its title says. */
-export const SECTION_ROLES = [
-  "top-songs",
-  "albums",
-  "singles",
-  "live",
-] as const;
-export type SectionRole = (typeof SECTION_ROLES)[number];
 
 /** One item of a search, a feed section or a page. */
 export interface SearchItem {
@@ -75,11 +64,6 @@ export interface SearchItem {
   trackCount: number | null;
   /** Its number on its album, in an album's track list. */
   trackNumber: number | null;
-  discNumber?: number | null;
-  /** An artist or album as `identify` names it, when not by `externalId`. */
-  canonicalId?: string | null;
-  /** A track's album likewise. */
-  canonicalAlbumId?: string | null;
   /** A short editorial note. */
   description: string | null;
   /** A track's recording code, when the provider knows it. */
@@ -92,7 +76,6 @@ export interface FeedSection {
   title: string;
   subtitle: string | null;
   layout: SectionLayout;
-  role?: SectionRole | null;
   items: SearchItem[];
   /** The cursor of its See all page, or null when it has none. */
   more: string | null;
@@ -191,11 +174,6 @@ export interface Provider {
       signal: AbortSignal;
     },
   ): Promise<StationTracks>;
-  /** The releases of recordings by ISRC, for providers with `identify`. */
-  identify?(
-    isrcs: string[],
-    signal: AbortSignal,
-  ): Promise<Map<string, SourceRelease[]>>;
   /** For providers whose info lists the kind. */
   lookup?(
     kind: LookupKind,

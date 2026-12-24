@@ -1776,16 +1776,6 @@
       "stationFailed": "The station could not start: {{message}}",
       "openIn": "Open in {{name}}",
       "notPlayable": "This song can't be played until it is in your library."
-    },
-    "library": {
-      "owned": "{{owned}}/{{total}} songs",
-      "complete_one": "Complete album ({{count}} song)",
-      "complete_other": "Complete album ({{count}} songs)",
-      "singles": "Singles & EPs",
-      "live": "Live albums",
-      "setting": "Complete artist and album pages",
-      "settingInfo": "Shows the albums and songs your library lacks on its artist and album pages, from a source that recognizes them.",
-      "source": "Preferred source"
     }
   },
   "appMenu": {

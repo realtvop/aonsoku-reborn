@@ -17,12 +17,6 @@ export interface CompanionConnection {
 export { normalizeCompanionUrl };
 
 interface CompanionStore extends CompanionConnection {
-  /** Whether a source completes the library's artist and album pages. */
-  completesLibrary: boolean;
-  /** The source that does it when several can; null for the first. */
-  librarySource: string | null;
-  setCompletesLibrary: (value: boolean) => void;
-  setLibrarySource: (provider: string | null) => void;
   setConnection: (connection: CompanionConnection) => void;
   clearConnection: () => void;
 }
@@ -34,16 +28,6 @@ export const useCompanionStore = createWithEqualityFn<CompanionStore>()(
         immer((set) => ({
           url: "",
           token: "",
-          completesLibrary: true,
-          librarySource: null,
-          setCompletesLibrary: (value) =>
-            set((state) => {
-              state.completesLibrary = value;
-            }),
-          setLibrarySource: (provider) =>
-            set((state) => {
-              state.librarySource = provider;
-            }),
           setConnection: ({ url, token }) =>
             set((state) => {
               state.url = normalizeCompanionUrl(url);
@@ -61,13 +45,8 @@ export const useCompanionStore = createWithEqualityFn<CompanionStore>()(
         name: "companion_store",
         version: 1,
         storage: createNativeStorage<CompanionStore>("companion_store"),
-        partialize: ({ url, token, completesLibrary, librarySource }) =>
-          ({
-            url,
-            token,
-            completesLibrary,
-            librarySource,
-          }) as CompanionStore,
+        partialize: (state) =>
+          ({ url: state.url, token: state.token }) as CompanionStore,
       },
     ),
   ),

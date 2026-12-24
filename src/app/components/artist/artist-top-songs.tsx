@@ -1,16 +1,10 @@
-import {
-  type CompanionItemPage,
-  pageTopSongs,
-} from "@aonsoku/core/companion-shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { LibrarySongList } from "@/app/components/companion/library-song-list";
 import { MobileSongList } from "@/app/components/mobile/mobile-media-list";
 import { DataTable } from "@/app/components/ui/data-table";
 import { useHasHover } from "@/app/hooks/use-input-mode";
 import { useIsMobile } from "@/app/hooks/use-mobile";
-import { useSourceSongs } from "@/app/hooks/use-source-songs";
 import { songsColumns } from "@/app/tables/songs-columns";
 import { ROUTES } from "@/routes/routesList";
 import { usePlayerActions } from "@/store/player.store";
@@ -18,20 +12,12 @@ import { ColumnFilter } from "@/types/columnFilter";
 import { IArtist } from "@/types/responses/artist";
 import { ISong } from "@/types/responses/song";
 
-const COUNT = 10;
-
 interface TopSongsProps {
   topSongs: ISong[];
-  /** The artist's page at a source, whose own top songs take the place. */
-  page?: CompanionItemPage | null;
   artist: IArtist;
 }
 
-export default function ArtistTopSongs({
-  topSongs,
-  page,
-  artist,
-}: TopSongsProps) {
+export default function ArtistTopSongs({ topSongs, artist }: TopSongsProps) {
   const { t } = useTranslation();
   const { setSongList } = usePlayerActions();
   const hasHover = useHasHover();
@@ -43,14 +29,8 @@ export default function ArtistTopSongs({
       }),
     [hasHover],
   );
-  const topTenSongs = topSongs.slice(0, COUNT);
+  const topTenSongs = topSongs.length > 10 ? topSongs.slice(0, 10) : topSongs;
   const { id, name } = artist;
-  const chart = useMemo(
-    () => (page ? pageTopSongs(page).slice(0, COUNT) : []),
-    [page],
-  );
-  const chartList = useSourceSongs(chart, name, undefined, true);
-  if (page && chart.length === 0 && topTenSongs.length === 0) return null;
 
   const columnsToShow: ColumnFilter[] = [
     "index",
@@ -82,9 +62,7 @@ export default function ArtistTopSongs({
         </Link>
       </div>
 
-      {chart.length > 0 ? (
-        <LibrarySongList list={chartList} numbers="rank" />
-      ) : isMobile ? (
+      {isMobile ? (
         <MobileSongList
           songs={topTenSongs}
           onPlaySong={(index) =>

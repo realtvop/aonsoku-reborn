@@ -407,7 +407,7 @@ export function SectionHeading({
 }
 
 /** A sideways row of cards, as on Home and the library's pages. */
-export function Shelf({
+function Shelf({
   title,
   subtitle,
   more,

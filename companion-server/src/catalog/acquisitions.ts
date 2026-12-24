@@ -3,13 +3,13 @@ import path from "node:path";
 import type { Config } from "../config";
 import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
-import { type NavidromeScanner, subsonicRequest } from "../navidrome";
+import type { NavidromeScanner } from "../navidrome";
 import type { ProviderRegistry } from "../providers/registry";
 import type { SearchItem, SearchType } from "../providers/types";
 import { nowIso, sortableId } from "../util/ids";
 import type { ArtifactManager } from "../workflow/artifacts";
 import type { RunManager } from "../workflow/engine";
-import type { ArtifactRow, RunStore } from "../workflow/store";
+import type { RunStore } from "../workflow/store";
 import type { ArtifactSource, TrackMetadata } from "../workflow/types";
 import type { Holdings } from "./holdings";
 import type { ItemStore } from "./items";
@@ -19,7 +19,6 @@ import {
   type OfferedSong,
   pickOffered,
 } from "./library-index";
-import type { SourceIndex } from "./sources";
 
 const log = logger("acquisitions");
 
@@ -145,7 +144,6 @@ export class AcquisitionManager {
     private readonly library: LibraryIndex,
     private readonly items: ItemStore,
     private readonly holdings: Holdings,
-    private readonly sources: SourceIndex,
     timings: AcquisitionTimings = {},
   ) {
     this.#tickMs = timings.tickMs ?? 1000;
@@ -502,47 +500,9 @@ export class AcquisitionManager {
       return;
     }
     if (!this.#update(row, { state: "importing" })) return;
-    await this.#joinAlbum(row, files);
     await this.runs.commit(row.run_id, null, "skip");
     // A file the library already had stays staged; its twin is looked up.
     await this.#index(this.#row(row.id));
-  }
-
-  /**
-   * A song of an album the library has takes that album's names, which can
-   * be in another language than the source's, so Navidrome shows it there.
-   */
-  async #joinAlbum(row: Row, files: ArtifactRow[]) {
-    const { navidrome } = this.config;
-    if (!navidrome || row.type !== "track") return;
-    const item = JSON.parse(row.item) as SearchItem;
-    const id = this.sources.libraryId(
-      row.provider,
-      "album",
-      item.canonicalAlbumId ?? item.albumId,
-    );
-    if (!id) return;
-    try {
-      const { album } = (await subsonicRequest(navidrome, "getAlbum", {
-        id,
-      })) as { album?: Record<string, unknown> };
-      const name = (key: string) => {
-        const value = album?.[key];
-        return typeof value === "string" && value.trim() ? value : null;
-      };
-      const title = name("name");
-      const artist = name("displayArtist") ?? name("artist");
-      if (!title || !artist) return;
-      for (const file of files) {
-        await this.artifacts.updateMetadata(file, {
-          album: title,
-          albumArtist: artist,
-        });
-      }
-    } catch (error) {
-      // It is imported under the source's names then.
-      log.warn(`${row.id}: ${errorMessage(error)}`);
-    }
   }
 
   async #index(row: Row) {

@@ -35,13 +35,8 @@ async function refreshLibrary() {
     queryClient.invalidateQueries({
       predicate: ({ queryKey }) =>
         queryKey[0] === "companion" &&
-        ["search", "explore", "feed", "item", "library-page"].includes(
-          String(queryKey[3]),
-        ),
+        ["search", "explore", "feed", "item"].includes(String(queryKey[3])),
     });
-    // An open page of the library shows its new song or album.
-    queryClient.invalidateQueries({ queryKey: queryKeys.album.single });
-    queryClient.invalidateQueries({ queryKey: queryKeys.artist.single });
   };
   // The search asks the server, so it need not wait for the sync.
   stale();

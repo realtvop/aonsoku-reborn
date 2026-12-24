@@ -79,11 +79,6 @@
           "description": "The plugin lists stations and plays them (`stations` and `stationNext`).",
           "type": "boolean",
           "default": false
-        },
-        "identify": {
-          "description": "The plugin finds songs by their ISRC (the `identify` method), so the apps can complete the library's artist and album pages from it. Needs `lookup` for both.",
-          "type": "boolean",
-          "default": false
         }
       },
       "additionalProperties": false

@@ -128,29 +128,6 @@ export async function pressAdd(
   }
 }
 
-/** Adds several items; one that fails is reported and leaves the rest. */
-export async function addAll(items: readonly AddItem[]): Promise<void> {
-  const reason = unavailableReason();
-  if (reason) {
-    toast.info(reason);
-    return;
-  }
-  let failure: unknown = null;
-  for (const item of items) {
-    const state = addStateNow(item);
-    if (state.kind !== "add" && state.kind !== "failed") continue;
-    try {
-      const failed = state.kind === "failed" && cachedAcquisition(item);
-      const request = acquisitionRequest(item);
-      if (failed) await retryAcquisition(failed.id);
-      else if (request) await acquire(request);
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-  if (failure) toast.error(companionErrorMessage(failure, i18n.t));
-}
-
 async function send(request: CompanionRequest<CompanionAcquisition>) {
   const key = listKey();
   const acquisition = await companionFetch(request);

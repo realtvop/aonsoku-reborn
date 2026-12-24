@@ -7,7 +7,6 @@
       "title": "Top songs 1",
       "subtitle": null,
       "layout": "chart",
-      "role": null,
       "items": [
         {
           "provider": "fake",
@@ -25,14 +24,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 1,
-          "discNumber": null,
           "description": null
         },
         {
@@ -51,14 +47,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 2,
-          "discNumber": null,
           "description": null
         },
         {
@@ -77,14 +70,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 3,
-          "discNumber": null,
           "description": null
         },
         {
@@ -103,14 +93,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 4,
-          "discNumber": null,
           "description": null
         },
         {
@@ -129,14 +116,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 5,
-          "discNumber": null,
           "description": null
         },
         {
@@ -155,14 +139,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 6,
-          "discNumber": null,
           "description": null
         },
         {
@@ -181,14 +162,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 7,
-          "discNumber": null,
           "description": null
         },
         {
@@ -207,14 +185,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 8,
-          "discNumber": null,
           "description": null
         },
         {
@@ -233,14 +208,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 9,
-          "discNumber": null,
           "description": null
         },
         {
@@ -259,14 +231,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 10,
-          "discNumber": null,
           "description": null
         },
         {
@@ -285,14 +254,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 11,
-          "discNumber": null,
           "description": null
         },
         {
@@ -311,14 +277,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": null,
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": 12,
-          "discNumber": null,
           "description": null
         }
       ],
@@ -335,7 +298,6 @@
       "title": "Picks",
       "subtitle": null,
       "layout": "grid",
-      "role": null,
       "items": [
         {
           "provider": "fake",
@@ -353,14 +315,11 @@
           "downloadWorkflowIds": ["fake-download", "provider-download"],
           "inLibrary": false,
           "librarySongId": null,
-          "libraryId": null,
-          "librarySongCount": null,
           "artistId": "ar-1",
           "albumId": null,
           "releaseDate": null,
           "trackCount": null,
           "trackNumber": null,
-          "discNumber": null,
           "description": null
         }
       ],

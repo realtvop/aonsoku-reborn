@@ -10,7 +10,6 @@ import {
 import { Holdings } from "./catalog/holdings";
 import { ItemStore } from "./catalog/items";
 import { LibraryIndex } from "./catalog/library-index";
-import { SourceIndex } from "./catalog/sources";
 import type { Config } from "./config";
 import { openDatabase } from "./db";
 import { errorMessage } from "./http/errors";
@@ -104,7 +103,6 @@ export async function createContext(
   const library = new LibraryIndex(config, db);
   scanner.onScan = () => library.scanStarted();
   const holdings = new Holdings(config, store, providers, library, items);
-  const sources = new SourceIndex(db, providers, library);
   const acquisitions = new AcquisitionManager(
     config,
     db,
@@ -116,7 +114,6 @@ export async function createContext(
     library,
     items,
     holdings,
-    sources,
     options.acquisitions,
   );
   const github = new GitHubClient(config.providers.githubToken, options.fetch);
@@ -134,7 +131,6 @@ export async function createContext(
     runs.startSweeper();
     runs.sweepExpired();
     library.start();
-    sources.start();
     acquisitions
       .resume()
       .catch((error) =>
@@ -147,7 +143,6 @@ export async function createContext(
     store.closeStreams();
     plugins.dispose();
     acquisitions.dispose();
-    sources.dispose();
     library.dispose();
     runs.dispose();
     providers.dispose();
@@ -168,7 +163,6 @@ export async function createContext(
     identity,
     library,
     holdings,
-    sources,
     items,
     acquisitions,
     plugins,

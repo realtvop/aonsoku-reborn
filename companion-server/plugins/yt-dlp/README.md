@@ -100,7 +100,6 @@ log. Calls run concurrently.
 | `download` | `{ params, workDir, services }` | `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl?, isrc? }] }` |
 | `feed` | `{ feed, cursor, limit, services }` | `{ title?, sections: [{ id, title, subtitle?, layout?, items, more? }], nextCursor? }` |
 | `lookup` | `{ kind, externalId, services }` | `{ item, sections }` |
-| `identify` | `{ isrcs, services }` | `{ songs: [{ isrc, externalId, durationSec?, artistIds?, albumId?, albumTitle?, albumTrackCount? }] }` |
 | `stations` | `{ services }` | `{ stations: [item] }` |
 | `stationNext` | `{ stationId, session, history, feedback, limit, services }` | `{ tracks: [item], session }` |
 | `action` | `{ action, services }` | `{ ok, message }` |
@@ -118,18 +117,6 @@ log. Calls run concurrently.
   when it is the real number of songs: once the first section of tracks
   holds that many and has no `more`, the server uses the list to tell
   whether the library has them all.
-- `identify` (with `capabilities.identify`) gives every release of up to 50
-  recordings by ISRC, with all credited artists in order. The server tells
-  from it which of the library's artists and albums the plugin has, and the
-  apps complete their pages with its `lookup`. Fail when the source did not
-  answer: a recording left out counts as not there for two weeks. When an
-  artist or album has several `externalId`s, such as one per region, its
-  `artistIds` and `albumId` may be other ids that `lookup` also takes, and
-  items name theirs in `canonicalId`, and tracks their album's in
-  `canonicalAlbumId`.
-- A section of an artist's `lookup` may say what it holds in `role`:
-  `top-songs`, `albums`, `singles` or `live`. Only those complete the
-  library's page of the artist.
 - A `download` receives the workflow step's `with:` values as `params` and
   writes into `workDir`. Returned paths must lie inside `workDir`, and
   `preview` / `artwork` paths inside the plugin folder; anything else is

@@ -8,6 +8,5 @@ export * from "./added-songs.ts";
 export * from "./api.ts";
 export * from "./explore.ts";
 export * from "./helpers.ts";
-export * from "./library-page.ts";
 export * from "./models.ts";
 export * from "./preview-song.ts";

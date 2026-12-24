@@ -15,14 +15,6 @@ import {
 } from "@/app/components/settings/section";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/app/components/ui/select";
-import { Switch } from "@/app/components/ui/switch";
 import { useKeepAliveActive } from "@/app/layout/keep-alive-outlet";
 import type {
   CompanionCapabilities,
@@ -33,7 +25,6 @@ import {
   useCompanionMutations,
   useCompanionServices,
 } from "@/queries/companion";
-import { useCompanionStore } from "@/store/companion.store";
 import { useCompanionSettingsStore } from "@/store/companion-settings.store";
 
 function statusVariant(status: CompanionProviderStatus | string) {
@@ -82,7 +73,6 @@ export function CompanionGeneral({
       </Content>
       {data && (
         <>
-          <LibraryPages capabilities={data} />
           <Modules capabilities={data} />
           {data.providers.length > 0 && (
             <Group title={t("companion.settings.providers")}>
@@ -121,58 +111,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <SectionGroupTitle>{title}</SectionGroupTitle>
       {children}
     </section>
-  );
-}
-
-/** Whether a source completes the library's pages, and which one does. */
-function LibraryPages({
-  capabilities,
-}: {
-  capabilities: CompanionCapabilities;
-}) {
-  const { t } = useTranslation();
-  const {
-    completesLibrary,
-    librarySource,
-    setCompletesLibrary,
-    setLibrarySource,
-  } = useCompanionStore();
-  const sources = capabilities.providers.filter(({ identify }) => identify);
-  if (sources.length === 0) return null;
-  const chosen = sources.find(({ id }) => id === librarySource) ?? sources[0];
-  return (
-    <Content className="mt-2">
-      <ContentItem>
-        <ContentItemTitle info={t("companion.library.settingInfo")}>
-          {t("companion.library.setting")}
-        </ContentItemTitle>
-        <ContentItemForm>
-          <Switch
-            checked={completesLibrary}
-            onCheckedChange={setCompletesLibrary}
-          />
-        </ContentItemForm>
-      </ContentItem>
-      {completesLibrary && sources.length > 1 && (
-        <ContentItem>
-          <ContentItemTitle>{t("companion.library.source")}</ContentItemTitle>
-          <ContentItemForm>
-            <Select value={chosen.id} onValueChange={setLibrarySource}>
-              <SelectTrigger className="h-8 ring-offset-transparent focus:ring-0 focus:ring-transparent text-left">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="end">
-                {sources.map(({ id, name }) => (
-                  <SelectItem key={id} value={id}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </ContentItemForm>
-        </ContentItem>
-      )}
-    </Content>
   );
 }
 

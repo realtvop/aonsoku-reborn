@@ -6,7 +6,6 @@ import type { AcquisitionManager } from "./catalog/acquisitions";
 import type { Holdings } from "./catalog/holdings";
 import type { ItemStore } from "./catalog/items";
 import type { LibraryIndex } from "./catalog/library-index";
-import type { SourceIndex } from "./catalog/sources";
 import type { Config } from "./config";
 import { type AuthGuard, requireAuth } from "./http/auth";
 import { ApiError } from "./http/errors";
@@ -42,7 +41,6 @@ export interface AppContext {
   identity: NavidromeIdentityVerifier;
   library: LibraryIndex;
   holdings: Holdings;
-  sources: SourceIndex;
   items: ItemStore;
   acquisitions: AcquisitionManager;
   plugins: PluginManager;

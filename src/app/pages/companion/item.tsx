@@ -1,9 +1,9 @@
 import type { CompanionLookupKind } from "@aonsoku/core/companion-shared";
 import { companionPreviewCoverArtId } from "@aonsoku/core/companion-shared";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Actions } from "@/app/components/actions";
 import ImageHeader from "@/app/components/album/image-header";
 import {
@@ -31,19 +31,14 @@ import {
   Collapsible,
   CollapsibleContent,
 } from "@/app/components/ui/collapsible";
-import { useGetAlbum } from "@/app/hooks/use-album";
-import { useGetArtist } from "@/app/hooks/use-artist";
 import { type SourceSongs, useSourceSongs } from "@/app/hooks/use-source-songs";
-import { useKeepAliveActive } from "@/app/layout/keep-alive-outlet";
 import { useCompanionGate } from "@/app/pages/companion/gate";
 import { CompanionSubPage } from "@/app/pages/companion/shell";
 import { companionErrorMessage } from "@/companion/errors";
 import { artistRoute, canDownload } from "@/companion/results";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { useCompanionItem } from "@/queries/companion";
-import { ROUTES } from "@/routes/routesList";
 import { useAppPages } from "@/store/app.store";
-import { useCompanionStore } from "@/store/companion.store";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 
 const KINDS: readonly string[] = ["album", "artist", "playlist"];
@@ -91,32 +86,6 @@ function Message({ text }: { text: string }) {
   );
 }
 
-/**
- * Leaves for the library's own page of an artist or album it has, which
- * shows all of this one. True until it is known whether this device's
- * library has it, as the server's Navidrome may be another one.
- */
-function useLibraryPage(item: DiscoveryResult | undefined) {
-  const navigate = useNavigate();
-  const isActive = useKeepAliveActive();
-  const completes = useCompanionStore((state) => state.completesLibrary);
-  const id = completes ? (item?.libraryId ?? "") : "";
-  const artist = useGetArtist(item?.type === "artist" ? id : "");
-  const album = useGetAlbum(item?.type === "album" ? id : "");
-  const route = artist.data
-    ? ROUTES.ARTIST.PAGE(id)
-    : album.data
-      ? ROUTES.ALBUM.PAGE(id)
-      : null;
-
-  // Each time it is opened: the outlet keeps the page that left.
-  useEffect(() => {
-    if (isActive && route) navigate(route, { replace: true });
-  }, [isActive, route, navigate]);
-
-  return route !== null || artist.isLoading || album.isLoading;
-}
-
 function Item({
   provider,
   kind,
@@ -147,8 +116,6 @@ function Item({
     kind === "album" ? item : undefined,
   );
 
-  const isLeaving = useLibraryPage(item);
-
   if (page.error) {
     return (
       <CompanionSubPage title="">
@@ -156,7 +123,7 @@ function Item({
       </CompanionSubPage>
     );
   }
-  if (!item || isLeaving) {
+  if (!item) {
     return kind === "playlist" ? <PlaylistFallback /> : <AlbumFallback />;
   }
 

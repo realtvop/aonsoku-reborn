@@ -1,5 +1,4 @@
-import { mergeArtistAlbums } from "@aonsoku/core/companion-shared";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ImageHeader from "@/app/components/album/image-header";
@@ -10,7 +9,6 @@ import {
   LatestRelease,
 } from "@/app/components/artist/latest-release";
 import RelatedArtistsList from "@/app/components/artist/related-artists";
-import { LibraryAlbumShelf } from "@/app/components/companion/library-album-shelf";
 import { ArtistFallback } from "@/app/components/fallbacks/artists";
 import { PreviewListFallback } from "@/app/components/fallbacks/home-fallbacks";
 import { TopSongsTableFallback } from "@/app/components/fallbacks/table-fallbacks";
@@ -24,7 +22,6 @@ import {
   useGetTopSongs,
 } from "@/app/hooks/use-artist";
 import ErrorPage from "@/app/pages/error-page";
-import { useCompanionLibraryPage } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import { sortRecentAlbums } from "@/utils/album";
 
@@ -42,12 +39,6 @@ export default function Artist() {
     useGetArtistInfo(artistId);
   const { data: topSongs, isLoading: topSongsIsLoading } = useGetTopSongs(
     artist?.name,
-  );
-
-  const page = useCompanionLibraryPage("artist", artistId);
-  const merged = useMemo(
-    () => (page ? mergeArtistAlbums(page, artist?.album ?? []) : null),
-    [page, artist],
   );
 
   if (artistIsLoading) return <ArtistFallback />;
@@ -95,17 +86,7 @@ export default function Artist() {
   ];
 
   const recentAlbums = artist.album ? sortRecentAlbums(artist.album) : [];
-  const newestOwn = getLatestRelease(recentAlbums);
-  // The library's newest is not the latest when the source has a newer one.
-  const isOutdated =
-    newestOwn !== null &&
-    merged !== null &&
-    [...merged.albums, ...merged.singles, ...merged.live].some(
-      ({ album, result }) =>
-        !album &&
-        Number(result?.releaseDate?.slice(0, 4)) > (newestOwn.year ?? 0),
-    );
-  const latestRelease = isOutdated ? null : newestOwn;
+  const latestRelease = getLatestRelease(recentAlbums);
 
   return (
     <div className="w-full">
@@ -133,39 +114,18 @@ export default function Artist() {
 
         {latestRelease && <LatestRelease album={latestRelease} />}
 
-        {topSongsIsLoading && !page && <TopSongsTableFallback />}
-        {(page || (topSongs && !topSongsIsLoading)) && (
-          <ArtistTopSongs
-            topSongs={topSongs ?? []}
-            page={page}
-            artist={artist}
-          />
+        {topSongsIsLoading && <TopSongsTableFallback />}
+        {topSongs && !topSongsIsLoading && (
+          <ArtistTopSongs topSongs={topSongs} artist={artist} />
         )}
 
-        {merged ? (
-          <>
-            <LibraryAlbumShelf
-              title={t("sidebar.albums")}
-              albums={merged.albums}
-            />
-            <LibraryAlbumShelf
-              title={t("companion.library.singles")}
-              albums={merged.singles}
-            />
-            <LibraryAlbumShelf
-              title={t("companion.library.live")}
-              albums={merged.live}
-            />
-          </>
-        ) : (
-          recentAlbums.length > 0 && (
-            <PreviewList
-              title={t("artist.recentAlbums")}
-              list={recentAlbums}
-              moreTitle={t("album.more.discography")}
-              moreRoute={ROUTES.ALBUMS.ARTIST(artist.id, artist.name)}
-            />
-          )
+        {recentAlbums.length > 0 && (
+          <PreviewList
+            title={t("artist.recentAlbums")}
+            list={recentAlbums}
+            moreTitle={t("album.more.discography")}
+            moreRoute={ROUTES.ALBUMS.ARTIST(artist.id, artist.name)}
+          />
         )}
 
         <ArtistBiography artist={artist} />

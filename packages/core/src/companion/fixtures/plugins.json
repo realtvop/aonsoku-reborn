@@ -24,8 +24,7 @@
         "download": true,
         "lookup": ["album", "artist"],
         "feeds": ["new-releases", "x-picks"],
-        "stations": true,
-        "identify": true
+        "stations": true
       },
       "requiresServices": [],
       "engines": {
@@ -52,8 +51,8 @@
       "location": "installed",
       "repository": "acme/gh-echo",
       "installedTag": "v1.1.0",
-      "sha256": "2ab264f9b552e1228c515bc098e0a35faf8a3460e4a6f3347abba0672ddcd909",
-      "installedAt": "2026-12-24T16:00:13.152Z",
+      "sha256": "a44956b079be39333af145f92d41da4f63deb41aaa1c9298ef1040c931715721",
+      "installedAt": "2026-12-09T10:47:59.606Z",
       "pinned": false,
       "overridesBundled": false,
       "removable": true,
@@ -66,8 +65,7 @@
         "download": false,
         "lookup": [],
         "feeds": [],
-        "stations": false,
-        "identify": false
+        "stations": false
       },
       "requiresServices": [],
       "engines": {
@@ -182,7 +180,7 @@
       "previousVersions": [
         {
           "version": "1.0.0",
-          "savedAt": "2026-12-24T16:00:13.152Z"
+          "savedAt": "2026-12-09T10:47:59.606Z"
         }
       ],
       "busy": {
@@ -214,8 +212,7 @@
         "download": true,
         "lookup": [],
         "feeds": [],
-        "stations": false,
-        "identify": false
+        "stations": false
       },
       "requiresServices": [],
       "engines": {
@@ -226,7 +223,7 @@
           "key": "cookies",
           "type": "file",
           "label": "YouTube sign-in (cookies.txt)",
-          "description": "Sign in to youtube.com in a browser, export its cookies in Netscape cookies.txt format with a cookies.txt extension, and upload the file here. Needed for age-restricted and members-only videos, and helps when YouTube asks to confirm you are not a bot. Use a separate account if you can: YouTube may flag accounts used this way. The YouTube Music plugin signs in with it too, unless it has a file of its own.",
+          "description": "Sign in to youtube.com in a browser, export its cookies in Netscape cookies.txt format with a cookies.txt extension, and upload the file here. Needed for age-restricted and members-only videos, and helps when YouTube asks to confirm you are not a bot. Use a separate account if you can: YouTube may flag accounts used this way.",
           "default": null,
           "options": [],
           "placeholder": null,
@@ -311,117 +308,12 @@
         "calls": 0,
         "runs": []
       }
-    },
-    {
-      "id": "ytmusic",
-      "name": "YouTube Music",
-      "version": "0.2.0",
-      "description": "Search and radio from YouTube Music and, with your account, recommendations, new releases and stations in Explore. Playing and downloading go through the yt-dlp plugin.",
-      "homepage": "https://music.youtube.com",
-      "source": "bundled",
-      "location": "bundled",
-      "repository": null,
-      "installedTag": null,
-      "sha256": null,
-      "installedAt": null,
-      "pinned": false,
-      "overridesBundled": false,
-      "removable": false,
-      "enabled": false,
-      "status": null,
-      "message": null,
-      "capabilities": {
-        "search": true,
-        "instantPreview": false,
-        "download": false,
-        "lookup": ["album", "artist", "playlist"],
-        "feeds": ["for-you", "new-releases"],
-        "stations": true,
-        "identify": false
-      },
-      "requiresServices": [],
-      "engines": {
-        "companion": ">=0.2.0"
-      },
-      "settings": [
-        {
-          "key": "cookies",
-          "type": "file",
-          "label": "YouTube Music sign-in (cookies.txt)",
-          "description": "For your own recommendations, mixes and playlists. Empty: the file uploaded to the yt-dlp plugin (YouTube / Universal); without one, Explore shows nothing from YouTube Music. To make a file, sign in to music.youtube.com in a private window, export its cookies in Netscape cookies.txt format, and close the window without signing out. Everyone who uses this server sees this account's recommendations.",
-          "default": null,
-          "options": [],
-          "placeholder": null,
-          "maxBytes": 1048576
-        },
-        {
-          "key": "region",
-          "type": "string",
-          "label": "Region",
-          "description": "Country code for recommendations and stations, such as US or JP.",
-          "default": "US",
-          "options": [],
-          "placeholder": "US",
-          "maxBytes": 1048576
-        },
-        {
-          "key": "language",
-          "type": "string",
-          "label": "Language",
-          "description": "Language of section titles and names, such as en, ja or zh-CN.",
-          "default": "en",
-          "options": [],
-          "placeholder": "en",
-          "maxBytes": 1048576
-        },
-        {
-          "key": "proxy",
-          "type": "secret",
-          "label": "Proxy",
-          "description": "HTTP proxy for YouTube Music requests. Audio uses the yt-dlp plugin's own proxy setting. Empty connects directly.",
-          "default": null,
-          "options": [],
-          "placeholder": "http://user:password@host:8080",
-          "maxBytes": 1048576
-        }
-      ],
-      "values": {
-        "cookies": {
-          "isSet": false
-        },
-        "region": "US",
-        "language": "en",
-        "proxy": {
-          "isSet": false
-        }
-      },
-      "actions": [
-        {
-          "id": "check_sign_in",
-          "label": "Check sign-in",
-          "description": "Asks YouTube Music whose account the cookies are.",
-          "inputs": []
-        },
-        {
-          "id": "check",
-          "label": "Check connection",
-          "description": "Asks YouTube Music for its home page.",
-          "inputs": []
-        }
-      ],
-      "update": null,
-      "updateError": null,
-      "previousVersions": [],
-      "busy": {
-        "calls": 0,
-        "runs": []
-      }
     }
   ],
   "errors": [],
   "installAllowed": true,
   "maxArchiveBytes": 104857600,
-  "updatesCheckedAt": "2026-12-24T16:00:13.186Z",
+  "updatesCheckedAt": "2026-12-09T10:47:59.635Z",
   "autoUpdate": "off",
   "githubToken": false
 }
