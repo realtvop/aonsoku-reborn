@@ -179,11 +179,24 @@ private struct PadSidebarPageHeading: ViewModifier {
                 let compactHome = isHomeRoot && chrome?.isPadRegular == false
                 let showsHeading = compactHome || chrome?.isSidebarShown == true
                 let band = compactHome ? chrome?.compactHomeTitleBand : chrome?.sidebarTitleBand
+                let showsAvatar = isHomeRoot && (compactHome || chrome?.isSidebarShown != true)
                 content
                     .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
                         min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)
                     } action: { _, distance in
                         scrollDistance = distance
+                    }
+                    .toolbar {
+                        if showsAvatar, scrollDistance < 44 {
+                            ToolbarItem(placement: .navigationBarTrailing) {
+                                // Keep UIKit's trailing placement, including window controls.
+                                AccountButton()
+                                    .offset(y: -scrollDistance)
+                                    .frame(width: 44, height: 44)
+                                    .clipped()
+                            }
+                            .appHideSharedBackground()
+                        }
                     }
                     .overlay(alignment: .topLeading) {
                         if showsHeading {
@@ -288,16 +301,21 @@ private struct PadTransparentNavigationChrome: ViewModifier {
 
 private struct AppStatusBarBlurModifier: ViewModifier {
     let drawsBlur: Bool
+    @Environment(\.isHomeRoot) private var isHomeRoot
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let usesTopBarBlur = chrome?.usesSoftTopEdge == true
+            // Home has no fixed heading to protect. Supply its own window-only
+            // blur when the stack has yielded to the page's native scroll edge.
+            let stackHidesBlur = chrome?.usesSoftTopEdge == true
+            let usesTopBarBlur = stackHidesBlur && !isHomeRoot
+            let needsWindowBlur = isHomeRoot ? stackHidesBlur : drawsBlur && !usesTopBarBlur
             content
                 .appHideScrollEdgeEffects(for: .top, isHidden: !usesTopBarBlur)
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: usesTopBarBlur)
                 .overlay(alignment: .top) {
-                    if drawsBlur, !usesTopBarBlur {
+                    if needsWindowBlur {
                         StatusBarBlur()
                     }
                 }

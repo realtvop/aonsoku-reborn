@@ -29,7 +29,11 @@ final class ShellEnvironment {
 
     /// The root page of `tab`'s stack.
     func makeRoot(for tab: AppTab) -> UIViewController {
-        hostedPage(ShellPage(environment: self) { TabRoot(tab: tab) }, context: context)
+        hostedPage(
+            ShellPage(environment: self) { TabRoot(tab: tab) }
+                .environment(\.isHomeRoot, tab == .home),
+            context: context
+        )
     }
 
     /// The page `route` opens on `tab`'s stack.
@@ -85,9 +89,7 @@ private struct TabRoot: View {
     var body: some View {
         WithPerceptionTracking {
             switch tab {
-            case .home:
-                HomeView()
-                    .environment(\.isHomeRoot, true)
+            case .home: HomeView()
             case .library: LibraryView()
             case .search: SearchView()
             default:

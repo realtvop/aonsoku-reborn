@@ -247,8 +247,8 @@ struct SettingsPageView: View {
 extension View {
     /// The web's root page header, for Home and Library: the large title at
     /// the leading edge of the navigation bar, on the same row as the
-    /// account avatar. In compact windows Home draws the scrolling heading
-    /// and only the avatar stays. Pushed pages set their own display mode, since
+    /// account avatar. Home's scrolling heading supplies its own avatar.
+    /// Pushed pages set their own display mode, since
     /// they would otherwise inherit this inline one.
     func rootPageHeader(_ title: String) -> some View {
         #if os(macOS)
@@ -269,7 +269,7 @@ private struct RootPageHeader: ViewModifier {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
             let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
-            let showsAccountButton = !isSidebarMode
+            let showsAccountButton = !isHomeRoot && !isSidebarMode
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
