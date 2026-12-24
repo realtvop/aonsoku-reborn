@@ -456,7 +456,9 @@ Web and Electron follow the native iPad layout where the platforms allow it
   and the times blur the column progressively, none near the top and
   strongest behind the times (`.player-bar-song`, `.player-bar-blur` in
   `src/index.css`). Container queries on `.player-bar` leave out Favorite
-  below 660px and the mini player button below 760px. Devices stays, because
+  below 700px and the mini player button below 800px. The "…" button beside
+  Favorite (`PlayerMoreButton`), as on the Mac, opens the full player's menu
+  (`CurrentSongMenuOptions`), or the sleep timer alone for a station. Devices stays, because
   its panel opens from the button, and the volume is always a popover, with
   a mute button beside its slider. `--player-height` (96px) remains the room pages keep
   below their content; the sidebars and the right panel reach the bottom of

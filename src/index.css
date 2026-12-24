@@ -987,9 +987,8 @@ html {
   }
 }
 
-/* Favorite joins the other actions once the bar is 660px wide, as
-   PadPlayerBarLayout.showsSecondaryActions has it, and the mini player
-   button at 760px. Devices stays at every width, since its panel opens from
+/* Favorite joins the other actions once the bar is 700px wide, and the
+   mini player button at 800px. Devices stays at every width, since its panel opens from
    the button. Browsers without container queries show them all. */
 @layer components {
   .player-bar-secondary,
@@ -1070,13 +1069,13 @@ html {
         container: player-bar / inline-size;
       }
 
-      @container player-bar (max-width: 759.98px) {
+      @container player-bar (max-width: 799.98px) {
         .player-bar-tertiary {
           display: none;
         }
       }
 
-      @container player-bar (max-width: 659.98px) {
+      @container player-bar (max-width: 699.98px) {
         .player-bar-secondary {
           display: none;
         }
