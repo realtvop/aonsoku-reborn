@@ -58,6 +58,17 @@ export interface PluginHandlers {
   artwork?: Handler;
   /** `{ params, workDir }` → `{ files: [{ path, metadata?, ... }] }` */
   download?: Handler;
+  /** `{ feed, cursor, limit }` → `{ title?, sections, nextCursor? }` */
+  feed?: Handler;
+  /** `{ kind, externalId }` → `{ item, sections }` */
+  lookup?: Handler;
+  /** `{}` → `{ stations: [item] }` */
+  stations?: Handler;
+  /**
+   * `{ stationId, session, history, feedback, limit }` → `{ tracks, session }`;
+   * `session` is the plugin's own state, null on the first call.
+   */
+  stationNext?: Handler;
   /**
    * `{ action, inputs, context }` → `{ ok, message, next? }`, for the
    * manifest's `actions`. `inputs` holds the values of the action's
