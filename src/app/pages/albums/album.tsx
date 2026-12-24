@@ -5,6 +5,7 @@ import { AlbumComment } from "@/app/components/album/comment";
 import ImageHeader from "@/app/components/album/image-header";
 import { AlbumInfo } from "@/app/components/album/info";
 import { RecordLabelsInfo } from "@/app/components/album/record-labels";
+import { LibrarySongList } from "@/app/components/companion/library-song-list";
 import { AlbumFallback } from "@/app/components/fallbacks/album-fallbacks";
 import { PreviewListFallback } from "@/app/components/fallbacks/home-fallbacks";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
@@ -16,8 +17,10 @@ import { DataTable } from "@/app/components/ui/data-table";
 import { useGetAlbum, useGetArtistAlbums } from "@/app/hooks/use-album";
 import { useHasHover } from "@/app/hooks/use-input-mode";
 import { useIsMobile } from "@/app/hooks/use-mobile";
+import { useCompletedAlbum } from "@/app/hooks/use-source-songs";
 import ErrorPage from "@/app/pages/error-page";
 import { songsColumns } from "@/app/tables/songs-columns";
+import { useCompanionLibraryPage } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import { useIsOnline } from "@/store/cache.store";
 import { usePlayerActions } from "@/store/player.store";
@@ -50,6 +53,8 @@ export default function Album() {
   const { data: artist, isLoading: moreAlbumsIsLoading } = useGetArtistAlbums(
     album?.artistId || "",
   );
+  const page = useCompanionLibraryPage("album", albumId);
+  const completed = useCompletedAlbum(page, album);
   if (albumIsLoading) return <AlbumFallback />;
   if (isFetched && !album) {
     return (
@@ -76,9 +81,14 @@ export default function Album() {
 
   const secondaryBadges: BadgesData = [
     {
-      content: album.songCount
-        ? t("playlist.songCount", { count: album.songCount })
-        : null,
+      content: completed
+        ? t("companion.library.owned", {
+            owned: completed.list.entries.length - completed.missing.length,
+            total: completed.list.entries.length,
+          })
+        : album.songCount
+          ? t("playlist.songCount", { count: album.songCount })
+          : null,
       type: "text",
     },
     {
@@ -140,7 +150,7 @@ export default function Album() {
       />
 
       <ListWrapper>
-        <AlbumInfo album={album} />
+        <AlbumInfo album={album} completed={completed} />
 
         {album.songsUnavailable && !isOnline ? (
           <div className="rounded-md border border-border bg-muted/50 p-4 my-2">
@@ -151,6 +161,13 @@ export default function Album() {
               {t("album.detail.songsUnavailable")}
             </p>
           </div>
+        ) : completed ? (
+          <LibrarySongList
+            list={completed.list}
+            numbers="track"
+            showAlbum={false}
+            showListening
+          />
         ) : isMobile ? (
           <MobileSongList
             songs={album.song}
@@ -193,15 +210,17 @@ export default function Album() {
 
         <div className="mt-4">
           {moreAlbumsIsLoading && <PreviewListFallback />}
-          {artistAlbums.length > 0 && !moreAlbumsIsLoading && album.artistId && (
-            <PreviewList
-              list={artistAlbums}
-              showMore={true}
-              title={t("album.more.listTitle")}
-              moreTitle={t("album.more.discography")}
-              moreRoute={ROUTES.ALBUMS.ARTIST(album.artistId, album.artist)}
-            />
-          )}
+          {artistAlbums.length > 0 &&
+            !moreAlbumsIsLoading &&
+            album.artistId && (
+              <PreviewList
+                list={artistAlbums}
+                showMore={true}
+                title={t("album.more.listTitle")}
+                moreTitle={t("album.more.discography")}
+                moreRoute={ROUTES.ALBUMS.ARTIST(album.artistId, album.artist)}
+              />
+            )}
         </div>
       </ListWrapper>
     </div>

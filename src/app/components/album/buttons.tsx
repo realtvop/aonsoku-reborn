@@ -2,11 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Actions } from "@/app/components/actions";
+import { CompleteAlbumButton } from "@/app/components/companion/complete-album-button";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import {
   DropdownMenuGroup,
   DropdownMenuSeparator,
 } from "@/app/components/ui/dropdown-menu";
+import type { CompletedAlbum } from "@/app/hooks/use-source-songs";
 import { subsonic } from "@/service/subsonic";
 import { useAppPages } from "@/store/app.store";
 import { usePlayerActions } from "@/store/player.store";
@@ -16,10 +18,15 @@ import { AlbumOptions } from "./options";
 
 interface AlbumButtonsProps {
   album: SingleAlbum;
+  completed?: CompletedAlbum | null;
   showInfoButton: boolean;
 }
 
-export function AlbumButtons({ album, showInfoButton }: AlbumButtonsProps) {
+export function AlbumButtons({
+  album,
+  completed,
+  showInfoButton,
+}: AlbumButtonsProps) {
   const { t } = useTranslation();
   const { setSongList } = usePlayerActions();
   const { showInfoPanel, toggleShowInfoPanel } = useAppPages();
@@ -83,21 +90,28 @@ export function AlbumButtons({ album, showInfoButton }: AlbumButtonsProps) {
     },
   };
 
+  function play() {
+    if (completed) completed.list.play();
+    else setSongList(album.song, 0, false, { albumId: album.id }, album.name);
+  }
+
+  function shuffle() {
+    if (completed) completed.list.shuffle();
+    else {
+      setSongList(
+        album.song,
+        undefined,
+        true,
+        { albumId: album.id },
+        album.name,
+      );
+    }
+  }
+
   return (
     <Actions.Container>
-      {album.song.length > 1 && (
-        <Actions.Button
-          tooltip={buttonsTooltips.shuffle}
-          onClick={() =>
-            setSongList(
-              album.song,
-              undefined,
-              true,
-              { albumId: album.id },
-              album.name,
-            )
-          }
-        >
+      {(completed?.list.playableCount ?? album.song.length) > 1 && (
+        <Actions.Button tooltip={buttonsTooltips.shuffle} onClick={shuffle}>
           <Actions.ShuffleIcon />
         </Actions.Button>
       )}
@@ -106,12 +120,12 @@ export function AlbumButtons({ album, showInfoButton }: AlbumButtonsProps) {
         tooltip={buttonsTooltips.play}
         buttonStyle="primary"
         className="md:order-first"
-        onClick={() =>
-          setSongList(album.song, 0, false, { albumId: album.id }, album.name)
-        }
+        onClick={play}
       >
         <Actions.PlayIcon />
       </Actions.Button>
+
+      {completed && <CompleteAlbumButton missing={completed.missing} />}
 
       <Actions.Button
         tooltip={buttonsTooltips.like()}
