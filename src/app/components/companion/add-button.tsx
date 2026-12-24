@@ -5,7 +5,14 @@ import {
   companionPreviewItem,
   companionPreviewPath,
 } from "@aonsoku/core/companion-shared";
-import { Check, CirclePlus, Plus, RotateCw, TriangleAlert } from "lucide-react";
+import {
+  Check,
+  CirclePlus,
+  Download,
+  Plus,
+  RotateCw,
+  TriangleAlert,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -26,8 +33,13 @@ import {
 import { companionErrorMessage } from "@/companion/errors";
 import type { DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
-import { useCanAcquire, useCompanionAcquisition } from "@/queries/companion";
+import {
+  useCanAcquire,
+  useCompanionAcquisition,
+  useCompanionCapabilities,
+} from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
+import { openCompanionDownload } from "@/store/companion-download.store";
 import type { ISong } from "@/types/responses/song";
 
 export type AddItem = Pick<
@@ -242,12 +254,62 @@ export function previewAddItem(song: ISong): AddItem | null {
   };
 }
 
-/** "Add to library" in the player's menu, for a preview of a source's song. */
-export function AddPreviewMenuItem({ song }: { song: ISong }) {
+/**
+ * How a song's menu gets a preview of a source's song into the library. Where
+ * the server cannot add to it, Add to library says why, and the download
+ * form stays, whose files wait on the run's page.
+ */
+export function AddPreviewMenuItems({
+  song,
+  variant = "dropdown",
+}: {
+  song: ISong;
+  variant?: "context" | "dropdown";
+}) {
+  const { t } = useTranslation();
   const available = useCanAcquire();
+  const { data: capabilities } = useCompanionCapabilities();
   const item = previewAddItem(song);
-  if (!available || !item) return null;
-  return <AddToLibraryMenuItem item={item} />;
+  if (!item || !capabilities) return null;
+  if (available) return <AddToLibraryMenuItem item={item} variant={variant} />;
+  const { acquisition, workflow } = capabilities.modules;
+  return (
+    <>
+      <MenuItemFactory
+        variant={variant}
+        icon={<CirclePlus className="mr-2 size-4 opacity-50" />}
+        label={t("companion.add.add")}
+        onClick={(event) => {
+          event.stopPropagation();
+          toast.info(
+            acquisition
+              ? t("companion.add.unavailable", {
+                  reason: acquisition.reason ?? "—",
+                })
+              : t("companion.add.unsupported"),
+          );
+        }}
+      />
+      {workflow.enabled && (
+        <MenuItemFactory
+          variant={variant}
+          icon={<Download className="mr-2 size-4" />}
+          label={t("companion.add.options")}
+          onClick={(event) => {
+            event.stopPropagation();
+            openCompanionDownload({
+              provider: item.provider,
+              externalId: item.externalId,
+              type: item.type,
+              recommendedWorkflowId: capabilities.providers.find(
+                ({ id }) => id === item.provider,
+              )?.recommendedWorkflowId,
+            });
+          }}
+        />
+      )}
+    </>
+  );
 }
 
 export function AddToLibraryMenuItem({

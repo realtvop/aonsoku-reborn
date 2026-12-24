@@ -1460,7 +1460,9 @@
       "options": "Download with options…",
       "needsAttention": "“{{title}}” needs your review before it can be added.",
       "failed": "Couldn't add “{{title}}”: {{message}}",
-      "favoriteFailed": "The song was added, but it couldn't be added to your favorites."
+      "favoriteFailed": "The song was added, but it couldn't be added to your favorites.",
+      "unavailable": "Your Companion server can't add to the library yet. Set its music folder and Navidrome account. ({{reason}})",
+      "unsupported": "Your Companion server is too old to add to the library. Update it first."
     },
     "search": {
       "title": "More sources",

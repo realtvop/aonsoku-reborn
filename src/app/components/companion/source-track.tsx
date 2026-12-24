@@ -3,6 +3,7 @@ import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
+  AddPreviewMenuItems,
   AddToLibraryButton,
   AddToLibraryMenuItem,
   previewAddItem,
@@ -129,7 +130,8 @@ export function SourceSongMenuOptions({
   showLikeOption: boolean;
 }) {
   const navigate = useNavigate();
-  const { result, artistPage, addItem, download } = useSourceTrack(song);
+  const { result, artistPage, addItem, download, canAcquire } =
+    useSourceTrack(song);
   const provider = useProviderName(result?.provider);
   const canHeart = useCanHeart(song.id);
   const isHearted = useCompanionHeart(song.id);
@@ -181,6 +183,9 @@ export function SourceSongMenuOptions({
         )}
       </>,
     );
+  }
+  if (!canAcquire && !result && previewAddItem(song)) {
+    groups.push(<AddPreviewMenuItems song={song} variant={variant} />);
   }
   if (artistPage || page) {
     groups.push(
