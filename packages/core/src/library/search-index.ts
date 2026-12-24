@@ -54,9 +54,17 @@ export function searchFilters(
     const pattern = "%" + word.replace(/[\\%_]/g, "\\$&") + "%";
     const typed = columns.map((column) => column + " LIKE ? ESCAPE '\\'");
     const latin = transliterated ? latinQuery(word) : null;
-    if (!latin)
+    // One letter is no pattern ("sh" is "s" in romaji), and the empty one
+    // would match every text without that spelling.
+    const spellings = (["pinyin", "romaji"] as const).flatMap((spelling) => {
+      const glob = latin && searchKeyPattern(latin[spelling]);
+      return glob ? [{ spelling, glob }] : [];
+    });
+    if (spellings.length === 0)
       return ["(" + typed.join(" OR ") + ")", ...columns.map(() => pattern)];
-    const keys = `(SELECT text FROM ${TABLE} WHERE pinyin GLOB ? OR romaji GLOB ?)`;
+    const keys = `(SELECT text FROM ${TABLE} WHERE ${spellings
+      .map(({ spelling }) => `${spelling} GLOB ?`)
+      .join(" OR ")})`;
     return [
       "(" +
         [...typed, ...columns.map((column) => `${column} IN ${keys}`)].join(
@@ -64,10 +72,7 @@ export function searchFilters(
         ) +
         ")",
       ...columns.map(() => pattern),
-      ...columns.flatMap(() => [
-        searchKeyPattern(latin.pinyin),
-        searchKeyPattern(latin.romaji),
-      ]),
+      ...columns.flatMap(() => spellings.map(({ glob }) => glob)),
     ];
   });
 }
