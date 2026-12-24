@@ -106,12 +106,15 @@ public final class CompanionStore {
     @PerceptionIgnored var loadLibrarySongs: (@Sendable ([String]) async throws -> [Song])?
     /// Something added has reached the library, which then needs a sync.
     @PerceptionIgnored var libraryArrived: (() -> Void)?
-    /// The states last seen; nil before the connection's first list.
-    @PerceptionIgnored var acquisitionStates: [String: CompanionAcquisitionState]?
+    /// The items last seen; nil before the connection's first list.
+    @PerceptionIgnored var knownAcquisitions: [String: CompanionAcquisition]?
     /// Added or tried again on this device, so only it reports their problems.
     @PerceptionIgnored var addsStartedHere: Set<String> = []
     @PerceptionIgnored var acquisitionEdits = 0
     @PerceptionIgnored var acquisitionPoll: Task<Void, Never>?
+    /// Looks for the added songs the server cannot find by itself, and what
+    /// it looks for.
+    @PerceptionIgnored var addedSongsSearch: (pending: [String: Int], task: Task<Void, Never>)?
     /// The server address and token, for media URLs only. Never logged,
     /// persisted by this store or handed to other surfaces.
     @PerceptionIgnored private var credential: (url: URL, token: String?)?
@@ -234,7 +237,9 @@ public final class CompanionStore {
         acquisitionPoll?.cancel()
         acquisitionPoll = nil
         acquisitions = []
-        acquisitionStates = nil
+        addedSongsSearch?.task.cancel()
+        addedSongsSearch = nil
+        knownAcquisitions = nil
         addsUnderWay = []
         addsStartedHere = []
         artwork.removeAllObjects()

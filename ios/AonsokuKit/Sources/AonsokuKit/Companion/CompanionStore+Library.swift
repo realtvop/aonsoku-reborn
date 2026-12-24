@@ -73,6 +73,11 @@ public extension CompanionAcquisitionState {
     }
 }
 
+extension CompanionAcquisition {
+    /// Songs of a finished one that are still to be found in the library.
+    var titlesLeft: Int { state == .ready ? pendingTitles?.count ?? 0 : 0 }
+}
+
 /// Whether a library song can be the one a source names. This device's
 /// Navidrome may be another than the Companion Server's, where the ID could
 /// name any song. A source often adds words to a title, so one title only
@@ -237,18 +242,52 @@ extension CompanionStore {
         }
     }
 
+    /// A server without a Navidrome account leaves finding the songs it added
+    /// to the clients: the core looks with this device's sign-in, now and
+    /// every few minutes until all are there.
+    private func findAddedSongs() {
+        let pending = Dictionary(
+            acquisitions.filter { $0.titlesLeft > 0 }.map { ($0.id, $0.titlesLeft) }, uniquingKeysWith: { first, _ in first }
+        )
+        guard pending != addedSongsSearch?.pending ?? [:] else { return }
+        addedSongsSearch?.task.cancel()
+        addedSongsSearch = nil
+        guard !pending.isEmpty else { return }
+        let current = generation
+        addedSongsSearch = (pending, Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let list = try? await call { try await $0.findAddedSongs() }
+                guard !Task.isCancelled, current == generation else { return }
+                if let list {
+                    acquisitionEdits += 1
+                    show(list.acquisitions)
+                }
+                try? await Task.sleep(for: .seconds(5 * 60))
+            }
+        })
+    }
+
     private func show(_ list: [CompanionAcquisition]) {
-        let known = acquisitionStates
+        let known = knownAcquisitions
         acquisitions = list
-        acquisitionStates = Dictionary(list.map { ($0.id, $0.state) }, uniquingKeysWith: { first, _ in first })
-        defer { followAcquisitions() }
+        knownAcquisitions = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        defer {
+            followAcquisitions()
+            findAddedSongs()
+        }
         // The first list of a connection is where it starts from.
         guard let known else { return }
         var arrived: [CompanionAcquisition] = []
-        for item in list where known[item.id] != item.state && !item.state.isActive {
-            // One that was never seen working had nothing to wait for.
-            if item.state == .ready, known[item.id] != nil { arrived.append(item) }
-            guard addsStartedHere.contains(item.id) else { continue }
+        for item in list {
+            let last = known[item.id]
+            // One that was never seen working had nothing to wait for, and
+            // one with songs to be found arrives with each that is.
+            if item.state == .ready, let last,
+               last.state == .ready ? item.titlesLeft < last.titlesLeft : item.titlesLeft == 0 {
+                arrived.append(item)
+            }
+            guard last?.state != item.state, !item.state.isActive, addsStartedHere.contains(item.id) else { continue }
             if item.state == .needsAttention {
                 toasts.show(.key("companion.add.needsAttention", ["title": item.title]), duration: .seconds(4))
             } else if item.state == .failed {
