@@ -81,6 +81,7 @@ const COMPANION = {
     PAGE: (provider: string, kind: string, externalId: string) =>
       `/companion/item/${encodeURIComponent(provider)}/${encodeURIComponent(kind)}/${encodeURIComponent(externalId)}`,
     PATH: "/companion/item/:provider/:kind/:externalId",
+    PREFIX: "/companion/item/",
   },
   FILES: "/companion/files",
   /** The connection, server settings and plugins: Discovery's last tab. */

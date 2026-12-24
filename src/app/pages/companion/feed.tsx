@@ -1,48 +1,47 @@
-import { ChevronLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { SectionView } from "@/app/components/companion/explore";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
 import { Button } from "@/app/components/ui/button";
-import { CompanionShell } from "@/app/pages/companion/shell";
+import { useCompanionGate } from "@/app/pages/companion/gate";
+import { CompanionSubPage } from "@/app/pages/companion/shell";
 import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
 import { useCompanionFeed } from "@/queries/companion";
 
+type Params = { provider: string; feed: string; cursor: string };
+
 /** A section's See all: its feed page by page, sections merged by id. */
 export default function CompanionFeedPage() {
-  return (
-    <CompanionShell tab="discover">
-      {(capabilities) => <Feed capabilities={capabilities} />}
-    </CompanionShell>
-  );
-}
-
-export function BackButton() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="-ml-2 w-fit gap-1 text-muted-foreground"
-      onClick={() => navigate(-1)}
-    >
-      <ChevronLeft className="size-4" />
-      {t("companion.explore.back")}
-    </Button>
-  );
-}
-
-function Feed({ capabilities }: { capabilities: CompanionCapabilities }) {
-  const { t } = useTranslation();
+  const { capabilities, notice } = useCompanionGate("discover");
   const { provider = "", feed = "", cursor = "" } = useParams();
-  const more = useMemo(
-    () => ({ provider, feed, cursor }),
-    [provider, feed, cursor],
+  if (!capabilities) {
+    return (
+      <CompanionSubPage title={t("companion.title")}>{notice}</CompanionSubPage>
+    );
+  }
+  return (
+    // The outlet keeps one page for the route; each feed starts afresh.
+    <Feed
+      key={JSON.stringify([provider, feed, cursor])}
+      more={{ provider, feed, cursor }}
+      capabilities={capabilities}
+    />
   );
+}
+
+function Feed({
+  more,
+  capabilities,
+}: {
+  more: Params;
+  capabilities: CompanionCapabilities;
+}) {
+  const { t } = useTranslation();
   const query = useCompanionFeed(more);
   const [download, setDownload] = useState<DiscoveryResult | null>(null);
 
@@ -54,12 +53,12 @@ function Feed({ capabilities }: { capabilities: CompanionCapabilities }) {
     for (const page of query.data?.pages ?? []) {
       for (const section of page.sections) {
         const known = merged.get(section.id);
-        merged.set(
-          section.id,
-          known
-            ? { ...known, items: [...known.items, ...section.items] }
-            : section,
-        );
+        merged.set(section.id, {
+          ...section,
+          ...known,
+          items: [...(known?.items ?? []), ...section.items],
+          more: null,
+        });
       }
     }
     return [...merged.values()];
@@ -69,11 +68,10 @@ function Feed({ capabilities }: { capabilities: CompanionCapabilities }) {
     sections.length === 1
       ? sections[0].title
       : (query.data?.pages[0]?.title ??
-        t(`companion.explore.feeds.${feed}`, { defaultValue: feed }));
+        t(`companion.explore.feeds.${more.feed}`, { defaultValue: more.feed }));
 
   return (
-    <div className="flex flex-col gap-4">
-      <BackButton />
+    <CompanionSubPage title={query.data ? title : ""}>
       {query.error ? (
         <p className="py-16 text-center text-sm text-destructive">
           {companionErrorMessage(query.error, t)}
@@ -81,8 +79,7 @@ function Feed({ capabilities }: { capabilities: CompanionCapabilities }) {
       ) : query.isPending ? (
         <CompanionListSkeleton thumbnail="artwork" />
       ) : (
-        <>
-          <h1 className="text-2xl font-bold">{title}</h1>
+        <div className="flex flex-col gap-8">
           {sections.every((section) => section.items.length === 0) && (
             <p className="py-16 text-center text-sm text-muted-foreground">
               {t("companion.explore.nothing")}
@@ -91,7 +88,12 @@ function Feed({ capabilities }: { capabilities: CompanionCapabilities }) {
           {sections.map((section) => (
             <SectionView
               key={section.id}
-              section={{ ...section, more: null }}
+              // All of it is here, so nothing scrolls sideways.
+              section={
+                section.layout === "shelf"
+                  ? { ...section, layout: "grid" }
+                  : section
+              }
               capabilities={capabilities}
               onDownload={setDownload}
               showTitle={sections.length > 1}
@@ -110,13 +112,13 @@ function Feed({ capabilities }: { capabilities: CompanionCapabilities }) {
               {t("companion.explore.loadMore")}
             </Button>
           )}
-        </>
+        </div>
       )}
       <RunTriggerDialog
         open={download !== null}
         onOpenChange={(open) => !open && setDownload(null)}
         discoveryResult={download}
       />
-    </div>
+    </CompanionSubPage>
   );
 }

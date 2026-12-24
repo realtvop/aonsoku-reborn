@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { AddToLibraryButton } from "@/app/components/companion/add-button";
-import { resultKey } from "@/app/components/companion/explore";
 import {
   OutsideCover,
   type OutsideSongs,
@@ -9,6 +8,7 @@ import {
 import { Button } from "@/app/components/ui/button";
 import { CommandGroup, CommandItem } from "@/app/components/ui/command";
 import { requestDiscoverSearch } from "@/companion/discover-request";
+import { resultKey } from "@/companion/results";
 import { ROUTES } from "@/routes/routesList";
 import {
   CustomGroup,

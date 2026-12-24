@@ -1,11 +1,8 @@
 import { useMemo } from "react";
-import {
-  canDownload,
-  resultKey,
-  usePreviews,
-} from "@/app/components/companion/explore";
+import { usePreviews } from "@/app/components/companion/explore";
 import { SourceBadge } from "@/app/components/companion/preview-badge";
 import { companionMediaUrl } from "@/companion/client";
+import { canDownload, resultKey } from "@/companion/results";
 import type { DiscoveryResult } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import {

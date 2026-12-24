@@ -7,7 +7,7 @@ import { RunStatusBadge } from "@/app/components/companion/run-status";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
 import { Button } from "@/app/components/ui/button";
 import { Progress } from "@/app/components/ui/progress";
-import { CompanionShell } from "@/app/pages/companion/shell";
+import { CompanionSectionPage } from "@/app/pages/companion/shell";
 import { companionErrorMessage } from "@/companion/errors";
 import { ACTIVE_RUN_STATUSES, type WorkflowRun } from "@/companion/types";
 import { useRuns } from "@/queries/companion";
@@ -18,8 +18,8 @@ export default function CompanionRunsPage() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
-    <CompanionShell
-      tab="runs"
+    <CompanionSectionPage
+      section="runs"
       actions={
         <Button size="sm" onClick={() => setOpen(true)}>
           <Plus className="mr-1 size-4" />
@@ -33,7 +33,7 @@ export default function CompanionRunsPage() {
           <RunTriggerDialog open={open} onOpenChange={setOpen} />
         </>
       )}
-    </CompanionShell>
+    </CompanionSectionPage>
   );
 }
 

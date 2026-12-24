@@ -4,15 +4,13 @@ import { useTranslation } from "react-i18next";
 import {
   ExploreLanding,
   ProviderErrors,
-  ResultRow,
-  resultKey,
-  usePreviews,
+  ResultList,
 } from "@/app/components/companion/explore";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
-import { CompanionShell } from "@/app/pages/companion/shell";
+import { CompanionDiscoverShell } from "@/app/pages/companion/shell";
 import { useDiscoverRequest } from "@/companion/discover-request";
 import { companionErrorMessage } from "@/companion/errors";
 import type {
@@ -27,9 +25,9 @@ const TYPES: DiscoveryType[] = ["track", "album", "playlist"];
 
 export default function CompanionDiscoverPage() {
   return (
-    <CompanionShell tab="discover">
+    <CompanionDiscoverShell>
       {(capabilities) => <Discover capabilities={capabilities} />}
-    </CompanionShell>
+    </CompanionDiscoverShell>
   );
 }
 
@@ -55,10 +53,6 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
     [query, providers, type],
   );
   const search = useDiscoverySearch(params);
-  const { previews, play: playPreview } = usePreviews(
-    search.data?.results,
-    query,
-  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -159,23 +153,15 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
           {t("companion.discover.noResults")}
         </p>
       ) : (
-        <ul
-          className={cn(
-            "flex flex-col divide-y rounded-lg border",
-            search.isPlaceholderData && "opacity-60",
-          )}
-        >
-          {search.data?.results.map((result) => (
-            <ResultRow
-              key={resultKey(result)}
-              result={result}
-              capabilities={capabilities}
-              preview={previews.get(resultKey(result))}
-              onPreview={playPreview}
-              onDownload={setDownload}
-            />
-          ))}
-        </ul>
+        <div className={cn(search.isPlaceholderData && "opacity-60")}>
+          <ResultList
+            results={search.data?.results ?? []}
+            capabilities={capabilities}
+            onDownload={setDownload}
+            name={query}
+            showProvider
+          />
+        </div>
       )}
 
       <RunTriggerDialog

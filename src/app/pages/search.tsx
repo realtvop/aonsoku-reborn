@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useDebouncedCallback } from "use-debounce";
 import { AddToLibraryButton } from "@/app/components/companion/add-button";
-import { resultKey } from "@/app/components/companion/explore";
 import {
   OutsideCover,
   type OutsideSongs,
@@ -18,6 +17,7 @@ import { Input } from "@/app/components/ui/input";
 import { useSongList } from "@/app/hooks/use-song-list";
 import { requestDiscoverSearch } from "@/companion/discover-request";
 import { useCompanionPreviewPlaying } from "@/companion/preview-playback";
+import { resultKey } from "@/companion/results";
 import type { DiscoveryResult } from "@/companion/types";
 import {
   getOfflineSearchResults,

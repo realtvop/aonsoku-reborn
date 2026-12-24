@@ -262,7 +262,7 @@ only used outside the cached outlet, e.g. in the header). Scroll position is
 saved per page (its path, since one route shows many albums) and restored on
 return; fresh pages scroll to the top
 (this replaces the old route-change `scrollPageToTop` effect in `main.tsx`).
-`KeepAliveOutlet` is configured with `exclude={["error"]}` and `pin={["home"]}`
+`KeepAliveOutlet` is configured with `exclude={["error", "companion-run"]}` and `pin={["home"]}`
 and an LRU cap; when adding new routes that must always remount, add their id to
 `exclude`, and avoid `useSearchParams`/`useLocation`/`useMatch` reading the live
 location from inside a cached subtree unless the freeze above is extended.
@@ -271,9 +271,9 @@ so a page can pause work only its visible state needs, such as polling.
 
 The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
 routes, except the run detail page (`companion-run`), which is in `exclude` so
-that its SSE stream closes when the user leaves it, and Explore's See all
-(`companion-feed`) and provider pages (`companion-item`), which read their
-route params and always remount. Their client is a thin
+that its SSE stream closes when the user leaves it. An excluded route unmounts
+every cached page, so a page that others lead back from must not be one. Their
+client is a thin
 wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
 error mapping), the same code the native core runs. The client, the settings
 and previews, which play as ordinary queue songs with `companion-preview:` IDs

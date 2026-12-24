@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { MenuItemFactory } from "@/app/components/options/menu-item-factory";
 import { Button } from "@/app/components/ui/button";
 import {
   DropdownMenu,
@@ -29,7 +30,7 @@ import { useCanAcquire, useCompanionAcquisition } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import type { ISong } from "@/types/responses/song";
 
-type AddItem = Pick<
+export type AddItem = Pick<
   DiscoveryResult,
   | "provider"
   | "externalId"
@@ -226,44 +227,55 @@ export function AddToLibraryButton({
   );
 }
 
+/** What a preview of a source's song adds; null for any other song. */
+export function previewAddItem(song: ISong): AddItem | null {
+  const item = companionPreviewItem(companionPreviewPath(song.id));
+  if (!item) return null;
+  return {
+    ...item,
+    type: "track",
+    title: song.title,
+    artist: song.artist || null,
+    album: song.album || null,
+    durationSec: song.duration || null,
+    inLibrary: false,
+  };
+}
+
 /** "Add to library" in the player's menu, for a preview of a source's song. */
 export function AddPreviewMenuItem({ song }: { song: ISong }) {
   const available = useCanAcquire();
-  const item = companionPreviewItem(companionPreviewPath(song.id));
+  const item = previewAddItem(song);
   if (!available || !item) return null;
-  return (
-    <PreviewItem
-      item={{
-        ...item,
-        type: "track",
-        title: song.title,
-        artist: song.artist || null,
-        album: song.album || null,
-        durationSec: song.duration || null,
-        inLibrary: false,
-      }}
-    />
-  );
+  return <AddToLibraryMenuItem item={item} />;
 }
 
-function PreviewItem({ item }: { item: AddItem }) {
+export function AddToLibraryMenuItem({
+  item,
+  variant = "dropdown",
+}: {
+  item: AddItem;
+  variant?: "context" | "dropdown";
+}) {
   const { state, label, press } = useAddToLibrary(item);
   return (
-    <DropdownMenuItem
+    <MenuItemFactory
+      variant={variant}
       disabled={state.kind === "working" || state.kind === "ready"}
       onClick={(event) => {
         event.stopPropagation();
         press();
       }}
-    >
-      {state.kind === "add" ? (
-        <CirclePlus className="mr-2 size-4" />
-      ) : (
-        <span className="mr-2 flex size-4 items-center justify-center">
-          <StateIcon state={state} />
-        </span>
-      )}
-      {label}
-    </DropdownMenuItem>
+      icon={
+        state.kind === "add" ? (
+          <CirclePlus className="mr-2 size-4" />
+        ) : (
+          <span className="mr-2 flex size-4 items-center justify-center">
+            <StateIcon state={state} />
+          </span>
+        )
+      }
+      label={label}
+    />
   );
 }

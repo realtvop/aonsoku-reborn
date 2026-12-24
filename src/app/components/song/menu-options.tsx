@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { SourceSongMenuOptions } from "@/app/components/companion/source-track";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { SkipInShuffleItem } from "@/app/components/options/skip-in-shuffle-item";
 import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
 import { useOptions } from "@/app/hooks/use-options";
 import { useSongStarMutation } from "@/app/hooks/use-song-star-mutation";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ROUTES } from "@/routes/routesList";
 import { audioKey, cacheManager } from "@/service/cache";
 import { useLibraryCaching } from "@/store/cache.store";
@@ -61,7 +63,20 @@ interface SongMenuOptionsProps {
   showLikeOption?: boolean;
 }
 
-export function SongMenuOptions({
+export function SongMenuOptions(props: SongMenuOptionsProps) {
+  if (isCompanionPreviewId(props.song.id)) {
+    return (
+      <SourceSongMenuOptions
+        variant={props.variant}
+        song={props.song}
+        showLikeOption={props.showLikeOption ?? false}
+      />
+    );
+  }
+  return <LibrarySongMenuOptions {...props} />;
+}
+
+function LibrarySongMenuOptions({
   variant,
   song,
   index,

@@ -1761,7 +1761,6 @@
     "explore": {
       "seeAll": "See All",
       "loadMore": "Load more",
-      "back": "Back",
       "play": "Play",
       "songs_one": "{{count}} song",
       "songs_other": "{{count}} songs",
@@ -1775,7 +1774,9 @@
       "_station": "Stations",
       "stations": "Stations",
       "stationEmpty": "The station has nothing to play right now.",
-      "stationFailed": "The station could not start: {{message}}"
+      "stationFailed": "The station could not start: {{message}}",
+      "openIn": "Open in {{name}}",
+      "notPlayable": "This song can't be played until it is in your library."
     }
   },
   "appMenu": {

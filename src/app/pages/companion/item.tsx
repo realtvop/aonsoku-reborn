@@ -1,171 +1,352 @@
 import type { CompanionLookupKind } from "@aonsoku/core/companion-shared";
-import { Download, Play } from "lucide-react";
+import { companionPreviewCoverArtId } from "@aonsoku/core/companion-shared";
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { Actions } from "@/app/components/actions";
+import ImageHeader from "@/app/components/album/image-header";
 import { AddToLibraryButton } from "@/app/components/companion/add-button";
 import {
-  artistRoute,
-  canDownload,
-  DownloadOptions,
+  SectionHeading,
   SectionView,
-  usePreviews,
+  SeeAllLink,
 } from "@/app/components/companion/explore";
-import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
+import { SourceBadge } from "@/app/components/companion/preview-badge";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
-import { Badge } from "@/app/components/ui/badge";
-import { Button } from "@/app/components/ui/button";
-import { BackButton } from "@/app/pages/companion/feed";
-import { CompanionShell } from "@/app/pages/companion/shell";
-import { companionMediaUrl } from "@/companion/client";
+import { SourceSongList } from "@/app/components/companion/source-song-list";
+import {
+  DownloadOptionsMenuItem,
+  OpenSourceMenuItem,
+  sourcePage,
+} from "@/app/components/companion/source-track";
+import { AlbumFallback } from "@/app/components/fallbacks/album-fallbacks";
+import { PlaylistFallback } from "@/app/components/fallbacks/playlist-fallbacks";
+import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
+import type { BadgesData } from "@/app/components/header-info";
+import ListWrapper from "@/app/components/list-wrapper";
+import {
+  Collapsible,
+  CollapsibleContent,
+} from "@/app/components/ui/collapsible";
+import { type SourceSongs, useSourceSongs } from "@/app/hooks/use-source-songs";
+import { useCompanionGate } from "@/app/pages/companion/gate";
+import { CompanionSubPage } from "@/app/pages/companion/shell";
 import { companionErrorMessage } from "@/companion/errors";
+import { artistRoute, canDownload } from "@/companion/results";
 import type { CompanionCapabilities, DiscoveryResult } from "@/companion/types";
-import { cn } from "@/lib/utils";
 import { useCanAcquire, useCompanionItem } from "@/queries/companion";
+import { useAppPages } from "@/store/app.store";
+import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 
 const KINDS: readonly string[] = ["album", "artist", "playlist"];
 
-/** A provider's album, artist or playlist page. */
+const HEADLINES: Record<string, string> = {
+  album: "album.headline",
+  artist: "artist.headline",
+  playlist: "playlist.headline",
+};
+
+/**
+ * A source's album, artist or playlist: the library's detail page, with the
+ * source's icon on the cover and Add to library beside Play.
+ */
 export default function CompanionItemPage() {
+  const { t } = useTranslation();
+  const { capabilities, notice } = useCompanionGate("discover");
+  const { provider = "", kind = "", externalId = "" } = useParams();
+  if (!capabilities || !KINDS.includes(kind)) {
+    return (
+      <CompanionSubPage title="">
+        {capabilities ? (
+          <Message text={t("companion.explore.notFound")} />
+        ) : (
+          notice
+        )}
+      </CompanionSubPage>
+    );
+  }
   return (
-    <CompanionShell tab="discover">
-      {(capabilities) => <Item capabilities={capabilities} />}
-    </CompanionShell>
+    // The outlet keeps one page for the route; each item starts afresh.
+    <Item
+      key={JSON.stringify([provider, kind, externalId])}
+      provider={provider}
+      kind={kind as CompanionLookupKind}
+      externalId={externalId}
+      capabilities={capabilities}
+    />
   );
 }
 
-function Item({ capabilities }: { capabilities: CompanionCapabilities }) {
+function Message({ text }: { text: string }) {
+  return (
+    <p className="py-16 text-center text-sm text-muted-foreground">{text}</p>
+  );
+}
+
+function Item({
+  provider,
+  kind,
+  externalId,
+  capabilities,
+}: {
+  provider: string;
+  kind: CompanionLookupKind;
+  externalId: string;
+  capabilities: CompanionCapabilities;
+}) {
   const { t } = useTranslation();
-  const { provider = "", kind = "", externalId = "" } = useParams();
-  const valid = KINDS.includes(kind);
-  const page = useCompanionItem(
-    provider,
-    (valid ? kind : "album") as CompanionLookupKind,
-    externalId,
-  );
+  const page = useCompanionItem(provider, kind, externalId);
   const [download, setDownload] = useState<DiscoveryResult | null>(null);
-  const canAcquire = useCanAcquire();
+  const [accentColor, setAccentColor] = useState("");
   const item = page.data?.item;
-  // Play queues the first track list: an album's or playlist's tracks, an
-  // artist's top songs.
-  const tracks = page.data?.sections.find(
-    (section) => section.layout === "list" || section.layout === "chart",
+  const sections = page.data?.sections ?? [];
+  // The page's own songs: an album's or playlist's tracks, an artist's top
+  // songs. Play and Shuffle play them.
+  const tracks = sections.find(
+    ({ layout, items }) =>
+      (layout === "list" || layout === "chart") &&
+      items.every(({ type }) => type === "track"),
   );
-  const { previews, play } = usePreviews(tracks?.items, item?.title ?? "");
+  const list = useSourceSongs(
+    tracks?.items,
+    item?.title ?? "",
+    kind === "album" ? item : undefined,
+  );
 
-  if (!valid || page.error) {
+  if (page.error) {
     return (
-      <div className="flex flex-col gap-4">
-        <BackButton />
-        <p className="py-16 text-center text-sm text-destructive">
-          {valid
-            ? companionErrorMessage(page.error, t)
-            : t("companion.explore.notFound")}
-        </p>
-      </div>
+      <CompanionSubPage title="">
+        <Message text={companionErrorMessage(page.error, t)} />
+      </CompanionSubPage>
     );
   }
-  if (!item || !page.data) {
-    return (
-      <div className="flex flex-col gap-4">
-        <BackButton />
-        <CompanionListSkeleton thumbnail="artwork" />
-      </div>
-    );
+  if (!item) {
+    return kind === "playlist" ? <PlaylistFallback /> : <AlbumFallback />;
   }
 
-  const artwork = item.artworkUrl ? companionMediaUrl(item.artworkUrl) : null;
-  const artistPage = artistRoute(item, capabilities);
-  const first = [...previews.values()][0];
-  const meta = [
-    item.releaseDate?.slice(0, 4),
-    item.trackCount
-      ? t("companion.explore.songs", { count: item.trackCount })
-      : null,
-  ].filter(Boolean);
-  const singleList = page.data.sections.length === 1 && tracks !== undefined;
+  const isArtist = kind === "artist";
+  const songCount =
+    item.trackCount ?? (tracks && !tracks.more ? tracks.items.length : null);
+  const durations = tracks?.items.map(({ durationSec }) => durationSec) ?? [];
+  // Only a whole list with every length known has a length of its own.
+  const duration =
+    tracks && !tracks.more && durations.every((seconds) => seconds)
+      ? durations.reduce<number>((sum, seconds) => sum + (seconds ?? 0), 0)
+      : 0;
+  const badges: BadgesData = isArtist
+    ? []
+    : [{ content: item.releaseDate?.slice(0, 4) ?? null, type: "text" }];
+  const secondaryBadges: BadgesData = isArtist
+    ? []
+    : [
+        {
+          content: songCount
+            ? t("playlist.songCount", { count: songCount })
+            : null,
+          type: "text",
+        },
+        {
+          content: duration
+            ? t("playlist.duration", {
+                duration: convertSecondsToHumanRead(duration),
+              })
+            : null,
+          type: "text",
+        },
+        { content: item.qualityHint, type: "text" },
+      ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <BackButton />
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <div
-          className={cn(
-            "size-40 shrink-0 overflow-hidden bg-muted shadow md:size-52",
-            item.type === "artist" ? "rounded-full" : "rounded-lg",
-          )}
-        >
-          {artwork && (
-            <img src={artwork} alt="" className="size-full object-cover" />
-          )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="text-xs font-medium uppercase text-muted-foreground">
-            {t(`companion.discover.type.${item.type}`)}
-          </p>
-          <h1 className="text-2xl font-bold md:text-3xl">{item.title}</h1>
-          {item.artist &&
-            (artistPage ? (
-              <Link
-                to={artistPage}
-                className="w-fit text-primary hover-supported:underline"
-              >
-                {item.artist}
-              </Link>
-            ) : (
-              <p className="text-muted-foreground">{item.artist}</p>
-            ))}
-          <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            {meta.join(" · ")}
-            {item.qualityHint && (
-              <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                {item.qualityHint}
-              </Badge>
-            )}
-          </div>
-          {item.description && (
-            <p className="line-clamp-3 max-w-2xl text-sm text-muted-foreground">
-              {item.description}
-            </p>
-          )}
-          <div className="mt-2 flex gap-2">
-            {first && (
-              <Button onClick={() => play(first)}>
-                <Play className="mr-2 size-4 fill-current" />
-                {t("companion.explore.play")}
-              </Button>
-            )}
-            {canDownload(item, capabilities) && canAcquire && (
-              <>
-                <AddToLibraryButton item={item} labeled />
-                <DownloadOptions onSelect={() => setDownload(item)} />
-              </>
-            )}
-            {canDownload(item, capabilities) && !canAcquire && (
-              <Button variant="outline" onClick={() => setDownload(item)}>
-                <Download className="mr-2 size-4" />
-                {t("companion.discover.download")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </header>
-      {page.data.sections.map((section) => (
-        <SectionView
-          key={section.id}
-          section={section}
+    <div className="w-full">
+      <MobilePageHeader
+        variant="sub"
+        title={item.title}
+        accentColor={accentColor}
+        showSpacer={false}
+      />
+      <ImageHeader
+        type={t(HEADLINES[kind])}
+        title={item.title}
+        subtitle={isArtist ? undefined : (item.artist ?? undefined)}
+        artistLink={artistRoute(item, capabilities)}
+        coverArtId={companionPreviewCoverArtId(item.artworkUrl) ?? undefined}
+        coverArtType={isArtist ? "artist" : "album"}
+        coverArtSize="700"
+        coverArtAlt={item.title}
+        coverBadge={<SourceBadge provider={provider} />}
+        badges={badges}
+        secondaryBadges={secondaryBadges}
+        onColorExtracted={setAccentColor}
+      />
+
+      <ListWrapper>
+        <ItemActions
+          item={item}
+          list={list}
           capabilities={capabilities}
           onDownload={setDownload}
-          name={section === tracks ? item.title : section.title}
-          showTitle={!singleList}
-          showArtwork={item.type !== "album"}
         />
-      ))}
+        {!isArtist && <About item={item} />}
+
+        <div className="flex flex-col gap-8">
+          {sections.map((section) =>
+            section === tracks ? (
+              <section key={section.id}>
+                {isArtist && (
+                  <SectionHeading
+                    title={section.title}
+                    subtitle={section.subtitle}
+                    more={section.more}
+                  />
+                )}
+                <SourceSongList
+                  list={list}
+                  capabilities={capabilities}
+                  onDownload={setDownload}
+                  numbers={
+                    kind === "album"
+                      ? "track"
+                      : isArtist || section.layout === "chart"
+                        ? "rank"
+                        : "none"
+                  }
+                  showAlbum={kind !== "album"}
+                />
+                {!isArtist && section.more && (
+                  <SeeAllLink
+                    more={section.more}
+                    className="mt-4 flex justify-center"
+                  />
+                )}
+              </section>
+            ) : (
+              <SectionView
+                key={section.id}
+                section={section}
+                capabilities={capabilities}
+                onDownload={setDownload}
+              />
+            ),
+          )}
+          {isArtist && <About item={item} />}
+        </div>
+      </ListWrapper>
+
       <RunTriggerDialog
         open={download !== null}
         onOpenChange={(open) => !open && setDownload(null)}
         discoveryResult={download}
       />
     </div>
+  );
+}
+
+/** The library's button row, with Add to library where it can add. */
+function ItemActions({
+  item,
+  list,
+  capabilities,
+  onDownload,
+}: {
+  item: DiscoveryResult;
+  list: SourceSongs;
+  capabilities: CompanionCapabilities;
+  onDownload: (item: DiscoveryResult) => void;
+}) {
+  const { t } = useTranslation();
+  const canAcquire = useCanAcquire();
+  const { showInfoPanel, toggleShowInfoPanel } = useAppPages();
+  const downloads = canDownload(item, capabilities);
+  const url = sourcePage(item);
+  const providerName =
+    capabilities.providers.find(({ id }) => id === item.provider)?.name ??
+    item.provider;
+  const name = item.title;
+
+  return (
+    <Actions.Container>
+      {list.playableCount > 1 && (
+        <Actions.Button
+          tooltip={t("playlist.buttons.shuffle", { name })}
+          onClick={list.shuffle}
+        >
+          <Actions.ShuffleIcon />
+        </Actions.Button>
+      )}
+      {list.playableCount > 0 && (
+        <Actions.Button
+          tooltip={t("playlist.buttons.play", { name })}
+          buttonStyle="primary"
+          className="md:order-first"
+          onClick={() => list.play()}
+        >
+          <Actions.PlayIcon />
+        </Actions.Button>
+      )}
+      {downloads && canAcquire && (
+        <AddToLibraryButton
+          item={item}
+          labeled
+          className="mx-2 h-11 rounded-full px-5"
+        />
+      )}
+      {downloads && !canAcquire && (
+        <Actions.Button
+          tooltip={t("companion.discover.download")}
+          onClick={() => onDownload(item)}
+        >
+          <Download className="w-5 h-5 drop-shadow-md" strokeWidth={2} />
+        </Actions.Button>
+      )}
+      {item.description && (
+        <Actions.Button
+          tooltip={t(
+            showInfoPanel ? "generic.hideDetails" : "generic.showDetails",
+          )}
+          className="hidden md:inline-flex"
+          onClick={toggleShowInfoPanel}
+        >
+          <Actions.InfoIcon />
+        </Actions.Button>
+      )}
+      {((downloads && canAcquire) || url) && (
+        <Actions.Dropdown
+          tooltip={t("playlist.buttons.options", { name })}
+          options={
+            <>
+              {downloads && canAcquire && (
+                <DownloadOptionsMenuItem onSelect={() => onDownload(item)} />
+              )}
+              {url && <OpenSourceMenuItem url={url} name={providerName} />}
+            </>
+          }
+        />
+      )}
+    </Actions.Container>
+  );
+}
+
+/**
+ * The source's own words about it, shown and hidden with the library's
+ * details. Plain text: a plugin's text never becomes markup.
+ */
+function About({ item }: { item: DiscoveryResult }) {
+  const { t } = useTranslation();
+  const { showInfoPanel } = useAppPages();
+  if (!item.description) return null;
+  return (
+    <Collapsible open={showInfoPanel}>
+      <CollapsibleContent>
+        <div className="mb-6 rounded-lg border bg-background-foreground p-5 text-sm">
+          <h3 className="mb-2 text-2xl font-semibold tracking-tight">
+            {t("album.info.about", { name: item.title })}
+          </h3>
+          <p className="whitespace-pre-line leading-6 text-muted-foreground">
+            {item.description}
+          </p>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

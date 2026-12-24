@@ -1744,7 +1744,6 @@
     "explore": {
       "seeAll": "查看全部",
       "loadMore": "加载更多",
-      "back": "返回",
       "play": "播放",
       "songs_one": "{{count}} 首歌曲",
       "songs_other": "{{count}} 首歌曲",
@@ -1758,7 +1757,9 @@
       "_station": "电台",
       "stations": "电台",
       "stationEmpty": "这个电台暂时没有可播放的歌曲。",
-      "stationFailed": "电台无法开始：{{message}}"
+      "stationFailed": "电台无法开始：{{message}}",
+      "openIn": "在 {{name}} 中打开",
+      "notPlayable": "这首歌要添加到资料库后才能播放。"
     }
   },
   "appMenu": {
