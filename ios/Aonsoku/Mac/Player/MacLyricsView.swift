@@ -61,6 +61,10 @@ final class MacLyricsPanel: NSView {
     private var shownState: LyricsLoadState?
     private var showsTranslation = false
 
+    /// Runs before the lyrics settings open: they are a sheet of the main
+    /// window, which may be closed while other windows show this panel.
+    var willSelectLyrics: (() -> Void)?
+
     /// The page shows: synced lyrics follow the song only then.
     var isActive = false {
         didSet {
@@ -134,7 +138,8 @@ final class MacLyricsPanel: NSView {
 
     private func selectButton() -> NSButton {
         let router = context.router
-        let button = MacClosureButton(title: context.t("fullscreen.selectLyrics")) {
+        let button = MacClosureButton(title: context.t("fullscreen.selectLyrics")) { [weak self] in
+            self?.willSelectLyrics?()
             router.present(.lyricsSettings)
         }
         if #available(macOS 26, *) {

@@ -186,7 +186,8 @@ struct MacSongMenu {
         }
     }
 
-    /// The sleep timer, and choosing the lyrics for a library song.
+    /// The sleep timer, and for a song choosing its lyrics and the floating
+    /// lyrics.
     private func playbackItems() -> [NSMenuItem] {
         let sleep = NSMenuItem(title: t("player.sleepTimer.title"), action: nil, keyEquivalent: "")
         sleep.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)
@@ -199,6 +200,11 @@ struct MacSongMenu {
             }
             lyrics.subtitle = peek { PlayerTitles.lyricsSource(of: song, context.lyrics, t) }
             items.append(lyrics)
+            if let floatingLyrics = MacAppDelegate.shared.floatingLyrics {
+                items.append(MacMenuItem(
+                    t("native.floatingLyrics.title"), symbol: "pip", state: peek { floatingLyrics.isOpen } ? .on : .off
+                ) { floatingLyrics.toggle() })
+            }
         }
         return items
     }

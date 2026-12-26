@@ -8,7 +8,7 @@ import QuartzCore
 /// the song with Favorite and More, the scrubber, transport and volume as one
 /// group in a playback column, lyrics or the queue in a side panel, and two
 /// Liquid Glass capsules in the bottom corners: AirPlay and Aonsoku devices
-/// on the left, lyrics and the queue on the right.
+/// on the left, the floating lyrics, lyrics and the queue on the right.
 ///
 /// It lays out the cover's slot and reports it (`slot(_:)`); `MacPlayerView`
 /// places the cover and slides the playback column aside for the panel.
@@ -35,6 +35,7 @@ final class MacNowPlayingView: NSView {
     private let volume: MacVolumeView
     private let lyricsButton: MacPanelButton
     private let queueButton: MacPanelButton
+    private let floatingLyricsButton: MacPanelButton
     private let devicesButton: MacPlayerButton
     private let routePicker = LabeledRoutePickerView()
     private let outputGlass = MacGlassView()
@@ -71,6 +72,7 @@ final class MacNowPlayingView: NSView {
         volume = MacVolumeView(context: context)
         lyricsButton = MacPanelButton(symbol: "quote.bubble")
         queueButton = MacPanelButton(symbol: "list.bullet")
+        floatingLyricsButton = MacPanelButton(symbol: "pip")
         devicesButton = MacPlayerButton()
         lyrics = MacLyricsPanel(context: context)
         queue = MacQueuePanel(context: context)
@@ -90,7 +92,7 @@ final class MacNowPlayingView: NSView {
         addSubview(outputGlass)
         addSubview(panelGlass)
         for view in [routePicker, devicesButton] as [NSView] { outputGlass.contentView.addSubview(view) }
-        for view in [lyricsButton, queueButton] { panelGlass.contentView.addSubview(view) }
+        for view in [floatingLyricsButton, lyricsButton, queueButton] { panelGlass.contentView.addSubview(view) }
 
         routePicker.isRoutePickerButtonBordered = false
         routePicker.setRoutePickerButtonColor(.white.withAlphaComponent(0.65), for: .normal)
@@ -114,6 +116,7 @@ final class MacNowPlayingView: NSView {
         let router = context.router
         lyricsButton.onPress = { [weak self] in self?.toggle(.lyrics) }
         queueButton.onPress = { [weak self] in self?.toggle(.queue) }
+        floatingLyricsButton.onPress = { MacAppDelegate.shared.floatingLyrics.toggle() }
         devicesButton.onPress = { router.present(.devices) }
         state.prepareQueueForPresentation = { [weak self] in self?.queue.prepareForPresentation() }
     }
@@ -163,6 +166,13 @@ final class MacNowPlayingView: NSView {
             setActivity()
             loadLyrics(songId: songId, isPresented: isPresented)
             needsLayout = true
+        }
+        observe { [weak self] in
+            let isOpen = MacAppDelegate.shared.floatingLyrics.isOpen
+            let title = t(isOpen ? "native.floatingLyrics.hide" : "native.floatingLyrics.show")
+            guard let self else { return }
+            floatingLyricsButton.setOn(isOpen, animated: true)
+            floatingLyricsButton.setLabel(title)
         }
         observe { [weak self] in
             let hasMedia = player.hasMedia
@@ -254,7 +264,7 @@ final class MacNowPlayingView: NSView {
         // The capsules sit in the bottom corners, in the footer's band.
         let outputs = ([routePicker, devicesButton] as [NSView]).filter { !$0.isHidden }
         placeCapsule(outputGlass, buttons: outputs, leading: true)
-        placeCapsule(panelGlass, buttons: [lyricsButton, queueButton], leading: false)
+        placeCapsule(panelGlass, buttons: [floatingLyricsButton, lyricsButton, queueButton], leading: false)
         onSlotsChange?()
     }
 
@@ -771,7 +781,8 @@ private final class MacSidePanelPage: NSView {
 
 // MARK: - Pieces
 
-/// Lyrics or the queue: black on a white circle while its page shows.
+/// Lyrics, the queue or the floating lyrics: black on a white circle while
+/// they show.
 private final class MacPanelButton: MacPlayerButton {
     private let circle = CALayer()
     private var isOn = false

@@ -123,6 +123,9 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         ))
         menu.addItem(item("fullscreen.lyrics", #selector(toggleLyrics), key: "l", modifiers: [.command, .option]))
         menu.addItem(item("fullscreen.queue", #selector(toggleQueue), key: "u", modifiers: [.command, .option]))
+        menu.addItem(item(
+            "native.floatingLyrics.show", #selector(toggleFloatingLyrics), key: "l", modifiers: [.command, .shift]
+        ))
         menu.addItem(.separator())
         let fullScreen = NSMenuItem(
             title: MacSystemMenuText.appKitText("Enter Full Screen"),
@@ -303,6 +306,10 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                 let target: NowPlayingPanel = action == #selector(toggleLyrics) ? .lyrics : .queue
                 menuItem.state = router.isNowPlayingPresented && presentation.panel == target ? .on : .off
                 return hasMedia && !isRadio
+            case #selector(toggleFloatingLyrics):
+                let isOpen = delegate?.floatingLyrics.isOpen == true
+                menuItem.title = t(isOpen ? "native.floatingLyrics.hide" : "native.floatingLyrics.show")
+                return hasMedia || isOpen
             case #selector(goToCurrentSong):
                 return mainWindowIsFront && player.currentSong?.albumId != nil
             case #selector(goBack):
@@ -409,6 +416,7 @@ final class MacMainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     @objc private func toggleLyrics() { togglePanel(.lyrics) }
     @objc private func toggleQueue() { togglePanel(.queue) }
+    @objc private func toggleFloatingLyrics() { delegate?.floatingLyrics.toggle() }
 
     /// Shows `target` in Now Playing; switched off, returns to the cover.
     private func togglePanel(_ target: NowPlayingPanel) {
