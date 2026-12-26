@@ -88,6 +88,13 @@
       "erase": "Sil ve devam et",
       "keep": "Kitaplığı koru"
     },
+    "floatingLyrics": {
+      "title": "Yüzen Şarkı Sözleri",
+      "show": "Yüzen Şarkı Sözlerini Göster",
+      "hide": "Yüzen Şarkı Sözlerini Gizle",
+      "openNowPlaying": "Şimdi Çalıyor’u Aç",
+      "failed": "Yüzen şarkı sözleri açılamadı"
+    },
     "mac": {
       "navigation": {
         "forward": "İleri"

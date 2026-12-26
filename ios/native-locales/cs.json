@@ -88,6 +88,13 @@
       "erase": "Vymazat a pokračovat",
       "keep": "Ponechat knihovnu"
     },
+    "floatingLyrics": {
+      "title": "Plovoucí text",
+      "show": "Zobrazit plovoucí text",
+      "hide": "Skrýt plovoucí text",
+      "openNowPlaying": "Otevřít Právě hraje",
+      "failed": "Plovoucí text se nepodařilo otevřít"
+    },
     "mac": {
       "navigation": {
         "forward": "Vpřed"

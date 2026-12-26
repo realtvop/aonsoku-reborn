@@ -88,6 +88,13 @@
       "erase": "Cancella e continua",
       "keep": "Mantieni libreria"
     },
+    "floatingLyrics": {
+      "title": "Testo fluttuante",
+      "show": "Mostra testo fluttuante",
+      "hide": "Nascondi testo fluttuante",
+      "openNowPlaying": "Apri In riproduzione",
+      "failed": "Impossibile aprire il testo fluttuante"
+    },
     "mac": {
       "navigation": {
         "forward": "Avanti"

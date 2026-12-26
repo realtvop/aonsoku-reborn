@@ -88,6 +88,13 @@
       "erase": "지우고 계속",
       "keep": "라이브러리 유지"
     },
+    "floatingLyrics": {
+      "title": "플로팅 가사",
+      "show": "플로팅 가사 보기",
+      "hide": "플로팅 가사 가리기",
+      "openNowPlaying": "지금 재생 중 열기",
+      "failed": "플로팅 가사를 열 수 없습니다"
+    },
     "mac": {
       "navigation": {
         "forward": "앞으로"

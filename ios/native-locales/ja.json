@@ -88,6 +88,13 @@
       "erase": "消去して続ける",
       "keep": "ライブラリを残す"
     },
+    "floatingLyrics": {
+      "title": "フローティング歌詞",
+      "show": "フローティング歌詞を表示",
+      "hide": "フローティング歌詞を隠す",
+      "openNowPlaying": "再生中を開く",
+      "failed": "フローティング歌詞を開けませんでした"
+    },
     "mac": {
       "navigation": {
         "forward": "進む"

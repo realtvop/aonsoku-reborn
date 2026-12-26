@@ -368,6 +368,13 @@
       "error": "无法连接 Tailscale，请检查网络或重新登录。",
       "downloadsDescription": "通过 Tailscale 下载时需要保持 Aonsoku 运行。如果 iOS 挂起了 App，请重新打开以继续下载。"
     },
+    "floatingLyrics": {
+      "title": "悬浮歌词",
+      "show": "显示悬浮歌词",
+      "hide": "隐藏悬浮歌词",
+      "openNowPlaying": "打开正在播放",
+      "failed": "无法打开悬浮歌词"
+    },
     "mac": {
       "playlist": {
         "resizeColumn": "调整{{column}}列宽",

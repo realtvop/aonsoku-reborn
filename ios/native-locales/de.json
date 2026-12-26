@@ -88,6 +88,13 @@
       "erase": "Löschen und fortfahren",
       "keep": "Bibliothek behalten"
     },
+    "floatingLyrics": {
+      "title": "Schwebender Liedtext",
+      "show": "Schwebenden Liedtext einblenden",
+      "hide": "Schwebenden Liedtext ausblenden",
+      "openNowPlaying": "„Jetzt läuft“ öffnen",
+      "failed": "Der schwebende Liedtext konnte nicht geöffnet werden"
+    },
     "mac": {
       "navigation": {
         "forward": "Vorwärts"

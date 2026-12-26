@@ -88,6 +88,13 @@
       "erase": "Usuń i kontynuuj",
       "keep": "Zachowaj bibliotekę"
     },
+    "floatingLyrics": {
+      "title": "Pływający tekst",
+      "show": "Pokaż pływający tekst",
+      "hide": "Ukryj pływający tekst",
+      "openNowPlaying": "Otwórz Teraz odtwarzane",
+      "failed": "Nie udało się otworzyć pływającego tekstu"
+    },
     "mac": {
       "navigation": {
         "forward": "Dalej"

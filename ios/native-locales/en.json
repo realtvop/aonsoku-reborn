@@ -368,6 +368,13 @@
       "error": "Could not connect to Tailscale. Check your connection or sign in again.",
       "downloadsDescription": "Tailscale downloads require Aonsoku to keep running. If iOS suspends the app, reopen it to continue downloading."
     },
+    "floatingLyrics": {
+      "title": "Floating Lyrics",
+      "show": "Show Floating Lyrics",
+      "hide": "Hide Floating Lyrics",
+      "openNowPlaying": "Open Now Playing",
+      "failed": "Couldn't open floating lyrics"
+    },
     "mac": {
       "playlist": {
         "resizeColumn": "Resize {{column}}",

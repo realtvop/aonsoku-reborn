@@ -88,6 +88,13 @@
       "erase": "Radera och fortsätt",
       "keep": "Behåll bibliotek"
     },
+    "floatingLyrics": {
+      "title": "Flytande låttext",
+      "show": "Visa flytande låttext",
+      "hide": "Göm flytande låttext",
+      "openNowPlaying": "Öppna Spelas nu",
+      "failed": "Det gick inte att öppna den flytande låttexten"
+    },
     "mac": {
       "navigation": {
         "forward": "Framåt"

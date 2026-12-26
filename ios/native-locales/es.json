@@ -88,6 +88,13 @@
       "erase": "Borrar y continuar",
       "keep": "Conservar biblioteca"
     },
+    "floatingLyrics": {
+      "title": "Letra flotante",
+      "show": "Mostrar letra flotante",
+      "hide": "Ocultar letra flotante",
+      "openNowPlaying": "Abrir reproducción actual",
+      "failed": "No se pudo abrir la letra flotante"
+    },
     "mac": {
       "navigation": {
         "forward": "Adelante"

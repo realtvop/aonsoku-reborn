@@ -88,6 +88,13 @@
       "erase": "Effacer et continuer",
       "keep": "Conserver la bibliothèque"
     },
+    "floatingLyrics": {
+      "title": "Paroles flottantes",
+      "show": "Afficher les paroles flottantes",
+      "hide": "Masquer les paroles flottantes",
+      "openNowPlaying": "Ouvrir « À l’écoute »",
+      "failed": "Impossible d’ouvrir les paroles flottantes"
+    },
     "mac": {
       "navigation": {
         "forward": "Suivant"
