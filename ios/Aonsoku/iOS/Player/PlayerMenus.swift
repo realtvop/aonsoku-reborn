@@ -175,7 +175,7 @@ enum PlayerMenus {
     // MARK: Pieces
 
     /// The sleep timer and, while a song plays, whether shuffle skips it
-    /// (library songs only) and its lyrics settings.
+    /// (library songs only), its lyrics settings and the floating lyrics.
     private static func playbackItems(context: AppContext) -> [UIMenuElement] {
         var items: [UIMenuElement] = [sleepTimer(context: context)]
         if let song = peek({ context.player.currentSong }) {
@@ -188,6 +188,13 @@ enum PlayerMenus {
                 subtitle: peek { PlayerTitles.lyricsSource(of: song, context.lyrics, context.t) },
                 image: UIImage(systemName: "quote.bubble")
             ) { _ in router.present(.lyricsSettings) })
+            if FloatingLyricsController.isSupported {
+                let floatingLyrics = AppDelegate.shared.floatingLyrics
+                items.append(UIAction(
+                    title: context.t("native.floatingLyrics.title"), image: UIImage(systemName: "pip"),
+                    state: peek { floatingLyrics.isOpen } ? .on : .off
+                ) { _ in floatingLyrics.toggle() })
+            }
         }
         return items
     }

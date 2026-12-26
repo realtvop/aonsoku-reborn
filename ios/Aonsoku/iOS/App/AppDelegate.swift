@@ -20,6 +20,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     /// every window is.
     private var phase = AppPhase.inactive
     let commands = AppCommandsState()
+    /// The lyrics in Picture in Picture: one window for the whole app.
+    private(set) lazy var floatingLyrics = FloatingLyricsController(context: AppContext(app: app, router: router))
 
     private var services: AppServices { .shared }
 
@@ -155,6 +157,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     @objc func showSearch(_ sender: Any?) { commands.perform(#selector(showSearch(_:)), sender: sender) }
     @objc func goBack(_ sender: Any?) { commands.perform(#selector(goBack(_:)), sender: sender) }
     @objc func showPlayerDebug(_ sender: Any?) { commands.perform(#selector(showPlayerDebug(_:)), sender: sender) }
+    @objc func toggleFloatingLyrics(_ sender: Any?) { commands.perform(#selector(toggleFloatingLyrics(_:)), sender: sender) }
     @objc func togglePlayPause(_ sender: Any?) { commands.perform(#selector(togglePlayPause(_:)), sender: sender) }
     @objc func playPrevious(_ sender: Any?) { commands.perform(#selector(playPrevious(_:)), sender: sender) }
     @objc func playNext(_ sender: Any?) { commands.perform(#selector(playNext(_:)), sender: sender) }

@@ -47,7 +47,7 @@ final class AppCommandsState {
             _ = (isSignedIn, player.hasMedia, player.isRadio, player.isPlaying, player.isShuffleActive)
             _ = (player.repeatMode, player.sleepTimer, player.currentSong?.id, self.router.isSidebarShown)
             _ = (app.sync.isSyncing, app.network.isOnline, self.router.currentPath.count)
-            _ = (self.router.isNowPlayingPresented, isCurrentSongFavorite)
+            _ = (self.router.isNowPlayingPresented, isCurrentSongFavorite, AppDelegate.shared.floatingLyrics.isOpen)
             UIMenuSystem.main.setNeedsRevalidate()
         }
         .store(in: observationBag)
@@ -123,6 +123,10 @@ final class AppCommandsState {
             ),
             key("fullscreen.lyrics", #selector(MainShellController.toggleLyrics(_:)), "l", [.command, .alternate]),
             key("fullscreen.queue", #selector(MainShellController.toggleQueue(_:)), "u", [.command, .alternate]),
+            UIKeyCommand(
+                title: floatingLyricsTitle, action: #selector(AppDelegate.toggleFloatingLyrics(_:)),
+                input: "l", modifierFlags: [.command, .shift]
+            ),
         ]))
         let navigation = UIMenu(identifier: navigationIdentifier, options: .displayInline, children: view)
         if builder.menu(for: .sidebar) != nil {
@@ -253,6 +257,8 @@ final class AppCommandsState {
         case #selector(AppDelegate.toggleShuffle(_:)), #selector(AppDelegate.setRepeatMode(_:)),
              #selector(AppDelegate.cycleRepeat(_:)):
             return hasMedia && !player.isRadio
+        case #selector(AppDelegate.toggleFloatingLyrics(_:)):
+            return AppDelegate.shared.floatingLyrics.isOpen || (hasMedia && FloatingLyricsController.isSupported)
         case #selector(AppDelegate.goToCurrentSong(_:)):
             return isSignedIn && player.currentSong?.albumId != nil
         case #selector(AppDelegate.toggleLike(_:)):
@@ -277,6 +283,8 @@ final class AppCommandsState {
         switch command.action {
         case #selector(AppDelegate.togglePadSidebar(_:)):
             command.title = sidebarTitle
+        case #selector(AppDelegate.toggleFloatingLyrics(_:)):
+            command.title = floatingLyricsTitle
         case #selector(AppDelegate.togglePlayPause(_:)):
             command.title = playTitle(isPlaying: player.isPlaying)
         case #selector(AppDelegate.toggleShuffle(_:)):
@@ -309,6 +317,7 @@ final class AppCommandsState {
             router.popPath(of: router.selectedTab, toDepth: router.currentPath.count - 1)
         case #selector(AppDelegate.showPlayerDebug(_:)):
             NotificationCenter.default.post(name: .openDebugPanel, object: nil)
+        case #selector(AppDelegate.toggleFloatingLyrics(_:)): AppDelegate.shared.floatingLyrics.toggle()
         case #selector(AppDelegate.togglePlayPause(_:)): player.togglePlayPause()
         case #selector(AppDelegate.playPrevious(_:)): player.previous()
         case #selector(AppDelegate.playNext(_:)): player.next()
@@ -357,6 +366,10 @@ final class AppCommandsState {
 
     private var nowPlayingTitle: String {
         t(router.isNowPlayingPresented ? "native.mac.player.hideNowPlaying" : "native.mac.player.showNowPlaying")
+    }
+
+    private var floatingLyricsTitle: String {
+        t(AppDelegate.shared.floatingLyrics.isOpen ? "native.floatingLyrics.hide" : "native.floatingLyrics.show")
     }
 
     private var sidebarTitle: String {

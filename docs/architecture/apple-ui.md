@@ -458,13 +458,14 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   and playback controls. Its preview (`PlayerMenuPreviewController`) is a
   compact artwork and metadata card. Every now-playing menu on iOS and
   iPadOS is `PlayerMenus.nowPlaying`: Like, Download and Add to Playlist in
-  one row; the sleep timer, Skip when shuffling and Lyrics settings; then
+  one row; the sleep timer, Skip when shuffling, Lyrics settings and
+  Floating Lyrics (where Picture in Picture is supported); then
   Get info and the links to the album and artist, with their names as
   subtitles. A menu that opens upward shows this order reversed. Lyrics
   settings has the source of the loaded lyrics as its subtitle, with the
   service a custom server names, as in "Custom · 网易云音乐"
-  (`PlayerTitles.lyricsSource`, also the line below the lyrics); lyrics load only while the player is open,
-  so it has none before that.
+  (`PlayerTitles.lyricsSource`, also the line below the lyrics); lyrics load only while the player or
+  the floating lyrics are open, so it has none before that.
   The iPad bar's More button (`PadPlayerMoreMenuButton`, a `UIButton`)
   opens the system menu. Its highlight and dismissal previews are a clear
   sliver 12pt above the capsule, so the menu grows above the bar and the bar's
@@ -1010,3 +1011,34 @@ and snap to a fresh playback sample as their window enters the foreground.
 If the native scroll range needs another layout pass, the canvas temporarily
 compensates for the unapplied offset so the current lyrics remain visible.
 
+## Floating lyrics
+
+The counterpart of the web's mini player, for lyrics. `FloatingLyricsTracker`
+(`Shared/Player/`) serves both platforms: while its window shows it loads the
+playing song's lyrics, reports the line being sung (`FloatingLyricsText`: the
+line over "title · artist", or the title over the artist before the first
+line, in an instrumental passage and without synced lyrics) and the player's
+fill color. It waits on one timer for the next line and draws no frames.
+
+On iOS (`iOS/Player/FloatingLyricsController`, one for the app, owned by
+`AppDelegate`) the window is the system's Picture in Picture with one strip
+layout, opened from the song's menu or View ▸ Show Floating Lyrics (⇧⌘L):
+
+- `FloatingLyricsRenderer` draws the strip into pixel buffers for an
+  `AVSampleBufferDisplayLayer`, whose view lies behind the app's root view.
+  Frames come from a `Timer`, since display links stop in the background: 30
+  a second while a line changes or a long line slides, one a second while
+  the song plays, none while it is paused.
+- The controls are the system's: Play/Pause, the skips (which seek), the
+  progress bar on the layer's timebase, and restore, which opens Now Playing.
+  A pause the system sends as the window closes is dropped, so closing the
+  lyrics does not stop the song.
+- Picture in Picture starts only from a tap in the foreground and needs a
+  moment before it is possible; after three seconds without it a toast says
+  that it failed. iPhone simulators do not support it, and the menu items are
+  hidden or disabled there.
+- While another device is controlled the strip shows the song without lines:
+  an iPhone that plays nothing itself is suspended in the background, where a
+  line would stand still.
+
+The Mac's window is described in apple-mac.md.
