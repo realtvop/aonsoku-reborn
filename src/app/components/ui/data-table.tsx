@@ -60,6 +60,7 @@ import { DataTablePagination } from "@/app/components/ui/data-table-pagination";
 import { Input } from "@/app/components/ui/input";
 import { useDataTableKeyboardNavigation } from "@/app/hooks/use-data-table-keyboard-navigation";
 import { useHasHover } from "@/app/hooks/use-input-mode";
+import { refuseUnavailableSong } from "@/app/hooks/use-song-availability";
 import { ColumnFilter } from "@/types/columnFilter";
 import { ColumnDefType } from "@/types/react-table/columnDef";
 import { Playlist } from "@/types/responses/playlist";
@@ -209,7 +210,7 @@ interface DataTableProps<TData, TValue> {
 export function DataTable<TData, TValue>({
   columns,
   data,
-  handlePlaySong,
+  handlePlaySong: onPlayRow,
   columnFilter,
   showPagination = false,
   showSearch = false,
@@ -225,6 +226,13 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const { t } = useTranslation();
   const hasHover = useHasHover();
+  const handlePlaySong = useMemo(() => {
+    if (!onPlayRow || dataType !== "song") return onPlayRow;
+    return (row: Row<TData>) => {
+      const { id } = row.original as { id: string };
+      if (!refuseUnavailableSong(id)) onPlayRow(row);
+    };
+  }, [dataType, onPlayRow]);
   const newColumns = useMemo(() => {
     return columns.filter((column) => {
       return columnFilter?.includes(column.id as ColumnFilter);

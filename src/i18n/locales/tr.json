@@ -284,6 +284,7 @@
     "reconnected": "Sunucuya yeniden bağlanıldı",
     "reconnecting": "Reconnecting…",
     "searchUnavailable": "Arama, çevrimdışı kitaplık senkronizasyonu gerektirir.",
+    "skippedTo": "Sunucuya ulaşılamıyor. “{{title}}” şarkısına geçildi",
     "songUnavailable": "Bu şarkı çevrimdışı olarak kullanılamıyor"
   },
   "options": {

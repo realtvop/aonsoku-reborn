@@ -22,6 +22,7 @@ import { NativeRemoteCommandObserver } from "@/app/observers/native-remote-comma
 import { NativeShuffleSkipObserver } from "@/app/observers/native-shuffle-skip-observer";
 import { NetworkMonitorObserver } from "@/app/observers/network-monitor";
 import { NowPlayingLikeObserver } from "@/app/observers/now-playing-like-observer";
+import { OfflinePlaybackObserver } from "@/app/observers/offline-playback-observer";
 import { SmartDownloadObserver } from "@/app/observers/smart-download-observer";
 import { ThemeObserver } from "@/app/observers/theme-observer";
 import { ToastContainer } from "@/app/observers/toast-container";
@@ -83,6 +84,7 @@ function App() {
       <NowPlayingLikeObserver />
       <LibraryMigrationObserver />
       <NetworkMonitorObserver />
+      <OfflinePlaybackObserver />
       <MetadataSyncObserver />
       <SmartDownloadObserver />
       <CompanionAcquisitionObserver />

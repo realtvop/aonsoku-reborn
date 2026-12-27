@@ -285,6 +285,7 @@
     "reconnected": "Reconnecté au serveur",
     "reconnecting": "Reconnexion…",
     "searchUnavailable": "La recherche nécessite une synchronisation hors ligne de la bibliothèque.",
+    "skippedTo": "Serveur injoignable. Passage à « {{title}} »",
     "songUnavailable": "Ce titre n'est pas disponible hors ligne"
   },
   "options": {

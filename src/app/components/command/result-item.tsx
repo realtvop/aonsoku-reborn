@@ -1,12 +1,16 @@
 import { Play } from "lucide-react";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { Button } from "@/app/components/ui/button";
+import { useIsSongAvailable } from "@/app/hooks/use-song-availability";
+import { cn } from "@/lib/utils";
 import { CoverArt } from "@/types/coverArtType";
 
 interface ResultItemProps {
   coverArt: string;
   coverArtType: CoverArt;
   albumId?: string;
+  /** Of a song result: dims it while the song cannot be played. */
+  songId?: string;
   title: string;
   artist: string;
   onClick: () => void;
@@ -16,12 +20,20 @@ export function ResultItem({
   coverArt,
   coverArtType,
   albumId,
+  songId,
   title,
   artist,
   onClick,
 }: ResultItemProps) {
+  const isAvailable = useIsSongAvailable(songId);
+
   return (
-    <div className="flex w-full justify-between items-center">
+    <div
+      className={cn(
+        "flex w-full justify-between items-center",
+        !isAvailable && "opacity-50",
+      )}
+    >
       <div className="flex gap-2 w-[420px]">
         <CachedImage
           coverArtId={coverArt}

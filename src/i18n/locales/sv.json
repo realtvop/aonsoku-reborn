@@ -284,6 +284,7 @@
     "reconnected": "Återansluten till servern",
     "reconnecting": "Återansluter…",
     "searchUnavailable": "Sökning kräver en offline-synkronisering av biblioteket.",
+    "skippedTo": "Servern kan inte nås. Hoppade till ”{{title}}”",
     "songUnavailable": "Den här låten är inte tillgänglig offline"
   },
   "options": {

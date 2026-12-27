@@ -12,6 +12,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
+import {
+  refuseUnavailableSong,
+  useIsSongAvailable,
+} from "@/app/hooks/use-song-availability";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
@@ -179,13 +183,19 @@ function MobileSongRow({
 }: MobileSongRowProps) {
   const isCurrentPlaying = useIsCurrentPlaying(song.id);
   const { open, setOpen, triggerProps } = useTouchMenuGuard();
+  const isAvailable = useIsSongAvailable(song.id);
+
+  function play() {
+    if (refuseUnavailableSong(song.id)) return;
+    startTransition(() => {
+      onPlaySong(index);
+    });
+  }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Enter") {
       event.preventDefault();
-      startTransition(() => {
-        onPlaySong(index);
-      });
+      play();
       return;
     }
 
@@ -213,12 +223,10 @@ function MobileSongRow({
       data-row-index={index}
       className={cn(
         "group relative flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors active:bg-accent/70",
+        !isAvailable && "opacity-50",
       )}
-      onClick={() =>
-        startTransition(() => {
-          onPlaySong(index);
-        })
-      }
+      aria-disabled={!isAvailable || undefined}
+      onClick={play}
       onKeyDown={handleKeyDown}
     >
       {marksFavorite && <FavoriteMark song={song} />}

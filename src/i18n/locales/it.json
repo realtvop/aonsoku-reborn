@@ -285,6 +285,7 @@
     "reconnected": "Riconnesso al server",
     "reconnecting": "Riconnessione in corso…",
     "searchUnavailable": "La ricerca richiede una sincronizzazione della libreria offline.",
+    "skippedTo": "Server non raggiungibile. Si passa a “{{title}}”",
     "songUnavailable": "Questa canzone non è disponibile offline"
   },
   "options": {

@@ -51,6 +51,7 @@ export function CommandSongResult({
                 coverArt={song.coverArt}
                 coverArtType="song"
                 albumId={song.albumId}
+                songId={song.id}
                 title={song.title}
                 artist={song.artist}
                 onClick={() => playSong(song)}

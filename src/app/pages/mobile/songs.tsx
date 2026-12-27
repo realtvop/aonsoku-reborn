@@ -20,6 +20,10 @@ import {
 } from "@/app/components/ui/dropdown-menu";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { useLibraryFavorites } from "@/app/hooks/use-library-favorites";
+import {
+  refuseUnavailableSong,
+  useIsSongAvailable,
+} from "@/app/hooks/use-song-availability";
 import { useTotalSongs } from "@/app/hooks/use-total-songs";
 import {
   getOfflineSongsList,
@@ -34,6 +38,7 @@ import {
   SongsOrderByOptions,
   SortOptions,
 } from "@/utils/albumsFilter";
+import { cn } from "@/lib/utils";
 import { LIST_QUEUE_LIMIT } from "@/utils/list-playback";
 import { queryKeys } from "@/utils/queryKeys";
 import { SearchParamsHandler } from "@/utils/searchParamsHandler";
@@ -315,17 +320,25 @@ function MobileSongRow({
   onClick: () => void;
 }) {
   const isCurrentPlaying = useIsCurrentPlaying(song.id);
+  const isAvailable = useIsSongAvailable(song.id);
+  const play = () => {
+    if (!refuseUnavailableSong(song.id)) onClick();
+  };
 
   return (
     <div
       role="button"
       tabIndex={0}
-      className="relative flex items-center gap-3 px-4 py-2 active:bg-accent/50 transition-colors focus:outline-none focus:bg-accent/30"
-      onClick={onClick}
+      aria-disabled={!isAvailable || undefined}
+      className={cn(
+        "relative flex items-center gap-3 px-4 py-2 active:bg-accent/50 transition-colors focus:outline-none focus:bg-accent/30",
+        !isAvailable && "opacity-50",
+      )}
+      onClick={play}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onClick();
+          play();
         }
       }}
     >

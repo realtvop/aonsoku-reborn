@@ -15,6 +15,10 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
+import {
+  refuseUnavailableSong,
+  useIsSongAvailable,
+} from "@/app/hooks/use-song-availability";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
 import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ISong } from "@/types/responses/song";
@@ -99,6 +103,10 @@ export const QueueItemRow = forwardRef<
     triggerProps,
   } = useTouchMenuGuard();
   const isPreview = isCompanionPreviewId(song.id);
+  const isAvailable = useIsSongAvailable(song.id);
+  const handlePlay = () => {
+    if (!refuseUnavailableSong(song.id)) onPlay();
+  };
   const showHandle = Boolean(dragListeners || isDragOverlay);
 
   const content = (
@@ -111,18 +119,19 @@ export const QueueItemRow = forwardRef<
         "group/queuerow flex items-center w-full h-16 text-sm rounded-md px-3 gap-2",
         isDragOverlay ? "cursor-grabbing" : "cursor-pointer",
         !isDragOverlay && "hover-supported:bg-muted",
+        !isAvailable && "opacity-50",
       ])}
       style={style}
-      onClick={onPlay}
+      aria-disabled={!isAvailable || undefined}
+      onClick={handlePlay}
       {...dragAttributes}
     >
-
       {/* Isolated, so the source badge stays below the queue's sticky headers. */}
       <div
         className="group/cover relative isolate w-10 h-10 flex-shrink-0 cursor-pointer"
         onClick={(e) => {
           e.stopPropagation();
-          onPlay();
+          handlePlay();
         }}
       >
         <div className="w-10 h-10 bg-accent rounded overflow-hidden">
@@ -227,7 +236,9 @@ export const QueueItemRow = forwardRef<
           onClick={(e) => e.stopPropagation()}
           {...dragListeners}
         >
-          <QueueDragHandle className={isMobile ? "w-[18px] h-[18px]" : "w-4 h-4"} />
+          <QueueDragHandle
+            className={isMobile ? "w-[18px] h-[18px]" : "w-4 h-4"}
+          />
         </span>
       )}
     </div>

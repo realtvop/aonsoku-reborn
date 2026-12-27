@@ -14,6 +14,7 @@ import { BrowseGenres } from "@/app/components/genres/browse-genres";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
+import { useIsSongAvailable } from "@/app/hooks/use-song-availability";
 import { useSongList } from "@/app/hooks/use-song-list";
 import { requestDiscoverSearch } from "@/companion/discover-request";
 import { useCompanionPreviewPlaying } from "@/companion/preview-playback";
@@ -33,6 +34,7 @@ import { Albums } from "@/types/responses/album";
 import { ISimilarArtist } from "@/types/responses/artist";
 import { Search } from "@/types/responses/search";
 import { ISong } from "@/types/responses/song";
+import { cn } from "@/lib/utils";
 import { byteLength } from "@/utils/byteLength";
 import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
 import { queryKeys } from "@/utils/queryKeys";
@@ -41,6 +43,8 @@ interface SearchResultItemProps {
   coverArt: string;
   coverArtType: CoverArt;
   albumId?: string;
+  /** Of a song result: dims it while the song cannot be played. */
+  songId?: string;
   title: string;
   subtitle: string;
   onRowClick: () => void;
@@ -51,15 +55,20 @@ function SearchResultItem({
   coverArt,
   coverArtType,
   albumId,
+  songId,
   title,
   subtitle,
   onRowClick,
   onPlayClick,
 }: SearchResultItemProps) {
+  const isAvailable = useIsSongAvailable(songId);
   return (
     <button
       type="button"
-      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-accent/50 hover-supported:bg-accent/40 md:px-6"
+      className={cn(
+        "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-accent/50 hover-supported:bg-accent/40 md:px-6",
+        !isAvailable && "opacity-50",
+      )}
       onClick={() => startTransition(onRowClick)}
     >
       <CachedImage
@@ -390,6 +399,7 @@ export default function SearchPage() {
                 coverArt={song.coverArt}
                 coverArtType="song"
                 albumId={song.albumId}
+                songId={song.id}
                 title={song.title}
                 subtitle={song.artist}
                 onRowClick={() =>

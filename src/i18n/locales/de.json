@@ -284,7 +284,8 @@
     "reconnected": "Wieder mit Server verbunden",
     "reconnecting": "Wieder verbinden…",
     "searchUnavailable": "Search requires an offline library sync.",
-    "songUnavailable": "This song is not available offline"
+    "skippedTo": "Server nicht erreichbar. Weiter mit „{{title}}“",
+    "songUnavailable": "Dieser Titel ist offline nicht verfügbar"
   },
   "options": {
     "addLast": "Als letztes spielen",

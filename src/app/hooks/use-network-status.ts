@@ -1,10 +1,21 @@
 import { useEffect, useRef } from "react";
-import { probeServerConnection } from "@/api/pingServer";
+import { type PingServerResult, probeServerConnection } from "@/api/pingServer";
 import { useAppStore } from "@/store/app.store";
 import { useCacheActions, useCacheStore } from "@/store/cache.store";
 
 /** How often an unreachable server is asked again. */
 const UNREACHABLE_CHECK_INTERVAL_MS = 15_000;
+/** How long an address may take to answer before it counts as unreachable. */
+const PROBE_TIMEOUT_MS = 6_000;
+
+function probeTimeout() {
+  return new Promise<PingServerResult>((resolve) => {
+    setTimeout(
+      () => resolve({ status: "network_unreachable" }),
+      PROBE_TIMEOUT_MS,
+    );
+  });
+}
 
 let reachabilityCheckTimeout: ReturnType<typeof setTimeout> | null = null;
 let inFlightProbe: Promise<boolean> | null = null;
@@ -28,7 +39,10 @@ export function checkServerReachability(): Promise<boolean> {
 
   inFlightProbe = Promise.all(
     urls.map((serverUrl) =>
-      probeServerConnection(serverUrl, username, password, authType),
+      Promise.race([
+        probeServerConnection(serverUrl, username, password, authType),
+        probeTimeout(),
+      ]),
     ),
   )
     .then((probes) => {

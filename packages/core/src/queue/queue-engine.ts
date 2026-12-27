@@ -867,8 +867,8 @@ export function currentSongOf(state: HandoffQueueState): QueueSong | null {
   );
 }
 
-export interface UpcomingQueueEntry {
-  readonly song: QueueSong;
+export interface UpcomingQueueEntry<Song = QueueSong> {
+  readonly song: Song;
   readonly index: number;
   readonly tier: QueueTier;
 }
@@ -878,12 +878,15 @@ export interface UpcomingQueueEntry {
  * addresses it: the waiting user queue, the rest of the context, and with
  * repeat-all the context once more from its start through the current song.
  */
-export function upcomingEntries(
-  state: Pick<
-    HandoffQueueState,
-    "contextQueue" | "userQueue" | "isInUserQueue" | "loopState"
-  >,
-): UpcomingQueueEntry[] {
+export function upcomingEntries<Song>(state: {
+  readonly contextQueue: {
+    readonly songs: readonly Song[];
+    readonly currentIndex: number;
+  };
+  readonly userQueue: readonly Song[];
+  readonly isInUserQueue: boolean;
+  readonly loopState: LoopState;
+}): UpcomingQueueEntry<Song>[] {
   const { contextQueue, userQueue, isInUserQueue, loopState } = state;
   const user = userQueue.map((song, index) => ({
     song,

@@ -109,6 +109,21 @@ stops, the shown progress stays, and Play loads the song there again, as
 waits instead of retrying; `use-network-status.ts` asks the server again every
 15 seconds, and its return loads the song.
 
+While the server cannot be reached, a song without a copy on this device cannot
+be played, on every stack. Its rows are dimmed and a press only says so, a list
+with no kept song at all does not start, and one with some starts at the first
+of them. A playing queue goes on with its next kept song in playing order, with
+one toast per outage; repeat-one stays on its song, and so does a queue with no
+kept song left, which plays on once the server is back. The queue keeps the
+passed songs. None of this applies while another device is controlled, which
+has its own copies and connection, to radio, or to Companion previews. The core
+does it for Android and Apple (`unified-core.md`, `upcomingEntries`). On Web,
+`useIsSongAvailable`/`refuseUnavailableSong` serve the rows,
+`src/store/player/offline-queue.ts` the store's actions, and
+`OfflinePlaybackObserver` skips once the current song waits for audio; it also
+asks for the server 5 seconds into a wait. An address that takes more than 6
+seconds to answer a probe counts as unreachable.
+
 Key files:
 
 - `src/player/playback/types.ts` — unified `PlaybackBackend` interface.

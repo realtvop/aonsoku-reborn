@@ -2,6 +2,7 @@ import { Cell, flexRender, Row } from "@tanstack/react-table";
 import clsx from "clsx";
 import { MouseEvent, memo, TouchEvent, useMemo, useRef, useState } from "react";
 import { ContextMenuProvider } from "@/app/components/table/context-menu";
+import { useIsSongAvailable } from "@/app/hooks/use-song-availability";
 import { usePlayerCurrentSong } from "@/store/player.store";
 import { ColumnDefType } from "@/types/react-table/columnDef";
 
@@ -43,6 +44,8 @@ export function TableListRow<TData>({
 
   // @ts-expect-error row type
   const songId = row.original.id as string;
+  const isSongAvailable = useIsSongAvailable(songId);
+  const isDimmed = dataType === "song" && !isSongAvailable;
 
   function handleTouchStart() {
     setIsPressed(true);
@@ -99,6 +102,7 @@ export function TableListRow<TData>({
         tabIndex={0}
         data-test-id="table-row"
         data-row-index={virtualRow.index}
+        aria-disabled={isDimmed || undefined}
         data-state={row.getIsSelected() && "selected"}
         onClick={(e) => handleClicks(e, row)}
         onDoubleClick={(e) => handleRowDbClick(e, row)}
@@ -114,6 +118,7 @@ export function TableListRow<TData>({
           isPressed && "bg-muted",
           isQueue && "rounded-md",
           isRowSongActive && "row-active",
+          isDimmed && "opacity-50",
         )}
         style={{
           height: `${virtualRow.size}px`,

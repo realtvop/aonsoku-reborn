@@ -1,4 +1,5 @@
 import type { Draft } from "immer";
+import { toast } from "react-toastify";
 import type { PlaybackSnapshot } from "@/coordination/types";
 import { seekPlaybackTarget } from "@/player/playback/backend-registry";
 import { getNativeQueueController } from "@/player/queue-controller";
@@ -7,6 +8,7 @@ import {
   shuffleSkipPredicate,
   shuffleStartEligibility,
 } from "@/player/shuffle-skip";
+import i18n from "@/i18n";
 import { usePlaybackReplacementStore } from "@/store/playback-replacement.store";
 import { useSleepTimerStore } from "@/store/sleep-timer.store";
 import { LanControlMessageType } from "@/types/lanControl";
@@ -29,6 +31,7 @@ import {
   pickRandomStartIndex,
   pushToHistory,
 } from "@/utils/songListFunctions";
+import { isSongUnreachable, nextReachableEntry } from "./offline-queue";
 import { transitionHandleSongEnded } from "./queue-transitions";
 import {
   advancePlaybackQueue,
@@ -40,6 +43,7 @@ import {
   emptyContextQueue,
   findSongTier,
   getCurrentSong,
+  getNextEffectiveSong,
   getSourceQueueSongs,
   hasNextEffectiveSong,
   hasPrevEffectiveSong,
@@ -181,6 +185,17 @@ export function createQueueActions(shared: SharedDeps) {
     });
   }
 
+  /**
+   * While the server cannot be reached, a list with no song kept on this
+   * device does not start. One that has some starts at the first of them.
+   */
+  function refuseUnreachable(songs: readonly ISong[]) {
+    if (isRemoteActive()) return false;
+    if (!songs.every((song) => isSongUnreachable(song.id))) return false;
+    toast.error(i18n.t("offline.songUnavailable"));
+    return true;
+  }
+
   function resumeCurrentPlayback(remote: boolean) {
     if (remote) {
       remoteSend(LanControlMessageType.PLAY);
@@ -222,7 +237,7 @@ export function createQueueActions(shared: SharedDeps) {
       `[playPrevSong] progress=${progress} | willSeekToStart=${willSeekToStart} | hasPrev=${hasPrev} | songId=${currentSong?.id}`,
     );
 
-    if (willSeekToStart) {
+    const seekToStart = () => {
       set((state) => {
         state.playerProgress.progress = 0;
         state.playerProgress.bufferedProgress = 0;
@@ -232,6 +247,10 @@ export function createQueueActions(shared: SharedDeps) {
       if (audioRef) {
         seekPlaybackTarget(audioRef, 0);
       }
+    };
+
+    if (willSeekToStart) {
+      seekToStart();
       return;
     }
 
@@ -287,8 +306,18 @@ export function createQueueActions(shared: SharedDeps) {
     }
 
     if (contextQueue.currentIndex > 0) {
+      // Songs that cannot be loaded are passed over; without any other, the
+      // current one starts again.
+      let index = contextQueue.currentIndex - 1;
+      while (index >= 0 && isSongUnreachable(contextQueue.songs[index].id)) {
+        index -= 1;
+      }
+      if (index < 0) {
+        if (restart) seekToStart();
+        return;
+      }
       set((state) => {
-        state.songlist.contextQueue.currentIndex -= 1;
+        state.songlist.contextQueue.currentIndex = index;
         state.playerProgress.progress = 0;
         state.playerProgress.bufferedProgress = 0;
         state.playerState.isTransitioning = true;
@@ -311,6 +340,7 @@ export function createQueueActions(shared: SharedDeps) {
       options?: QueueReplacementOptions,
     ) => {
       if (!songlist || songlist.length === 0) return;
+      if (refuseUnreachable(songlist)) return;
 
       const isSkipped = shuffle
         ? shuffleSkipPredicate<ISong>(
@@ -645,6 +675,8 @@ export function createQueueActions(shared: SharedDeps) {
         return;
       }
 
+      if (refuseUnreachable([song])) return;
+
       if (needsQueueConfirmation(remote, snapshot, options)) {
         usePlaybackReplacementStore.getState().show({
           kind: "song",
@@ -967,6 +999,10 @@ export function createQueueActions(shared: SharedDeps) {
       if (now - lastNextSongTime < NEXT_SONG_DEBOUNCE_MS) return;
       lastNextSongTime = now;
 
+      if (get().actions.skipToReachableSong({ ifNextUnreachable: true })) {
+        return;
+      }
+
       const { loopState } = get().playerState;
       const songlist = get().songlist;
 
@@ -1018,6 +1054,28 @@ export function createQueueActions(shared: SharedDeps) {
         });
         return;
       }
+    },
+
+    skipToReachableSong: ({ ifNextUnreachable = false } = {}) => {
+      if (isRemoteActive() || getNativeQueueController()) return false;
+      const { songlist, playerState } = get();
+      if (playerState.mediaType !== "song") return false;
+      if (ifNextUnreachable) {
+        const next = getNextEffectiveSong(songlist);
+        if (!next || !isSongUnreachable(next.id)) return false;
+      }
+      const entry = nextReachableEntry(songlist, playerState.loopState);
+      if (!entry) return false;
+
+      logger.info(
+        `[skipToReachableSong] tier=${entry.tier} | index=${entry.index} | songId=${entry.song.id}`,
+      );
+      if (entry.tier === "user") {
+        get().actions.playFromUserQueue(entry.index);
+      } else {
+        get().actions.playFromQueue(songlist.contextQueue.songs, entry.index);
+      }
+      return true;
     },
 
     playPrevSong: () => playPrevious(true),

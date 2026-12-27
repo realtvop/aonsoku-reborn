@@ -286,6 +286,7 @@
     "reconnected": "Znovu připojeno k serveru",
     "reconnecting": "Znovupřipojování…",
     "searchUnavailable": "Vyhledávání vyžaduje synchronizaci offline knihovny.",
+    "skippedTo": "Server je nedostupný. Přeskočeno na „{{title}}“",
     "songUnavailable": "Tato skladba není offline k dispozici"
   },
   "options": {

@@ -1178,6 +1178,7 @@
     "reconnected": "サーバーに再接続しました",
     "reconnectFailed": "再接続できませんでした。オフラインモードを継続します。",
     "songUnavailable": "この曲はオフラインでは利用できません",
+    "skippedTo": "サーバーに接続できないため、「{{title}}」にスキップしました",
     "disconnected": "サーバーに到達できません",
     "searchUnavailable": "検索にはオフラインライブラリの同期が必要です。",
     "metered": "制限あり",

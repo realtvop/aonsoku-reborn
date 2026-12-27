@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import { ContextMenuProvider } from "@/app/components/table/context-menu";
+import { useIsSongAvailable } from "@/app/hooks/use-song-availability";
 import { usePlayerCurrentSong } from "@/store/player.store";
 import { ColumnDefType } from "@/types/react-table/columnDef";
 
@@ -56,6 +57,8 @@ export function TableRow<TData>({
 
   // @ts-expect-error row type
   const songId = row.original.id as string;
+  const isSongAvailable = useIsSongAvailable(songId);
+  const isDimmed = dataType === "song" && !isSongAvailable;
 
   const isRowSongActive = useMemo(() => {
     if (dataType !== "song") return false;
@@ -92,6 +95,7 @@ export function TableRow<TData>({
         tabIndex={0}
         data-test-id="table-row"
         data-row-index={index}
+        aria-disabled={isDimmed || undefined}
         data-state={row.getIsSelected() && "selected"}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
@@ -112,6 +116,7 @@ export function TableRow<TData>({
           isPressed && "bg-muted",
           isClassic && "border-b",
           isRowSongActive && isModern && "row-active",
+          isDimmed && "opacity-50",
           isDragging && "relative bg-accent shadow-lg",
         )}
       >

@@ -236,6 +236,12 @@ export interface IPlayerActions {
   toggleLoop: () => void;
   toggleShuffle: () => void;
   checkActiveSong: (id: string) => boolean;
+  /**
+   * On Web, goes on with the next queued song kept on this device; with
+   * `ifNextUnreachable` only when the plain next one needs the server that
+   * cannot be reached. False when there is none.
+   */
+  skipToReachableSong: (options?: { ifNextUnreachable?: boolean }) => boolean;
   playNextSong: () => void;
   playPrevSong: () => void;
   /**

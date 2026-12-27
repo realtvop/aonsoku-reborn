@@ -1256,6 +1256,7 @@
     "reconnected": "Reconnected to server",
     "reconnectFailed": "Could not reconnect. Continuing in offline mode.",
     "songUnavailable": "This song is not available offline",
+    "skippedTo": "Server unreachable. Skipped to “{{title}}”",
     "disconnected": "Server unreachable",
     "searchUnavailable": "Search requires an offline library sync.",
     "metered": "Limited",

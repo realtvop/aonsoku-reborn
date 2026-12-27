@@ -29,6 +29,7 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { SongMenuOptions } from "@/app/components/song/menu-options";
 import { SelectedSongsMenuOptions } from "@/app/components/song/selected-options";
 import { useDataTableKeyboardNavigation } from "@/app/hooks/use-data-table-keyboard-navigation";
+import { refuseUnavailableSong } from "@/app/hooks/use-song-availability";
 import { ColumnFilter } from "@/types/columnFilter";
 import { ColumnDefType } from "@/types/react-table/columnDef";
 import { ISong } from "@/types/responses/song";
@@ -77,7 +78,7 @@ interface DataTableProps<TData, TValue> {
 export function DataTableList<TData, TValue>({
   columns,
   data,
-  handlePlaySong,
+  handlePlaySong: onPlayRow,
   columnFilter,
   noRowsMessage = "No results.",
   showHeader = true,
@@ -92,6 +93,13 @@ export function DataTableList<TData, TValue>({
   sortRows = false,
   pinFirstRow = false,
 }: DataTableProps<TData, TValue>) {
+  const handlePlaySong = useMemo(() => {
+    if (!onPlayRow || dataType !== "song") return onPlayRow;
+    return (row: Row<TData>) => {
+      const { id } = row.original as { id: string };
+      if (!refuseUnavailableSong(id)) onPlayRow(row);
+    };
+  }, [dataType, onPlayRow]);
   const newColumns = useMemo(() => {
     return columns.filter((column) => {
       return columnFilter?.includes(column.id as ColumnFilter);

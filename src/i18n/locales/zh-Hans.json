@@ -253,6 +253,7 @@
     "reconnected": "已重新连接到服务器",
     "reconnecting": "重新连接中…",
     "searchUnavailable": "搜索需要先完成离线资料库同步。",
+    "skippedTo": "无法连接服务器，已跳到《{{title}}》",
     "songUnavailable": "此歌曲不可离线播放"
   },
   "options": {

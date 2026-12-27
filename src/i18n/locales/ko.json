@@ -284,6 +284,7 @@
     "reconnected": "서버에 재연결됨",
     "reconnecting": "재연결 중…",
     "searchUnavailable": "검색하려면 오프라인 라이브러리 동기화가 필요합니다.",
+    "skippedTo": "서버에 연결할 수 없어 “{{title}}”(으)로 건너뛰었습니다",
     "songUnavailable": "이 곡은 오프라인에서 사용할 수 없습니다"
   },
   "options": {
