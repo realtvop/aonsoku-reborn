@@ -27,6 +27,9 @@ import { AonsokuStore } from "../../core/store";
 import { ProtectedValue } from "../../core/protected-value";
 import { subsonicFetch } from "./http-agent";
 
+/** How long an address may take before it counts as unreachable. */
+const REACHABILITY_TIMEOUT_MS = 6_000;
+
 type CredentialStore = {
   credentials?: StoredCredentials;
   encryptedCredentials?: string;
@@ -139,6 +142,34 @@ export class DesktopNativeBridgeService {
       }
       return { reachable: false, error: "server_error" };
     }
+  }
+
+  /**
+   * Whether the server answers at one of its addresses. Any answer counts but
+   * a gateway's error.
+   */
+  async isServerReachable(): Promise<boolean> {
+    const credentials = this.getCredentials();
+    if (!credentials) return true;
+    const { serverUrl, fallbackUrl } = credentials;
+    const answers = await Promise.all(
+      [serverUrl, fallbackUrl].map(async (url) => {
+        if (!url) return false;
+        try {
+          const response = await subsonicFetch(
+            this.buildUrl(
+              { ...credentials, serverUrl: stripTrailingSlashes(url) },
+              { path: "/ping.view" },
+            ),
+            { signal: AbortSignal.timeout(REACHABILITY_TIMEOUT_MS) },
+          );
+          return ![502, 503, 504].includes(response.status);
+        } catch {
+          return false;
+        }
+      }),
+    );
+    return answers.includes(true);
   }
 
   async queryServerInfo(options: { url: string }): Promise<ServerInfoResult> {

@@ -38,12 +38,14 @@ let scrobbleRequest = (_options: {
   path: string;
   query: Record<string, string | number>;
 }): Promise<unknown> => Promise.reject(new Error("missing_credentials"));
+let serverProbe = (): Promise<boolean> => Promise.resolve(true);
 
 export const desktopNativeAudioService = new NativeAudioService({
   streamUrlResolver: (url) => streamUrlResolver(url),
   downloadUrlResolver: (options) => downloadUrlResolver(options),
   artworkUrlResolver: (artworkUrl) => artworkUrlResolver(artworkUrl),
   scrobbleRequest: (options) => scrobbleRequest(options),
+  serverProbe: () => serverProbe(),
   deferPlaybackRestore: true,
 });
 let unsubscribeFromNativeAudioEvents: (() => void) | null = null;
@@ -60,6 +62,7 @@ export function setupDesktopNativeAudioIpc(
     downloadUrlResolver: DesktopAudioDownloadUrlResolver;
     artworkUrlResolver?: (artworkUrl: string | undefined) => string | undefined;
     scrobbleRequest?: typeof scrobbleRequest;
+    serverProbe?: typeof serverProbe;
   },
 ): void {
   if (networking) {
@@ -71,6 +74,7 @@ export function setupDesktopNativeAudioIpc(
     if (networking.scrobbleRequest) {
       scrobbleRequest = networking.scrobbleRequest;
     }
+    if (networking.serverProbe) serverProbe = networking.serverProbe;
   }
   desktopNativeAudioReady = desktopNativeAudioService.ready();
   ipcMain.removeHandler(DESKTOP_NATIVE_AUDIO_INVOKE_CHANNEL);

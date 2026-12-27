@@ -1,22 +1,34 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { checkServerReachability } from "@/app/hooks/use-network-status";
+import {
+  checkServerReachability,
+  markServerUnreachable,
+} from "@/app/hooks/use-network-status";
 import { isCompanionPreviewId } from "@/companion/preview-song";
+import { getNativeAudioPluginAvailability } from "@/native/audio/facade";
 import { getNativeQueueController } from "@/player/queue-controller";
 import { useIsOfflineMode } from "@/store/cache.store";
 import { useIsAudioCached } from "@/store/cache-index.store";
 import { getCurrentSong } from "@/store/player/queue-utils";
 import { usePlayerStore } from "@/store/player.store";
+import { logger } from "@/utils/logger";
 
 /** How long a song waits for audio before the server is asked about it. */
 const FIRST_CHECK_MS = 5_000;
 const CHECK_INTERVAL_MS = 15_000;
 
+function nativePlugin() {
+  if (getNativeQueueController() === null) return null;
+  const availability = getNativeAudioPluginAvailability();
+  return availability.available ? availability.plugin : null;
+}
+
 /**
  * Moves the Web player on to the next song kept on this device once the server
  * cannot be reached and the current one waits for it. Electron's main process
- * does the same for its own playback.
+ * does the same for its own playback: the two tell each other what they find
+ * out about the server.
  */
 export function OfflinePlaybackObserver() {
   const { t } = useTranslation();
@@ -31,6 +43,8 @@ export function OfflinePlaybackObserver() {
       playerState.isPlaying && playerState.isBuffering && !remoteControl.active,
   );
   const isCached = useIsAudioCached(songId);
+  /** One toast for each time the server goes away. */
+  const announced = useRef(false);
   const waitsForServer =
     isWaiting &&
     songId !== "" &&
@@ -48,15 +62,41 @@ export function OfflinePlaybackObserver() {
   }, [waitsForServer, isOfflineMode]);
 
   useEffect(() => {
+    if (!isOfflineMode) announced.current = false;
+    nativePlugin()
+      ?.setServerReachable({ reachable: !isOfflineMode })
+      .catch((err) => {
+        logger.error(
+          "[OfflinePlaybackObserver] setServerReachable failed",
+          err,
+        );
+      });
+  }, [isOfflineMode]);
+
+  useEffect(() => {
+    const plugin = nativePlugin();
+    if (!plugin) return;
+    const handles = [
+      plugin.addListener("serverUnreachable", () => markServerUnreachable()),
+      plugin.addListener("offlineSkip", ({ title }) => {
+        toast.info(t("offline.skippedTo", { title }));
+      }),
+    ];
+    return () => {
+      for (const handle of handles) {
+        handle.then((listener) => listener.remove()).catch(() => {});
+      }
+    };
+  }, [t]);
+
+  useEffect(() => {
     if (!waitsForServer || !isOfflineMode) return;
     const { actions, songlist } = usePlayerStore.getState();
     if (getCurrentSong(songlist)?.id !== songId) return;
-    if (!actions.skipToReachableSong()) return;
+    if (!actions.skipToReachableSong() || announced.current) return;
+    announced.current = true;
     const song = getCurrentSong(usePlayerStore.getState().songlist);
-    // The same toast for each skip of an outage, so they do not pile up.
-    toast.info(t("offline.skippedTo", { title: song?.title ?? "" }), {
-      toastId: "offline-skip",
-    });
+    toast.info(t("offline.skippedTo", { title: song?.title ?? "" }));
   }, [waitsForServer, isOfflineMode, songId, t]);
 
   return null;

@@ -129,6 +129,18 @@ export class DesktopAudioFileStore {
     return this.#toCachedAudioFile(songId, fallbackFilePath, metadata);
   }
 
+  /** Which songs have a file here, read once for a look through a queue. */
+  async keptSongs(): Promise<(songId: string) => boolean> {
+    const directory = await this.#resolveCacheDirectory({ create: false });
+    const entries = await fs.readdir(directory).catch(() => []);
+    const kept = new Set(
+      entries
+        .filter((entry) => !/\.(json|tmp)$/u.test(entry))
+        .map((entry) => entry.slice(0, entry.indexOf("."))),
+    );
+    return (songId) => kept.has(audioCacheId(songId));
+  }
+
   async getAudioFileSize(songId: string): Promise<number | null> {
     const file = await this.resolveAudioFile(songId);
     return file?.sizeBytes ?? null;

@@ -15,6 +15,7 @@ import { Button } from "@/app/components/ui/button";
 import { useAudioSource } from "@/app/hooks/use-audio-source";
 import { useCoordinationReconnectOnOpen } from "@/app/hooks/use-coordination-reconnect-on-open";
 import { useNativeForegroundSync } from "@/app/hooks/use-native-foreground-sync";
+import { getNetworkStatus } from "@/app/hooks/use-network-status";
 import { usePlayHistory } from "@/app/hooks/use-play-history";
 import { usePlayerBarPull } from "@/app/hooks/use-player-bar-pull";
 import { usePlayerBreakpoint } from "@/app/hooks/use-player-breakpoint";
@@ -444,7 +445,13 @@ export function Player() {
     setBufferedProgress(0);
     setIsTransitioning(false);
     stopAfterError();
-    toast.error(t("warnings.songError"));
+    toast.error(
+      t(
+        getNetworkStatus().isOnline
+          ? "warnings.songError"
+          : "offline.disconnected",
+      ),
+    );
   }, [t, setBufferedProgress, setIsTransitioning, stopAfterError]);
 
   const handleRadioPlaybackError = useCallback(() => {

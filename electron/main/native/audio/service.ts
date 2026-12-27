@@ -94,6 +94,8 @@ export interface NativeAudioServiceOptions {
   playbackStateStore?: DesktopPlaybackStateStorage;
   scrobbleBuffer?: DesktopScrobbleBuffer;
   scrobbleRequest?: DesktopScrobbleRequest;
+  /** Asks whether any address of the server answers. */
+  serverProbe?: () => Promise<boolean>;
   deferPlaybackRestore?: boolean;
 }
 
@@ -115,6 +117,11 @@ export interface NativeAudioControlState {
   hasPrevious: boolean;
   hasNext: boolean;
 }
+
+// How long a song waits for audio before the server is asked whether it is
+// still there, and how often after that.
+const FIRST_WAIT_CHECK_MS = 5_000;
+const WAIT_CHECK_INTERVAL_MS = 15_000;
 
 export class NativeAudioService implements AonsokuAudioApi {
   readonly #engine: DesktopAudioEngine;
@@ -166,6 +173,11 @@ export class NativeAudioService implements AonsokuAudioApi {
     position: number;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
+  /** False once no address of the server answered: only kept songs load. */
+  #serverReachable = true;
+  #offlineSkipAnnounced = false;
+  readonly #serverProbe: () => Promise<boolean>;
+  #waitCheckTimer: ReturnType<typeof setTimeout> | null = null;
   #destroyPromise: Promise<void> | null = null;
   #scrobbleNowPlayingSent = false;
 
@@ -180,6 +192,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     this.#streamUrlResolver = options.streamUrlResolver ?? ((url) => url);
     this.#artworkUrlResolver = options.artworkUrlResolver ?? ((url) => url);
     this.#cacheLoadedStreams = options.cacheLoadedStreams ?? true;
+    this.#serverProbe = options.serverProbe ?? (async () => true);
     this.#systemAudio =
       options.systemAudioAdapter ?? createDesktopSystemAudioAdapter();
     this.#playbackStateStore =
@@ -202,6 +215,19 @@ export class NativeAudioService implements AonsokuAudioApi {
       onFailed: (event) => this.#emit("downloadFailed", event),
     });
     this.#queueEngine.delegate = {
+      queueEngineMustPass: async (song) =>
+        !this.#serverReachable &&
+        this.#wantsPlayback &&
+        (await this.#needsServer(song.id)),
+      queueEngineReplacementFor: async (_engine, song, autoplay) => {
+        if (this.#serverReachable || !(autoplay ?? this.#wantsPlayback)) {
+          return null;
+        }
+        if (!(await this.#needsServer(song.id))) return null;
+        const entry = await this.#nextKeptEntry();
+        if (entry) this.#announceOfflineSkip(entry.song);
+        return entry;
+      },
       queueEngineLoadSong: (_engine, song, autoplay, startTime) =>
         this.#loadQueueSong(song, {
           autoplay: autoplay ?? this.#wantsPlayback,
@@ -328,17 +354,124 @@ export class NativeAudioService implements AonsokuAudioApi {
     );
     this.#cancelPendingReload();
     this.#scrobbleBuffer.pauseTracking();
+    // Asked during the wait: loading again is of no use without the server.
+    const reachable = this.#askForServer();
     const pending = {
       position: event.position,
-      timer: setTimeout(() => {
+      timer: setTimeout(async () => {
+        const answers = await reachable;
         this.#enqueuePlaybackCommand(async () => {
           if (this.#pendingReload !== pending || !this.#wantsPlayback) return;
+          if (!answers) {
+            await this.#leaveUnreachable();
+            return;
+          }
           this.#pendingReload = null;
           await this.#reloadStream(pending.position);
         }).catch((error) => this.#emitFailure(error));
       }, delay),
     };
     this.#pendingReload = pending;
+  }
+
+  /** What the renderer's own checks found. Its return makes it press Play. */
+  setServerReachable(options: { reachable: boolean }): Promise<void> {
+    this.#serverReachable = options?.reachable !== false;
+    if (this.#serverReachable) this.#offlineSkipAnnounced = false;
+    return Promise.resolve();
+  }
+
+  /** Whether only the server has this song's audio. */
+  async #needsServer(songId: string): Promise<boolean> {
+    if (isCompanionPreviewId(songId)) return false;
+    return !(await this.#audioFiles.keptSongs())(songId);
+  }
+
+  /** The Subsonic song that is loaded, if the server streams it. */
+  async #streamedSongId(): Promise<string | null> {
+    const source = this.#currentSource?.source;
+    if (source?.kind !== "stream" || !source.songId) return null;
+    return (await this.#needsServer(source.songId)) ? source.songId : null;
+  }
+
+  /** True also for audio that does not come from the server. */
+  async #askForServer(): Promise<boolean> {
+    if ((await this.#streamedSongId()) === null) return true;
+    const reachable = await this.#serverProbe().catch(() => true);
+    if (reachable) {
+      this.#offlineSkipAnnounced = false;
+    } else {
+      // The renderer asks again until the server is back, and then says so.
+      this.#emit("serverUnreachable", {});
+    }
+    this.#serverReachable = reachable;
+    return reachable;
+  }
+
+  async #nextKeptEntry() {
+    if (this.#queueEngine.loopState === "one") return null;
+    const isKept = await this.#audioFiles.keptSongs();
+    return (
+      this.#queueEngine
+        .upcoming()
+        .find(({ song }) => isCompanionPreviewId(song.id) || isKept(song.id)) ??
+      null
+    );
+  }
+
+  #announceOfflineSkip(song: NativeQueueSong): void {
+    nativeLogger.warn(
+      `server unreachable, going on with songId=${song.id}`,
+      "audio-service",
+    );
+    if (this.#offlineSkipAnnounced) return;
+    this.#offlineSkipAnnounced = true;
+    this.#emit("offlineSkip", { title: song.title ?? "" });
+  }
+
+  /**
+   * The current song cannot be streamed on: go on with the next one kept on
+   * this device, or fail until the server is back.
+   */
+  async #leaveUnreachable(): Promise<void> {
+    const generation = this.#playbackGeneration;
+    const entry = await this.#nextKeptEntry();
+    if (entry) {
+      this.#announceOfflineSkip(entry.song);
+      await this.#runQueueTransaction(() =>
+        entry.tier === "user"
+          ? this.#queueEngine.playUserQueueAtIndex(entry.index)
+          : this.#queueEngine.playAtIndex(entry.index),
+      );
+      return;
+    }
+    await this.#engine.settlePlaybackEnded();
+    this.#settlePlaybackFailure(
+      { code: "server-unreachable", message: "The server cannot be reached." },
+      generation,
+      this.#requestId,
+    );
+  }
+
+  /** A connection can hang without an error: ask for the server meanwhile. */
+  #watchWait(delay = FIRST_WAIT_CHECK_MS): void {
+    if (this.#waitCheckTimer) clearTimeout(this.#waitCheckTimer);
+    this.#waitCheckTimer = null;
+    if (!this.#isBuffering) return;
+    this.#waitCheckTimer = setTimeout(async () => {
+      const generation = this.#playbackGeneration;
+      const waits = () =>
+        this.#isBuffering &&
+        this.#wantsPlayback &&
+        !this.#pendingReload &&
+        generation === this.#playbackGeneration;
+      if (waits() && !(await this.#askForServer())) {
+        this.#enqueuePlaybackCommand(async () => {
+          if (waits()) await this.#leaveUnreachable();
+        }).catch((error) => this.#emitFailure(error));
+      }
+      this.#watchWait(WAIT_CHECK_INTERVAL_MS);
+    }, delay);
   }
 
   #cancelPendingReload(): void {
@@ -991,6 +1124,8 @@ export class NativeAudioService implements AonsokuAudioApi {
     this.#downloadManager.cancelAll();
     this.#cancelSleepTimerInternal();
     this.#cancelPendingReload();
+    this.#isBuffering = false;
+    this.#watchWait();
     this.#destroyPromise = this.#playbackStatePersistence
       .flush()
       .then(() =>
@@ -1178,6 +1313,7 @@ export class NativeAudioService implements AonsokuAudioApi {
         break;
       case "bufferingChanged":
         this.#isBuffering = event.isBuffering;
+        this.#watchWait();
         nativeLogger.debug(
           `buffering ${event.isBuffering ? "started" : "ended"}`,
           "audio-service",
@@ -1272,6 +1408,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     this.#wantsPlayback = false;
     if (this.#isBuffering) {
       this.#isBuffering = false;
+      this.#watchWait();
       this.#emit("bufferingChanged", {
         requestId,
         isBuffering: false,

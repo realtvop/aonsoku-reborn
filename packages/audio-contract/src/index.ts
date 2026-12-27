@@ -424,6 +424,10 @@ export interface NativeAudioEvents {
   routeChanged: NativeAudioRouteChangedEvent;
   queueStateChanged: NativeAudioQueueStateChangedEvent;
   queueContentsChanged: NativeAudioQueueContentsChangedEvent;
+  /** The player asked for the server and no address answered. */
+  serverUnreachable: Record<string, never>;
+  /** The queue went on with a kept song, the first one of an outage. */
+  offlineSkip: { title: string };
   scrobbleEvent: NativeAudioScrobbleEvent;
   downloadProgress: NativeDownloadProgressEvent;
   downloadCompleted: NativeDownloadCompletedEvent;
@@ -456,6 +460,8 @@ export interface AonsokuAudioApi {
   markAsShuffled(options: NativeMarkAsShuffledOptions): Promise<void>;
   /** Stores what later shuffles skip; reorders nothing. */
   setShuffleSkip(options: NativeShuffleSkipOptions): Promise<void>;
+  /** What the host's own checks found; see `serverUnreachable`. */
+  setServerReachable(options: { reachable: boolean }): Promise<void>;
   setQueue(options: NativeAudioQueueOptions): Promise<void>;
   skipToNext(): Promise<void>;
   skipToPrevious(options?: NativeAudioSkipToPreviousOptions): Promise<void>;

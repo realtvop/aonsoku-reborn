@@ -12,6 +12,8 @@ import {
   QueueEngine,
   type QueueMutationResult,
   type QueueSong,
+  type UpcomingQueueEntry,
+  upcomingEntries,
 } from "@aonsoku/core/queue";
 import { nativeLogger } from "../debug/native-logger";
 
@@ -22,6 +24,14 @@ export type DesktopQueueContentsReason =
   NativeAudioEvents["queueContentsChanged"]["reason"];
 
 export interface DesktopQueueEngineDelegate {
+  /** Whether the song cannot be loaded now, so that Previous passes it. */
+  queueEngineMustPass?(song: NativeQueueSong): Promise<boolean>;
+  /** The entry to load in place of a song that cannot be loaded now. */
+  queueEngineReplacementFor?(
+    engine: DesktopQueueEngine,
+    song: NativeQueueSong,
+    autoplay?: boolean,
+  ): Promise<UpcomingQueueEntry<NativeQueueSong> | null>;
   /** An undefined autoplay preference preserves the player's playback intent. */
   queueEngineLoadSong(
     engine: DesktopQueueEngine,
@@ -176,6 +186,19 @@ export class DesktopQueueEngine {
     );
   }
 
+  /** What plays after the current song, in playing order. */
+  upcoming(): UpcomingQueueEntry<NativeQueueSong>[] {
+    return upcomingEntries({
+      contextQueue: {
+        songs: this.contextSongs,
+        currentIndex: this.currentIndex,
+      },
+      userQueue: this.userQueue,
+      isInUserQueue: this.isInUserQueue,
+      loopState: this.loopState,
+    });
+  }
+
   async handleEnded(): Promise<void> {
     await this.#dispatch(this.#mutate((engine) => engine.onTrackEnded()));
   }
@@ -185,9 +208,26 @@ export class DesktopQueueEngine {
   }
 
   async skipToPrevious(currentTime = 0): Promise<void> {
-    await this.#dispatch(
-      this.#mutate((engine) => engine.previous(currentTime)),
-    );
+    let result = this.#mutate((engine) => engine.previous(currentTime));
+    let passed = false;
+    while (
+      result.action?._tag === "loadSong" &&
+      (await this.delegate?.queueEngineMustPass?.(
+        this.#toNativeSong(result.action.song),
+      ))
+    ) {
+      passed = true;
+      result = this.#mutate((engine) => engine.previous());
+    }
+    if (passed) result = withQueueEdit(result);
+    // The queue's first song is not the one that is loaded.
+    if (passed && result.action?._tag === "seekToStart") {
+      result = {
+        ...result,
+        action: { _tag: "loadSong", song: result.action.song },
+      };
+    }
+    await this.#dispatch(result);
   }
 
   setShuffleActive(active: boolean): void {
@@ -354,6 +394,28 @@ export class DesktopQueueEngine {
         return;
       }
 
+      const autoplay = preserveLoadArguments ? undefined : action.autoplay;
+      const entry = await this.delegate?.queueEngineReplacementFor?.(
+        this,
+        song,
+        autoplay,
+      );
+      if (entry) {
+        const { index, tier } = entry;
+        const replaced = this.#mutate((engine) =>
+          engine.playAtIndex({ index, tier }),
+        );
+        if (replaced.action?._tag === "loadSong") {
+          await this.#dispatch(
+            withQueueEdit({
+              ...replaced,
+              action: { ...replaced.action, autoplay },
+            }),
+          );
+          return;
+        }
+      }
+
       if (preserveLoadArguments) {
         await this.delegate?.queueEngineLoadSong(this, song);
       } else {
@@ -381,6 +443,20 @@ export class DesktopQueueEngine {
       await this.#notifyContents(result);
     }
   }
+}
+
+/**
+ * More than one step has been taken: the renderer, which mirrors single steps
+ * from their events, has to read the whole queue.
+ */
+function withQueueEdit(result: QueueMutationResult): QueueMutationResult {
+  return {
+    ...result,
+    events: [
+      ...result.events.filter(({ _tag }) => _tag === "queueStateChanged"),
+      { _tag: "queueContentsChanged", reason: "queue-edit" },
+    ],
+  };
 }
 
 type NativeQueueState = Omit<

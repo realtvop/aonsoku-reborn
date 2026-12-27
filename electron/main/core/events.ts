@@ -147,6 +147,7 @@ export function setupIpcEvents(window: BrowserWindow | null) {
         .toString(),
     artworkUrlResolver: resolveDesktopArtworkUrl,
     scrobbleRequest: (options) => desktopNativeBridgeService.request(options),
+    serverProbe: () => desktopNativeBridgeService.isServerReachable(),
   });
   setupDesktopNativeBridgeIpc();
   setupDesktopNativeDataIpc(window);

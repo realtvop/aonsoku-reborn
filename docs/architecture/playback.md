@@ -121,7 +121,12 @@ does it for Android and Apple (`unified-core.md`, `upcomingEntries`). On Web,
 `useIsSongAvailable`/`refuseUnavailableSong` serve the rows,
 `src/store/player/offline-queue.ts` the store's actions, and
 `OfflinePlaybackObserver` skips once the current song waits for audio; it also
-asks for the server 5 seconds into a wait. An address that takes more than 6
+asks for the server 5 seconds into a wait. On Electron `NativeAudioService` does
+it before a queued song loads, when a stream fails and 5 seconds into a wait,
+asking for the server itself (`isServerReachable`) and looking in its own audio
+files; a skip sends `queue-edit`, so that the renderer reads the whole queue.
+`setServerReachable` and the events `serverUnreachable` and `offlineSkip` keep
+both processes in step. An address that takes more than 6
 seconds to answer a probe counts as unreachable.
 
 Key files:

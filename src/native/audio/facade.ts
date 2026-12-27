@@ -89,6 +89,12 @@ class UnavailableNativeAudioWeb
     return Promise.reject(createNativeAudioUnavailableError("setShuffleSkip"));
   }
 
+  setServerReachable(_options: { reachable: boolean }): Promise<void> {
+    return Promise.reject(
+      createNativeAudioUnavailableError("setServerReachable"),
+    );
+  }
+
   setQueue(_options: NativeAudioQueueOptions): Promise<void> {
     return Promise.reject(createNativeAudioUnavailableError("setQueue"));
   }
