@@ -171,7 +171,7 @@ extension AppleHandoffPlayerState {
                     compression_decode_buffer(
                         destination.bindMemory(to: UInt8.self).baseAddress!, capacity,
                         source.bindMemory(to: UInt8.self).baseAddress!, data.count,
-                        COMPRESSION_ZLIB
+                        nil, COMPRESSION_ZLIB
                     )
                 }
             }
