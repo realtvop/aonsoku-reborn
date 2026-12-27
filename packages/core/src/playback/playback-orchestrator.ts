@@ -20,6 +20,7 @@ import { SessionError } from "../session/models.ts";
 import { SessionScope } from "../session/session-scope.ts";
 import type { SubsonicService } from "../subsonic/subsonic-service.ts";
 import { decodeHandoff, handoffEpisode } from "./handoff.ts";
+import { MAX_STREAM_RELOADS, streamReloadDelayMs } from "./interruption.ts";
 import {
   type CommittedHandoffInput, isPlaybackTimestamp, type PlaybackEpisodeRecord, PlaybackError, type PlaybackSourceMode,
   type PlaybackState, type ReplayGainSettings, type SleepTimerInput,
@@ -102,6 +103,9 @@ const makePlayback = Effect.gen(function* () {
       // the latest one started.
       let streamRetries = 0;
       let streamRetryPositionSec = 0;
+      // Set while a broken stream waits to be loaded again: the number of the
+      // load that broke. No load is under way then, so `loadGeneration` is null.
+      let retryGeneration: number | null = null;
       const retainedLeases = new Set<CacheLease>();
 
       const locked = <A, E>(effect: Effect.Effect<A, E>) =>
@@ -249,10 +253,12 @@ const makePlayback = Effect.gen(function* () {
       }
 
       const stopHost = Effect.gen(function* () {
-        if (loadGeneration !== null || current.status === "failed" || retainedLeases.size > 0) {
+        if (loadGeneration !== null || retryGeneration !== null || current.status === "failed" ||
+            retainedLeases.size > 0) {
           yield* player.stop().pipe(Effect.mapError(() => playerError));
         }
         loadGeneration = null;
+        retryGeneration = null;
         yield* releaseObsoleteLeases(null);
         activeLease = null;
         preloaded = null;
@@ -364,6 +370,7 @@ const makePlayback = Effect.gen(function* () {
           } satisfies Partial<PlaybackState>;
           const issuedGeneration = ++nextLoadGeneration;
           loadGeneration = issuedGeneration;
+          retryGeneration = null;
           yield* update(loading);
           const gain = yield* Effect.result(applyGain(current.volume, replayGain, selection));
           const loadAudio: Effect.Effect<void, HostError | PlaybackError> = resolved
@@ -371,6 +378,7 @@ const makePlayback = Effect.gen(function* () {
             : Effect.fail(networkError);
           const loaded = gain._tag === "Failure" ? gain : yield* Effect.result(loadAudio);
           if (loaded._tag === "Failure") {
+            if (keepEpisode && loaded.failure.kind !== "other" && (yield* retryStream(startTimeSec))) return;
             yield* ignoreFailure(stopHost);
             loadGeneration = null;
             if (loaded.failure.kind === "other" && lease && !retainedLeases.has(lease)) {
@@ -393,7 +401,9 @@ const makePlayback = Effect.gen(function* () {
         return Effect.gen(function* () {
           if (!current.currentSong || current.status === "ended" || current.status === "failed") return;
           const positionSec = yield* position;
-          if (loadGeneration !== null) yield* player.pause().pipe(Effect.mapError(() => playerError));
+          if (loadGeneration !== null || retryGeneration !== null) {
+            yield* player.pause().pipe(Effect.mapError(() => playerError));
+          }
           yield* change({ status: "paused", positionSec, clockAnchor: null });
         });
       }
@@ -436,6 +446,7 @@ const makePlayback = Effect.gen(function* () {
           return yield* load(song, 0, true);
         }
         if (loadGeneration === null || current.status === "failed") {
+          streamRetries = 0;
           return yield* load(song, current.positionSec, true, undefined, true);
         }
         wantsPlay = true;
@@ -685,12 +696,38 @@ const makePlayback = Effect.gen(function* () {
               return yield* load(song, positionSec, wantsPlay, undefined, true, true);
             }
           }
-          if (song && current.sourceMode === "remoteStream" && canPlay() && streamRetries < 2) {
-            streamRetries += 1;
-            streamRetryPositionSec = positionSec;
-            return yield* load(song, positionSec, true, undefined, true);
-          }
+          if (yield* retryStream(positionSec)) return;
+          // What the host still reports about this load no longer counts.
+          loadGeneration = null;
           yield* change({ status: "failed", positionSec, clockAnchor: null, errorMessage: "Audio playback failed." });
+          yield* ignoreFailure(player.pause());
+        });
+      }
+
+      // Loads a broken stream again after a short wait, during which it reads as
+      // buffering. False when it has been tried often enough, or nothing waits
+      // for its audio. The host is not told: it keeps its audio session, and
+      // with it the right to run in the background.
+      function retryStream(positionSec: number) {
+        return Effect.gen(function* () {
+          if (!current.currentSong || current.sourceMode !== "remoteStream" || !canPlay() ||
+              streamRetries >= MAX_STREAM_RELOADS) return false;
+          const delayMs = streamReloadDelayMs(streamRetries);
+          streamRetries += 1;
+          streamRetryPositionSec = positionSec;
+          loadGeneration = null;
+          const retry = nextLoadGeneration;
+          retryGeneration = retry;
+          yield* change({ status: "buffering", positionSec, clockAnchor: null });
+          // Play, a seek's position and a returning network are all heeded: a
+          // load in the meantime takes this one's place, and a pause leaves the
+          // loading to the next play.
+          const reload = locked(Effect.suspend((): Effect.Effect<void, PlaybackError> =>
+            retryGeneration === retry && canPlay() && current.currentSong
+              ? load(current.currentSong, current.positionSec, true, undefined, true)
+              : Effect.void));
+          yield* Effect.forkIn(Effect.sleep(delayMs).pipe(Effect.andThen(ignoreFailure(reload))), scope);
+          return true;
         });
       }
 
@@ -709,7 +746,7 @@ const makePlayback = Effect.gen(function* () {
       function recover(reload: boolean) {
         return Effect.gen(function* () {
           if (!canPlay() || !current.currentSong) return;
-          if (reload) {
+          if (reload || loadGeneration === null) {
             yield* load(current.currentSong, yield* position, true, undefined, true);
           } else {
             yield* resumePlayer;

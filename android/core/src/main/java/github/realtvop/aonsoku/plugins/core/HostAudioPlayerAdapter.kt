@@ -356,7 +356,8 @@ internal class ExoCoreAudioPlayer(
                     }
                     return
                 }
-                if (generation == executor.currentMediaItem.generation) setPlayIntent(false)
+                // The play intent stays, and the service in the foreground with it: the core
+                // loads a broken stream again after a short wait, or pauses once it gives up.
                 val kind = hostNetworkError(error)
                 NativeLogger.warn("Player failed generation=$generation kind=$kind", "core-audio")
                 trySend(HostAudioPlayerEvent.Error(kind, generation))

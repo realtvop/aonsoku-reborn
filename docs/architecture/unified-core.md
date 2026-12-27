@@ -343,8 +343,14 @@ paused playback and system media metadata from local data. The first Play
 resolves and loads audio at that position, including any intervening seek.
 A host that cannot play a remote stream on, or seek it, fails the call, and
 Playback loads the song again at that position within the same episode. A remote
-stream that fails while playing is reloaded the same way, at most twice until it
-plays on for 10 seconds, before playback is marked failed.
+stream that fails, at its start or while playing, is reloaded the same way after
+1 and then 3 seconds (`streamReloadDelayMs`), at most twice until it plays on for
+10 seconds, before playback is marked failed. Playback reads as buffering during
+the wait and has no load generation then; the host is not told, so that it keeps
+its audio session and foreground service, and gets a `pause` once Playback gives
+up. The play intent outlives the failure, so that `networkChanged` can load the
+song again, but a failed player offers Play: toggling loads the song again, with
+its two reloads anew, and snapshots do not report it as playing.
 Handoff preparation still waits for host audio readiness. Android projects
 the restored queue and playback before releasing the splash screen. Apple
 hydrates an account-scoped playback display snapshot alongside Home before
