@@ -161,6 +161,8 @@ public final class PlayerStore {
     /// Toggles the current song's favorite (lock screen Like and the player
     /// heart). Set by the app model.
     @PerceptionIgnored public weak var favorites: FavoritesStore?
+    /// Says that a song or station could not be played. Set by the app model.
+    @PerceptionIgnored public weak var toasts: ToastCenter?
     /// The account's track-cover albums; queue items bake the cover it picks.
     /// Set by the app model.
     @PerceptionIgnored public weak var trackCovers: AlbumTrackCoverStore?
@@ -970,6 +972,7 @@ public final class PlayerStore {
         case .error(_, let message, _):
             errorMessage = message
             isBuffering = false
+            if radio != nil { toasts?.show(.key("radios.error"), style: .error) }
         case .systemVolumeChanged(let value):
             // Read the latest system value after hopping to the main actor.
             localVolume = Double(PlatformAudio.controlsSystemVolume ? audio.systemVolume : value)
@@ -1393,6 +1396,9 @@ extension PlayerStore {
                         let previous = corePlaybackState
                         corePlaybackState = state
                         projectCorePlayback()
+                        if state.status == .failed, previous?.status != .failed {
+                            toasts?.show(.key("warnings.songError"), style: .error)
+                        }
                         if previous?.status != state.status || previous?.currentSong?.id != state.currentSong?.id {
                             NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: audio)
                         }

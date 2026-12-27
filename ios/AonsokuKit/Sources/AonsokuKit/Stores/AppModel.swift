@@ -209,6 +209,7 @@ public final class AppModel {
         }
         coordination.toasts = toasts
         player.favorites = favorites
+        player.toasts = toasts
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
         lyrics.coreLyrics = services.coreLyrics
