@@ -6755,20 +6755,24 @@ public struct PlaybackState: Codable, Sendable, Equatable {
     public let durationSec: Double
     public let effectiveGain: Double
     public let errorMessage: String?
+    public let offlineSkips: Int64?
     public let positionSec: Double
+    public let serverReachable: Bool?
     public let sleepTimer: SleepTimerState
     public let sourceMode: PlaybackSourceMode
     public let status: PlaybackStateStatus
     public let volume: Double
 
-    public init(bufferedSec: Double, clockAnchor: PlaybackStateClockAnchor?, currentSong: QueueSong?, durationSec: Double, effectiveGain: Double, errorMessage: String?, positionSec: Double, sleepTimer: SleepTimerState, sourceMode: PlaybackSourceMode, status: PlaybackStateStatus, volume: Double) {
+    public init(bufferedSec: Double, clockAnchor: PlaybackStateClockAnchor?, currentSong: QueueSong?, durationSec: Double, effectiveGain: Double, errorMessage: String?, offlineSkips: Int64? = nil, positionSec: Double, serverReachable: Bool? = nil, sleepTimer: SleepTimerState, sourceMode: PlaybackSourceMode, status: PlaybackStateStatus, volume: Double) {
         self.bufferedSec = bufferedSec
         self.clockAnchor = clockAnchor
         self.currentSong = currentSong
         self.durationSec = durationSec
         self.effectiveGain = effectiveGain
         self.errorMessage = errorMessage
+        self.offlineSkips = offlineSkips
         self.positionSec = positionSec
+        self.serverReachable = serverReachable
         self.sleepTimer = sleepTimer
         self.sourceMode = sourceMode
         self.status = status
@@ -6782,11 +6786,13 @@ public struct PlaybackState: Codable, Sendable, Equatable {
         case field3 = "durationSec"
         case field4 = "effectiveGain"
         case field5 = "errorMessage"
-        case field6 = "positionSec"
-        case field7 = "sleepTimer"
-        case field8 = "sourceMode"
-        case field9 = "status"
-        case field10 = "volume"
+        case field6 = "offlineSkips"
+        case field7 = "positionSec"
+        case field8 = "serverReachable"
+        case field9 = "sleepTimer"
+        case field10 = "sourceMode"
+        case field11 = "status"
+        case field12 = "volume"
     }
 
     public init(from decoder: Decoder) throws {
@@ -6797,11 +6803,13 @@ public struct PlaybackState: Codable, Sendable, Equatable {
         self.durationSec = try container.decode(Double.self, forKey: .field3)
         self.effectiveGain = try container.decode(Double.self, forKey: .field4)
         self.errorMessage = try container.decode(String?.self, forKey: .field5)
-        self.positionSec = try container.decode(Double.self, forKey: .field6)
-        self.sleepTimer = try container.decode(SleepTimerState.self, forKey: .field7)
-        self.sourceMode = try container.decode(PlaybackSourceMode.self, forKey: .field8)
-        self.status = try container.decode(PlaybackStateStatus.self, forKey: .field9)
-        self.volume = try container.decode(Double.self, forKey: .field10)
+        self.offlineSkips = try container.decodeIfPresent(Int64.self, forKey: .field6)
+        self.positionSec = try container.decode(Double.self, forKey: .field7)
+        self.serverReachable = try container.decodeIfPresent(Bool.self, forKey: .field8)
+        self.sleepTimer = try container.decode(SleepTimerState.self, forKey: .field9)
+        self.sourceMode = try container.decode(PlaybackSourceMode.self, forKey: .field10)
+        self.status = try container.decode(PlaybackStateStatus.self, forKey: .field11)
+        self.volume = try container.decode(Double.self, forKey: .field12)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -6812,11 +6820,13 @@ public struct PlaybackState: Codable, Sendable, Equatable {
         try container.encode(self.durationSec, forKey: .field3)
         try container.encode(self.effectiveGain, forKey: .field4)
         try container.encode(self.errorMessage, forKey: .field5)
-        try container.encode(self.positionSec, forKey: .field6)
-        try container.encode(self.sleepTimer, forKey: .field7)
-        try container.encode(self.sourceMode, forKey: .field8)
-        try container.encode(self.status, forKey: .field9)
-        try container.encode(self.volume, forKey: .field10)
+        try container.encodeIfPresent(self.offlineSkips, forKey: .field6)
+        try container.encode(self.positionSec, forKey: .field7)
+        try container.encodeIfPresent(self.serverReachable, forKey: .field8)
+        try container.encode(self.sleepTimer, forKey: .field9)
+        try container.encode(self.sourceMode, forKey: .field10)
+        try container.encode(self.status, forKey: .field11)
+        try container.encode(self.volume, forKey: .field12)
     }
 }
 
@@ -15959,6 +15969,66 @@ public enum PlaybackSeekError: Error, Codable, Sendable, Equatable {
 }
 
 public enum PlaybackSetReplayGainConfigError: Error, Codable, Sendable, Equatable {
+    case playbackError(kind: PlaybackErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "PlaybackError":
+            self = .playbackError(
+                kind: try container.decode(PlaybackErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .playbackError(value0):
+            try container.encode("PlaybackError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public struct PlaybackSetServerReachablePayload: Codable, Sendable, Equatable {
+    public let localSongIds: [String]
+    public let reachable: Bool
+
+    public init(localSongIds: [String], reachable: Bool) {
+        self.localSongIds = localSongIds
+        self.reachable = reachable
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "localSongIds"
+        case field1 = "reachable"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.localSongIds = try container.decode([String].self, forKey: .field0)
+        self.reachable = try container.decode(Bool.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.localSongIds, forKey: .field0)
+        try container.encode(self.reachable, forKey: .field1)
+    }
+}
+
+public enum PlaybackSetServerReachableError: Error, Codable, Sendable, Equatable {
     case playbackError(kind: PlaybackErrorKind)
 
     private enum CodingKeys: String, CodingKey {

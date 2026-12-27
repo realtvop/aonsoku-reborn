@@ -66,6 +66,13 @@ export const PlaybackState = Schema.Struct({
   sleepTimer: SleepTimerState,
   sourceMode: PlaybackSourceMode,
   errorMessage: Schema.NullOr(Schema.String),
+  /** False once no address of the server answers. */
+  serverReachable: Schema.optional(Schema.Boolean),
+  /**
+   * Grows when playback moves on to a song kept on the device because the
+   * server does not answer, once for each time the server goes away.
+   */
+  offlineSkips: Schema.optional(Schema.Int),
 });
 export type PlaybackState = typeof PlaybackState.Type;
 

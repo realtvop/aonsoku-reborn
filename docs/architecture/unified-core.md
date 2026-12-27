@@ -351,6 +351,25 @@ its audio session and foreground service, and gets a `pause` once Playback gives
 up. The play intent outlives the failure, so that `networkChanged` can load the
 song again, but a failed player offers Play: toggling loads the song again, with
 its two reloads anew, and snapshots do not report it as playing.
+
+`PlaybackState.serverReachable` is false once no address of the server answers
+`SubsonicService.isReachable` (a `ping` to all of them at once, 6 seconds each;
+any answer but a gateway error counts, and another address that answers becomes
+the active one). Playback asks before it reloads a broken stream, 5 seconds into
+a wait for streamed audio and every 15 seconds after, and hosts pass on what
+their own checks find with `Playback.setServerReachable`, together with the IDs
+of songs they can play from files the Offline domain does not know. While it is
+false only songs kept on the device are loaded. Playback that reaches another
+one goes on with the next kept song in playing order (`upcomingEntries`: user
+queue, context, and once around with repeat-all), and Previous passes over the
+others as well. `offlineSkips` grows once per outage, for the hosts' notice. A
+context song reached this way leaves the user queue waiting; a user song reached
+this way moves the ones before it to the history, as selecting it does. With
+repeat-one, or no kept song left, the current song fails but stays meant to
+play: `networkChanged`, a host's report or a check every 15 seconds starts it
+once the server answers. Companion previews are outside all of this, since they
+come from the Companion Server.
+
 Handoff preparation still waits for host audio readiness. Android projects
 the restored queue and playback before releasing the splash screen. Apple
 hydrates an account-scoped playback display snapshot alongside Home before

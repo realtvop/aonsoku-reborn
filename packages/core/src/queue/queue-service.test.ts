@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { DesktopQueueEngine } from "../../../../electron/main/native/audio/queue-engine";
 import { validateContract } from "../../../rpc-codegen/src/index.ts";
 import type { QueueSong } from "./models.ts";
-import { QueueEngine } from "./queue-engine.ts";
+import { QueueEngine, upcomingEntries } from "./queue-engine.ts";
 import { QueueService } from "./queue-service.ts";
 import { QueueRpcHandlers, QueueRpcs } from "./rpcs.ts";
 import {
@@ -409,6 +409,35 @@ describe("QueueEngine", () => {
     engine.setShuffle(true);
     expect(engine.peekNextDeterministic()?.id).toBe("1");
     expect(engine.state.currentSongId).toBe("2");
+  });
+
+  it("lists upcoming entries in playing order, addressable by playAtIndex", () => {
+    const engine = context("1", "2", "3");
+    const upcoming = () =>
+      upcomingEntries(engine.state).map(
+        ({ song, index, tier }) => `${tier}:${index}:${song.id}`,
+      );
+    engine.addToUserQueue(tracks("A", "B"), "last");
+    expect(upcoming()).toEqual([
+      "user:0:A",
+      "user:1:B",
+      "context:1:2",
+      "context:2:3",
+    ]);
+
+    engine.next();
+    expect(upcoming()).toEqual(["user:1:B", "context:1:2", "context:2:3"]);
+
+    // A context song passes over the waiting user songs without losing them.
+    engine.playAtIndex({ index: 1 });
+    expect(engine.state.currentSongId).toBe("2");
+    expect(upcoming()).toEqual(["user:0:A", "user:1:B", "context:2:3"]);
+
+    engine.clear();
+    engine.setContextQueue({ songs: tracks("1", "2", "3"), currentIndex: 1 });
+    expect(upcoming()).toEqual(["context:1:3"]);
+    engine.setLoopState("all");
+    expect(upcoming()).toEqual(["context:1:3", "context:2:1", "context:0:2"]);
   });
 
   it("asks for replacement confirmation only when a manual occurrence remains pending", () => {

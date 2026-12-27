@@ -31,6 +31,14 @@ export const PlaybackRpcs = RpcGroup.make(
   Rpc.make("Playback.setReplayGainConfig", { ...error, payload: ReplayGainSettings }),
   Rpc.make("Playback.setSleepTimer", { ...error, payload: { timer: SleepTimerInput } }),
   Rpc.make("Playback.clearSleepTimer", error),
+  Rpc.make("Playback.setServerReachable", {
+    ...error,
+    payload: {
+      reachable: Schema.Boolean,
+      /** Songs the host can play from files the Offline domain does not know. */
+      localSongIds: Schema.Array(Schema.String),
+    },
+  }),
   Rpc.make("Playback.restorePersistedState", { ...error, success: PlaybackState }),
   Rpc.make("Playback.importLegacyQueue", {
     ...error, payload: { queue: HandoffQueueState, positionSec: Schema.Finite },
@@ -68,6 +76,8 @@ export const PlaybackRpcHandlers = PlaybackRpcs.toLayer(Effect.gen(function* () 
     "Playback.setReplayGainConfig": (settings) => playback.setReplayGainConfig(settings),
     "Playback.setSleepTimer": ({ timer }) => playback.setSleepTimer(timer),
     "Playback.clearSleepTimer": () => playback.clearSleepTimer,
+    "Playback.setServerReachable": ({ reachable, localSongIds }) =>
+      playback.setServerReachable(reachable, localSongIds),
     "Playback.restorePersistedState": () => playback.restorePersistedState,
     "Playback.importLegacyQueue": ({ queue, positionSec }) => playback.importLegacyQueue(queue, positionSec),
     "Playback.exportHandoffSnapshot": () => playback.exportHandoffSnapshot,

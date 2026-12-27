@@ -2879,8 +2879,12 @@ data class PlaybackState(
     val effectiveGain: kotlin.Double,
     @SerialName("errorMessage")
     val errorMessage: kotlin.String?,
+    @SerialName("offlineSkips")
+    val offlineSkips: kotlin.Long? = null,
     @SerialName("positionSec")
     val positionSec: kotlin.Double,
+    @SerialName("serverReachable")
+    val serverReachable: kotlin.Boolean? = null,
     @SerialName("sleepTimer")
     val sleepTimer: github.realtvop.aonsoku.sdk.generated.SleepTimerState,
     @SerialName("sourceMode")
@@ -6336,6 +6340,25 @@ sealed interface PlaybackSetReplayGainConfigError {
 }
 
 @Serializable
+data class PlaybackSetServerReachablePayload(
+    @SerialName("localSongIds")
+    val localSongIds: kotlin.collections.List<kotlin.String>,
+    @SerialName("reachable")
+    val reachable: kotlin.Boolean,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackSetServerReachableError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackSetServerReachableError
+}
+
+@Serializable
 data class PlaybackSetSleepTimerPayload(
     @SerialName("timer")
     val timer: github.realtvop.aonsoku.sdk.generated.SleepTimerInput,
@@ -9268,6 +9291,18 @@ class PlaybackSetReplayGainConfigErrorException(val error: PlaybackSetReplayGain
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): PlaybackSetReplayGainConfigErrorException =
             PlaybackSetReplayGainConfigErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackSetServerReachableErrorException.Serializer::class)
+class PlaybackSetServerReachableErrorException(val error: PlaybackSetServerReachableError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackSetServerReachableErrorException> {
+        private val delegate = PlaybackSetServerReachableError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackSetServerReachableErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackSetServerReachableErrorException =
+            PlaybackSetServerReachableErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

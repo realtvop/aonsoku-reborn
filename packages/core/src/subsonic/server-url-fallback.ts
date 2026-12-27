@@ -17,6 +17,19 @@ export function isGatewayError(error: SubsonicError): boolean {
   );
 }
 
+/** Whether a failed request still shows that the server is there. */
+export function isServerAnswer(error: SubsonicError): boolean {
+  switch (error.kind) {
+    case "connection":
+    case "timeout":
+    case "network":
+    case "transport":
+      return false;
+    default:
+      return !isGatewayError(error);
+  }
+}
+
 function canTryAlternate(error: SubsonicError, readOnly: boolean): boolean {
   // A connection establishment failure certifies that nothing was sent.
   if (error.kind === "connection") return true;

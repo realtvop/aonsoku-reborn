@@ -1340,6 +1340,16 @@ class PlaybackClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun setServerReachable(payload: PlaybackSetServerReachablePayload): Unit {
+        client.callUnary(
+            tag = "Playback.setServerReachable",
+            payload = payload,
+            payloadSerializer = PlaybackSetServerReachablePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackSetServerReachableErrorException.Serializer,
+        )
+    }
+
     suspend fun setSleepTimer(payload: PlaybackSetSleepTimerPayload): Unit {
         client.callUnary(
             tag = "Playback.setSleepTimer",

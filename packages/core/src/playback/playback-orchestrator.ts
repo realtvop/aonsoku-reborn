@@ -13,7 +13,7 @@ import {
 import { CoreSqlClient } from "../library/sql-client.ts";
 import { OfflineService } from "../offline/index.ts";
 import type { HandoffQueueState, QueueActionEffect, QueueSong } from "../queue/models.ts";
-import { currentSongOf, type PlayAtIndexOptions } from "../queue/queue-engine.ts";
+import { currentSongOf, type PlayAtIndexOptions, upcomingEntries } from "../queue/queue-engine.ts";
 import type { QueueService } from "../queue/queue-service.ts";
 import type { AccountScope } from "../session/account.ts";
 import { SessionError } from "../session/models.ts";
@@ -34,10 +34,14 @@ import { makeScrobbleQueue, PlaybackEpisode, playbackId } from "./scrobble.ts";
 const persistDelayMs = 500;
 const maxPersistDelayMs = 5_000;
 const checkpointIntervalMs = 15_000;
+// How long a song waits for audio before the server is asked whether it is
+// still there, and how often after that.
+const firstWaitCheckMs = 5_000;
+const waitCheckIntervalMs = 15_000;
 const idle: PlaybackState = {
   status: "idle", currentSong: null, positionSec: 0, durationSec: 0, bufferedSec: 0,
   volume: 1, effectiveGain: 1, clockAnchor: null, sleepTimer: { _tag: "inactive" },
-  sourceMode: "none", errorMessage: null,
+  sourceMode: "none", errorMessage: null, serverReachable: true, offlineSkips: 0,
 };
 const invalidInput = new PlaybackError({ kind: "invalidInput" });
 const playerError = new PlaybackError({ kind: "player" });
@@ -107,6 +111,14 @@ const makePlayback = Effect.gen(function* () {
       // load that broke. No load is under way then, so `loadGeneration` is null.
       let retryGeneration: number | null = null;
       const retainedLeases = new Set<CacheLease>();
+      // False once every address of the server failed to answer. Only songs
+      // kept on this device are loaded then.
+      let serverReachable = true;
+      let hostSongIds: ReadonlySet<string> = new Set();
+      let skipAnnounced = false;
+      const serverChecks = yield* Queue.sliding<void>(1);
+      // Counts the waits for streamed audio: odd while one is under way.
+      let audioWait = 0;
 
       const locked = <A, E>(effect: Effect.Effect<A, E>) =>
         gate.withPermit(Effect.suspend<A, E | PlaybackError, never>(() =>
@@ -128,6 +140,11 @@ const makePlayback = Effect.gen(function* () {
           if (!wasPlaying && current.status === "playing" && episode.nowPlayingOutcome === "pending") {
             yield* Queue.offer(nowPlaying, episode);
           }
+        }
+        const waits = waitsForStream();
+        if (waits !== (audioWait % 2 === 1)) {
+          audioWait += 1;
+          if (waits) yield* Effect.forkIn(watchWait(audioWait), scope);
         }
         touched = true;
         lastChangeMs = Number(now) / 1e6;
@@ -267,7 +284,7 @@ const makePlayback = Effect.gen(function* () {
       const preload = Effect.uninterruptible(Effect.gen(function* () {
         if (loadGeneration === null || !current.currentSong || current.status === "failed") return;
         const song = yield* queue.peekNextDeterministic;
-        const next = song ? yield* resolve(song) : null;
+        const next = song && (serverReachable || !(yield* needsServer(song))) ? yield* resolve(song) : null;
         if (next === null && preloaded === null) return;
         if (next && preloaded?.songId === next.source.songId && preloaded.urlOrPath === next.source.urlOrPath) return;
         const lease = next?.lease ?? null;
@@ -397,6 +414,124 @@ const makePlayback = Effect.gen(function* () {
         }));
       }
 
+      function waitsForStream() {
+        const song = current.currentSong;
+        return song !== null && !isCompanionPreviewId(song.id) && canPlay() && loadGeneration !== null &&
+          current.sourceMode === "remoteStream" &&
+          (current.status === "loading" || current.status === "buffering");
+      }
+
+      // Whether only the server has this song's audio. Previews come from the
+      // Companion Server instead.
+      function needsServer(song: QueueSong) {
+        if (isCompanionPreviewId(song.id) || hostSongIds.has(song.id)) return Effect.succeed(false);
+        return offline.forAccount(accountScope, owner, subsonic).pipe(
+          Effect.flatMap((account) => account.getCachedSong(song.id)),
+          Effect.map((file) => file === null),
+          Effect.orElseSucceed(() => true),
+        );
+      }
+
+      // Published by itself: it changes nothing about the song or its position.
+      function noteServer(reachable: boolean) {
+        return Effect.gen(function* () {
+          if (serverReachable === reachable) return false;
+          serverReachable = reachable;
+          if (reachable) skipAnnounced = false;
+          current = { ...current, serverReachable: reachable };
+          yield* SubscriptionRef.set(state, current);
+          yield* Queue.offer(preloads, undefined);
+          return true;
+        });
+      }
+
+      // A server that is back continues the song that waits for it.
+      function applyServer(reachable: boolean) {
+        return Effect.gen(function* () {
+          const changed = yield* noteServer(reachable);
+          if (changed && reachable && current.sourceMode === "remoteStream" &&
+              (current.status === "buffering" || current.status === "failed")) {
+            streamRetries = 0;
+            yield* recover(true);
+          }
+        });
+      }
+
+      function watchWait(wait: number): Effect.Effect<void> {
+        return Effect.gen(function* () {
+          yield* Effect.sleep(firstWaitCheckMs);
+          while (!closed && audioWait === wait) {
+            const reachable = yield* subsonic.isReachable();
+            yield* ignoreFailure(locked(Effect.gen(function* () {
+              if (audioWait !== wait || !waitsForStream()) return;
+              yield* noteServer(reachable);
+              if (!reachable) yield* leaveUnreachable(yield* position);
+            })));
+            yield* Effect.sleep(waitCheckIntervalMs);
+          }
+        });
+      }
+
+      // Goes on with the next song in playing order that is kept on this
+      // device. False when there is none, or the current song repeats.
+      function skipToLocal(): Effect.Effect<boolean, PlaybackError> {
+        return Effect.gen(function* () {
+          const queued = yield* queue.getState;
+          if (queued.loopState === "one") return false;
+          for (const { song, index, tier } of upcomingEntries(queued)) {
+            if (yield* needsServer(song)) continue;
+            yield* queue.playAtIndex({ index, tier }).pipe(Effect.mapError(() => invalidInput));
+            if (!skipAnnounced) {
+              skipAnnounced = true;
+              yield* update({ offlineSkips: (current.offlineSkips ?? 0) + 1 });
+            }
+            yield* load(song, 0, true);
+            return true;
+          }
+          return false;
+        });
+      }
+
+      // The current song cannot be streamed on. Without another one to play it
+      // stays, still meant to play, until the server is back.
+      function leaveUnreachable(positionSec: number): Effect.Effect<void, PlaybackError> {
+        return Effect.gen(function* () {
+          if (yield* skipToLocal()) return;
+          loadGeneration = null;
+          retryGeneration = null;
+          yield* change({
+            status: "failed", positionSec, clockAnchor: null, errorMessage: "The server cannot be reached.",
+          });
+          yield* ignoreFailure(player.pause());
+        });
+      }
+
+      // Starts a song, or while the server cannot be reached the next one that
+      // needs no server.
+      function begin(song: QueueSong, startTime: number, autoplay: boolean, keepEpisode = false) {
+        return Effect.gen(function* () {
+          if (serverReachable || !autoplay || !(yield* needsServer(song))) {
+            return yield* load(song, startTime, autoplay, undefined, keepEpisode);
+          }
+          // It may be back already.
+          yield* Queue.offer(serverChecks, undefined);
+          wantsPlay = true;
+          if (yield* skipToLocal()) return;
+          yield* ignoreFailure(stopHost);
+          if (!keepEpisode) {
+            streamRetries = 0;
+            yield* startEpisode(song.id);
+          }
+          const selection = playbackSong(song);
+          const durationSec = keepEpisode ? current.durationSec : selection.duration;
+          yield* change({
+            status: "failed", currentSong: selection, positionSec: positionWithin(startTime, durationSec),
+            durationSec, bufferedSec: 0, clockAnchor: null, sourceMode: "remoteStream",
+            errorMessage: "The server cannot be reached.",
+          });
+        });
+      }
+
       function pausePlayer() {
         return Effect.gen(function* () {
           if (!current.currentSong || current.status === "ended" || current.status === "failed") return;
@@ -443,11 +578,11 @@ const makePlayback = Effect.gen(function* () {
         if (!song) return yield* invalidInput;
         interrupting = false;
         if (song.id !== current.currentSong?.id || current.status === "ended") {
-          return yield* load(song, 0, true);
+          return yield* begin(song, 0, true);
         }
         if (loadGeneration === null || current.status === "failed") {
           streamRetries = 0;
-          return yield* load(song, current.positionSec, true, undefined, true);
+          return yield* begin(song, current.positionSec, true, true);
         }
         wantsPlay = true;
         if (canPlay()) yield* resumePlayer;
@@ -488,7 +623,10 @@ const makePlayback = Effect.gen(function* () {
         if (stopped._tag === "Failure") return yield* stopped.failure;
         episode = null;
         yield* clearSleepTimer;
-        yield* change({ ...idle, volume: current.volume, effectiveGain: current.volume });
+        yield* change({
+          ...idle, volume: current.volume, effectiveGain: current.volume,
+          serverReachable, offlineSkips: current.offlineSkips,
+        });
         // Retain the last active checkpoint for restore after an explicit stop.
         dirtySinceMs = null;
       });
@@ -497,13 +635,13 @@ const makePlayback = Effect.gen(function* () {
         return Effect.gen(function* () {
           switch (action?._tag) {
             case "loadSong":
-              yield* load(action.song, action.startTime ?? 0, action.autoplay ?? autoplay);
+              yield* begin(action.song, action.startTime ?? 0, action.autoplay ?? autoplay);
               break;
             case "seekToStart":
               if (current.currentSong?.id === action.song.id) {
                 yield* seek(0);
               } else {
-                yield* load(action.song, 0, autoplay);
+                yield* begin(action.song, 0, autoplay);
               }
               break;
             case "exhausted":
@@ -520,11 +658,15 @@ const makePlayback = Effect.gen(function* () {
         Effect.mapError(() => invalidInput),
         Effect.flatMap(({ action }) => executeAction(action, wantsPlay)),
       );
-      const previous = position.pipe(
-        Effect.flatMap(queue.previous),
-        Effect.mapError(() => invalidInput),
-        Effect.flatMap(({ action }) => executeAction(action, wantsPlay)),
-      );
+      const previous = Effect.gen(function* () {
+        const back = (positionSec: number) => queue.previous(positionSec).pipe(Effect.mapError(() => invalidInput));
+        let { action } = yield* back(yield* position);
+        // Going back passes over songs that cannot be loaded, too.
+        while (!serverReachable && wantsPlay && action?._tag === "loadSong" && (yield* needsServer(action.song))) {
+          ({ action } = yield* back(0));
+        }
+        yield* executeAction(action, wantsPlay);
+      });
 
       function playAtIndex(options: PlayAtIndexOptions) {
         return Effect.gen(function* () {
@@ -719,14 +861,26 @@ const makePlayback = Effect.gen(function* () {
           const retry = nextLoadGeneration;
           retryGeneration = retry;
           yield* change({ status: "buffering", positionSec, clockAnchor: null });
+          // The server is asked meanwhile: loading again is of no use without it.
           // Play, a seek's position and a returning network are all heeded: a
           // load in the meantime takes this one's place, and a pause leaves the
           // loading to the next play.
-          const reload = locked(Effect.suspend((): Effect.Effect<void, PlaybackError> =>
-            retryGeneration === retry && canPlay() && current.currentSong
-              ? load(current.currentSong, current.positionSec, true, undefined, true)
-              : Effect.void));
-          yield* Effect.forkIn(Effect.sleep(delayMs).pipe(Effect.andThen(ignoreFailure(reload))), scope);
+          const reload = (reachable: boolean) => locked(Effect.gen(function* () {
+            if (retryGeneration !== retry || !canPlay() || !current.currentSong) return;
+            if (isCompanionPreviewId(current.currentSong.id)) {
+              return yield* load(current.currentSong, current.positionSec, true, undefined, true);
+            }
+            yield* noteServer(reachable);
+            if (!reachable) return yield* leaveUnreachable(current.positionSec);
+            yield* load(current.currentSong, current.positionSec, true, undefined, true);
+          }));
+          const server = isCompanionPreviewId(current.currentSong.id) ? Effect.succeed(true) : subsonic.isReachable();
+          yield* Effect.forkIn(
+            Effect.all([server, Effect.sleep(delayMs)], { concurrency: "unbounded" }).pipe(
+              Effect.flatMap(([reachable]) => ignoreFailure(reload(reachable))),
+            ),
+            scope,
+          );
           return true;
         });
       }
@@ -762,10 +916,15 @@ const makePlayback = Effect.gen(function* () {
               break;
             case "networkChanged":
               online = event.online;
-              if (online) {
+              if (!online) {
+                yield* noteServer(false);
+              } else {
                 yield* Queue.offer(flushes, undefined);
                 yield* Queue.offer(preloads, undefined);
-                if (current.sourceMode === "remoteStream" &&
+                if (!serverReachable) {
+                  // The song that waits goes on once the server answers.
+                  yield* Queue.offer(serverChecks, undefined);
+                } else if (current.sourceMode === "remoteStream" &&
                     (current.status === "buffering" || current.status === "failed")) {
                   yield* recover(true);
                 }
@@ -853,6 +1012,9 @@ const makePlayback = Effect.gen(function* () {
       yield* startLoop(Stream.fromQueue(cacheFills), (songId) => offline.forAccount(accountScope, owner, subsonic).pipe(
         Effect.flatMap((account) => account.fillStreamCache(songId)),
       ));
+      yield* startLoop(Stream.fromQueue(serverChecks), () => subsonic.isReachable().pipe(
+        Effect.flatMap((reachable) => locked(applyServer(reachable))),
+      ));
       yield* startLoop(Stream.fromQueue(flushes), () => scrobble.flush(() => online));
       yield* startLoop(Stream.fromQueue(nowPlaying), (playing) => Effect.suspend(() =>
         playing === episode && current.status === "playing" ? scrobble.sendNowPlaying(playing).pipe(
@@ -864,6 +1026,9 @@ const makePlayback = Effect.gen(function* () {
           if (current.status === "playing") {
             yield* persist(true);
             if (episode?.nowPlayingOutcome === "pending") yield* Queue.offer(nowPlaying, episode);
+          }
+          if (!serverReachable && current.status === "failed" && canPlay()) {
+            yield* Queue.offer(serverChecks, undefined);
           }
           yield* Queue.offer(flushes, undefined);
         })))),
@@ -940,6 +1105,10 @@ const makePlayback = Effect.gen(function* () {
         })),
         setSleepTimer: (input: SleepTimerInput) => locked(setSleepTimer(input)),
         clearSleepTimer: locked(clearSleepTimer),
+        setServerReachable: (reachable: boolean, localSongIds: readonly string[]) => locked(Effect.gen(function* () {
+          hostSongIds = new Set(localSongIds);
+          yield* applyServer(reachable);
+        })),
         restorePersistedState: locked(Effect.gen(function* () {
           if (current.currentSong) return current;
           const record = yield* persistence.restore;
@@ -1073,6 +1242,8 @@ const makePlayback = Effect.gen(function* () {
     setReplayGainConfig: (settings: ReplayGainSettings) => withAccount((account) => account.setReplayGainConfig(settings)),
     setSleepTimer: (input: SleepTimerInput) => withAccount((account) => account.setSleepTimer(input)),
     clearSleepTimer: withAccount((account) => account.clearSleepTimer),
+    setServerReachable: (reachable: boolean, localSongIds: readonly string[]) =>
+      withAccount((account) => account.setServerReachable(reachable, localSongIds)),
     restorePersistedState: withAccount((account) => account.restorePersistedState),
     importLegacyQueue: (saved: HandoffQueueState, positionSec: number) =>
       withAccount((account) => account.importLegacyQueue(saved, positionSec)),

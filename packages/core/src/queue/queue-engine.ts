@@ -867,6 +867,42 @@ export function currentSongOf(state: HandoffQueueState): QueueSong | null {
   );
 }
 
+export interface UpcomingQueueEntry {
+  readonly song: QueueSong;
+  readonly index: number;
+  readonly tier: QueueTier;
+}
+
+/**
+ * What playback reaches after the current song, in its order, as `playAtIndex`
+ * addresses it: the waiting user queue, the rest of the context, and with
+ * repeat-all the context once more from its start through the current song.
+ */
+export function upcomingEntries(
+  state: Pick<
+    HandoffQueueState,
+    "contextQueue" | "userQueue" | "isInUserQueue" | "loopState"
+  >,
+): UpcomingQueueEntry[] {
+  const { contextQueue, userQueue, isInUserQueue, loopState } = state;
+  const user = userQueue.map((song, index) => ({
+    song,
+    index,
+    tier: "user" as const,
+  }));
+  const context = contextQueue.songs.map((song, index) => ({
+    song,
+    index,
+    tier: "context" as const,
+  }));
+  const following = contextQueue.currentIndex + 1;
+  return [
+    ...user.slice(Number(isInUserQueue)),
+    ...context.slice(following),
+    ...(loopState === "all" ? context.slice(0, following) : []),
+  ];
+}
+
 function contentsChanged(reason: QueueContentsReason): QueueEvent {
   return { _tag: "queueContentsChanged", reason };
 }

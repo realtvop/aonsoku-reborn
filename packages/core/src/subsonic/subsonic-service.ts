@@ -6,6 +6,7 @@ import {
   buildRestUrl,
   type Query,
   queryParams,
+  request,
   requestWithHeaders,
 } from "./client.ts";
 import {
@@ -35,7 +36,10 @@ import {
   song,
   user,
 } from "./response.ts";
-import { serverURLFallback } from "./server-url-fallback.ts";
+import { isServerAnswer, serverURLFallback } from "./server-url-fallback.ts";
+
+/** How long each address may take to answer `isReachable`. */
+const REACHABILITY_TIMEOUT_MS = 6_000;
 
 interface SessionRouting {
   readonly credentials: () => SubsonicCredentials;
@@ -200,6 +204,48 @@ function makeSubsonicService(routing: SessionRouting) {
           );
         }),
       ping: () => Effect.map(send("ping"), serverInfo),
+      /**
+       * Whether the server answers at any of its addresses, all asked at once.
+       * When only another one than the active address answers, it becomes the
+       * active one, for streams too.
+       */
+      isReachable: () =>
+        Effect.gen(function* () {
+          const credentials = routing.credentials();
+          const { account, activeUrl, authType, fallbackUrl, secret, server } =
+            credentials;
+          const signed = authParams(
+            account.username,
+            secret,
+            authType,
+            server.protocolVersion,
+          );
+          const urls = [
+            ...new Set([activeUrl, account.primaryServerUrl, fallbackUrl]),
+          ].filter((url) => url !== null);
+          const answers = yield* Effect.all(
+            urls.map((url) =>
+              request(
+                http,
+                url,
+                "ping",
+                signed,
+                [],
+                REACHABILITY_TIMEOUT_MS,
+              ).pipe(
+                Effect.as(true),
+                Effect.catch((error) => Effect.succeed(isServerAnswer(error))),
+              ),
+            ),
+            { concurrency: "unbounded" },
+          );
+          const answering = urls[answers.indexOf(true)];
+          if (answering === undefined) return false;
+          if (answering !== activeUrl) {
+            yield* Effect.ignore(routing.activate(answering, credentials));
+          }
+          return true;
+        }),
       getSong: (id: string) =>
         Effect.flatMap(send("getSong", [["id", id]]), (response) =>
           readContainer(response, "song", (value) => {

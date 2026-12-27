@@ -619,6 +619,10 @@ public struct PlaybackClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Playback.setReplayGainConfig", payload: payload, errorType: PlaybackSetReplayGainConfigError.self)
     }
 
+    public func setServerReachable(_ payload: PlaybackSetServerReachablePayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.setServerReachable", payload: payload, errorType: PlaybackSetServerReachableError.self)
+    }
+
     public func setSleepTimer(_ payload: PlaybackSetSleepTimerPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Playback.setSleepTimer", payload: payload, errorType: PlaybackSetSleepTimerError.self)
     }
