@@ -88,7 +88,7 @@ public struct AppleHandoffPlayerState: Codable, Equatable, Sendable {
 public final class AppleHandoffService {
     public static let activityType = "com.realtvop.aonsoku.player"
     private static let payloadKey = "aonsoku.appleHandoff.player.v1"
-    private static let maxPayloadBytes = 3 * 1024
+    private static let maxPayloadBytes = 2_800
 
     public var exportState: (@MainActor () async throws -> AppleHandoffPlayerState?)?
     public var importState: (@MainActor (AppleHandoffPlayerState) async throws -> Void)?
