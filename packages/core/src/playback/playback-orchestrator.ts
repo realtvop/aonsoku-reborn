@@ -109,6 +109,9 @@ const makePlayback = Effect.gen(function* () {
           closed ? Effect.fail(cancelled) : effect,
         ));
       const canPlay = () => wantsPlay && !interrupting && !sleeping;
+      // The intent outlives a failure, so that a returning network can resume,
+      // but the player then stands still and offers Play.
+      const offersPause = () => canPlay() && current.status !== "failed";
       const update = (patch: Partial<PlaybackState>) => Effect.gen(function* () {
         const now = yield* Clock.monotonicTimeNanos;
         const wasPlaying = current.status === "playing";
@@ -149,7 +152,7 @@ const makePlayback = Effect.gen(function* () {
             artworkUrl: song.coverArtId ? `aonsoku-media://getCoverArt?id=${encodeURIComponent(song.coverArtId)}&size=800` : null,
             durationSec: current.durationSec,
             positionSec: yield* position, playbackRate: active ? current.clockAnchor?.rate ?? 1 : 0,
-            isPlaying: active, canPlay: !canPlay(), canPause: canPlay(),
+            isPlaying: active, canPlay: !offersPause(), canPause: offersPause(),
             canNext: yield* queue.canNextManual,
             canPrevious: true, canSeek: current.durationSec > 0,
           }));
@@ -445,7 +448,8 @@ const makePlayback = Effect.gen(function* () {
         yield* pausePlayer();
       });
 
-      const togglePlayPause = Effect.suspend(() => wantsPlay && !interrupting ? pause : play());
+      const togglePlayPause = Effect.suspend(() =>
+        wantsPlay && !interrupting && current.status !== "failed" ? pause : play());
 
       function seek(seconds: number) {
         return Effect.gen(function* () {
@@ -939,7 +943,7 @@ const makePlayback = Effect.gen(function* () {
           return {
             sessionId, generation, logicalPlaybackSessionId: tracking.id, mediaKind: "song",
             songId: current.currentSong.id, progressSeconds: yield* position,
-            durationSeconds: current.durationSec, isPlaying: wantsPlay,
+            durationSeconds: current.durationSec, isPlaying: wantsPlay && current.status !== "failed",
             isWaiting: wantsPlay && (current.status === "loading" || current.status === "buffering"),
             sampledAt: (yield* Clock.currentTimeMillis) / 1000,
             contextQueue: context.songs.map(({ id }) => id),
