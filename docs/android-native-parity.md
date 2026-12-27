@@ -83,6 +83,8 @@ cross-device use.
 - Tapping the playback notification or the system's media controls opens the
   full player.
 - The full player follows the predictive back gesture.
+- A sideways swipe over the mini player, or over the cover and the song's name in
+  the full player, changes the song, as on iOS.
 - Album and playlist pages zoom out of the tapped artwork and back into it, with
   the predictive back gesture too, as on iOS.
 - Other pages open and close like Android's own activities, and the predictive
@@ -105,6 +107,9 @@ cross-device use.
 - The full player in two columns on a phone on its side: opening and closing
   the lyrics and the queue, turning the phone with either open, and the cover
   flying to and from the mini player.
+- Swiping between songs in both players: against pulling the player open or down
+  and the back gesture at the screen's edge, at the ends of the queue, with
+  manually queued songs, and while another device is controlled.
 - Scrolling and lyric blur performance (blur needs Android 12 or later).
 - Waiting for audio on a slow connection: Pause in both players, Pause in
   the notification up to Android 12 and the system's loading spinner in the

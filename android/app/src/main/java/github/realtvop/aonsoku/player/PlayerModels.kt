@@ -94,6 +94,26 @@ data class PlayerState(
         get() = !isRadio &&
             (playedUserQueueHistory.isNotEmpty() || isInUserQueue || contextIndex > 0)
 
+    /** The song a swipe brings in next; null when a new shuffle would decide it. */
+    val nextSong: QueueSong?
+        get() = if (isRadio) {
+            null
+        } else {
+            upcomingUserQueue.firstOrNull()
+                ?: upcomingContext.firstOrNull()
+                ?: contextSongs.firstOrNull()?.takeIf {
+                    repeat == RepeatMode.All && !shuffle && previousContextIndex != null
+                }
+        }
+
+    /**
+     * Where the context has the song before the current one, which a swipe back
+     * plays; for a manually queued song, the context song it came after.
+     */
+    val previousContextIndex: Int?
+        get() = (if (isInUserQueue) contextIndex else contextIndex - 1)
+            .takeIf { !isRadio && it in contextSongs.indices }
+
     val isPlayingOneSong: Boolean get() = contextSongs.size + userQueue.size <= 1
 
     /** The current song is a Companion preview. */

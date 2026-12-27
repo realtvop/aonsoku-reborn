@@ -68,7 +68,8 @@ fun PlayingView(state: PlayerState, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = PlayerInset),
+            .padding(horizontal = PlayerInset)
+            .trackSwipe(LocalTrackSwipe.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AlbumName(song, modifier = Modifier.tabFade().padding(top = 4.dp, bottom = 12.dp))
@@ -169,7 +170,21 @@ internal fun PlayerArtwork(song: QueueSong?, paused: Boolean, modifier: Modifier
 
 private const val PAUSED_SCALE = 0.8f
 
-/** Title and artist with the like and options buttons of the current song, in smaller type when [compact]. */
+/** What names the song in the full-screen player. */
+@Composable
+internal fun songLabel(state: PlayerState): TrackLabel {
+    val radio = state.isRadio
+    return TrackLabel(
+        title = state.radio?.name?.takeIf { radio } ?: state.current?.title.orEmpty(),
+        subtitle = if (radio) t("radios.label") else state.current?.artist.orEmpty(),
+    )
+}
+
+/**
+ * Title and artist with the like and options buttons of the current song, in
+ * smaller type when [compact]. A swipe slides the title and artist
+ * ([LocalTrackSwipe]).
+ */
 @Composable
 internal fun SongLine(
     state: PlayerState,
@@ -180,34 +195,35 @@ internal fun SongLine(
     val typography = MaterialTheme.typography
     val palette = LocalPlayerPalette.current
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val title = state.radio?.name?.takeIf { state.isRadio } ?: song?.title.orEmpty()
-    val subtitle = if (state.isRadio) t("radios.label") else song?.artist.orEmpty()
+    val swipe = checkNotNull(LocalTrackSwipe.current)
 
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        AnimatedContent(
-            targetState = title to subtitle,
-            transitionSpec = {
-                (fadeIn(effects) + slideInVertically(initialOffsetY = { it / 4 }))
-                    .togetherWith(fadeOut(effects))
-            },
-            modifier = Modifier.weight(1f),
-            label = "songLine",
-        ) { (currentTitle, currentSubtitle) ->
-            Column {
-                Text(
-                    text = currentTitle,
-                    style = if (compact) typography.titleLarge else typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(),
-                )
-                Text(
-                    text = currentSubtitle,
-                    style = if (compact) typography.bodyMedium else typography.bodyLarge,
-                    color = palette.muted,
-                    maxLines = 1,
-                    modifier = Modifier.basicMarquee(),
-                )
+        TrackPager(swipe, songLabel(state), overflow = PlayerInset, modifier = Modifier.weight(1f)) { label ->
+            AnimatedContent(
+                targetState = label,
+                transitionSpec = {
+                    (fadeIn(effects) + slideInVertically(initialOffsetY = { it / 4 }))
+                        .togetherWith(fadeOut(effects))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = "songLine",
+            ) { current ->
+                Column {
+                    Text(
+                        text = current.title,
+                        style = if (compact) typography.titleLarge else typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                    Text(
+                        text = current.subtitle,
+                        style = if (compact) typography.bodyMedium else typography.bodyLarge,
+                        color = palette.muted,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                }
             }
         }
         if (song != null) {

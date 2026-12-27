@@ -67,7 +67,8 @@ import github.realtvop.aonsoku.ui.shell.floatingBarSurface
  * shares a row with the navigation.
  *
  * Pulled up, it opens under the finger. While [PlayerMotion] moves it, it only
- * keeps its place and hands over its content.
+ * keeps its place and hands over its content. Swiped sideways, it changes the
+ * song ([TrackSwipeState]).
  */
 @Composable
 fun MiniPlayer(
@@ -89,6 +90,18 @@ fun MiniPlayer(
     SideEffect { motion.miniCorner = { lerp(ExpandedCorner, CollapsedCorner, collapse()).toPx() } }
     val pull = rememberDraggableState(motion::dragBy)
     val density = LocalDensity.current
+    val remote = state.remoteDevice
+    val label = TrackLabel(
+        title = state.radio?.name ?: state.current?.title.orEmpty(),
+        subtitle = when {
+            // Where the song plays, in place of its artist.
+            remote != null -> t("settings.crossDevice.playback.controllingDevice", "name" to remote)
+            state.isRadio -> t("radios.label")
+            else -> state.current?.artist.orEmpty()
+        },
+        isDevice = remote != null,
+    )
+    val swipe = rememberTrackSwipe(state, label)
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(
             modifier = modifier
@@ -112,6 +125,7 @@ fun MiniPlayer(
                         if (opens) onExpand()
                     },
                 )
+                .trackSwipe(swipe)
                 .clickable(onClick = onExpand)
                 .drawWithContent {
                     content.alpha = 1f
@@ -134,47 +148,8 @@ fun MiniPlayer(
                 ) {
                     MiniArtwork(state)
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.radio?.name ?: state.current?.title.orEmpty(),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val remote = state.remoteDevice
-                    if (remote != null) {
-                        // Where the song plays, in place of its artist.
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Devices,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = t("settings.crossDevice.playback.controllingDevice", "name" to remote),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = if (state.isRadio) {
-                                t("radios.label")
-                            } else {
-                                state.current?.artist.orEmpty()
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Spacer(Modifier.width(ArtworkGap))
+                TrackPager(swipe, label, overflow = ArtworkGap, modifier = Modifier.weight(1f)) { MiniTitle(it) }
                 // Pause stays while the song waits for audio, with no sign
                 // of the wait here: only the full player's seek bar shows it.
                 IconButton(onClick = player::togglePlayPause) {
@@ -219,8 +194,42 @@ private val PullFlingSpeed = 400.dp
 private val ExpandedCorner = 24.dp
 private val CollapsedCorner = 28.dp
 
+/** Between the artwork and the song's name, which slides through it in a swipe. */
+private val ArtworkGap = 12.dp
+
 /** From 44 to 40 dp, which leaves the same space around it in the lower pill. */
 private const val COLLAPSED_ARTWORK_SCALE = 40f / 44f
+
+@Composable
+private fun MiniTitle(label: TrackLabel) {
+    Column {
+        Text(
+            text = label.title,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val color = with(MaterialTheme.colorScheme) { if (label.isDevice) primary else onSurfaceVariant }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (label.isDevice) {
+                Icon(
+                    Icons.Rounded.Devices,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = label.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
 
 @Composable
 private fun MiniArtwork(state: PlayerState) {

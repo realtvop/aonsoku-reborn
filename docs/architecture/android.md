@@ -360,6 +360,17 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   moves, `MiniPlayer` draws nothing itself but records its content for the
   surface. Without a mini player (nothing loaded any more, keyboard open) the
   player slides from below the screen instead.
+  A sideways swipe changes the song as on iOS (`TrackSwipe.kt`): on the whole
+  mini player, and in the full player on Playing and, where two columns show
+  one cover for all tabs, on that cover and the song's name. Only the name
+  moves (`TrackPager`, with the names of the neighbors beside it); the cover
+  and the controls stay. Dragged left it plays `PlayerState.nextSong`, right
+  the context song at `previousContextIndex`, never `Playback.previous`, which
+  starts a song over after a few seconds; with no song there it gives way
+  only a little. `TrackSwipeState` keeps the names as they were when the swipe
+  began until the screen has the new song, and then puts them back without the
+  usual fade (`landings`). A drag the system's back gesture takes over changes
+  nothing.
   `PlayerTabMotion` moves between the tabs, driven by one seekable transition,
   so that a back gesture previews it. The same cover flies between the large
   artwork and the current song's row. The parts of a tab move by themselves:

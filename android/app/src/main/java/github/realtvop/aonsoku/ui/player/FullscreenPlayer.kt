@@ -286,6 +286,7 @@ fun FullscreenPlayer(
     }
     LaunchedEffect(tab, shown) { footer.reset() }
     val lyrics = rememberPlayerLyrics(song)
+    val swipe = rememberTrackSwipe(state, songLabel(state))
     val tabState = remember { SeekableTransitionState(tab) }
     LaunchedEffect(tab) { tabState.animateTo(tab) }
     val previewSettle = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -376,6 +377,7 @@ fun FullscreenPlayer(
                 LocalPlayerBackdrop provides backdrop,
                 LocalPlayerPalette provides palette,
                 LocalContentColor provides palette.content,
+                LocalTrackSwipe provides swipe,
             ) {
                 Box(modifier = Modifier.fillMaxSize().playerContent(motion)) {
                     val transition = rememberTransition(tabState, label = "playerTab")
@@ -593,6 +595,7 @@ private fun CoverBesidePlayer(
         MovingSongLine(
             modifier = Modifier
                 .padding(horizontal = PlayerInset)
+                .trackSwipe(LocalTrackSwipe.current)
                 .clickable(interactionSource = null, indication = null) { sheet.show(PlayerTab.Playing) },
         ) {
             SongLine(state, current, Modifier.height(SideSongRowHeight), compact = true)
@@ -615,7 +618,8 @@ private fun CoverBesidePlayer(
                         modifier = Modifier
                             .align(Alignment.CenterVertically)
                             .padding(start = coverStart, bottom = SideCoverBottom)
-                            .size(side),
+                            .size(side)
+                            .trackSwipe(LocalTrackSwipe.current),
                     )
                 }
                 PlayerPages(
@@ -682,7 +686,7 @@ private fun SideControls(state: PlayerState, song: QueueSong?, visible: Boolean)
         val playHeight = if (maxHeight >= SideTallMinHeight) 72.dp else 64.dp
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = PlayerInset)) {
             Spacer(Modifier.weight(1f))
-            MovingSongLine {
+            MovingSongLine(modifier = Modifier.trackSwipe(LocalTrackSwipe.current)) {
                 SongLine(
                     state = state,
                     song = song,
@@ -738,10 +742,20 @@ private fun ColumnsPlayer(
             album = { AlbumName(song) },
             cover = {
                 CompositionLocalProvider(LocalPlayerCoverSlot provides motion.slot(PlayerTab.Playing)) {
-                    PlayerArtwork(song = song, paused = !state.isPlaying)
+                    PlayerArtwork(
+                        song = song,
+                        paused = !state.isPlaying,
+                        modifier = Modifier.trackSwipe(LocalTrackSwipe.current),
+                    )
                 }
             },
-            songLine = { SongLine(state = state, song = song, modifier = Modifier.risesWithPlayer(1)) },
+            songLine = {
+                SongLine(
+                    state = state,
+                    song = song,
+                    modifier = Modifier.risesWithPlayer(1).trackSwipe(LocalTrackSwipe.current),
+                )
+            },
             controls = {
                 Column {
                     PlaybackControls(state = state, short = false, shown = true, visible = visible)
