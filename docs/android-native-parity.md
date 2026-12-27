@@ -33,6 +33,9 @@ differs, what it adds, and what can only be checked on a device.
   removal, and confirmation before queued songs are replaced.
 - **Offline**: downloads of songs, albums, playlists, and artists; smart
   downloads; quotas; the cache manager; sync status.
+- **Server unreachable**: songs that are not kept on the device are dimmed and
+  do not start, and the queue goes on with the next kept song, until the server
+  answers again.
 - **Settings**: server, appearance, language, player and audio, content,
   offline experience, cross-device, privacy and security.
 - **Cross-device**: registration, the device list, remote control, and
@@ -118,5 +121,7 @@ cross-device use.
   core, a saved cross-device registration is imported once, and radio, the
   notification and the lock screen controls still work for songs, radio and a
   controlled device.
+- Losing the server while a song streams and while a list is open, with and
+  without kept songs in the queue, and its return without a network change.
 - Cross-device playback with a coordination server and a second client.
 - A release build, which is shrunk with R8.

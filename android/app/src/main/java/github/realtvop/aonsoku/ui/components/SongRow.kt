@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -73,7 +74,8 @@ fun rememberNowPlaying(): NowPlaying {
 
 /**
  * A song in a list: artwork, title and a secondary line, with an optional
- * overflow button. The current song is marked on its artwork.
+ * overflow button. The current song is marked on its artwork. While the server
+ * cannot be reached, a song not kept on the device is dimmed and does not play.
  */
 @Composable
 fun SongRow(
@@ -87,10 +89,13 @@ fun SongRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val isCurrent = nowPlaying.isCurrent(song)
+    val player = LocalAppGraph.current.player
+    val available = rememberSongAvailable(song.id)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable { if (!player.refuseUnavailable(song.id)) onClick() }
+            .alpha(songRowAlpha(available))
             .defaultMinSize(minHeight = 60.dp)
             .padding(start = 16.dp, end = if (onMore != null) 4.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,

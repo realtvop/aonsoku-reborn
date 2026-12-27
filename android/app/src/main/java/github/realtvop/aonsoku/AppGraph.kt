@@ -90,7 +90,7 @@ class AppGraph(
     ).also { bridge ->
         bridge.observeSubsonicTransportFailures {
             scope.launch {
-                if (session.admittedBridge === bridge) network.markServerUnreachable()
+                if (session.admittedBridge === bridge) network.onRequestFailed()
             }
         }
     }
@@ -217,6 +217,8 @@ class AppGraph(
         trackCoverAlbumIds = trackCovers.albumIds,
         shuffleExclusions = shuffleExclusions,
         history = playHistory,
+        network = network,
+        offline = offline,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -349,14 +351,15 @@ class AppGraph(
 
     /** The app came back to the foreground. */
     fun onForeground() {
+        network.onForeground(signedIn = session.credentials != null)
         // Before the admission at launch, startSession starts these itself.
         if (session.credentials == null) return
-        network.onForeground()
         sync.onForeground()
         coordination.onForeground()
     }
 
     fun onBackground() {
+        network.onBackground()
         settings.flush()
         homeAccountKey()?.let(player::saveDisplay)
     }

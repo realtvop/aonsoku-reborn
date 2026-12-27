@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
+import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.PlayHistory
 import github.realtvop.aonsoku.data.ShuffleExclusions
 import github.realtvop.aonsoku.data.companion.CompanionPreviewList
@@ -18,6 +19,7 @@ import github.realtvop.aonsoku.data.coordination.RemoteCommand
 import github.realtvop.aonsoku.data.formatIsoTimestamp
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.data.model.Song
+import github.realtvop.aonsoku.data.offline.OfflineManager
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.data.toQueueSong
 import github.realtvop.aonsoku.data.toSong
@@ -35,6 +37,7 @@ import github.realtvop.aonsoku.plugins.data.CompanionPreviewIds
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.PlaybackState
+import github.realtvop.aonsoku.sdk.generated.PlaybackSetServerReachablePayload
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
 import github.realtvop.aonsoku.sdk.generated.QueueShuffleSkip
 import github.realtvop.aonsoku.sdk.generated.RemoteCommand as CoreRemoteCommand
@@ -50,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,6 +92,8 @@ class PlayerController(
     /** Songs and albums of the account left out of shuffles. */
     private val shuffleExclusions: ShuffleExclusions,
     private val history: PlayHistory,
+    private val network: NetworkMonitor,
+    private val offline: OfflineManager,
 ) {
     // What the playback service reports.
     private val _local = MutableStateFlow(PlayerState())
@@ -138,6 +144,9 @@ class PlayerController(
     private var radioCommand: AudioCommand.PlayRadio? = null
     private var coreState: PlaybackState? = null
     private var coreQueue = AudioQueueSnapshot()
+
+    /** What the core last said, or was told, about the server. */
+    private var coreServerReachable = true
 
     /** Full list the context queue was started from, in its original order. */
     private var sourceSongs: List<QueueSong> = emptyList()
@@ -255,15 +264,38 @@ class PlayerController(
     /** Starts and binds the playback service; safe to call repeatedly. */
     fun connect() {
         if (bindRequested) return
+        coreServerReachable = true
         coreJob = scope.launch {
             launch {
                 client().playback.watchState().collect {
                     val previous = coreState
                     coreState = it
                     if (radioCommand == null) projectCorePlayback(it)
-                    if (it.status == PlaybackStateStatus.Failed && it.errorMessage != previous?.errorMessage) {
-                        toaster.error(strings().t("warnings.songError"))
+                    val reachable = it.serverReachable != false
+                    if (reachable != coreServerReachable) {
+                        coreServerReachable = reachable
+                        network.setServerReachable(reachable)
                     }
+                    if (it.status == PlaybackStateStatus.Failed && it.errorMessage != previous?.errorMessage) {
+                        toaster.error(strings().t(if (reachable) "warnings.songError" else "offline.disconnected"))
+                    }
+                    val title = it.currentSong?.title
+                    if (previous != null && title != null && (it.offlineSkips ?: 0) > (previous.offlineSkips ?: 0)) {
+                        toaster.info(strings().t("offline.skippedTo", "title" to title))
+                    }
+                }
+            }
+            launch {
+                var legacySongIds = emptySet<String>()
+                combine(network.isOnline, offline.legacySongIds, ::Pair).collect { (online, songIds) ->
+                    if (online == coreServerReachable && songIds == legacySongIds) return@collect
+                    coreServerReachable = online
+                    legacySongIds = songIds
+                    runSuspendCatching {
+                        core.withClient { rpc ->
+                            rpc.playback.setServerReachable(PlaybackSetServerReachablePayload(songIds.toList(), online))
+                        }
+                    }.exceptionOrNull()?.let { Log.w(TAG, "Could not pass on the server's state", it) }
                 }
             }
             launch {
@@ -632,6 +664,42 @@ class PlayerController(
 
     // endregion
 
+    // region Songs the server is needed for
+
+    /**
+     * Whether [songId] can start now: while the server cannot be reached, only
+     * a song kept on the device can. A controlled device decides for itself,
+     * and previews come from the Companion Server.
+     */
+    fun isSongAvailable(songId: String): Boolean =
+        network.online || _remote.value != null || CompanionPreviewIds.isPreviewId(songId) ||
+            songId in offline.cached.value
+
+    /** [isSongAvailable] as it changes. */
+    fun songAvailability(songId: String): Flow<Boolean> =
+        combine(network.isOnline, _remote, offline.cached) { _, _, _ -> isSongAvailable(songId) }
+            .distinctUntilChanged()
+
+    /** Says so when [songId] cannot start now; false when it can. */
+    fun refuseUnavailable(songId: String): Boolean {
+        if (isSongAvailable(songId)) return false
+        toaster.info(strings().t("offline.songUnavailable"))
+        return true
+    }
+
+    /**
+     * Where a list starts that was to start at [start]: there, or while the
+     * server cannot be reached at the next song that is kept. Null, with a
+     * message, when none is.
+     */
+    private fun availableStart(songs: List<QueueSong>, start: Int): Int? {
+        val index = (songs.indices.drop(start) + (0 until start)).firstOrNull { isSongAvailable(songs[it].id) }
+        if (index == null) toaster.info(strings().t("offline.songUnavailable"))
+        return index
+    }
+
+    // endregion
+
     // region Starting playback
 
     /**
@@ -678,7 +746,8 @@ class PlayerController(
             return
         }
 
-        val request = ReplacementRequest(queueSongs, start, shuffle, source, sourceName)
+        val available = availableStart(queueSongs, start) ?: return
+        val request = ReplacementRequest(queueSongs, available, shuffle, source, sourceName)
         if (!bypassConfirmation && needsConfirmation()) {
             _pendingReplacement.value = request
             return
@@ -822,13 +891,14 @@ class PlayerController(
         }
         remember(songs)
         val queueSongs = songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }
+        val start = when {
+            index != null -> index
+            shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory, shuffleSkip(null))
+            else -> 0
+        }.coerceIn(0, queueSongs.lastIndex)
         val request = ReplacementRequest(
             songs = queueSongs,
-            index = when {
-                index != null -> index
-                shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory, shuffleSkip(null))
-                else -> 0
-            }.coerceIn(0, queueSongs.lastIndex),
+            index = availableStart(queueSongs, start) ?: return,
             shuffle = shuffle,
             source = null,
             sourceName = title,
@@ -956,6 +1026,7 @@ class PlayerController(
             playSongs(listOf(song), 0, bypassConfirmation = true)
             return
         }
+        if (refuseUnavailable(song.id)) return
         remember(listOf(song))
         val queueSong = song.toQueueSong(usesAlbumCover(song.albumId))
         scope.launch(coreJob ?: return) {

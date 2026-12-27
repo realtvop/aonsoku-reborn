@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.plugins.audio.AudioCacheSource
+import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.audio.AudioDownload
 import github.realtvop.aonsoku.plugins.audio.CachedAudio
 import github.realtvop.aonsoku.theme.StatusColors
@@ -35,6 +36,18 @@ fun rememberCachedAudio(songId: String): CachedAudio? {
     val value by flow.collectAsStateWithLifecycle(offline.cached.value[songId])
     return value
 }
+
+/** Whether [songId] can start now; see [PlayerController.isSongAvailable]. */
+@Composable
+fun rememberSongAvailable(songId: String): Boolean {
+    val player = LocalAppGraph.current.player
+    val flow = remember(player, songId) { player.songAvailability(songId) }
+    val value by flow.collectAsStateWithLifecycle(remember(flow) { player.isSongAvailable(songId) })
+    return value
+}
+
+/** How visible a song's row is; one that cannot start now is dimmed. */
+fun songRowAlpha(available: Boolean): Float = if (available) 1f else 0.5f
 
 /** The download of [songId] while it waits or runs. */
 @Composable

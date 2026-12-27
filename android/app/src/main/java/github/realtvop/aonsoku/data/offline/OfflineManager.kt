@@ -39,6 +39,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -84,6 +85,9 @@ class OfflineManager(
 
     /** The audio kept on the device, by song id. */
     val cached: StateFlow<Map<String, CachedAudio>> = _cached.asStateFlow()
+
+    /** Songs kept by earlier versions, whose files the core does not know. */
+    val legacySongIds: Flow<Set<String>> = cache.cached.map { it.keys }.distinctUntilChanged()
 
     /** The downloads that wait or run, by song id. */
     val downloads: StateFlow<Map<String, AudioDownload>> = _downloads.asStateFlow()

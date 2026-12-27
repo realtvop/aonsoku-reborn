@@ -218,7 +218,9 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   Album info, artist info, top songs and the server version (about dialog)
   come from the core's Subsonic RPCs; `data/api` only keeps `ApiException`
   and the lenient `SubsonicJson` for stored media models. `NetworkMonitor` uses the core's authenticated
-  ping, and `LibrarySyncCoordinator` applies metered policy and the throttled
+  ping: after a request failed at the transport level, when the network
+  changes, and every 15 seconds while the server cannot be reached and the app
+  is on screen. `LibrarySyncCoordinator` applies metered policy and the throttled
   foreground incremental sync.
 - `data/image/`: artwork is loaded by Coil through `CoverArtFetcher`, which
   resolves `CoverArt`/`AvatarArt` models to files in the native image cache
@@ -280,7 +282,15 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   stream URL, position, shuffle, repeat and source; never radio or a
   Companion preview), which `restoreDisplay` shows paused before the core
   starts; commands sent to it run once the core playback has started, and
-  account shutdown deletes it. It also projects the
+  account shutdown deletes it. While the server cannot be reached
+  (`NetworkMonitor.isOnline`), `isSongAvailable` holds only for songs in
+  `OfflineManager.cached`, Companion previews and a controlled device's queue:
+  song rows dim the others (`rememberSongAvailable`) and refuse them with a
+  toast (`refuseUnavailable`), and a list starts at its first kept song.
+  The controller tells the core with `Playback.setServerReachable`, with the IDs
+  of the legacy audio files, and takes over `PlaybackState.serverReachable`;
+  the core does the skipping, which the controller announces when
+  `offlineSkips` grows. It also projects the
   remote device into those same flows while preserving this device's state
   in `local`.
 - `ui/`: `AonsokuApp` is the root composable (theme, strings, session gate,

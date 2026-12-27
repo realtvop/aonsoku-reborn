@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -59,7 +60,9 @@ import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.ListMessage
 import github.realtvop.aonsoku.ui.components.RootHeader
 import github.realtvop.aonsoku.ui.components.graphViewModel
+import github.realtvop.aonsoku.ui.components.rememberSongAvailable
 import github.realtvop.aonsoku.ui.components.songCoverArt
+import github.realtvop.aonsoku.ui.components.songRowAlpha
 import github.realtvop.aonsoku.ui.navigation.AlbumRoute
 import github.realtvop.aonsoku.ui.navigation.AlbumsRoute
 import github.realtvop.aonsoku.ui.navigation.ArtistRoute
@@ -234,6 +237,7 @@ fun SearchScreen() {
                             } ?: graph.player.playSong(song)
                         },
                         onPlay = { graph.player.playSong(song) },
+                        available = rememberSongAvailable(song.id),
                     )
                 }
             }
@@ -287,6 +291,8 @@ private fun ResultRow(
     onPlay: () -> Unit,
     /** The album page [onClick] opens, which zooms out of the artwork. */
     opens: Any? = null,
+    /** False dims it: a song that cannot start now. Its album still opens. */
+    available: Boolean = true,
 ) {
     val navigator = LocalNavigator.current
     val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.small
@@ -295,6 +301,7 @@ private fun ResultRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = { navigator.openFrom(zoom, onClick) })
+            .alpha(songRowAlpha(available))
             .defaultMinSize(minHeight = 60.dp)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

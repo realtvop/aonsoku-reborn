@@ -32,6 +32,9 @@ class NetworkMonitor(
     private var checkJob: Job? = null
     private var registered = false
 
+    /** While the app is on screen an unreachable server is asked for again and again. */
+    private var inForeground = false
+
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
     val isMetered: StateFlow<Boolean> = _isMetered.asStateFlow()
 
@@ -74,15 +77,30 @@ class NetworkMonitor(
     }
 
     /** Re-probe when the app returns to the foreground while offline. */
-    fun onForeground() {
-        if (!_isOnline.value) scheduleCheck(0)
+    fun onForeground(signedIn: Boolean) {
+        inForeground = true
+        if (signedIn && !_isOnline.value) scheduleCheck(0)
     }
 
-    /** Called when a request failed at the transport level. */
-    fun markServerUnreachable() {
-        if (!_isOnline.value) return
-        _isOnline.value = false
-        scheduleCheck(UNREACHABLE_RECHECK_DELAY_MS)
+    fun onBackground() {
+        inForeground = false
+    }
+
+    /**
+     * Called when a request failed at the transport level. The server is asked
+     * first: one request that timed out does not make every song unavailable.
+     */
+    fun onRequestFailed() {
+        if (!_isOnline.value || checkJob?.isActive == true) return
+        scheduleCheck(0)
+    }
+
+    /** Takes over what the core found out by asking the server itself. */
+    fun setServerReachable(reachable: Boolean) {
+        if (_isOnline.value == reachable) return
+        checkJob?.cancel()
+        _isOnline.value = reachable
+        if (!reachable) scheduleCheck(RETRY_INTERVAL_MS)
     }
 
     fun scheduleCheck(delayMillis: Long) {
@@ -91,7 +109,12 @@ class NetworkMonitor(
             if (delayMillis > 0) delay(delayMillis)
             // A probe that was superseded while it ran stops here: its answer
             // would overwrite the one of the newer probe.
-            _isOnline.value = runSuspendCatching { probe() }.getOrDefault(false)
+            while (true) {
+                _isOnline.value = runSuspendCatching { probe() }.getOrDefault(false)
+                // A network that appears starts a check by itself.
+                if (_isOnline.value || !inForeground || connectivity?.activeNetwork == null) break
+                delay(RETRY_INTERVAL_MS)
+            }
         }
     }
 
@@ -108,6 +131,6 @@ class NetworkMonitor(
 
     private companion object {
         const val RECONNECT_CHECK_DELAY_MS = 200L
-        const val UNREACHABLE_RECHECK_DELAY_MS = 5_000L
+        const val RETRY_INTERVAL_MS = 15_000L
     }
 }

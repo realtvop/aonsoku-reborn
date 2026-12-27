@@ -47,6 +47,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,9 +75,11 @@ import github.realtvop.aonsoku.ui.components.ReorderState
 import github.realtvop.aonsoku.ui.components.moveActions
 import github.realtvop.aonsoku.ui.components.queueSongCoverArt
 import github.realtvop.aonsoku.ui.components.rememberReorderState
+import github.realtvop.aonsoku.ui.components.rememberSongAvailable
 import github.realtvop.aonsoku.ui.components.reorderHandle
 import github.realtvop.aonsoku.ui.components.reorderItem
 import github.realtvop.aonsoku.ui.components.songCoverArt
+import github.realtvop.aonsoku.ui.components.songRowAlpha
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import kotlinx.coroutines.currentCoroutineContext
@@ -638,6 +641,8 @@ private fun QueueRow(
     val palette = LocalPlayerPalette.current
     val backdrop = LocalPlayerBackdrop.current
     val elevation by animateDpAsState(if (lifted) 8.dp else 0.dp, label = "queueRowElevation")
+    val player = LocalAppGraph.current.player
+    val available = rememberSongAvailable(songId)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -649,7 +654,11 @@ private fun QueueRow(
                     drawRect(palette.container)
                 }
             }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(
+                onClick = { if (!player.refuseUnavailable(songId)) onClick() },
+                onLongClick = onLongClick,
+            )
+            .alpha(songRowAlpha(available))
             .heightIn(min = QueueRowHeight)
             .padding(
                 start = RowContentInset,
