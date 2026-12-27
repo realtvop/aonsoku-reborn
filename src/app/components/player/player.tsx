@@ -29,6 +29,7 @@ import {
   getAudioProgressSnapshot,
   getBufferedTime,
   type PlaybackMetadata,
+  shouldUseNativePlaybackBackend,
 } from "@/player/playback";
 import { openFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import {
@@ -432,15 +433,24 @@ export function Player() {
     [setBufferedProgress],
   );
 
+  // Playback has given up: offer Play, which loads the audio again. Electron's
+  // native audio has already reported that it stopped.
+  const stopAfterError = useCallback(() => {
+    setStoreIsBuffering(false);
+    if (!shouldUseNativePlaybackBackend()) setPlayingState(false);
+  }, [setPlayingState, setStoreIsBuffering]);
+
   const handlePlaybackError = useCallback(() => {
     setBufferedProgress(0);
     setIsTransitioning(false);
+    stopAfterError();
     toast.error(t("warnings.songError"));
-  }, [t, setBufferedProgress, setIsTransitioning]);
+  }, [t, setBufferedProgress, setIsTransitioning, stopAfterError]);
 
   const handleRadioPlaybackError = useCallback(() => {
+    stopAfterError();
     toast.error(t("radios.error"));
-  }, [t]);
+  }, [t, stopAfterError]);
 
   const handleReplayGainError = useCallback(() => {
     toast.error(t("warnings.songError"));

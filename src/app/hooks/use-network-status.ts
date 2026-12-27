@@ -3,6 +3,9 @@ import { probeServerConnection } from "@/api/pingServer";
 import { useAppStore } from "@/store/app.store";
 import { useCacheActions, useCacheStore } from "@/store/cache.store";
 
+/** How often an unreachable server is asked again. */
+const UNREACHABLE_CHECK_INTERVAL_MS = 15_000;
+
 let reachabilityCheckTimeout: ReturnType<typeof setTimeout> | null = null;
 let inFlightProbe: Promise<boolean> | null = null;
 
@@ -31,6 +34,10 @@ export function checkServerReachability(): Promise<boolean> {
     .then((probes) => {
       const reachable = probes.some((probe) => probe.status === "ok");
       useCacheStore.getState().actions.setIsOnline(reachable);
+      // What waits for the server, such as playback, hears of its return.
+      // Refused credentials stay refused: do not send them over and over.
+      if (!reachable && probes.every((probe) => probe.status !== "auth_failed"))
+        scheduleReachabilityCheck(UNREACHABLE_CHECK_INTERVAL_MS);
       return reachable;
     })
     .catch(() => {

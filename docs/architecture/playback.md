@@ -100,8 +100,14 @@ ends the song or loads it again. A reload of the same URL gets a `_r` query
 mark in `WebAudioPlaybackBackend`, because WebKit answers a repeated address
 with the part it kept. `PlaybackSession` retries a failed load up to five
 times, at the position it stopped, and starts the count over only after 10s of
-playback. Once it gives up, the shown progress stays, and Play loads the song
-there again, as `NativeAudioService` does on Electron.
+playback. Browsers report a stream that never opened as `SRC_NOT_SUPPORTED`, so
+that counts as a failed load too; with ReplayGain on, whose CORS request a
+server may refuse, `checkServerReachability` tells the two apart. Once it gives
+up, or a stream stays silent through its reloads, a toast says so, playback
+stops, the shown progress stays, and Play loads the song there again, as
+`NativeAudioService` does on Electron. While the server is unreachable playback
+waits instead of retrying; `use-network-status.ts` asks the server again every
+15 seconds, and its return loads the song.
 
 Key files:
 
