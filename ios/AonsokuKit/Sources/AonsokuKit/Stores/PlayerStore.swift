@@ -814,6 +814,78 @@ public final class PlayerStore {
         }
     }
 
+    /// Exports the local player state for Apple Continuity Handoff. Remote
+    /// playback, radio and Companion previews stay on their source device.
+    public func exportAppleHandoffState() async throws -> AppleHandoffPlayerState? {
+        guard !target.isRemote, radio == nil else { return nil }
+        let playback = try await corePlayback()
+        guard let snapshot = try await playback.exportHandoffSnapshot() else { return nil }
+        return AppleHandoffPlayerState(
+            songId: snapshot.songId,
+            progressSeconds: snapshot.progressSeconds,
+            durationSeconds: snapshot.durationSeconds,
+            contextQueue: snapshot.contextQueue,
+            contextIndex: Int(snapshot.contextIndex ?? 0),
+            userQueue: snapshot.userQueue,
+            inUserQueue: snapshot.inUserQueue,
+            restorePrevious: snapshot.restorePrevious,
+            shuffle: snapshot.shuffle,
+            repeatMode: AudioRepeatMode(rawValue: snapshot.rpcRepeat.rawValue) ?? .off,
+            sourceId: snapshot.sourceId,
+            sourceName: snapshot.sourceName,
+            sourceWasPlaying: snapshot.isPlaying,
+            sampledAt: snapshot.sampledAt
+        )
+    }
+
+    /// Restores an Apple Handoff snapshot locally and keeps it paused.
+    public func restoreAppleHandoff(_ state: AppleHandoffPlayerState) async throws {
+        guard !target.isRemote, !state.songId.isEmpty else { throw CarPlayError.unavailable }
+        let ids = Self.uniqueIDs(
+            state.contextQueue + state.userQueue + [state.songId] + state.restorePrevious
+        )
+        let songs = try await coreSongs(ids: ids)
+        let snapshot = AonsokuCoreGenerated.PlaybackSnapshot(
+            accumulatedPlaySeconds: 0,
+            contextIndex: Int64(state.contextIndex),
+            contextQueue: state.contextQueue.isEmpty ? [state.songId] : state.contextQueue,
+            durationSeconds: state.durationSeconds,
+            generation: nil,
+            historyWritten: false,
+            inUserQueue: state.inUserQueue,
+            isPlaying: false,
+            isWaiting: false,
+            logicalPlaybackSessionId: UUID().uuidString,
+            mediaKind: .song,
+            nowPlayingSent: false,
+            progressSeconds: state.progressSeconds,
+            rpcRepeat: .init(rawValue: state.repeatMode.rawValue) ?? .off,
+            restorePrevious: state.restorePrevious,
+            sampledAt: state.sampledAt,
+            scrobbleSent: false,
+            sessionId: UUID().uuidString,
+            shuffle: state.shuffle,
+            songId: state.songId,
+            sourceId: state.sourceId,
+            sourceName: state.sourceName,
+            userQueue: state.userQueue,
+            volume: nil
+        )
+        let restoreRadio = beginCoreSongPlayback()
+        do {
+            let playback = try await corePlayback()
+            try await playback.applyHandoffSnapshot(.init(snapshot: snapshot, songs: songs))
+        } catch {
+            restoreRadio?()
+            throw error
+        }
+    }
+
+    private static func uniqueIDs(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return ids.filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
     public func seek(to seconds: TimeInterval) {
         let value = max(0, seconds)
         if target.isRemote {

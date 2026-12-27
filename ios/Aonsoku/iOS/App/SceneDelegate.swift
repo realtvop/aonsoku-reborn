@@ -33,6 +33,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
         toasts = ToastWindowController(scene: scene, context: context)
+        if let userActivity = connectionOptions.userActivities.first {
+            Task { @MainActor in
+                _ = await delegate.app.appleHandoff.receive(userActivity)
+            }
+        }
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        Task { @MainActor in
+            _ = await AppDelegate.shared.app.appleHandoff.receive(userActivity)
+        }
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {

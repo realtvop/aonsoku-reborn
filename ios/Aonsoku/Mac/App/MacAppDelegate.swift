@@ -76,6 +76,17 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         showMainWindow()
     }
 
+    func application(
+        _ application: NSApplication,
+        continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        Task { @MainActor [weak self] in
+            _ = await self?.context?.app.appleHandoff.receive(userActivity)
+        }
+        return true
+    }
+
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
     }
