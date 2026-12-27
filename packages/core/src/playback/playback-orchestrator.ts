@@ -483,7 +483,8 @@ const makePlayback = Effect.gen(function* () {
             yield* queue.playAtIndex({ index, tier }).pipe(Effect.mapError(() => invalidInput));
             if (!skipAnnounced) {
               skipAnnounced = true;
-              yield* update({ offlineSkips: (current.offlineSkips ?? 0) + 1 });
+              // Published by the load, together with the song it names.
+              current = { ...current, offlineSkips: (current.offlineSkips ?? 0) + 1 };
             }
             yield* load(song, 0, true);
             return true;
