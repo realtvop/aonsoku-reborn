@@ -438,6 +438,10 @@ export function Player() {
     toast.error(t("warnings.songError"));
   }, [t, setBufferedProgress, setIsTransitioning]);
 
+  const handleRadioPlaybackError = useCallback(() => {
+    toast.error(t("radios.error"));
+  }, [t]);
+
   const handleReplayGainError = useCallback(() => {
     toast.error(t("warnings.songError"));
   }, [t]);
@@ -599,6 +603,7 @@ export function Player() {
           onWaiting={handleAudioWaiting}
           onPlaying={handleAudioPlaying}
           onCanPlay={handleAudioCanPlay}
+          onPlaybackError={handleRadioPlaybackError}
           data-testid="player-radio-audio"
         />
       )}
