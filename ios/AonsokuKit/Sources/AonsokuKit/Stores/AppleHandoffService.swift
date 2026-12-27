@@ -141,7 +141,7 @@ public final class AppleHandoffService {
     public func receive(_ userActivity: NSUserActivity) async -> Bool {
         guard userActivity.activityType == Self.activityType,
               let data = userActivity.userInfo?[Self.payloadKey] as? Data,
-              let state = try? JSONDecoder().decode(AppleHandoffPlayerState.self, from: data),
+              let state = try? AppleHandoffPlayerState(compactData: data),
               state.version == AppleHandoffPlayerState.currentVersion,
               !state.songId.isEmpty,
               importState != nil else { return false }
@@ -195,6 +195,6 @@ public final class AppleHandoffService {
     }
 
     private func encode(_ state: AppleHandoffPlayerState) -> Data {
-        (try? JSONEncoder().encode(state)) ?? Data()
+        state.compactData()
     }
 }
