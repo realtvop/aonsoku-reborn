@@ -1033,6 +1033,12 @@ layout, opened from the song's menu or View ▸ Show Floating Lyrics (⇧⌘L):
   progress bar on the layer's timebase, and restore, which opens Now Playing.
   A pause the system sends as the window closes is dropped, so closing the
   lyrics does not stop the song.
+- The window brings up its controls when it is told that it plays while the
+  layer's timebase stands, and when playback stops at the end. Both happen
+  between two songs, so the timebase runs for as long as the window shows
+  the song playing, buffering included, a pause is reported only after a
+  second, and a song that still loads gives its library duration, never the
+  endless one of radio.
 - Picture in Picture starts only from a tap in the foreground.
   `isPictureInPicturePossible` turns true while the system still connects; a
   start made then is dropped without a delegate call, and the property does

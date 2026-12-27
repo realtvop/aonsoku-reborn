@@ -34,13 +34,21 @@ final class FloatingLyricsController: NSObject {
     @PerceptionIgnored private var isStopping = false
     /// What the window's button asked for, shown until the player follows.
     @PerceptionIgnored private var requestedPlaying: (value: Bool, at: Date)?
-    /// What the window was last told about playback.
-    @PerceptionIgnored private var reported: (isPlaying: Bool, duration: TimeInterval)?
+    /// What the window is told about playback; no duration is live radio.
+    @PerceptionIgnored private var shownPlaying = false
+    @PerceptionIgnored private var shownDuration: TimeInterval = 0
+    @PerceptionIgnored private var pausedSince: Date?
+    @PerceptionIgnored private var playingTimer: Timer?
 
     private static let frameInterval: TimeInterval = 1 / 30
     private static let idleInterval: TimeInterval = 1
     /// A tenth of a second apart.
     private static let startAttempts = 30
+    /// How long the player may take to follow the window's button.
+    private static let requestLimit: TimeInterval = 2
+    /// How long a pause lasts before the window hears of it: longer than the
+    /// gap between two songs.
+    private static let pauseDelay: TimeInterval = 1
 
     init(context: AppContext) {
         self.context = context
@@ -139,7 +147,9 @@ final class FloatingLyricsController: NSObject {
         pictureInPicture = nil
         timebase = nil
         requestedPlaying = nil
-        reported = nil
+        pausedSince = nil
+        playingTimer?.invalidate()
+        playingTimer = nil
         host?.removeFromSuperview()
         host = nil
     }
@@ -159,6 +169,9 @@ final class FloatingLyricsController: NSObject {
         )
         self.timebase = timebase
         layer.controlTimebase = timebase
+        shownPlaying = false
+        shownDuration = 0
+        if peek({ context.player.isPlaying }) { setShownPlaying(true) }
         syncTimebase()
     }
 
@@ -170,9 +183,48 @@ final class FloatingLyricsController: NSObject {
         if abs(CMTimebaseGetTime(timebase).seconds - position) > 0.25 {
             setTimebase(to: position)
         }
-        if CMTimebaseGetRate(timebase) != clock.rate {
-            CMTimebaseSetRate(timebase, rate: clock.rate)
+    }
+
+    /// Never leaves the timebase standing while the window is told that it
+    /// plays: the system takes that for waiting and brings up the controls.
+    private func setShownPlaying(_ isPlaying: Bool) {
+        guard shownPlaying != isPlaying, let timebase else { return }
+        if isPlaying { CMTimebaseSetRate(timebase, rate: 1) }
+        shownPlaying = isPlaying
+        if !isPlaying { CMTimebaseSetRate(timebase, rate: 0) }
+        pictureInPicture?.invalidatePlaybackState()
+    }
+
+    /// Tells the window whether the song plays. The controls come up when
+    /// playback stops at a song's end, so a pause counts once it has lasted
+    /// longer than a change of songs.
+    private func updateShownPlaying() {
+        playingTimer?.invalidate()
+        playingTimer = nil
+        let isPlaying = peek { context.player.isPlaying }
+        if let requestedPlaying, requestedPlaying.value != isPlaying {
+            let left = Self.requestLimit + requestedPlaying.at.timeIntervalSinceNow
+            guard left <= 0 else { return updateShownPlaying(after: left) }
         }
+        requestedPlaying = nil
+        guard !isPlaying, shownPlaying else {
+            pausedSince = nil
+            return setShownPlaying(isPlaying)
+        }
+        let since = pausedSince ?? .now
+        pausedSince = since
+        let left = Self.pauseDelay + since.timeIntervalSinceNow
+        guard left <= 0 else { return updateShownPlaying(after: left) }
+        pausedSince = nil
+        setShownPlaying(false)
+    }
+
+    private func updateShownPlaying(after delay: TimeInterval) {
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateShownPlaying() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        playingTimer = timer
     }
 
     private func setTimebase(to position: TimeInterval) {
@@ -183,19 +235,21 @@ final class FloatingLyricsController: NSObject {
     private func followPlayer() {
         let player = context.player
         let hasMedia = player.hasMedia
-        let isPlaying = player.isPlaying
-        let duration = player.clock.duration
+        _ = player.isPlaying
+        // A song that still loads has no duration yet, but is not live.
+        let known = player.clock.duration > 0 ? player.clock.duration : TimeInterval(player.currentSong?.duration ?? 0)
+        let duration = player.isRadio ? 0 : known > 0 ? known : shownDuration
         guard hasMedia else {
             // Signing out or clearing the queue leaves nothing to show.
             DispatchQueue.main.async { [weak self] in self?.close() }
             return
         }
-        if requestedPlaying?.value == isPlaying { requestedPlaying = nil }
         syncTimebase()
-        if reported?.isPlaying != isPlaying || reported?.duration != duration {
-            reported = (isPlaying, duration)
+        if shownDuration != duration {
+            shownDuration = duration
             pictureInPicture?.invalidatePlaybackState()
         }
+        updateShownPlaying()
         drawFrame()
     }
 
@@ -283,6 +337,8 @@ extension FloatingLyricsController: AVPictureInPictureControllerDelegate {
 extension FloatingLyricsController: AVPictureInPictureSampleBufferPlaybackDelegate {
     func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {
         requestedPlaying = (playing, .now)
+        setShownPlaying(playing)
+        updateShownPlaying()
         guard !playing else { return context.player.resume() }
         // A video pauses as its window closes, but closing the lyrics must
         // not stop the song: wait to see whether the window is closing.
@@ -293,15 +349,13 @@ extension FloatingLyricsController: AVPictureInPictureSampleBufferPlaybackDelega
     }
 
     func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
-        let duration = peek { context.player.clock.duration }
         // Radio is live.
-        guard duration > 0 else { return CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
-        return CMTimeRange(start: .zero, duration: CMTime(seconds: duration, preferredTimescale: 600))
+        guard shownDuration > 0 else { return CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
+        return CMTimeRange(start: .zero, duration: CMTime(seconds: shownDuration, preferredTimescale: 600))
     }
 
     func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
-        if let requestedPlaying, -requestedPlaying.at.timeIntervalSinceNow < 2 { return !requestedPlaying.value }
-        return !peek { context.player.isPlaying }
+        !shownPlaying
     }
 
     func pictureInPictureController(
