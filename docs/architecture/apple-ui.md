@@ -1033,8 +1033,11 @@ layout, opened from the song's menu or View ▸ Show Floating Lyrics (⇧⌘L):
   progress bar on the layer's timebase, and restore, which opens Now Playing.
   A pause the system sends as the window closes is dropped, so closing the
   lyrics does not stop the song.
-- Picture in Picture starts only from a tap in the foreground and needs a
-  moment before it is possible; after three seconds without it a toast says
+- Picture in Picture starts only from a tap in the foreground.
+  `isPictureInPicturePossible` turns true while the system still connects; a
+  start made then is dropped without a delegate call, and the property does
+  not change again once the system is ready. So the start is repeated every
+  0.1 seconds until `WillStart`; after three seconds without it a toast says
   that it failed. iPhone simulators do not support it, and the menu items are
   hidden or disabled there.
 - While another device is controlled the strip shows the song without lines:

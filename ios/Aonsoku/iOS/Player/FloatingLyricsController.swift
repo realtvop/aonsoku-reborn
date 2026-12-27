@@ -24,8 +24,7 @@ final class FloatingLyricsController: NSObject {
     @PerceptionIgnored private var host: FloatingLyricsHostView?
     @PerceptionIgnored private var pictureInPicture: AVPictureInPictureController?
     @PerceptionIgnored private var timebase: CMTimebase?
-    @PerceptionIgnored private var possible: NSKeyValueObservation?
-    @PerceptionIgnored private var startTimeout: Task<Void, Never>?
+    @PerceptionIgnored private var startTask: Task<Void, Never>?
     @PerceptionIgnored private var playerObservation: ObservationToken?
     @PerceptionIgnored private var foregroundObserver: NSObjectProtocol?
     /// Core Animation's display links stop in the background; timers run as
@@ -40,6 +39,8 @@ final class FloatingLyricsController: NSObject {
 
     private static let frameInterval: TimeInterval = 1 / 30
     private static let idleInterval: TimeInterval = 1
+    /// A tenth of a second apart.
+    private static let startAttempts = 30
 
     init(context: AppContext) {
         self.context = context
@@ -93,23 +94,23 @@ final class FloatingLyricsController: NSObject {
         ))
         controller.delegate = self
         pictureInPicture = controller
-        // It is possible only a moment after the layer has its first frame.
-        possible = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.startWhenPossible() }
-        }
-        startTimeout = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            guard !Task.isCancelled, let self, self.pictureInPicture?.isPictureInPictureActive != true else { return }
-            NativeLogger.shared.debug("Picture in Picture did not become possible", source: "FloatingLyrics")
-            self.tearDown()
-            self.fail()
-        }
+        startTask = Task { [weak self] in await self?.start() }
     }
 
-    private func startWhenPossible() {
-        guard let pictureInPicture, possible != nil, pictureInPicture.isPictureInPicturePossible else { return }
-        possible = nil
-        pictureInPicture.startPictureInPicture()
+    /// Asks for the window until it is on its way. The controller says that
+    /// it is possible while the system still connects, drops a start made
+    /// then without a word, and reports no change once it is ready, so one
+    /// start on that property would be lost. A start too many does nothing.
+    private func start() async {
+        for _ in 0..<Self.startAttempts {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            guard !Task.isCancelled, let pictureInPicture else { return }
+            if pictureInPicture.isPictureInPicturePossible { pictureInPicture.startPictureInPicture() }
+        }
+        guard !Task.isCancelled else { return }
+        NativeLogger.shared.debug("Picture in Picture did not start", source: "FloatingLyrics")
+        tearDown()
+        fail()
     }
 
     func close() {
@@ -126,9 +127,8 @@ final class FloatingLyricsController: NSObject {
         isOpen = false
         isStopping = false
         tracker.isActive = false
-        possible = nil
-        startTimeout?.cancel()
-        startTimeout = nil
+        startTask?.cancel()
+        startTask = nil
         playerObservation?.cancel()
         playerObservation = nil
         if let foregroundObserver { NotificationCenter.default.removeObserver(foregroundObserver) }
@@ -244,9 +244,12 @@ final class FloatingLyricsController: NSObject {
 // MARK: - Window
 
 extension FloatingLyricsController: AVPictureInPictureControllerDelegate {
+    func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        startTask?.cancel()
+        startTask = nil
+    }
+
     func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
-        startTimeout?.cancel()
-        startTimeout = nil
         drawFrame()
     }
 
