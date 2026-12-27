@@ -150,6 +150,21 @@ public final class DownloadsStore {
         )
     }
 
+    /// Whether the song plays without the server.
+    func isKept(songId: String) -> Bool {
+        _ = revision
+        let key = Self.audioKey(songId)
+        if coreRows[key] != nil { return true }
+        guard let row = rows[key] else { return false }
+        return fileExists(for: row)
+    }
+
+    /// Songs kept by earlier versions, whose files the core does not know.
+    var legacySongIds: Set<String> {
+        _ = revision
+        return Set(rows.values.filter { $0.type == CachedItemType.audio.rawValue }.map(\.id))
+    }
+
     public func state(ofAlbum id: String) -> CollectionCacheState {
         collectionState(key: Self.albumKey(id))
     }

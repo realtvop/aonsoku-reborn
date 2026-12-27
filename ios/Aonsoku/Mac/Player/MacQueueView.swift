@@ -256,6 +256,11 @@ final class MacQueuePanel: NSView {
     }
 
     private func play(_ choice: QueueListChoice) {
+        let song = switch choice {
+        case let .history(_, song): song
+        case let .entry(entry): entry.song
+        }
+        guard !context.player.refuseUnavailable(song.id) else { return }
         // What plays next is now somewhere else, so the list goes there
         // even when it was scrolled.
         place.isJumping = true
@@ -659,11 +664,17 @@ private final class MacQueueSongCell: NSTableCellView {
         duration.isHidden = song.duration <= 0
         handle.isHidden = !isMovable
         let favorites = context.favorites
+        let player = context.player
         let id = song.id
         favoriteToken = MacObservation.start { [weak self] in
             let isFavorite = favorites.isFavorite(.song, id: id)
+            let isAvailable = player.isSongAvailable(id)
             guard let self, self.song?.id == id else { return }
             self.isFavorite = isFavorite
+            // A song that cannot start now is dimmed.
+            for view in [artwork, title, explicit, heart, artist, duration] as [NSView] {
+                view.alphaValue = isAvailable ? 1 : 0.5
+            }
             heart.isHidden = !isFavorite
             needsLayout = true
         }

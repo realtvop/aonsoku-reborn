@@ -663,7 +663,9 @@ final class QueuePanelView: UIView, UITableViewDataSource, UITableViewDelegate, 
         guard let row = row(at: indexPath) else { return }
         switch row {
         case let .history(_, song): context.player.playFromHistory(song)
-        case let .entry(entry, _): context.player.play(entry: entry)
+        case let .entry(entry, _):
+            guard !context.player.refuseUnavailable(entry.song.id) else { return }
+            context.player.play(entry: entry)
         default: break
         }
     }
@@ -969,6 +971,9 @@ private final class QueueSongCell: UITableViewCell {
     private var songId: String?
     private var token: ObservationToken?
     private weak var favorites: FavoritesStore?
+    private weak var player: PlayerStore?
+    /// A song that cannot start now is dimmed.
+    private var isAvailable = true
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -1001,7 +1006,13 @@ private final class QueueSongCell: UITableViewCell {
 
     override func setHighlighted(_ highlighted: Bool, animated: Bool) {
         super.setHighlighted(highlighted, animated: animated)
-        contentView.subviews.forEach { $0.alpha = highlighted ? 0.6 : 1 }
+        updateAlpha()
+    }
+
+    private func updateAlpha() {
+        for view in contentView.subviews {
+            view.alpha = (isHighlighted ? 0.6 : 1) * (isAvailable || view === handle ? 1 : 0.5)
+        }
     }
 
     func configure(song: Song, movable: Bool, context: AppContext) {
@@ -1021,10 +1032,13 @@ private final class QueueSongCell: UITableViewCell {
         accessibilityLabel = "\(song.title), \(song.artistLine)"
         songId = song.id
         favorites = context.favorites
+        player = context.player
         token?.cancel()
         token = observe { [weak self] in
             guard let self, let songId = self.songId, let favorites = self.favorites else { return }
             self.heart.isHidden = !favorites.isFavorite(.song, id: songId)
+            self.isAvailable = self.player?.isSongAvailable(songId) ?? true
+            self.updateAlpha()
             self.setNeedsLayout()
         }
         setNeedsLayout()

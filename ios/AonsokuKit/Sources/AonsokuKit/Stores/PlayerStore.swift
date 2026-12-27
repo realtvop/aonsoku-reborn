@@ -169,6 +169,10 @@ public final class PlayerStore {
     /// The account's "Skip when shuffling" marks; the shuffled start song is
     /// picked among the songs they leave in. Set by the app model.
     @PerceptionIgnored public weak var shuffleExclusions: ShuffleExclusionStore?
+    /// Whether the server answers, and what plays without it. Set by the app
+    /// model.
+    @PerceptionIgnored weak var network: NetworkMonitor?
+    @PerceptionIgnored weak var downloads: DownloadsStore?
 
     @PerceptionIgnored public let audio: AudioService
     @PerceptionIgnored public let repository: LibraryRepository
@@ -193,6 +197,9 @@ public final class PlayerStore {
     @PerceptionIgnored private var coreCommand: Task<Void, Never>?
     @PerceptionIgnored private var coreCommands: [UUID: Task<Void, Never>] = [:]
     @PerceptionIgnored private var corePlaybackState: PlaybackState?
+    /// What the core last said, or was told, about the server.
+    @PerceptionIgnored private var coreServerReachable = true
+    @PerceptionIgnored private var coreLegacySongIds = Set<String>()
     @PerceptionIgnored private var coreQueueRevision = 0
     @PerceptionIgnored private var coreQueueState: QueueAddToUserQueueSuccessState?
     /// Called after each change of the core queue; a Companion station
@@ -314,6 +321,53 @@ public final class PlayerStore {
         lastProgressSample = 0
     }
 
+    // MARK: Songs the server is needed for
+
+    /// Whether the song can start now: while the server cannot be reached,
+    /// only one kept on this device can. A controlled device decides for
+    /// itself, and previews come from the Companion Server.
+    public func isSongAvailable(_ songId: String) -> Bool {
+        guard let network, !network.canReachServer, !target.isRemote,
+              !CompanionPreviewSong.isPreviewId(songId), let downloads
+        else { return true }
+        return downloads.isKept(songId: songId)
+    }
+
+    /// Says so when the song cannot start now; false when it can.
+    public func refuseUnavailable(_ songId: String) -> Bool {
+        guard !isSongAvailable(songId) else { return false }
+        toasts?.show(.key("offline.songUnavailable"))
+        return true
+    }
+
+    /// Tells the core whether the server answers, and which songs play from
+    /// files it does not know.
+    func passServerState() {
+        guard !coreObservations.isEmpty, let network, let downloads else { return }
+        let reachable = network.canReachServer
+        let songIds = downloads.legacySongIds
+        guard reachable != coreServerReachable || songIds != coreLegacySongIds else { return }
+        coreServerReachable = reachable
+        coreLegacySongIds = songIds
+        runCore { playback, _ in
+            // The core finds out by itself when this fails.
+            try? await playback.setServerReachable(.init(localSongIds: songIds.sorted(), reachable: reachable))
+        }
+        NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: audio)
+    }
+
+    private func serverStateChanged(from previous: PlaybackState?, to state: PlaybackState) {
+        let reachable = state.serverReachable != false
+        if reachable != coreServerReachable {
+            coreServerReachable = reachable
+            network?.setServerReachable(reachable)
+        }
+        if let previous, let title = state.currentSong?.title,
+           (state.offlineSkips ?? 0) > (previous.offlineSkips ?? 0) {
+            toasts?.show(.key("offline.skippedTo", ["title": title]))
+        }
+    }
+
     // MARK: Starting playback
 
     /// Plays `songs` from `index`, replacing the context queue. When songs
@@ -330,7 +384,7 @@ public final class PlayerStore {
         selectionGeneration += 1
         guard !songs.isEmpty else { return }
         let requestedIndex = index ?? (shuffle ? randomShuffleStartIndex(for: songs, source: source) : 0)
-        let clampedIndex = min(max(requestedIndex, 0), songs.count - 1)
+        var clampedIndex = min(max(requestedIndex, 0), songs.count - 1)
 
         if !shuffle,
             isSameContext(
@@ -341,6 +395,15 @@ public final class PlayerStore {
         {
             resume()
             return
+        }
+
+        // A chosen song that cannot start does not; a list starts at its next
+        // one that can.
+        if index != nil || !songs.contains(where: { isSongAvailable($0.id) }) {
+            guard !refuseUnavailable(songs[clampedIndex].id) else { return }
+        } else {
+            let order = Array(clampedIndex..<songs.count) + Array(0..<clampedIndex)
+            clampedIndex = order.first { isSongAvailable(songs[$0].id) } ?? clampedIndex
         }
 
         if !confirmed, shouldConfirmReplacement {
@@ -384,6 +447,7 @@ public final class PlayerStore {
             resume()
             return
         }
+        guard !refuseUnavailable(song.id) else { return }
         if !confirmed, shouldConfirmReplacement {
             pendingReplacement = QueueReplacementRequest(
                 content: .song(song, sourceName: sourceName),
@@ -825,7 +889,7 @@ public final class PlayerStore {
 
     /// Selects a history song without changing the current playback intent.
     public func playFromHistory(_ song: Song) {
-        guard playsHere([song]) else { return }
+        guard playsHere([song]), !refuseUnavailable(song.id) else { return }
         selectionGeneration += 1
         guard song.suffix == nil, !song.isCompanionPreview, !target.isRemote else {
             enqueueAndAdvance([song])
@@ -1353,6 +1417,8 @@ extension PlayerStore {
         queue: @escaping @Sendable () async throws -> QueueClient
     ) {
         guard coreObservations.isEmpty else { return }
+        coreServerReachable = true
+        coreLegacySongIds = []
         runCore { [audio, settings = settings.settings.replayGain] playback, _ in
             let restored = try await playback.restorePersistedState()
             if restored.currentSong == nil, let legacy = audio.legacyPlaybackForCore(),
@@ -1396,8 +1462,10 @@ extension PlayerStore {
                         let previous = corePlaybackState
                         corePlaybackState = state
                         projectCorePlayback()
+                        serverStateChanged(from: previous, to: state)
                         if state.status == .failed, previous?.status != .failed {
-                            toasts?.show(.key("warnings.songError"), style: .error)
+                            let key = state.serverReachable == false ? "offline.disconnected" : "warnings.songError"
+                            toasts?.show(.key(key), style: .error)
                         }
                         if previous?.status != state.status || previous?.currentSong?.id != state.currentSong?.id {
                             NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: audio)

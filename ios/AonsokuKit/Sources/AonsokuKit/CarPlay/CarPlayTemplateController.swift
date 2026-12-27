@@ -229,7 +229,9 @@ public final class CarPlayTemplateController: NSObject, @preconcurrency CPNowPla
                         template, key: "content:\(model.songIndex ?? -1):\(model.id)",
                         text: model.title, detail: model.detail)
                     if model.destination != nil { item.accessoryType = .disclosureIndicator }
-                    item.isEnabled = model.destination != nil || self.snapshot?.isRemote != true
+                    item.userInfo = model.id
+                    item.isEnabled = model.destination != nil
+                        || (self.snapshot?.isRemote != true && self.playback.canStartCarPlaySong(model.id))
                     item.handler = { [weak self] _, done in
                         guard let self, self.connected else {
                             done()
@@ -346,7 +348,9 @@ public final class CarPlayTemplateController: NSObject, @preconcurrency CPNowPla
             {
                 for section in top.sections {
                     for case let item as CPListItem in section.items {
-                        if item.accessoryType == .none { item.isEnabled = !snapshot.isRemote }
+                        guard item.accessoryType == .none else { continue }
+                        let isAvailable = (item.userInfo as? String).map(self.playback.canStartCarPlaySong) ?? true
+                        item.isEnabled = !snapshot.isRemote && isAvailable
                     }
                 }
             }
@@ -406,7 +410,7 @@ public final class CarPlayTemplateController: NSObject, @preconcurrency CPNowPla
                 template, key: "queue:\(entry.isUserQueue):\(entry.index):\(entry.id)",
                 text: entry.title, detail: entry.artist)
             item.isPlaying = entry.isCurrent
-            item.isEnabled = !state.isRemote
+            item.isEnabled = !state.isRemote && playback.canStartCarPlaySong(entry.id)
             item.handler = { [weak self] _, done in
                 guard let self else {
                     done()

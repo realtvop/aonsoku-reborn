@@ -80,7 +80,7 @@ struct SongCollectionView<Empty: View>: View {
     @TableColumnBuilder<MacSongRow, MacSongOrder>
     private var titleColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
         TableColumn(t("table.columns.title"), sortUsing: MacSongOrder(.title)) { row in
-            cell(MacSongTitleCell(song: row.song, tag: row.id, hover: hover, isSelected: selection.contains(row.id)) {
+            songCell(row.song, MacSongTitleCell(song: row.song, tag: row.id, hover: hover, isSelected: selection.contains(row.id)) {
                 collection.loadMoreIfNeeded(currentItem: row.song)
             })
             .macSongRowHover(row.id, hover)
@@ -90,14 +90,14 @@ struct SongCollectionView<Empty: View>: View {
         .disabledCustomizationBehavior(.visibility)
 
         TableColumn("") { row in
-            cell(MacSongBadgeCell(song: row.song))
+            songCell(row.song, MacSongBadgeCell(song: row.song))
                 .macSongRowHover(row.id, hover, alignment: .center)
         }
         .width(18)
         .customizationID("badge")
 
         TableColumn(t("table.columns.duration"), sortUsing: MacSongOrder(.duration)) { row in
-            MacSongNumberCell(text: Formatters.clock(TimeInterval(row.song.duration)))
+            songCell(row.song, MacSongNumberCell(text: Formatters.clock(TimeInterval(row.song.duration))))
                 .macSongRowHover(row.id, hover, alignment: .trailing)
         }
         .width(min: 52, ideal: 56, max: 100)
@@ -108,21 +108,21 @@ struct SongCollectionView<Empty: View>: View {
     @TableColumnBuilder<MacSongRow, MacSongOrder>
     private var detailColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
         TableColumn(t("table.columns.artist"), sortUsing: MacSongOrder(.artist)) { row in
-            MacSongTextCell(text: row.song.artistLine)
+            songCell(row.song, MacSongTextCell(text: row.song.artistLine))
                 .macSongRowHover(row.id, hover)
         }
         .width(min: 70, ideal: 150)
         .customizationID("artist")
 
         TableColumn(t("table.columns.album"), sortUsing: MacSongOrder(.album)) { row in
-            MacSongTextCell(text: row.song.album)
+            songCell(row.song, MacSongTextCell(text: row.song.album))
                 .macSongRowHover(row.id, hover)
         }
         .width(min: 70, ideal: 170)
         .customizationID("album")
 
         TableColumn(t("table.columns.genres"), sortUsing: MacSongOrder(.genre)) { row in
-            MacSongTextCell(text: row.song.genre)
+            songCell(row.song, MacSongTextCell(text: row.song.genre))
                 .macSongRowHover(row.id, hover)
         }
         .width(min: 46, ideal: 90)
@@ -135,7 +135,7 @@ struct SongCollectionView<Empty: View>: View {
             Text(verbatim: "♡").accessibilityLabel(t("table.columns.favorite")),
             sortUsing: MacSongOrder(.favorite)
         ) { row in
-            cell(MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id)))
+            songCell(row.song, MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id)))
                 .macSongRowHover(row.id, hover, alignment: .center)
         }
         .width(min: 28, ideal: 32, max: 60)
@@ -143,12 +143,17 @@ struct SongCollectionView<Empty: View>: View {
         .customizationID("favorite")
 
         TableColumn(t("table.columns.plays"), sortUsing: MacSongOrder(.playCount)) { row in
-            MacSongNumberCell(text: row.song.playCount.map(String.init))
+            songCell(row.song, MacSongNumberCell(text: row.song.playCount.map(String.init)))
                 .macSongRowHover(row.id, hover, alignment: .trailing)
         }
         .width(min: 40, ideal: 48, max: 100)
         .alignment(.trailing)
         .customizationID("plays")
+    }
+
+    /// A cell of `song`'s row, dimmed while the song cannot start.
+    private func songCell(_ song: Song, _ content: some View) -> some View {
+        cell(content.modifier(MacSongAvailability(songId: song.id)))
     }
 
     /// A cell that reads the app's stores, with the window's environment given
@@ -326,6 +331,18 @@ private struct MacSongOrder: SortComparator {
 }
 
 // MARK: - Cells
+
+private struct MacSongAvailability: ViewModifier {
+    let songId: String
+
+    @Environment(PlayerStore.self) private var player
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            content.opacity(player.isSongAvailable(songId) ? 1 : 0.5)
+        }
+    }
+}
 
 /// The title, with the song's menu at the column's end while the pointer is
 /// on the row, as other lists show it.

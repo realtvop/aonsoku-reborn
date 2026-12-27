@@ -303,6 +303,20 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   `AlbumMenuItems`, the UIKit `PlayerMenus` and the AppKit `MacSongMenu` and
   queue selection menu; a song of a marked album shows it checked and
   disabled, and Companion previews never get it.
+- Reaching the server: `NetworkMonitor.isOnline` is the network path,
+  `isServerReachable` the answer of the account's server
+  (`LibraryRepository.isServerReachable`, an authenticated ping), and
+  `canReachServer` both. It is asked when an account activates, when the
+  network path changes, after a `LibraryRepository` request got no answer, and
+  every 15 seconds while it does not answer and the app is not in the
+  background. While it cannot be reached, `PlayerStore.isSongAvailable` holds
+  only for songs `DownloadsStore.isKept`, Companion previews and a controlled
+  device's queue: song and queue rows (CarPlay's too) dim the others and
+  refuse them with a toast (`refuseUnavailable`), and a list starts at its first
+  song that is kept. `PlayerStore.passServerState` tells the core
+  (`Playback.setServerReachable`, with the IDs of audio files only the old index
+  knows), and `PlaybackState.serverReachable` comes back into the monitor. The
+  core does the skipping; the store announces it when `offlineSkips` grows.
 ## Companion Server
 
 - `CompanionStore` (`Companion/CompanionStore.swift`, `@Perceptible`,

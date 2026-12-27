@@ -283,14 +283,16 @@ extension PlayerStore {
     /// tens of thousands.
     static let listQueueLimit = 500
 
-    /// Plays a list from the song at `index`. The queue of a long list gets
+    /// Plays a list from the song at `index`, or from the first that can start
+    /// now. The queue of a long list gets
     /// the songs from there on, and some of those before for Previous.
     func playList(
         _ songs: [Song],
-        startingAt index: Int = 0,
+        startingAt index: Int? = nil,
         source: QueueSource? = nil,
         sourceName: String? = nil
     ) {
+        let index = index ?? songs.firstIndex { isSongAvailable($0.id) } ?? 0
         let start = songs.count > Self.listQueueLimit ? max(0, index - 100) : 0
         let end = min(songs.count, start + Self.listQueueLimit)
         guard start < end else { return }

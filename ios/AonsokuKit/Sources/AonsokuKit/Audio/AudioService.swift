@@ -2216,6 +2216,12 @@ extension AudioService {
         }
     }
 
+    /// Whether the song can start now; see `PlayerStore.isSongAvailable`.
+    @MainActor
+    func canStartCarPlaySong(_ id: String) -> Bool {
+        corePlayerStore?.isSongAvailable(id) ?? true
+    }
+
     public func performCarPlay(_ command: CarPlayPlaybackCommand,
                                completion: @escaping (Result<Void, Error>) -> Void) {
         precondition(Thread.isMainThread)

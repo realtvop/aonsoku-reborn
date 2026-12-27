@@ -49,6 +49,8 @@ public final class LibraryRepository: @unchecked Sendable {
     let coreLibrary: @Sendable () async throws -> LibraryClient
     let coreSubsonic: @Sendable () async throws -> SubsonicClient
     private let coreSyncDate: @Sendable () async throws -> Date?
+    /// Called when a request got no answer from the server.
+    private let onConnectivityFailure: @Sendable () -> Void
 
     public init(
         connectivity: any Connectivity,
@@ -56,7 +58,8 @@ public final class LibraryRepository: @unchecked Sendable {
         favoritesPlaylistName: @escaping @Sendable () -> String = { "Favorite Songs" },
         coreLibrary: @escaping @Sendable () async throws -> LibraryClient,
         coreSubsonic: @escaping @Sendable () async throws -> SubsonicClient,
-        coreSyncDate: @escaping @Sendable () async throws -> Date?
+        coreSyncDate: @escaping @Sendable () async throws -> Date?,
+        onConnectivityFailure: @escaping @Sendable () -> Void = {}
     ) {
         self.connectivity = connectivity
         self.serverType = serverType
@@ -64,6 +67,37 @@ public final class LibraryRepository: @unchecked Sendable {
         self.coreLibrary = coreLibrary
         self.coreSubsonic = coreSubsonic
         self.coreSyncDate = coreSyncDate
+        self.onConnectivityFailure = onConnectivityFailure
+    }
+
+    /// Whether the server answers at all, on either of its addresses. An
+    /// error it sends itself is an answer.
+    func isServerReachable() async -> Bool {
+        do {
+            _ = try await AonsokuKit.coreRequest { try await coreSubsonic().ping() }
+            return true
+        } catch {
+            return !Self.isUnanswered(error)
+        }
+    }
+
+    /// The module's `coreRequest`, which also says when the server did not
+    /// answer.
+    func coreRequest<Value>(_ action: () async throws -> Value) async throws -> Value {
+        do {
+            return try await AonsokuKit.coreRequest(action)
+        } catch {
+            if Self.isUnanswered(error) { onConnectivityFailure() }
+            throw error
+        }
+    }
+
+    private static func isUnanswered(_ error: any Error) -> Bool {
+        switch error as? SubsonicAPIError {
+        case .offline, .timedOut: true
+        case let .http(status): (502...504).contains(status)
+        default: false
+        }
     }
 
     // MARK: - Lists

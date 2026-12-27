@@ -283,7 +283,8 @@ The UIKit shell and player and the SwiftUI pages of ios/Aonsoku. The macOS targe
   `PadNavigationChromeState.usesSoftTopEdge` hides the stack blur and enables
   the page's native `.soft` top edge under the navigation controls.
   `appSafeAreaBar(edge: .top)` uses `safeAreaBar` so pinned controls extend
-  the blur. The offline capsule uses it too (`appBannerInset`). The navigation controls
+  the blur. The offline capsule uses it too (`appBannerInset`); it also shows
+  while the server does not answer (`NetworkMonitor.canReachServer`). The navigation controls
   have a transparent bar background. On iPadOS 26+, Library lists and playlist
   details align their native navigation button row with the floating tab capsule
   in top-bar mode. This includes playlists opened as tabs and pushed pages.

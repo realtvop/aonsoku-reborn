@@ -114,7 +114,10 @@ public final class AppModel {
             },
             coreLibrary: coreLibrary,
             coreSubsonic: coreSubsonic,
-            coreSyncDate: services.coreLibrarySyncDate
+            coreSyncDate: services.coreLibrarySyncDate,
+            onConnectivityFailure: { [weak network] in
+                Task { @MainActor in network?.requestFailed() }
+            }
         )
         artwork = ArtworkProvider(library: services.library)
         sync = LibrarySyncStore(
@@ -192,6 +195,10 @@ public final class AppModel {
         )
         player.trackCovers = trackCovers
         player.shuffleExclusions = shuffleExclusions
+        player.network = network
+        player.downloads = downloads
+        network.probe = { [repository] in await repository.isServerReachable() }
+        network.onServerChange = { [weak player] in player?.passServerState() }
         sync.trackCovers = trackCovers
         coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
         coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
@@ -429,6 +436,7 @@ public final class AppModel {
         smartDownloadsGeneration &+= 1
         smartDownloadsNeedFavoritesReload = false
         smartDownloadsReady = false
+        network.forgetServer()
         resetAccountPlayer()
         downloads.stop()
         sync.stop()
@@ -484,6 +492,7 @@ public final class AppModel {
             Task { await services.tailscale.validateAfterForeground() }
         }
         guard isActive else { return }
+        if !network.isServerReachable { network.checkServer() }
         sync.handleForeground()
     }
 
@@ -508,6 +517,8 @@ public final class AppModel {
         history.start()
         player.start()
         applyShuffleSkip()
+        network.checkServer()
+        passServerState()
         observePlayback()
         keepCopiesInHistory()
         sync.start()
@@ -810,6 +821,20 @@ public final class AppModel {
             }
         }
         history.replace(with: copies)
+    }
+
+    /// Keeps the core told of the songs whose files it does not know.
+    private func passServerState() {
+        guard isActive else { return }
+        let downloads = downloads
+        withPerceptionTracking {
+            _ = downloads.revision
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.passServerState()
+            }
+        }
+        player.passServerState()
     }
 
     private func settingsChanged(from old: AppSettings, to new: AppSettings) {

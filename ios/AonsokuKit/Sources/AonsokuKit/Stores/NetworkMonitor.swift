@@ -61,6 +61,22 @@ public final class NetworkMonitor {
 
     public var isMetered: Bool { isExpensive || isConstrained }
 
+    /// Whether the account's server answers. While it does not, it is asked
+    /// again every 15 seconds, and at once when the network changes or the app
+    /// comes back.
+    public private(set) var isServerReachable = true
+
+    /// Only then can a song play that is not kept on this device.
+    public var canReachServer: Bool { isOnline && isServerReachable }
+
+    /// Asks the server; set by the app model.
+    @PerceptionIgnored var probe: (@MainActor () async -> Bool)?
+    /// Called when `canReachServer` may have changed.
+    @PerceptionIgnored var onServerChange: (@MainActor () -> Void)?
+    @PerceptionIgnored private var serverCheck: Task<Void, Never>?
+    @PerceptionIgnored private var serverCheckRevision = 0
+    @PerceptionIgnored private var isCheckingServer = false
+
     /// Called when a path update may have broken the connections opened
     /// before it (see `NetworkPathChangeDetector`).
     @PerceptionIgnored var onPathChange: (@MainActor () -> Void)?
@@ -126,10 +142,79 @@ public final class NetworkMonitor {
     /// Publishes a path update, then tells `onPathChange` when it may have
     /// broken connections.
     func publish(_ state: NetworkPathState, mayHaveBrokenConnections: Bool) {
+        let wasOnline = isOnline
         isOnline = state.isOnline
         isExpensive = state.isExpensive
         isConstrained = state.isConstrained
+        if !state.isOnline {
+            // The next network may not lead to the server: only its answer counts.
+            endServerCheck()
+            if probe != nil { isServerReachable = false }
+            if wasOnline { onServerChange?() }
+        } else if mayHaveBrokenConnections {
+            checkServer()
+        }
         if mayHaveBrokenConnections { onPathChange?() }
+    }
+
+    // MARK: Server
+
+    /// Asks the server now, or after `delay`, and goes on asking while it does
+    /// not answer and the app is not in the background.
+    func checkServer(after delay: Duration = .zero) {
+        guard let probe else { return }
+        endServerCheck()
+        let revision = serverCheckRevision
+        isCheckingServer = true
+        serverCheck = Task { [weak self] in
+            var wait = delay
+            while true {
+                if wait > .zero { try? await Task.sleep(for: wait) }
+                guard !Task.isCancelled, self?.isOnline == true else { break }
+                let reachable = await probe()
+                guard !Task.isCancelled, let self else { break }
+                noteServer(reachable)
+                if reachable || PlatformApplication.isInBackground { break }
+                wait = Self.retryInterval
+            }
+            if let self, serverCheckRevision == revision { isCheckingServer = false }
+        }
+    }
+
+    /// A request got no answer. The server is asked before songs become
+    /// unavailable: one request that timed out says little.
+    func requestFailed() {
+        guard isOnline, isServerReachable, !isCheckingServer else { return }
+        checkServer()
+    }
+
+    /// Takes over what the core found out by asking the server itself.
+    func setServerReachable(_ reachable: Bool) {
+        guard reachable != isServerReachable else { return }
+        endServerCheck()
+        noteServer(reachable)
+        if !reachable { checkServer(after: Self.retryInterval) }
+    }
+
+    /// Forgets the server of an account that is no longer active.
+    func forgetServer() {
+        endServerCheck()
+        isServerReachable = true
+    }
+
+    private static let retryInterval = Duration.seconds(15)
+
+    private func noteServer(_ reachable: Bool) {
+        guard reachable != isServerReachable else { return }
+        isServerReachable = reachable
+        onServerChange?()
+    }
+
+    private func endServerCheck() {
+        serverCheck?.cancel()
+        serverCheck = nil
+        serverCheckRevision += 1
+        isCheckingServer = false
     }
 
     public func stop() {
