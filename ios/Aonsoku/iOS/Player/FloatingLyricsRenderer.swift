@@ -6,20 +6,26 @@ import UIKit
 /// Draws the floating lyrics strip into the video frames Picture in Picture
 /// shows: the line over its translation or the song, centered on the
 /// player's color. A line too long even when set smaller slides past while
-/// it is sung; a new line fades in from below as the last one leaves.
+/// it is sung. A line fades out before the next one rises in, so the two
+/// never show through each other, and a second text both have stays still.
 @MainActor
 final class FloatingLyricsRenderer {
     /// The strip in points; the system scales it to the window's width.
     static let size = CGSize(width: 380, height: 72)
     static let scale: CGFloat = 3
-    static let transitionDuration: TimeInterval = 0.3
+    static let transitionDuration: TimeInterval = 0.35
 
     private static let inset: CGFloat = 18
-    private static let rise: CGFloat = 10
+    private static let rise: CGFloat = 6
+    /// The part of a transition in which the text before leaves.
+    private static let leavingShare = 0.35
     private static let mainSize: CGFloat = 24
     private static let smallestMainSize: CGFloat = 17
     private static let subSize: CGFloat = 13
     private static let lineGap: CGFloat = 3
+    /// The first text's room, whatever size it is set in, so that the second
+    /// stands at one height.
+    private static let mainHeight = ceil(mainFont(mainSize).lineHeight)
 
     /// One text of the strip, set at the size it is drawn in.
     private struct Block {
@@ -106,16 +112,16 @@ final class FloatingLyricsRenderer {
             UIGraphicsPushContext(context)
             fill.setFill()
             UIRectFill(CGRect(origin: .zero, size: Self.size))
-            let eased = 1 - pow(1 - min(max(transition, 0), 1), 3)
-            let rise = reduceMotion ? 0 : Self.rise
-            if let leaving {
-                draw(leaving, in: context, position: position, offset: -rise * eased, alpha: 1 - eased)
-            }
-            if let shown {
-                let isAlone = leaving == nil
+            let progress = min(max(transition, 0), 1)
+            if let leaving, progress < Self.leavingShare {
+                let left = progress / Self.leavingShare
+                draw(leaving, besides: shown, in: context, position: position, offset: 0, alpha: 1 - left)
+            } else if let shown {
+                let entered = leaving == nil ? 1 : (progress - Self.leavingShare) / (1 - Self.leavingShare)
+                let eased = 1 - pow(1 - entered, 3)
                 draw(
-                    shown, in: context, position: position,
-                    offset: isAlone ? 0 : rise * (1 - eased), alpha: isAlone ? 1 : eased
+                    shown, besides: leaving, in: context, position: position,
+                    offset: reduceMotion ? 0 : Self.rise * (1 - eased), alpha: eased
                 )
             }
             UIGraphicsPopContext()
@@ -124,18 +130,26 @@ final class FloatingLyricsRenderer {
         return context == nil ? nil : sample(buffer, position: position)
     }
 
-    private func draw(_ layout: Layout, in context: CGContext, position: TimeInterval, offset: CGFloat, alpha: CGFloat) {
-        guard alpha > 0 else { return }
+    /// Draws `layout`, moved and faded but for a second text that `other`,
+    /// the layout it changes with, has too.
+    private func draw(
+        _ layout: Layout, besides other: Layout?, in context: CGContext,
+        position: TimeInterval, offset: CGFloat, alpha: CGFloat
+    ) {
+        let subHeight = layout.sub.map { $0.size.height + Self.lineGap } ?? 0
+        let top = (Self.size.height - Self.mainHeight - subHeight) / 2
         context.saveGState()
         context.setAlpha(alpha)
-        // The two texts fade as one picture.
-        context.beginTransparencyLayer(auxiliaryInfo: nil)
-        let subHeight = layout.sub.map { $0.size.height + Self.lineGap } ?? 0
-        var y = (Self.size.height - layout.main.size.height - subHeight) / 2 + offset
-        draw(layout.main, y: y, slid: slid(layout, position: position))
-        y += layout.main.size.height + Self.lineGap
-        if let sub = layout.sub { draw(sub, y: y, slid: nil) }
-        context.endTransparencyLayer()
+        draw(
+            layout.main, y: top + (Self.mainHeight - layout.main.size.height) / 2 + offset,
+            slid: slid(layout, position: position)
+        )
+        context.restoreGState()
+        guard let sub = layout.sub else { return }
+        let stays = other?.sub?.text.string == sub.text.string
+        context.saveGState()
+        context.setAlpha(stays ? 1 : alpha)
+        draw(sub, y: top + Self.mainHeight + Self.lineGap + (stays ? 0 : offset), slid: nil)
         context.restoreGState()
     }
 

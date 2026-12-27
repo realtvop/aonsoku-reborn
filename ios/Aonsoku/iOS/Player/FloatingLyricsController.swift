@@ -40,7 +40,8 @@ final class FloatingLyricsController: NSObject {
     @PerceptionIgnored private var pausedSince: Date?
     @PerceptionIgnored private var playingTimer: Timer?
 
-    private static let frameInterval: TimeInterval = 1 / 30
+    private static let transitionInterval: TimeInterval = 1 / 60
+    private static let slideInterval: TimeInterval = 1 / 30
     private static let idleInterval: TimeInterval = 1
     /// A tenth of a second apart.
     private static let startAttempts = 30
@@ -283,10 +284,16 @@ final class FloatingLyricsController: NSObject {
         ) {
             layer.enqueue(frame)
         }
-        let isMoving = transition < 1 || (clock.rate > 0 && renderer.slides(at: position))
-        guard isMoving || clock.rate > 0 else { return }
+        let interval: TimeInterval
+        if transition < 1 {
+            interval = Self.transitionInterval
+        } else if clock.rate > 0 {
+            interval = renderer.slides(at: position) ? Self.slideInterval : Self.idleInterval
+        } else {
+            return
+        }
         let timer = Timer(
-            timeInterval: isMoving ? Self.frameInterval : Self.idleInterval, repeats: false
+            timeInterval: interval, repeats: false
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.drawFrame() }
         }

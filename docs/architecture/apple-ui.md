@@ -1026,9 +1026,10 @@ layout, opened from the song's menu or View ▸ Show Floating Lyrics (⇧⌘L):
 
 - `FloatingLyricsRenderer` draws the strip into pixel buffers for an
   `AVSampleBufferDisplayLayer`, whose view lies behind the app's root view.
-  Frames come from a `Timer`, since display links stop in the background: 30
-  a second while a line changes or a long line slides, one a second while
-  the song plays, none while it is paused.
+  Frames come from a `Timer`, since display links stop in the background: 60
+  a second while a line changes, 30 while a long line slides, one while the
+  song plays, none while it is paused. A line fades out before the next one
+  rises in, and a second text that does not change stays still.
 - The controls are the system's: Play/Pause, the skips (which seek), the
   progress bar on the layer's timebase, and restore, which opens Now Playing.
   A pause the system sends as the window closes is dropped, so closing the
