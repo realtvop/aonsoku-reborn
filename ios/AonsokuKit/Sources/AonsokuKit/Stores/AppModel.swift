@@ -161,7 +161,6 @@ public final class AppModel {
             guard let player else { throw CarPlayError.unavailable }
             try await player.restoreAppleHandoff(state)
         }
-        appleHandoff.isReady = { [weak self] in self?.isActive == true }
         lyrics = LyricsStore(
             library: services.library,
             settings: settings,
@@ -252,6 +251,7 @@ public final class AppModel {
         desktopMigration.onFinished = { [weak self] in
             self?.scheduleSmartDownloads(refreshFavorites: false)
         }
+        appleHandoff.isReady = { [weak self] in self?.isActive == true }
     }
 
     // MARK: Lifecycle
