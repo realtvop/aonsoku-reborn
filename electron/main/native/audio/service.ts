@@ -158,6 +158,14 @@ export class NativeAudioService implements AonsokuAudioApi {
   #playbackCommandTail: Promise<void> = Promise.resolve();
   #playbackGeneration = 0;
   #failedPlaybackGeneration: number | null = null;
+  /**
+   * A stream that broke and waits to be loaded again, at `position`. When
+   * playback is paused by then, it waits on for the next play.
+   */
+  #pendingReload: {
+    position: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
   #destroyPromise: Promise<void> | null = null;
   #scrobbleNowPlayingSent = false;
 
@@ -245,6 +253,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   async #load(options: NativeAudioLoadOptions): Promise<void> {
     this.#playbackGeneration += 1;
     this.#failedPlaybackGeneration = null;
+    this.#cancelPendingReload();
     this.#interruptions.reset();
     this.#wantsPlayback = options.autoplay === true;
     this.#rememberDownloadableSource(options.source);
@@ -281,16 +290,15 @@ export class NativeAudioService implements AonsokuAudioApi {
   }
 
   /**
-   * Load the song again where its stream stopped, from the cache when it has
-   * arrived there meanwhile. The play goes on: nothing about the queue or the
-   * scrobble starts over.
+   * Load the song again where its stream stopped, at once when it only broke
+   * off, and after a short wait when it failed. Until then the engine reports
+   * that it buffers.
    */
   async #recoverInterruptedStream(
     event: Extract<DesktopAudioEngineEvent, { type: "interrupted" }>,
     generation: number,
   ): Promise<void> {
-    const item = this.#currentSource;
-    if (generation !== this.#playbackGeneration || !item) return;
+    if (generation !== this.#playbackGeneration || !this.#currentSource) return;
 
     if (!this.#interruptions.shouldReload(event.position)) {
       if (event.error === undefined) {
@@ -308,8 +316,48 @@ export class NativeAudioService implements AonsokuAudioApi {
       return;
     }
 
+    if (event.error === undefined) {
+      await this.#reloadStream(event.position);
+      return;
+    }
+
+    const delay = this.#interruptions.reloadDelayMs;
     nativeLogger.warn(
-      `stream interrupted at ${event.position.toFixed(1)}s, loading it again`,
+      `stream failed at ${event.position.toFixed(1)}s, loading it again in ${delay}ms: ${event.error}`,
+      "audio-service",
+    );
+    this.#cancelPendingReload();
+    this.#scrobbleBuffer.pauseTracking();
+    const pending = {
+      position: event.position,
+      timer: setTimeout(() => {
+        this.#enqueuePlaybackCommand(async () => {
+          if (this.#pendingReload !== pending || !this.#wantsPlayback) return;
+          this.#pendingReload = null;
+          await this.#reloadStream(pending.position);
+        }).catch((error) => this.#emitFailure(error));
+      }, delay),
+    };
+    this.#pendingReload = pending;
+  }
+
+  #cancelPendingReload(): void {
+    if (!this.#pendingReload) return;
+    clearTimeout(this.#pendingReload.timer);
+    this.#pendingReload = null;
+  }
+
+  /**
+   * Load the song again at `position`, from the cache when it has
+   * arrived there meanwhile. The play goes on: nothing about the queue or the
+   * scrobble starts over.
+   */
+  async #reloadStream(position: number): Promise<void> {
+    const item = this.#currentSource;
+    if (!item) return;
+
+    nativeLogger.warn(
+      `loading the stream again at ${position.toFixed(1)}s`,
       "audio-service",
     );
     await this.#engine.load({
@@ -319,7 +367,7 @@ export class NativeAudioService implements AonsokuAudioApi {
       }),
       metadata: this.#normalizeMetadata(item.metadata),
       autoplay: this.#wantsPlayback,
-      startTime: event.position,
+      startTime: position,
     });
   }
 
@@ -343,6 +391,14 @@ export class NativeAudioService implements AonsokuAudioApi {
       return;
     }
     try {
+      if (this.#pendingReload) {
+        const { position } = this.#pendingReload;
+        this.#cancelPendingReload();
+        this.#interruptions.reset();
+        this.#wantsPlayback = true;
+        await this.#reloadStream(position);
+        return;
+      }
       await this.#engine.play();
       this.#wantsPlayback = true;
       this.#scrobbleBuffer.resumeTracking();
@@ -376,6 +432,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   async #stop(): Promise<void> {
     nativeLogger.debug("stop", "audio-service");
     try {
+      this.#cancelPendingReload();
       await this.#engine.stop();
       this.#wantsPlayback = false;
       this.#stopScrobbleTracking();
@@ -391,6 +448,18 @@ export class NativeAudioService implements AonsokuAudioApi {
 
   async #seek(options: NativeAudioSeekOptions): Promise<void> {
     nativeLogger.debug(`seek ${options.position}s`, "audio-service");
+    if (this.#pendingReload) {
+      // libmpv holds no file to seek in: the reload starts there instead.
+      this.#pendingReload.position = Math.max(0, options.position);
+      this.#currentTime = this.#pendingReload.position;
+      this.#emit("progress", {
+        requestId: this.#requestId,
+        currentTime: this.#currentTime,
+        duration: this.#duration,
+        bufferedTime: this.#currentTime,
+      });
+      return;
+    }
     try {
       await this.#engine.seek(Math.max(0, options.position));
     } catch (error) {
@@ -545,6 +614,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   async #clear(): Promise<void> {
     nativeLogger.debug("clear", "audio-service");
     try {
+      this.#cancelPendingReload();
       await this.#engine.clear();
       this.#stopScrobbleTracking();
       this.#cancelSleepTimerInternal();
@@ -920,6 +990,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     this.#listeners.clear();
     this.#downloadManager.cancelAll();
     this.#cancelSleepTimerInternal();
+    this.#cancelPendingReload();
     this.#destroyPromise = this.#playbackStatePersistence
       .flush()
       .then(() =>
@@ -1196,6 +1267,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     }
 
     this.#failedPlaybackGeneration = generation;
+    this.#cancelPendingReload();
     this.#playbackState = "failed";
     this.#wantsPlayback = false;
     if (this.#isBuffering) {

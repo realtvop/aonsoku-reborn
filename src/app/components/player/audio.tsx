@@ -24,7 +24,6 @@ import {
   playbackRepeatModeFromLoopState,
   registerPlaybackBackend,
   StreamStallMonitor,
-  shouldRetryPlaybackError,
   shouldUseNativePlaybackBackend,
 } from "@/player/playback";
 import { getQueueController } from "@/player/queue-controller";
@@ -105,6 +104,8 @@ export function AudioPlayer({
   } | null>(null);
   const sessionRef = useRef(new PlaybackSession<HTMLAudioElement>());
   const stallMonitorRef = useRef(new StreamStallMonitor());
+  // The main process gave up on the current source; its Play loads it again.
+  const nativeFailedRef = useRef(false);
 
   const cancelRetry = useCallback(() => {
     sessionRef.current.cancelRetry();
@@ -222,6 +223,7 @@ export function AudioPlayer({
   useEffect(() => {
     if (src !== audioSrc) {
       const currentProgress = usePlayerStore.getState().playerProgress.progress;
+      nativeFailedRef.current = false;
       const sourceChange = sessionRef.current.beginSourceChange(songId, {
         resumePosition: currentProgress > 0 ? currentProgress : undefined,
       });
@@ -539,25 +541,20 @@ export function AudioPlayer({
       if (!audio) return;
 
       logger.info(
-        `[NativeBackend:onError] kind=${getPlaybackErrorKind(event)} | code=${event.code ?? "unknown"} | nativeCode=${event.nativeCode ?? "none"} | message=${event.message ?? ""} | mediaType=${isSong ? "song" : isRadio ? "radio" : "unknown"} | retryAttempt=${sessionRef.current.retryCount + 1}/5`,
+        `[NativeBackend:onError] kind=${getPlaybackErrorKind(event)} | code=${event.code ?? "unknown"} | nativeCode=${event.nativeCode ?? "none"} | message=${event.message ?? ""} | mediaType=${isSong ? "song" : isRadio ? "radio" : "unknown"}`,
       );
 
-      if (shouldRetryPlaybackError(event, { isRadio })) {
-        scheduleRetry(audio);
-        return;
-      }
-
       if (getPlaybackErrorKind(event) === "aborted") {
-        logger.info("[NativeBackend:onError:ABORTED] Skipping retry");
+        logger.info("[NativeBackend:onError:ABORTED] Not reported");
         return;
       }
 
-      if (isSong || isRadio) {
-        onPlaybackError?.();
-        cancelRetry();
-      }
+      // The main process has loaded a broken stream again before it reports
+      // the failure, and has stopped playback: there is nothing to retry here.
+      nativeFailedRef.current = true;
+      onPlaybackError?.();
     },
-    [audioRef, cancelRetry, isRadio, isSong, onPlaybackError, scheduleRetry],
+    [audioRef, isRadio, isSong, onPlaybackError],
   );
 
   const handleAudioErrorRef = useRef(handleAudioError);
@@ -646,6 +643,7 @@ export function AudioPlayer({
       },
     );
     const unsubscribePlay = backendEntry.backend.subscribe("play", () => {
+      nativeFailedRef.current = false;
       sessionRef.current.handlePlayEvent();
     });
     const unsubscribePause = backendEntry.backend.subscribe("pause", () => {
@@ -719,7 +717,15 @@ export function AudioPlayer({
       (isOnline, prevIsOnline) => {
         if (!prevIsOnline && isOnline) {
           const audio = audioRef.current;
-          if (!audio || sessionRef.current.retryCount === 0) return;
+          if (!audio) return;
+
+          if (nativeFailedRef.current) {
+            logger.info("Server reachable again, loading the song again");
+            nativeFailedRef.current = false;
+            safePlay(audio, "Reconnect");
+            return;
+          }
+          if (sessionRef.current.retryCount === 0) return;
 
           logger.info("Server reachable again, retrying audio playback");
           sessionRef.current.resetRetries();

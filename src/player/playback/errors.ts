@@ -84,19 +84,3 @@ export function getPlaybackErrorKind(
 
   return playbackErrorKindFromCode(event.code);
 }
-
-export function shouldRetryPlaybackError(
-  event: PlaybackErrorEvent,
-  options: { isRadio?: boolean } = {},
-) {
-  switch (getPlaybackErrorKind(event)) {
-    case "aborted":
-    case "source-not-supported":
-      return false;
-    case "decode":
-      return options.isRadio === true;
-    case "network":
-    case "unknown":
-      return true;
-  }
-}

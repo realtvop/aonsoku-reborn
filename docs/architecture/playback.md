@@ -84,6 +84,12 @@ keeps the metadata's duration while libmpv reports only what has arrived, and
 emits `interrupted`, on which `NativeAudioService` resolves the source again
 (the cache may hold the song by then) and reloads it within the same playback
 generation, so the queue and the scrobble go on.
+A song's stream that fails, also before it has opened, is `interrupted` with an
+`error`: the service then waits 1 and later 3 seconds (`#pendingReload`) before
+each of the two reloads, as the core does. Only after them does it report
+`failed` and `error`, on which the renderer shows a toast and never retries by
+itself; Play, or the server becoming reachable again, loads the song again where
+it stopped.
 
 On Web, Chromium and WebKit seek in a stream without a length by waiting for
 the audio there, so stream URLs never ask for an estimated length. WebKit

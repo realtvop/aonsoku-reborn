@@ -389,12 +389,13 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
     // Explicit stop() already publishes the stopped state itself.
     if (event.reason === "stop") return;
 
-    // libmpv reports a dropped transcode as its end.
+    // libmpv reports a dropped transcode as its end, and a server it cannot
+    // reach as an error, also before the stream has opened.
     if (
       this.#isSongStream &&
-      this.#hasLoadedSource &&
       (event.reason === "error" ||
         (event.reason === "eof" &&
+          this.#hasLoadedSource &&
           endedEarly(this.#currentTime, this.#duration)))
     ) {
       // The source stays the current one while the service loads it again.
