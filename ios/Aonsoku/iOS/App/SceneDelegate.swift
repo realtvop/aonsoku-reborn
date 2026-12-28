@@ -35,7 +35,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         toasts = ToastWindowController(scene: scene, context: context)
         if let userActivity = connectionOptions.userActivities.first {
             Task { @MainActor in
-                _ = await delegate.app.appleHandoff.receive(userActivity)
+                _ = await delegate.app.appleHandoff.receive(userActivity, opensPlayer: true)
             }
         }
     }

@@ -58,6 +58,9 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         let router = Router(style: .sidebar)
         let context = AppContext(app: app, router: router)
         self.context = context
+        app.appleHandoff.onRestored = { [weak router] in
+            router?.presentNowPlaying()
+        }
         presentation = NowPlayingState()
         floatingLyrics = MacFloatingLyrics(context: context)
         ThemeRuntime.shared.bind(to: app.settings)
@@ -83,8 +86,9 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     ) -> Bool {
         Task { @MainActor [weak self] in
             guard let self, let context else { return }
+            let opensPlayer = mainWindowController == nil
             showMainWindow()
-            _ = await context.app.appleHandoff.receive(userActivity)
+            _ = await context.app.appleHandoff.receive(userActivity, opensPlayer: opensPlayer)
         }
         return true
     }

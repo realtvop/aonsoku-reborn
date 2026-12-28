@@ -94,6 +94,7 @@ public final class AppleHandoffService {
 
     public var exportState: (@MainActor () async throws -> AppleHandoffPlayerState?)?
     public var importState: (@MainActor (AppleHandoffPlayerState) async throws -> Void)?
+    public var onRestored: @MainActor () -> Void = {}
     public var isReady: @MainActor () -> Bool = { true }
 
     private var activity: NSUserActivity?
@@ -101,6 +102,7 @@ public final class AppleHandoffService {
     private var refreshTask: Task<Void, Never>?
     private var refreshGeneration = 0
     private var pendingState: AppleHandoffPlayerState?
+    private var pendingOpenPlayer = false
 
     public init() {}
 
@@ -141,7 +143,7 @@ public final class AppleHandoffService {
         refreshGeneration += 1
     }
 
-    public func receive(_ userActivity: NSUserActivity) async -> Bool {
+    public func receive(_ userActivity: NSUserActivity, opensPlayer: Bool = false) async -> Bool {
         guard userActivity.activityType == Self.activityType else {
             logger.debug("ignored activity type=\(userActivity.activityType, privacy: .public)")
             return false
@@ -174,6 +176,7 @@ public final class AppleHandoffService {
         }
         logger.info("received player activity bytes=\(data.count, privacy: .public) pending=true")
         pendingState = state
+        pendingOpenPlayer = pendingOpenPlayer || opensPlayer
         await applyPendingState()
         return true
     }
@@ -187,7 +190,10 @@ public final class AppleHandoffService {
         do {
             try await importState(state)
             pendingState = nil
+            let opensPlayer = pendingOpenPlayer
+            pendingOpenPlayer = false
             logger.info("player activity restored successfully")
+            if opensPlayer { onRestored() }
         } catch {
             logger.error("player activity restore deferred after import failure")
         }

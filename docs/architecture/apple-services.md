@@ -593,3 +593,7 @@ The activity type is registered in both Apple target `Info.plist` files.
 Incoming activities are retained until the account and core playback services
 are ready. Restoration is retried while the app is active so a cold-launch
 activity is not lost when the first player import runs before core startup.
+When the activity is the event that cold-launches the app, a successful restore
+opens the full player presentation on iPhone, iPad and Mac. Activities received
+by an already running app update playback state without changing the current
+page. A reduced queue still opens the player when the current song restores.
