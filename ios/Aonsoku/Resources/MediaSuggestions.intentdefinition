@@ -23,14 +23,22 @@
 					<true/>
 					<key>INIntentParameterCombinationTitle</key>
 					<string>Play ${mediaContainer}</string>
+					<key>INIntentParameterCombinationTitleID</key>
+					<string>3EywZE</string>
 				</dict>
 			</dict>
 			<key>INIntentCategory</key>
 			<string>system</string>
 			<key>INIntentDomain</key>
 			<string>Media</string>
+			<key>INIntentDescription</key>
+			<string>A request to play media.</string>
+			<key>INIntentDescriptionID</key>
+			<string>jTbEWb</string>
 			<key>INIntentTitle</key>
 			<string>Play Media</string>
+			<key>INIntentTitleID</key>
+			<string>c4dpb5</string>
 			<key>INIntentClassPrefix</key>
 			<string>IN</string>
 			<key>INIntentLastParameterTag</key>

@@ -508,6 +508,11 @@ on iOS. The donation takes the album name and artist from the playing song. The 
 implementation uses the shared artwork cache and scopes the album identifier
 to the signed-in server and user.
 `MediaSuggestions.intentdefinition` enables container-only suggestions.
+App Store validation (ITMS-90626) needs its intent description, the matching
+`en.lproj/MediaSuggestions.strings`, and an example phrase in
+`en.lproj/AppIntentVocabulary.plist` for every intent in `INIntentsSupported`.
+Keep the definition itself out of `Base.lproj`: Xcode then compiles it twice
+and the Mac target can no longer exclude it.
 `SiriMediaIntentHandler` plays a selected album, search results, the
 restored queue or favorite songs through `PlayerStore` and the core library. iOS decides when and where it shows
 suggestions, including the idle Now Playing controls.

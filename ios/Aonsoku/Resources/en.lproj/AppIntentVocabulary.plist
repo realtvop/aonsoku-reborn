@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>IntentPhrases</key>
+	<array>
+		<dict>
+			<key>IntentName</key>
+			<string>INPlayMediaIntent</string>
+			<key>IntentExamples</key>
+			<array>
+				<string>Play music on Aonsoku</string>
+				<string>Shuffle my music on Aonsoku</string>
+			</array>
+		</dict>
+		<dict>
+			<key>IntentName</key>
+			<string>INUpdateMediaAffinityIntent</string>
+			<key>IntentExamples</key>
+			<array>
+				<string>Like this song on Aonsoku</string>
+				<string>I like this song on Aonsoku</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

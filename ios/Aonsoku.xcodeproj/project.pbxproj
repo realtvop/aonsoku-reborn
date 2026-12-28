@@ -62,6 +62,8 @@
 		4E5A00000000000000001313 /* Exceptions for "Resources" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				/Localized/AppIntentVocabulary.plist,
+				/Localized/MediaSuggestions.strings,
 				Assets.xcassets,
 				CarPlaySceneDelegate.swift,
 				Info.plist,
