@@ -103,10 +103,12 @@ public final class AppleHandoffService {
     private var refreshGeneration = 0
     private var pendingState: AppleHandoffPlayerState?
     private var pendingOpenPlayer = false
+    private var isApplyingPendingState = false
 
     public init() {}
 
     public func start() {
+        logger.info("service start isReady=\(self.isReady(), privacy: .public) hasPending=\(self.pendingState != nil, privacy: .public) pendingOpenPlayer=\(self.pendingOpenPlayer, privacy: .public)")
         guard observer == nil else { return }
         observer = NotificationCenter.default.addObserver(
             forName: .aonsokuAudioStateDidChange,
@@ -144,6 +146,7 @@ public final class AppleHandoffService {
     }
 
     public func receive(_ userActivity: NSUserActivity, opensPlayer: Bool = false) async -> Bool {
+        logger.info("receive begin opensPlayer=\(opensPlayer, privacy: .public) isReady=\(self.isReady(), privacy: .public) hasImport=\(self.importState != nil, privacy: .public)")
         guard userActivity.activityType == Self.activityType else {
             logger.debug("ignored activity type=\(userActivity.activityType, privacy: .public)")
             return false
@@ -177,25 +180,39 @@ public final class AppleHandoffService {
         logger.info("received player activity bytes=\(data.count, privacy: .public) pending=true")
         pendingState = state
         pendingOpenPlayer = pendingOpenPlayer || opensPlayer
+        logger.info("receive accepted pendingOpenPlayer=\(self.pendingOpenPlayer, privacy: .public) songQueueCount=\(state.contextQueue.count, privacy: .public) userQueueCount=\(state.userQueue.count, privacy: .public) reduced=\(state.queueWasReduced, privacy: .public)")
         await applyPendingState()
         return true
     }
 
     private func applyPendingState() async {
-        guard let state = pendingState, let importState else { return }
+        guard !isApplyingPendingState else {
+            logger.debug("applyPendingState skipped because an import is already running")
+            return
+        }
+        guard let state = pendingState, let importState else {
+            logger.debug("applyPendingState skipped hasState=\(self.pendingState != nil, privacy: .public) hasImport=\(self.importState != nil, privacy: .public)")
+            return
+        }
         guard isReady() else {
-            logger.debug("player activity pending because app is not ready")
+            logger.info("applyPendingState deferred appNotReady pendingOpenPlayer=\(self.pendingOpenPlayer, privacy: .public)")
             return
         }
         do {
+            isApplyingPendingState = true
+            defer { isApplyingPendingState = false }
+            logger.info("applyPendingState import begin progress=\(state.progressSeconds, privacy: .public) duration=\(state.durationSeconds, privacy: .public)")
             try await importState(state)
             pendingState = nil
             let opensPlayer = pendingOpenPlayer
             pendingOpenPlayer = false
-            logger.info("player activity restored successfully")
-            if opensPlayer { onRestored() }
+            logger.info("applyPendingState import success opensPlayer=\(opensPlayer, privacy: .public)")
+            if opensPlayer {
+                logger.info("applyPendingState invoking onRestored")
+                onRestored()
+            }
         } catch {
-            logger.error("player activity restore deferred after import failure")
+            logger.error("applyPendingState import failed, will retry")
         }
     }
 

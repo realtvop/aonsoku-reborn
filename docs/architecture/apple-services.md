@@ -597,3 +597,8 @@ When the activity is the event that cold-launches the app, a successful restore
 opens the full player presentation on iPhone, iPad and Mac. Activities received
 by an already running app update playback state without changing the current
 page. A reduced queue still opens the player when the current song restores.
+On macOS, cold-launch detection uses
+`application(_:willContinueUserActivityWithType:)` because AppKit creates the
+main window before it invokes `application(_:continue:restorationHandler:)`.
+Pending imports are serialized so the receive callback and retry timer cannot
+restore the same snapshot concurrently.
