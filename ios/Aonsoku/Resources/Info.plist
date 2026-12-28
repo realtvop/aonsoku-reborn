@@ -27,6 +27,10 @@
 		<string>uk</string>
 		<string>zh-Hans</string>
 	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.realtvop.aonsoku.player</string>
+	</array>
 	<key>INIntentsSupported</key>
 	<array>
 		<string>INPlayMediaIntent</string>

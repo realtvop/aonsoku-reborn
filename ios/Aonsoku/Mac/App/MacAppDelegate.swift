@@ -1,5 +1,6 @@
 import AonsokuKit
 import AppKit
+import OSLog
 
 /// Window identifiers of the main, About, Native Player Debug and floating
 /// lyrics windows,
@@ -33,6 +34,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindowController: MacSettingsWindowController?
     private var aboutWindowController: MacAboutWindowController?
     private var debugWindowController: MacDebugWindowController?
+    private let handoffLogger = Logger(subsystem: "github.realtvop.aonsoku", category: "MacHandoff")
 
     static func main() {
         let delegate = MacAppDelegate()
@@ -44,6 +46,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Launch
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        handoffLogger.info("applicationWillFinishLaunching pid=\(ProcessInfo.processInfo.processIdentifier, privacy: .public)")
         // Before any view asks for a heading font.
         BrandFont.registerBundledFonts()
         #if DEBUG
@@ -58,6 +61,13 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         let router = Router(style: .sidebar)
         let context = AppContext(app: app, router: router)
         self.context = context
+        app.appleHandoff.onRestored = { [weak router] in
+            let before = router?.isNowPlayingPresented ?? false
+            NSLog("[MacHandoff] onRestored called nowPlayingBefore=%@", String(before))
+            router?.presentNowPlaying()
+            let after = router?.isNowPlayingPresented ?? false
+            NSLog("[MacHandoff] onRestored presentNowPlaying completed nowPlayingAfter=%@", String(after))
+        }
         presentation = NowPlayingState()
         floatingLyrics = MacFloatingLyrics(context: context)
         ThemeRuntime.shared.bind(to: app.settings)
@@ -73,7 +83,45 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        handoffLogger.info("applicationDidFinishLaunching mainWindowControllerBefore=\(self.mainWindowController != nil, privacy: .public)")
         showMainWindow()
+        handoffLogger.info("applicationDidFinishLaunching mainWindowControllerAfter=\(self.mainWindowController != nil, privacy: .public)")
+    }
+
+    func application(
+        _ application: NSApplication,
+        continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        let hasWindowController = mainWindowController != nil
+        let hasVisibleWindow = mainWindowController?.window?.isVisible ?? false
+        handoffLogger.info("continueUserActivity callback type=\(userActivity.activityType, privacy: .public) hasWindowController=\(hasWindowController, privacy: .public) hasVisibleWindow=\(hasVisibleWindow, privacy: .public) appState=\(NSApp.isActive, privacy: .public)")
+        Task { @MainActor [weak self] in
+            guard let self, let context else { return }
+            let opensPlayer = true
+            handoffLogger.info("continueUserActivity task opensPlayer=\(opensPlayer, privacy: .public) mainWindowController=\(self.mainWindowController != nil, privacy: .public)")
+            showMainWindow()
+            let accepted = await context.app.appleHandoff.receive(userActivity, opensPlayer: opensPlayer)
+            handoffLogger.info("continueUserActivity receive completed accepted=\(accepted, privacy: .public) nowPlaying=\(context.router.isNowPlayingPresented, privacy: .public)")
+        }
+        return true
+    }
+
+    func application(
+        _ application: NSApplication,
+        willContinueUserActivityWithType userActivityType: String
+    ) -> Bool {
+        let matches = userActivityType == AppleHandoffService.activityType
+        handoffLogger.info("willContinueUserActivity type=\(userActivityType, privacy: .public) matchesPlayer=\(matches, privacy: .public) mainWindowController=\(self.mainWindowController != nil, privacy: .public)")
+        return false
+    }
+
+    func application(
+        _ application: NSApplication,
+        didFailToContinueUserActivityWithType userActivityType: String,
+        error: any Error
+    ) {
+        handoffLogger.error("didFailToContinueUserActivity type=\(userActivityType, privacy: .public)")
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
@@ -87,10 +135,12 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
     /// Opens the main window, or brings it forward.
     func showMainWindow() {
+        handoffLogger.info("showMainWindow before controller=\(self.mainWindowController != nil, privacy: .public) visible=\(self.mainWindowController?.window?.isVisible ?? false, privacy: .public)")
         let controller = mainWindowController ?? MacMainWindowController(context: context, presentation: presentation)
         mainWindowController = controller
         controller.showWindow(nil)
         controller.window?.makeKeyAndOrderFront(nil)
+        handoffLogger.info("showMainWindow after visible=\(controller.window?.isVisible ?? false, privacy: .public) key=\(controller.window?.isKeyWindow ?? false, privacy: .public)")
     }
 
     func showSettings() {
@@ -129,6 +179,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
+        handoffLogger.info("applicationDidBecomeActive mainWindowController=\(self.mainWindowController != nil, privacy: .public) visible=\(self.mainWindowController?.window?.isVisible ?? false, privacy: .public) nowPlaying=\(self.context?.router.isNowPlayingPresented ?? false, privacy: .public)")
         AppServices.shared.lifecycle.didBecomeActive()
         context?.app.didBecomeActive()
     }

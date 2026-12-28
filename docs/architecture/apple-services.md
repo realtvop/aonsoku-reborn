@@ -571,3 +571,30 @@ The default `UIApplicationSceneManifest` enables multiple scenes for the
 iPhone UI and CarPlay. The iPad-specific `UIApplicationSceneManifest~ipad`
 limits Aonsoku to one window while keeping normal iPad window resizing.
 
+
+## Apple Continuity Handoff
+
+Apple Handoff is separate from the coordination service's playback handoff. The
+Apple targets publish a player-only `NSUserActivity` through
+`AppleHandoffService`. Its versioned payload carries the current song ID,
+position, context and user queue IDs, current index, shuffle and repeat state.
+The source device keeps its own playback state. The receiving device restores a
+paused local player and only starts after the user presses play.
+
+The activity never carries credentials, coordination tokens, signed media URLs,
+local file paths or full song metadata. The receiving device resolves song IDs
+through its own `LibraryService` and account. The compact payload uses a bitfield
+for playback flags, a de-duplicated song table with varint indexes and optional
+zlib compression. A payload that exceeds Apple's recommended 3 KiB activity
+budget is reduced to the current song and position and is marked as a partial
+queue restore. iOS receives activities through the scene continuation and
+cold-start connection options. macOS receives them through `MacAppDelegate`.
+The activity type is registered in both Apple target `Info.plist` files.
+Incoming activities are retained until the account and core playback services
+are ready. Restoration is retried while the app is active so a cold-launch
+activity is not lost when the first player import runs before core startup.
+Whenever an Apple Handoff activity opens or reaches the app, a successful
+restore opens the full player presentation on iPhone, iPad and Mac. A reduced
+queue still opens the player when the current song restores. Pending imports
+are serialized so the receive callback and retry timer cannot restore the same
+snapshot concurrently.

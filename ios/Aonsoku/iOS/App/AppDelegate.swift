@@ -32,6 +32,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         let services = AppServices.shared
         services.lifecycle.didFinishLaunching()
         let model = AppModel(services: services)
+        model.appleHandoff.onRestored = { [weak self] in
+            self?.router.presentNowPlaying()
+        }
         SiriMediaIntentHandler.shared.app = model
         NowPlayingWidgetControl.app = model
         model.start()
