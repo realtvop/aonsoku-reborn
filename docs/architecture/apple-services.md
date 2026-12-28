@@ -590,3 +590,6 @@ budget is reduced to the current song and position and is marked as a partial
 queue restore. iOS receives activities through the scene continuation and
 cold-start connection options. macOS receives them through `MacAppDelegate`.
 The activity type is registered in both Apple target `Info.plist` files.
+Incoming activities are retained until the account and core playback services
+are ready. Restoration is retried while the app is active so a cold-launch
+activity is not lost when the first player import runs before core startup.

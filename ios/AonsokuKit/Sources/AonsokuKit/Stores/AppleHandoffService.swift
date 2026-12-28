@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// A compact, player-only snapshot for Apple Continuity Handoff.
 ///
@@ -89,6 +90,7 @@ public final class AppleHandoffService {
     public static let activityType = "com.realtvop.aonsoku.player"
     private static let payloadKey = "aonsoku.appleHandoff.player.v1"
     private static let maxPayloadBytes = 2_800
+    private let logger = Logger(subsystem: "github.realtvop.aonsoku", category: "AppleHandoff")
 
     public var exportState: (@MainActor () async throws -> AppleHandoffPlayerState?)?
     public var importState: (@MainActor (AppleHandoffPlayerState) async throws -> Void)?
@@ -117,6 +119,7 @@ public final class AppleHandoffService {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled, let self else { return }
+                await self.applyPendingState()
                 await self.refresh()
             }
         }
@@ -139,24 +142,54 @@ public final class AppleHandoffService {
     }
 
     public func receive(_ userActivity: NSUserActivity) async -> Bool {
-        guard userActivity.activityType == Self.activityType,
-              let data = userActivity.userInfo?[Self.payloadKey] as? Data,
-              let state = try? AppleHandoffPlayerState(compactData: data),
-              state.version == AppleHandoffPlayerState.currentVersion,
+        guard userActivity.activityType == Self.activityType else {
+            logger.debug("ignored activity type=\(userActivity.activityType, privacy: .public)")
+            return false
+        }
+        guard let value = userActivity.userInfo?[Self.payloadKey] else {
+            logger.error("received activity without player payload")
+            return false
+        }
+        let data: Data?
+        if let value = value as? Data {
+            data = value
+        } else if let value = value as? NSData {
+            data = Data(referencing: value)
+        } else {
+            data = nil
+        }
+        guard let data else {
+            logger.error("received player payload with unsupported type=\(String(describing: type(of: value)), privacy: .public)")
+            return false
+        }
+        guard let state = try? AppleHandoffPlayerState(compactData: data) else {
+            logger.error("failed to decode player payload bytes=\(data.count, privacy: .public)")
+            return false
+        }
+        guard state.version == AppleHandoffPlayerState.currentVersion,
               !state.songId.isEmpty,
-              importState != nil else { return false }
+              importState != nil else {
+            logger.error("rejected player payload version=\(state.version, privacy: .public) hasSong=\(!state.songId.isEmpty, privacy: .public)")
+            return false
+        }
+        logger.info("received player activity bytes=\(data.count, privacy: .public) pending=true")
         pendingState = state
         await applyPendingState()
         return true
     }
 
     private func applyPendingState() async {
-        guard isReady(), let state = pendingState, let importState else { return }
+        guard let state = pendingState, let importState else { return }
+        guard isReady() else {
+            logger.debug("player activity pending because app is not ready")
+            return
+        }
         do {
             try await importState(state)
             pendingState = nil
+            logger.info("player activity restored successfully")
         } catch {
-            // Keep the activity for a later retry after account/core startup.
+            logger.error("player activity restore deferred after import failure")
         }
     }
 
