@@ -101,13 +101,14 @@ public actor HostFileSystemAdapter: HostFileSystemService {
 
     public func freeBytes(_ payload: HostFilePath) throws -> String {
         do {
-            let entry = try entry(payload.path)
-            let descriptor = try entry.openFile()
+            _ = try entry(payload.path)
             var volume = statvfs()
-            guard fstatvfs(descriptor.fd, &volume) == 0 else { throw CoreFileDescriptor.failure() }
+            guard statvfs(payload.path, &volume) == 0 else { throw CoreFileDescriptor.failure() }
             let (bytes, overflow) = UInt64(volume.f_bavail).multipliedReportingOverflow(by: UInt64(volume.f_frsize))
             return String(overflow ? Int64.max : Int64(clamping: bytes))
-        } catch { throw HostFileSystemFreeBytesError.hostError(kind: CoreHostFailure.kind(for: error)) }
+        } catch {
+            throw HostFileSystemFreeBytesError.hostError(kind: CoreHostFailure.kind(for: error))
+        }
     }
 
     nonisolated func downloadDestination(_ path: String, createParents: Bool = false) throws -> CoreFileEntry {
@@ -128,12 +129,32 @@ public actor HostFileSystemAdapter: HostFileSystemService {
         guard path.hasPrefix("/"), !path.utf8.contains(0), !components.contains("..") else {
             throw CoreHostFailure(.other)
         }
-        let normalized = "/" + components.filter { $0 != "." }.joined(separator: "/")
+        var normalized = "/" + components.filter { $0 != "." }.joined(separator: "/")
+        if !roots.contains(where: { normalized == $0.path || normalized.hasPrefix($0.path + "/") }),
+           let incomingRelative = Self.appRelativePath(normalized) {
+            for root in roots {
+                guard let rootRelative = Self.appRelativePath(root.path),
+                      incomingRelative == rootRelative
+                        || incomingRelative.hasPrefix(rootRelative + "/") else { continue }
+                normalized = root.path + String(incomingRelative.dropFirst(rootRelative.count))
+                break
+            }
+        }
         guard let root = roots.first(where: { normalized == $0.path || normalized.hasPrefix($0.path + "/") }),
               !mutating || !roots.contains(where: { $0.path == normalized || $0.path.hasPrefix(normalized + "/") }) else {
             throw CoreHostFailure(.other)
         }
         return (root, normalized)
+    }
+
+    private nonisolated static func appRelativePath(_ path: String) -> String? {
+        if let range = path.range(of: "/Documents/") {
+            return String(path[range.upperBound...])
+        }
+        if let range = path.range(of: "/Library/") {
+            return String(path[range.upperBound...])
+        }
+        return nil
     }
 
     private nonisolated func entry(
