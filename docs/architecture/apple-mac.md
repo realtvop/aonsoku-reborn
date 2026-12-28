@@ -230,7 +230,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   button on hover (`appHoverPlayButton`), and
   horizontal shelves and Home's featured carousel get hover paging buttons
   (`appShelfPaging`, `AppCarousel`), since a mouse wheel scrolls only vertically;
-  the carousel does not advance by itself while the pointer is over it. Shelves do not snap on a Mac (`appShelfSnapping`):
+  the carousel does not advance by itself while the pointer is over it. A shelf's
+  buttons are centered on its covers, which its tiles report with
+  `appShelfCoverTile`, not on the captions too. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
   page goes away.
   Horizontal scroll views hide their indicators with `.scrollIndicators(.never)`:

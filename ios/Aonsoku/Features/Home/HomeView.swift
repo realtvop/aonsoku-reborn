@@ -246,6 +246,7 @@ private struct HomeShelf<Item: Identifiable, Tile: View>: View {
                         WithPerceptionTracking {
                             tile(item)
                                 .frame(width: Layout.shelfTileWidth(sizeClass))
+                                .appShelfCoverTile()
                         }
                     }
                 }

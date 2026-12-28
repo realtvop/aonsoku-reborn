@@ -903,6 +903,21 @@ extension View {
         #endif
     }
 
+    /// A tile of a shelf that begins with a square cover as wide as itself:
+    /// `appShelfPaging` centers its buttons on the covers, not on the tiles
+    /// with their captions (macOS).
+    func appShelfCoverTile() -> some View {
+        #if os(macOS)
+        background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: ShelfCoverHeight.self, value: geometry.size.width)
+            }
+        }
+        #else
+        self
+        #endif
+    }
+
     /// The pointing hand over a link in text, such as a See All title
     /// (macOS). An iPad pointer takes the link's hover effect instead.
     func appLinkPointer() -> some View {
@@ -948,6 +963,15 @@ private struct HoverPlayButton: ViewModifier {
     }
 }
 
+/// The height of a shelf's covers; nil where its tiles have none.
+private struct ShelfCoverHeight: PreferenceKey {
+    static var defaultValue: CGFloat? { nil }
+
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
+        value = value ?? nextValue()
+    }
+}
+
 private struct ShelfPaging: ViewModifier {
     @State private var position = ScrollPosition(edge: .leading)
     @State private var metrics = Metrics()
@@ -973,14 +997,16 @@ private struct ShelfPaging: ViewModifier {
             } action: { _, new in
                 metrics = new
             }
-            .overlay(alignment: .leading) {
+            .overlayPreferenceValue(ShelfCoverHeight.self, alignment: .leading) { coverHeight in
                 if isHovered, metrics.offset > 1 {
                     pageButton(-1, systemImage: "chevron.backward", label: t("navigation.back"))
+                        .modifier(CoverCentered(coverHeight: coverHeight))
                 }
             }
-            .overlay(alignment: .trailing) {
+            .overlayPreferenceValue(ShelfCoverHeight.self, alignment: .trailing) { coverHeight in
                 if isHovered, metrics.offset < metrics.content - metrics.viewport - 1 {
                     pageButton(1, systemImage: "chevron.forward", label: t("native.mac.navigation.forward"))
+                        .modifier(CoverCentered(coverHeight: coverHeight))
                 }
             }
             .onHover { isHovered = $0 }
@@ -995,6 +1021,18 @@ private struct ShelfPaging: ViewModifier {
             }
         }
         .padding(.horizontal, 6)
+    }
+}
+
+/// Centers a paging button on the covers at the top of a shelf, or on the
+/// whole shelf without them.
+private struct CoverCentered: ViewModifier {
+    let coverHeight: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .frame(height: coverHeight)
+            .frame(maxHeight: .infinity, alignment: coverHeight == nil ? .center : .top)
     }
 }
 

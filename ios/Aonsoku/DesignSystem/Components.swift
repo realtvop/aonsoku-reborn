@@ -552,7 +552,9 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
                     ForEach(items) { item in
                         WithPerceptionTracking {
                             if let tileWidth {
-                                tile(item).frame(width: tileWidth)
+                                tile(item)
+                                    .frame(width: tileWidth)
+                                    .appShelfCoverTile()
                             } else {
                                 tile(item)
                                     .appContainerRelativeFrame(
@@ -561,6 +563,7 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
                                         span: isRegular ? 2 : compactSpan,
                                         spacing: Layout.shelfSpacing
                                     )
+                                    .appShelfCoverTile()
                             }
                         }
                     }
