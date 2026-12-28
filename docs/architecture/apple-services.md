@@ -593,12 +593,8 @@ The activity type is registered in both Apple target `Info.plist` files.
 Incoming activities are retained until the account and core playback services
 are ready. Restoration is retried while the app is active so a cold-launch
 activity is not lost when the first player import runs before core startup.
-When the activity is the event that cold-launches the app, a successful restore
-opens the full player presentation on iPhone, iPad and Mac. Activities received
-by an already running app update playback state without changing the current
-page. A reduced queue still opens the player when the current song restores.
-On macOS, cold-launch detection uses
-`application(_:willContinueUserActivityWithType:)` because AppKit creates the
-main window before it invokes `application(_:continue:restorationHandler:)`.
-Pending imports are serialized so the receive callback and retry timer cannot
-restore the same snapshot concurrently.
+Whenever an Apple Handoff activity opens or reaches the app, a successful
+restore opens the full player presentation on iPhone, iPad and Mac. A reduced
+queue still opens the player when the current song restores. Pending imports
+are serialized so the receive callback and retry timer cannot restore the same
+snapshot concurrently.

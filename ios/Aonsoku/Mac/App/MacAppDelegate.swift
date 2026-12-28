@@ -35,7 +35,6 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private var aboutWindowController: MacAboutWindowController?
     private var debugWindowController: MacDebugWindowController?
     private let handoffLogger = Logger(subsystem: "github.realtvop.aonsoku", category: "MacHandoff")
-    private var handoffLaunchPending = false
 
     static func main() {
         let delegate = MacAppDelegate()
@@ -99,8 +98,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         handoffLogger.info("continueUserActivity callback type=\(userActivity.activityType, privacy: .public) hasWindowController=\(hasWindowController, privacy: .public) hasVisibleWindow=\(hasVisibleWindow, privacy: .public) appState=\(NSApp.isActive, privacy: .public)")
         Task { @MainActor [weak self] in
             guard let self, let context else { return }
-            let opensPlayer = self.handoffLaunchPending || self.mainWindowController == nil
-            self.handoffLaunchPending = false
+            let opensPlayer = true
             handoffLogger.info("continueUserActivity task opensPlayer=\(opensPlayer, privacy: .public) mainWindowController=\(self.mainWindowController != nil, privacy: .public)")
             showMainWindow()
             let accepted = await context.app.appleHandoff.receive(userActivity, opensPlayer: opensPlayer)
@@ -114,7 +112,6 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         willContinueUserActivityWithType userActivityType: String
     ) -> Bool {
         let matches = userActivityType == AppleHandoffService.activityType
-        handoffLaunchPending = matches
         handoffLogger.info("willContinueUserActivity type=\(userActivityType, privacy: .public) matchesPlayer=\(matches, privacy: .public) mainWindowController=\(self.mainWindowController != nil, privacy: .public)")
         return false
     }
@@ -124,7 +121,6 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         didFailToContinueUserActivityWithType userActivityType: String,
         error: any Error
     ) {
-        handoffLaunchPending = false
         handoffLogger.error("didFailToContinueUserActivity type=\(userActivityType, privacy: .public)")
     }
 

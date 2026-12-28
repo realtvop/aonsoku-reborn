@@ -42,7 +42,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         Task { @MainActor in
-            _ = await AppDelegate.shared.app.appleHandoff.receive(userActivity)
+            _ = await AppDelegate.shared.app.appleHandoff.receive(userActivity, opensPlayer: true)
         }
     }
 
