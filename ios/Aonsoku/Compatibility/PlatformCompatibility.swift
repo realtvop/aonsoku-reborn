@@ -376,7 +376,7 @@ struct AppCarousel<Card: View>: View {
         .appViewAlignedScrolling()
         .scrollPosition(id: $selection)
         #endif
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.never)
         .appScrollClipDisabled()
     }
 

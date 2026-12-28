@@ -44,7 +44,7 @@ struct CompanionPathBar: View {
                         }
                     }
                 }
-                .scrollIndicators(.hidden)
+                .scrollIndicators(.never)
                 .appHorizontalScrollMargins(Layout.margin(sizeClass))
                 .onAppear { proxy.scrollTo(path, anchor: .trailing) }
                 .appOnChange(of: path) {

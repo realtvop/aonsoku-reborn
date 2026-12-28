@@ -233,6 +233,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   the carousel does not advance by itself while the pointer is over it. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
   page goes away.
+  Horizontal scroll views hide their indicators with `.scrollIndicators(.never)`:
+  with `.hidden` a Mac still shows them while a mouse is connected, and they take
+  height from the row.
   Pages have no pull to refresh on a Mac (`appRefreshable`): the refresh
   action reaches every scroll view under the page, so a horizontal shelf
   inside one took vertical scrolling and a pull to refresh of its own.

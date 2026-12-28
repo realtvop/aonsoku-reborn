@@ -174,7 +174,7 @@ struct CompanionChart: View {
                 .appScrollTargetLayout()
             }
             .appShelfSnapping()
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .appHorizontalScrollMargins(Layout.margin(sizeClass))
         }
     }
@@ -371,7 +371,7 @@ struct CompanionSkeleton: View {
                     }
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .scrollDisabled(true)
             .appHorizontalScrollMargins(Layout.margin(sizeClass))
         }

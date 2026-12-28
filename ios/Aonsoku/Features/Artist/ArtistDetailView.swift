@@ -425,7 +425,7 @@ private struct SongColumns: View {
                 .appScrollTargetLayout()
             }
             .appShelfSnapping()
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .appHorizontalScrollMargins(Layout.margin(sizeClass))
             .appShelfPaging()
         }

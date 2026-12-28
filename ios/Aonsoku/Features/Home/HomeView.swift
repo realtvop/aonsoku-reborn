@@ -214,7 +214,7 @@ private struct HomeSkeleton: View {
                                     }
                                 }
                             }
-                            .scrollIndicators(.hidden)
+                            .scrollIndicators(.never)
                             .appHorizontalScrollMargins(Layout.margin(sizeClass))
                         }
                     }
@@ -250,7 +250,7 @@ private struct HomeShelf<Item: Identifiable, Tile: View>: View {
                     }
                 }
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.never)
             .appScrollClipDisabled()
             .appHorizontalScrollMargins(Layout.margin(sizeClass))
             .appShelfPaging()
