@@ -520,6 +520,7 @@ class Phase1CoreContractTests {
         golden.rpc("Playback.restorePersistedState", RpcVoid.serializer(), PlaybackState.serializer(), PlaybackRestorePersistedStateErrorException.Serializer)
         golden.rpc("Playback.seek", PlaybackSeekPayload.serializer(), RpcVoid.serializer(), PlaybackSeekErrorException.Serializer)
         golden.rpc("Playback.setReplayGainConfig", ReplayGainSettings.serializer(), RpcVoid.serializer(), PlaybackSetReplayGainConfigErrorException.Serializer)
+        golden.rpc("Playback.setServerReachable", PlaybackSetServerReachablePayload.serializer(), RpcVoid.serializer(), PlaybackSetServerReachableErrorException.Serializer)
         golden.rpc("Playback.setSleepTimer", PlaybackSetSleepTimerPayload.serializer(), RpcVoid.serializer(), PlaybackSetSleepTimerErrorException.Serializer)
         golden.rpc("Playback.setVolume", PlaybackSetVolumePayload.serializer(), RpcVoid.serializer(), PlaybackSetVolumeErrorException.Serializer)
         golden.rpc("Playback.stop", RpcVoid.serializer(), RpcVoid.serializer(), PlaybackStopErrorException.Serializer)
