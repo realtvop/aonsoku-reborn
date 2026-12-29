@@ -1,5 +1,6 @@
 import AonsokuCoreGenerated
 import Foundation
+import OSLog
 import Perception
 
 /// Playback position sampled at a moment, so views can interpolate it with
@@ -130,6 +131,8 @@ public protocol RemotePlaybackSource: AnyObject {
 @MainActor
 @Perceptible
 public final class PlayerStore {
+    private let handoffLogger = Logger(subsystem: "github.realtvop.aonsoku", category: "AppleHandoff")
+
     // MARK: Local state
 
     /// The local song; read `currentSong` for the remote-aware value.
@@ -820,6 +823,9 @@ public final class PlayerStore {
         guard !target.isRemote, radio == nil else { return nil }
         let playback = try await corePlayback()
         guard let snapshot = try await playback.exportHandoffSnapshot() else { return nil }
+        handoffLogger.info(
+            "export snapshot song=\(snapshot.songId, privacy: .public) context=\(snapshot.contextQueue.count, privacy: .public) user=\(snapshot.userQueue.count, privacy: .public) index=\(snapshot.contextIndex ?? 0, privacy: .public) source=\(snapshot.sourceId ?? "nil", privacy: .public) shuffle=\(snapshot.shuffle, privacy: .public) repeat=\(snapshot.rpcRepeat.rawValue, privacy: .public) playing=\(snapshot.isPlaying, privacy: .public)"
+        )
         return AppleHandoffPlayerState(
             songId: snapshot.songId,
             progressSeconds: snapshot.progressSeconds,
@@ -841,10 +847,19 @@ public final class PlayerStore {
     /// Restores an Apple Handoff snapshot locally and keeps it paused.
     public func restoreAppleHandoff(_ state: AppleHandoffPlayerState) async throws {
         guard !target.isRemote, !state.songId.isEmpty else { throw CarPlayError.unavailable }
+        let startedAt = ContinuousClock.now
         let ids = Self.uniqueIDs(
             state.contextQueue + state.userQueue + [state.songId] + state.restorePrevious
         )
+        handoffLogger.info(
+            "restore begin song=\(state.songId, privacy: .public) context=\(state.contextQueue.count, privacy: .public) user=\(state.userQueue.count, privacy: .public) previous=\(state.restorePrevious.count, privacy: .public) index=\(state.contextIndex, privacy: .public) reduced=\(state.queueWasReduced, privacy: .public) ids=\(ids.count, privacy: .public)"
+        )
+        let lookupStartedAt = ContinuousClock.now
         let songs = try await coreSongs(ids: ids)
+        let lookupElapsed = ContinuousClock.now - lookupStartedAt
+        handoffLogger.info(
+            "restore songs resolved count=\(songs.count, privacy: .public) requested=\(ids.count, privacy: .public) elapsed=\(String(describing: lookupElapsed), privacy: .public)"
+        )
         let snapshot = AonsokuCoreGenerated.PlaybackSnapshot(
             accumulatedPlaySeconds: 0,
             contextIndex: Int64(state.contextIndex),
@@ -873,10 +888,17 @@ public final class PlayerStore {
         )
         let restoreRadio = beginCoreSongPlayback()
         do {
+            let applyStartedAt = ContinuousClock.now
             let playback = try await corePlayback()
             try await playback.applyHandoffSnapshot(.init(snapshot: snapshot, songs: songs))
+            let applyElapsed = ContinuousClock.now - applyStartedAt
+            let totalElapsed = ContinuousClock.now - startedAt
+            handoffLogger.info(
+                "restore apply success elapsed=\(String(describing: applyElapsed), privacy: .public) total=\(String(describing: totalElapsed), privacy: .public)"
+            )
         } catch {
             restoreRadio?()
+            handoffLogger.error("restore apply failed error=\(String(describing: error), privacy: .public)")
             throw error
         }
     }

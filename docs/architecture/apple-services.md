@@ -583,11 +583,28 @@ paused local player and only starts after the user presses play.
 
 The activity never carries credentials, coordination tokens, signed media URLs,
 local file paths or full song metadata. The receiving device resolves song IDs
-through its own `LibraryService` and account. The compact payload uses a bitfield
-for playback flags, a de-duplicated song table with varint indexes and optional
-zlib compression. A payload that exceeds Apple's recommended 3 KiB activity
-budget is reduced to the current song and position and is marked as a partial
-queue restore. iOS receives activities through the scene continuation and
+through its own `LibraryService` and account, using the core library's ID filter
+so restoring a queue does not scan the complete local library. The v2 compact
+payload has an explicit version, compression algorithm and feature bitfield.
+Its de-duplicated ID table stores decimal IDs as varints, 32-character
+hexadecimal IDs as 16 raw bytes, and other IDs as bounded UTF-8 strings. A
+small optional case-mask section preserves uppercase hexadecimal IDs without
+changing the compact representation for the usual lowercase IDs. A
+context-only queue with unique IDs stores the table order and current index
+without a second context index array. Brotli is selected when it produces the
+smallest payload, with zlib and LZFSE available as native fallbacks. The
+legacy v1 zlib and JSON decoders remain available for activities already in
+the wild.
+
+The old 2.8 KiB target is retained as a useful size for short queues. Random
+128-bit IDs have an information lower bound that makes 1,000 exact IDs larger
+than that target, so v2 permits a 20,000-byte activity payload for exact queue
+restoration. A payload that exceeds this extended cap is reduced to the
+current song plus as many following context songs as fit, then expands toward
+earlier context songs while preserving order and the current index. User queue
+entries are retained as far as the budget allows, while restore history is
+dropped during truncation. The result is marked as a partial queue restore.
+iOS receives activities through the scene continuation and
 cold-start connection options. macOS receives them through `MacAppDelegate`.
 The activity type is registered in both Apple target `Info.plist` files.
 Incoming activities are retained until the account and core playback services

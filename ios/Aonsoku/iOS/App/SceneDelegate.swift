@@ -1,10 +1,12 @@
 import AonsokuKit
+import OSLog
 import UIKit
 
 /// One app window: its root controller, its toasts and its activation.
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var toasts: ToastWindowController?
+    private let handoffLogger = Logger(subsystem: "github.realtvop.aonsoku", category: "iOSHandoff")
 
     /// The full player covers the window: an iPhone may turn. Taken back, a
     /// turned iPhone's window returns upright.
@@ -34,16 +36,32 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         toasts = ToastWindowController(scene: scene, context: context)
         if let userActivity = connectionOptions.userActivities.first {
+            handoffLogger.info("scene willConnect activity type=\(userActivity.activityType, privacy: .public)")
             Task { @MainActor in
-                _ = await delegate.app.appleHandoff.receive(userActivity, opensPlayer: true)
+                let accepted = await delegate.app.appleHandoff.receive(userActivity, opensPlayer: true)
+                self.handoffLogger.info("scene willConnect receive accepted=\(accepted, privacy: .public)")
             }
         }
     }
 
+    func scene(_ scene: UIScene, willContinueUserActivityWithType userActivityType: String) {
+        handoffLogger.info("scene willContinue type=\(userActivityType, privacy: .public)")
+    }
+
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        handoffLogger.info("scene continue type=\(userActivity.activityType, privacy: .public)")
         Task { @MainActor in
-            _ = await AppDelegate.shared.app.appleHandoff.receive(userActivity, opensPlayer: true)
+            let accepted = await AppDelegate.shared.app.appleHandoff.receive(userActivity, opensPlayer: true)
+            self.handoffLogger.info("scene continue receive accepted=\(accepted, privacy: .public)")
         }
+    }
+
+    func scene(
+        _ scene: UIScene,
+        didFailToContinueUserActivityWithType userActivityType: String,
+        error: Error
+    ) {
+        handoffLogger.error("scene didFail type=\(userActivityType, privacy: .public) error=\(String(describing: error), privacy: .public)")
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
