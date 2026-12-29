@@ -653,16 +653,14 @@ private extension LibraryRepository {
     }
 
     func coreSongsByID(_ ids: Set<String>) async throws -> [Song] {
+        guard !ids.isEmpty else { return [] }
         let client = try await coreLibrary()
-        var songs: [Song] = []
-        var offset: Int64 = 0
-        while songs.count < ids.count {
-            let page = try await coreRequest { try await client.querySongs(.init(limit: 500, offset: offset)) }
-            songs += page.filter { ids.contains($0.id) }.map(\.mediaValue)
-            if page.count < 500 { break }
-            offset += Int64(page.count)
-        }
-        return songs
+        // The core library query supports an ID filter. Scanning the complete
+        // library in 500-song pages made Handoff restoration scale with the
+        // account's library instead of the transferred queue.
+        return try await coreRequest {
+            try await client.querySongs(.init(ids: Array(ids), limit: Int64(ids.count)))
+        }.map(\.mediaValue)
     }
 
     func findCoreAlbum(id: String, title: String?, client: LibraryClient) async throws -> Album? {

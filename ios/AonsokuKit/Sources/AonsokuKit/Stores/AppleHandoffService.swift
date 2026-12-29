@@ -89,7 +89,10 @@ public struct AppleHandoffPlayerState: Codable, Equatable, Sendable {
 public final class AppleHandoffService {
     public static let activityType = "com.realtvop.aonsoku.player"
     private static let payloadKey = "aonsoku.appleHandoff.player.v1"
-    private static let maxPayloadBytes = 2_800
+    // A 2.8 KiB payload is a useful target for short queues, but it cannot
+    // carry 1,000 random 128-bit IDs. The v2 binary format uses this extended
+    // cap for exact queue restoration and still reduces oversized states.
+    private static let maxPayloadBytes = 20_000
     private let logger = Logger(subsystem: "github.realtvop.aonsoku", category: "AppleHandoff")
 
     public var exportState: (@MainActor () async throws -> AppleHandoffPlayerState?)?
@@ -101,6 +104,8 @@ public final class AppleHandoffService {
     private var observer: NSObjectProtocol?
     private var refreshTask: Task<Void, Never>?
     private var refreshGeneration = 0
+    private var isRefreshing = false
+    private var lastPublishedData: Data?
     private var pendingState: AppleHandoffPlayerState?
     private var pendingOpenPlayer = false
     private var isApplyingPendingState = false
@@ -143,6 +148,8 @@ public final class AppleHandoffService {
         activity?.resignCurrent()
         activity = nil
         refreshGeneration += 1
+        isRefreshing = false
+        lastPublishedData = nil
     }
 
     public func receive(_ userActivity: NSUserActivity, opensPlayer: Bool = false) async -> Bool {
@@ -217,36 +224,62 @@ public final class AppleHandoffService {
     }
 
     private func refresh() async {
-        guard let exportState else { return }
+        guard !isRefreshing else {
+            logger.debug("refresh skipped because another export is in flight")
+            return
+        }
+        guard let exportState else {
+            logger.debug("refresh skipped because exportState is unset")
+            return
+        }
+        isRefreshing = true
+        defer { isRefreshing = false }
         refreshGeneration += 1
         let generation = refreshGeneration
         let state: AppleHandoffPlayerState?
         do {
             state = try await exportState()
         } catch {
+            logger.error("refresh export failed error=\(String(describing: error), privacy: .public)")
             return
         }
         guard generation == refreshGeneration else { return }
         guard let state else {
+            logger.info("refresh export returned nil, resigning activity")
             activity?.resignCurrent()
             activity = nil
+            lastPublishedData = nil
             return
         }
 
-        var published = state
-        var data = encode(state)
-        if data.count > Self.maxPayloadBytes {
-            published = state.reducedForActivity()
-            data = encode(published)
+        let fullData = encode(state)
+        let fullBytes = fullData.count
+        guard let payload = state.activityPayload(
+            maxBytes: Self.maxPayloadBytes,
+            fullData: fullData
+        ) else {
+            logger.error("refresh payload too large fullBytes=\(fullBytes, privacy: .public) budget=\(Self.maxPayloadBytes, privacy: .public)")
+            return
         }
-        guard data.count <= Self.maxPayloadBytes else { return }
+        let published = payload.state
+        let data = payload.data
 
+        if activity != nil, data == lastPublishedData {
+            logger.debug("refresh skipped unchanged activity bytes=\(data.count, privacy: .public)")
+            return
+        }
+
+        let wasCurrent = activity != nil
         let next = activity ?? NSUserActivity(activityType: Self.activityType)
         next.isEligibleForHandoff = true
         next.title = "Aonsoku"
         next.userInfo = [Self.payloadKey: data]
         activity = next
+        lastPublishedData = data
+        logger.info("refresh \(wasCurrent ? "updated" : "publishing", privacy: .public) activity bytes=\(data.count, privacy: .public) fullBytes=\(fullBytes, privacy: .public) reduced=\(published.queueWasReduced, privacy: .public) song=\(published.songId, privacy: .public) context=\(published.contextQueue.count, privacy: .public) user=\(published.userQueue.count, privacy: .public) eligible=\(next.isEligibleForHandoff, privacy: .public)")
+        guard !wasCurrent else { return }
         next.becomeCurrent()
+        logger.info("refresh became current activity type=\(next.activityType, privacy: .public)")
         _ = published
     }
 

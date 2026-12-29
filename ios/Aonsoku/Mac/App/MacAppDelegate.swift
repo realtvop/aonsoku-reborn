@@ -113,7 +113,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     ) -> Bool {
         let matches = userActivityType == AppleHandoffService.activityType
         handoffLogger.info("willContinueUserActivity type=\(userActivityType, privacy: .public) matchesPlayer=\(matches, privacy: .public) mainWindowController=\(self.mainWindowController != nil, privacy: .public)")
-        return false
+        return matches
     }
 
     func application(
